@@ -1,31 +1,46 @@
-"""`python -m simulator --hold-end-while FILE`: the scenario's last step (a print's end) waits
-while FILE exists, so that a joined test decides by an event when the print may end."""
+"""`python -m simulator --hold-while FILE` and `--hold-upload-while FILE`: the print waits at the
+step FILE names, and an upload once it received the bytes FILE names, while FILE exists, so that a
+joined test decides by an event when each goes on."""
 
 import io
 
+import pytest
+
 from simulator import __main__ as sim_main
-from simulator.__main__ import end_held
+from simulator.__main__ import HeldUploads, print_held
 
 STEP = ('document', {'print': {}}, None)
 
 
-def test_the_last_step_waits_while_the_file_exists(tmp_path):
+@pytest.mark.parametrize('said, held', [('', [1]), ('1', [1]), ('3', [3])])
+def test_the_print_waits_at_the_step_the_file_names_while_it_exists(tmp_path, said, held):
     hold = tmp_path / 'hold'
-    hold.write_text('')
-    assert end_held([STEP], str(hold))
+    hold.write_text(said)
+    assert [left for left in range(5) if print_held([STEP] * left, str(hold))] == held
     hold.unlink()
-    assert not end_held([STEP], str(hold))
-
-
-def test_only_the_last_step_waits(tmp_path):
-    hold = tmp_path / 'hold'
-    hold.write_text('')
-    assert not end_held([STEP, STEP], str(hold))
-    assert not end_held([], str(hold))
+    assert not [left for left in range(5) if print_held([STEP] * left, str(hold))]
 
 
 def test_without_the_setting_nothing_waits():
-    assert not end_held([STEP], None)
+    assert not print_held([STEP], None)
+
+
+def test_an_upload_waits_once_it_received_the_bytes_the_file_names(tmp_path):
+    hold, now = tmp_path / 'hold', [100.0]
+    clock = HeldUploads(str(hold), 10, clock=lambda: now[0])
+    hold.write_text('50')
+    assert clock() == 100.0
+    now[0] = 103.0
+    assert clock() == 103.0                 # 30 bytes received
+    now[0] = 900.0
+    assert clock() == 105.0                 # 50 bytes, and no more
+    hold.unlink()
+    assert clock() == 900.0
+    hold.write_text('50')                   # held again: the next upload, from its own start
+    now[0] = 950.0
+    assert clock() == 950.0
+    now[0] = 990.0
+    assert clock() == 955.0
 
 
 def played(monkeypatch, hold=None, step=lambda: True, rounds=20):
@@ -63,7 +78,7 @@ def played(monkeypatch, hold=None, step=lambda: True, rounds=20):
     monkeypatch.setattr(Printer, 'steps', [STEP])
     sim_main.run('whole_print', mqtt_port=0, ftps_port=0, step_seconds=3.0, out=io.StringIO(),
                  stop=Rounds(), clock=lambda: now[0],
-                 hold_end_while=None if hold is None else str(hold))
+                 hold_while=None if hold is None else str(hold))
     return done
 
 
@@ -73,6 +88,26 @@ def test_a_print_whose_end_waits_goes_on_reporting_until_it_may_end(tmp_path, mo
     hold = tmp_path / 'hold'
     hold.write_text('')
     assert played(monkeypatch, hold) == [('report', {})] * 2 + [('end', STEP)]
+
+
+def test_the_first_step_waits_too_which_the_printer_plays_at_the_start_command(tmp_path):
+    hold = tmp_path / 'hold'
+    hold.write_text('10')
+    started = []
+
+    class Rounds:
+        def wait(self, _seconds):
+            [printer] = started
+            if len(printer.started) == 0:
+                printer.start_at_screen('a.gcode.3mf')
+                assert len(printer.steps) == 10 and printer.status['gcode_state'] == 'IDLE'
+                hold.write_text('9')
+                return False
+            return len(printer.steps) == 9
+
+    sim_main.run('whole_print', mqtt_port=0, ftps_port=0, step_seconds=0.0, out=io.StringIO(),
+                 stop=Rounds(), clock=lambda: 0.0, ready=started.append, hold_while=str(hold))
+    assert started[0].status['gcode_state'] == 'PREPARE'
 
 
 def test_a_print_paused_on_a_warning_goes_on_reporting(monkeypatch):

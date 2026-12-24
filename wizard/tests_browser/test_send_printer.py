@@ -15,7 +15,7 @@ import pytest
 
 from tests_browser.conftest import DIST
 from tests_browser.fake_front_server import FakeFrontServer, held
-from tests_browser.test_panel import no_sideways_scroll
+from tests_browser.test_panel import no_sideways_scroll, sideways_scroll_at
 from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB, sliced_stream
 from tests_browser.test_preview_step import open_preview, until_drawn
@@ -115,10 +115,10 @@ def test_send_says_its_whole_label_again_when_the_panel_is_widened(page, printer
     body["printer"]["name"] = "Bambu Lab printer"
     w = open_send_with(page, printer_server, body, width=320)
     assert w.page.locator("#btn-do").inner_text() == "Send"
-    w.page.set_viewport_size({"width": 680, "height": 900})
+    w.width(680, 900)
     w.until("return document.getElementById('btn-do').textContent === 'Send to Bambu Lab printer';")
     assert w.page.locator("#btn-do").get_attribute("aria-label") is None
-    w.page.set_viewport_size({"width": 320, "height": 900})
+    w.width(320, 900)
     w.until("return document.getElementById('btn-do').textContent === 'Send';")
     # Download chosen from the menu is never shortened
     w.page.click("#btn-do-caret")
@@ -202,7 +202,7 @@ def test_send_sends_the_slice_job_at_once_and_the_button_follows_the_users_plate
     assert headers["x-penguinslicer-wizard"] == "1"
     # the printer's status then shows the user's plate on its way: the button is off and says so
     printer_server.set_printer(mine_sending())
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.sending.model().view.kind === 'mine';")
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
@@ -217,7 +217,7 @@ def test_the_plate_clear_line_goes_while_sending_shows_and_comes_back_when_the_p
     gate = printer_server.hold_printer_status()
     w.page.click("#btn-do")
     w.until("return wizard.sending.model().sent !== null;")
-    assert gate.arrived.wait(timeout=30), "the status is asked at once after the 202"
+    assert gate.arrived.wait(), "the status is asked at once after the 202"
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#send-printer .plate-clear-line").count() == 0
@@ -250,14 +250,14 @@ def test_the_plate_clear_line_stays_while_the_send_awaits_its_answer_and_goes_wi
     printer_server.script("POST", "/api/printer/deliveries", post)
     gate = printer_server.hold_printer_status()
     w.page.click("#btn-do")
-    assert post.arrived.wait(timeout=30), "the send reaches the front server"
+    assert post.arrived.wait(), "the send reaches the front server"
     w.until("return wizard.sending.model().busy === true;")
     assert w.page.locator("#send-printer .plate-clear-line").count() == 1
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") == "Send to Shop H2S"
     post.release()
     w.until("return wizard.sending.model().sent !== null;")
-    assert gate.arrived.wait(timeout=30), "the status is asked at once after the 202"
+    assert gate.arrived.wait(), "the status is asked at once after the 202"
     w.until("return wizard.printing.live() === null;")
     assert text_of(w, "#btn-do") == "Sending…"
     assert w.page.locator("#send-printer .plate-clear-line").count() == 0
@@ -409,7 +409,7 @@ def test_a_send_refused_shows_printer_deliverys_sentence_in_place_of_send_beside
     w.until("return document.querySelector('#send-live .print-card') !== null;")
     assert w.page.locator("#btn-do").is_disabled()
     # never sent again by itself
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     assert len(sends(printer_server)) == 1
 
 
@@ -431,19 +431,18 @@ def test_a_send_refused_by_the_rate_limit_shows_its_sentence_where_the_button_is
     error = w.page.locator("#send-errors .msg.error")
     error.wait_for(state="visible")
     assert w.page.locator("#btn-do").is_disabled()
-    w.page.clock.run_for(12_000)
+    w.move(12_000)
     w.until("return !document.getElementById('btn-do').disabled;")
     assert error.count() == 0
 
 
-@pytest.mark.parametrize("width", [320, 480, 520, 680])
-def test_the_send_step_with_a_printer_fits_each_width(page, printer_server, width):
-    w = open_send_with(page, printer_server, example("printer-waiting-for-person.json"), width=width)
-    assert no_sideways_scroll(w.page) == []
+def test_the_send_step_with_a_printer_fits_each_width(page, printer_server):
+    w = open_send_with(page, printer_server, example("printer-waiting-for-person.json"))
+    assert sideways_scroll_at(w, [320, 480, 520, 680]) == {}
     printer_server.set_printer(example("printer-free.json"))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.sending.model().view.kind === 'ready';")
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 480, 520, 680]) == {}
     text = w.page.locator("#wizard").inner_text().lower()
     assert "student" not in text and "mentor" not in text and "team" not in text
 
@@ -498,7 +497,7 @@ def test_a_send_refused_for_the_nozzle_shows_the_relays_sentence_once_in_place_o
     assert w.page.locator("#send-printer .msg.warn").count() == 1
     assert w.page.locator("#send-printer .msg.warn .what").inner_text() == refused["printer"]["for_plate"]["refusal"]["message"]
     assert w.page.locator("#btn-do").is_disabled()
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     assert len(sends(printer_server)) == 1
 
 
@@ -551,7 +550,7 @@ def test_print_from_lists_each_source_on_one_line_with_the_relays_preselection_a
     assert not w.page.locator("#btn-do").is_disabled()
     # the choice stands across the status's next answer, the same radio still in the page
     radio = group.locator("input[value='ams:0:1']").element_handle()
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.answeredAt > 0;")
     assert radio.evaluate("(r) => r.isConnected && r.checked")
     w.page.click("#btn-do")

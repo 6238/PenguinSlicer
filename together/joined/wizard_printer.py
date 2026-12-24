@@ -3,7 +3,7 @@ printer-status icon", "Pairing a printer", "The Send step", "After Send"): the i
 header and its printer details, the configuration area's Printers section (Add a printer
 connector, Add a printer), Send, the print card and its buttons. A test acts through what a user
 sees and reads the wizard's state only to know when something has settled; every wait is on the
-page reaching a state, asked on each animation frame, behind the suite's backstop.
+page reaching a state, asked on each animation frame.
 
 What the page showed along the way is kept by the page itself, so that a test can say the icon
 and the print card followed a delivery job through every stage without having been looking at
@@ -33,10 +33,10 @@ def seen(w):
     return w.run("return window.__seen;")
 
 
-def wait_icon(w, test, what, backstop_ms=None):
+def wait_icon(w, test, what):
     """Wait until the icon's word passes `test`, a JavaScript expression of `t`."""
     w.until(f"const t = document.querySelector('#pstat .ptext').textContent; return {test};",
-            what=what, **({"backstop_ms": backstop_ms} if backstop_ms else {}))
+            what=what)
 
 
 def open_details(w):
@@ -109,7 +109,7 @@ def pair_and_add(w, front, connector, printer, name="Shop H2S"):
     pair_in_the_printers_section(w, front, connector)
     printer_id = add_in_the_printers_section(w, front, "Shop", printer, name)
     close_printers(w)
-    # The icon follows the printers list at the page's next ask (every 50 ms in the run,
+    # The icon follows the printers list at the page's next ask (every 0.2 s in the run,
     # `PENGUIN_PRINTER_POLL_S`).
     wait_icon(w, "t === 'Free'", "the icon saying Free")
     return name, printer_id
@@ -133,10 +133,25 @@ def press_send(w):
     return w.run("return wizard.printing.model().card.id;")
 
 
-def wait_card(w, test, what, backstop_ms=None):
+def wait_card(w, test, what):
     """Wait until the print card's model `c` (null when there is none) passes `test`."""
-    w.until(f"const c = wizard.printing.model().card; return {test};", what=what,
-            **({"backstop_ms": backstop_ms} if backstop_ms else {}))
+    w.until(f"const c = wizard.printing.model().card; return {test};", what=what)
+
+
+#: The steps the simulated printer's whole print has left (simulator/scenarios/whole_print.json):
+#: before the first, when the printer does not show the print yet, and after the first.
+NOT_SHOWN, FIRST_SHOWN = 10, 9
+
+
+def follow_to_printing(w, printer):
+    """Lets the print go on a stage at a time, each once the card shows the one before, and holds
+    its end: Starting, Preparing, then Printing with a percent. Held with `hold_print(NOT_SHOWN)`
+    before the send."""
+    wait_card(w, "c && c.kind === 'starting'", "the card saying the print is starting")
+    printer.hold_print(FIRST_SHOWN)
+    wait_card(w, "c && c.kind === 'preparing'", "the card saying the printer prepares")
+    printer.hold_end()
+    wait_card(w, "c && c.kind === 'printing' && c.pct !== ''", "the card printing, with a percent")
 
 
 def last_print_note(w):

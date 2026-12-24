@@ -43,6 +43,13 @@ def open_with(page, server, body=None, width=320):
     return w
 
 
+def show(w, body):
+    """The page told `body`, the front server's answer to its next ask of the printer's status, asked
+    at once: the page opened once shows one status after another, as a page left open does."""
+    w.server.set_printer(body)
+    w.run("await wizard.printerStatus.refresh();")
+
+
 def icon(w):
     return w.page.evaluate("""() => { const b = document.getElementById('pstat');
         return {cls: b.className, text: b.querySelector('.ptext').textContent, label: b.getAttribute('aria-label'),
@@ -82,19 +89,22 @@ STATES = [
 ]
 
 
-@pytest.mark.parametrize("name, built, cls, text", STATES, ids=[s[0] or s[1][0] for s in STATES])
-def test_each_state_gives_its_icon(page, printer_server, name, built, cls, text):
-    body = example(name) if name else in_state(built[0], **built[1])
-    w = open_with(page, printer_server, body)
-    got = icon(w)
-    assert got["cls"] == f"pstat {cls}"
-    assert got["text"] == text
-    assert got["title"] is None, "the icon has no tooltip"
-    assert got["label"]
-    w.page.click("#pstat")
-    w.page.wait_for_selector("#pstat-pop:not([hidden])")
-    assert no_sideways_scroll(w.page) == []
-    assert w.problems == []
+def test_each_state_gives_its_icon(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    for name, built, cls, text in STATES:
+        at = name or built[0]
+        show(w, example(name) if name else in_state(built[0], **built[1]))
+        got = icon(w)
+        assert got["cls"] == f"pstat {cls}", at
+        assert got["text"] == text, at
+        assert got["title"] is None, f"the icon has no tooltip: {at}"
+        assert got["label"], at
+        w.page.click("#pstat")
+        w.page.wait_for_selector("#pstat-pop:not([hidden])")
+        assert no_sideways_scroll(w.page) == [], at
+        w.page.keyboard.press("Escape")
+        w.page.wait_for_selector("#pstat-pop", state="hidden")
+        assert w.problems == [], at
 
 
 def test_the_icon_sits_at_the_right_of_the_header_with_the_mockups_look(page, printer_server):
@@ -126,15 +136,18 @@ DETAILS = [
 ]
 
 
-@pytest.mark.parametrize("name, says", DETAILS, ids=[d[0] for d in DETAILS])
-def test_the_details_of_each_example(page, printer_server, name, says):
-    w = open_with(page, printer_server, example(name))
-    w.page.click("#pstat")
-    w.page.wait_for_selector("#pstat-pop:not([hidden])")
-    text = details_text(w)
-    for part in says:
-        assert part in text, (part, text)
-    assert "student" not in text.lower() and "mentor" not in text.lower() and "team" not in text.lower()
+def test_the_details_of_each_example(page, printer_server):
+    w = open_with(page, printer_server, example("printer-free.json"))
+    for name, says in DETAILS:
+        show(w, example(name))
+        w.page.click("#pstat")
+        w.page.wait_for_selector("#pstat-pop:not([hidden])")
+        text = details_text(w)
+        for part in says:
+            assert part in text, (name, part, text)
+        assert "student" not in text.lower() and "mentor" not in text.lower() and "team" not in text.lower(), name
+        w.page.keyboard.press("Escape")
+        w.page.wait_for_selector("#pstat-pop", state="hidden")
 
 
 UNREACHABLE = EXAMPLES / "wizard-front"
@@ -188,33 +201,35 @@ BADGE_WORDS = [
 ]
 
 
-@pytest.mark.parametrize("name, built, word, badge", BADGE_WORDS, ids=[b[0] or b[1][0] for b in BADGE_WORDS])
-def test_the_badge_at_320_px_beside_each_word(page, printer_server, name, built, word, badge):
+def test_the_badge_at_320_px_beside_each_word(page, printer_server):
     """Whether the badge and the icon's word fit the header together is a matter of laid-out
     widths, which only a browser gives: at 320 px the icon keeps one line, stays clear of the
     brand and inside its row, and the badge sits on the glyph, left of the dot and the word."""
-    body = example(name) if name else in_state(built[0], **built[1])
-    if body["printer"]["state"] != "no_printer":
-        body = with_news(body)
-    w = open_with(page, printer_server, body, width=320)
-    assert icon(w)["text"] == word
-    fit = w.page.evaluate("""() => {
-        const b = document.getElementById('pstat'), t = b.querySelector('.ptext');
-        const badge = b.querySelector('.pbadge'), dot = b.querySelector('.pdot'), glyph = b.querySelector('svg');
-        const brand = document.querySelector('#wiz-header .brand').getBoundingClientRect();
-        const row = document.querySelector('#wiz-header .brand-row').getBoundingClientRect();
-        const box = b.getBoundingClientRect(), on = badge.getBoundingClientRect(), g = glyph.getBoundingClientRect();
-        return {cut: t.scrollWidth > t.clientWidth || b.scrollWidth > b.clientWidth,
-                inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5,
-                clear: box.left >= brand.right, oneLine: box.height <= 24,
-                badge: badge.hidden ? null : badge.className.replace('pbadge ', ''),
-                onGlyph: badge.hidden || (on.left >= g.left && on.left < g.right && on.right <= dot.getBoundingClientRect().left + 0.5
-                                          && on.top >= box.top - 0.5)};
-    }""")
-    assert fit == {"cut": False, "inside": True, "clear": True, "oneLine": True, "badge": badge, "onGlyph": True}
-    assert no_sideways_scroll(w.page) == []
-    if badge:
-        assert icon(w)["label"].endswith("Alex Chen's print failed at 3:12 pm.") or "Alex Chen's print failed" in icon(w)["label"]
+    w = open_with(page, printer_server, example("printer-free.json"), width=320)
+    for name, built, word, badge in BADGE_WORDS:
+        at = name or built[0]
+        body = example(name) if name else in_state(built[0], **built[1])
+        if body["printer"]["state"] != "no_printer":
+            body = with_news(body)
+        show(w, body)
+        assert icon(w)["text"] == word, at
+        fit = w.page.evaluate("""() => {
+            const b = document.getElementById('pstat'), t = b.querySelector('.ptext');
+            const badge = b.querySelector('.pbadge'), dot = b.querySelector('.pdot'), glyph = b.querySelector('svg');
+            const brand = document.querySelector('#wiz-header .brand').getBoundingClientRect();
+            const row = document.querySelector('#wiz-header .brand-row').getBoundingClientRect();
+            const box = b.getBoundingClientRect(), on = badge.getBoundingClientRect(), g = glyph.getBoundingClientRect();
+            return {cut: t.scrollWidth > t.clientWidth || b.scrollWidth > b.clientWidth,
+                    inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5,
+                    clear: box.left >= brand.right, oneLine: box.height <= 24,
+                    badge: badge.hidden ? null : badge.className.replace('pbadge ', ''),
+                    onGlyph: badge.hidden || (on.left >= g.left && on.left < g.right && on.right <= dot.getBoundingClientRect().left + 0.5
+                                              && on.top >= box.top - 0.5)};
+        }""")
+        assert fit == {"cut": False, "inside": True, "clear": True, "oneLine": True, "badge": badge, "onGlyph": True}, at
+        assert no_sideways_scroll(w.page) == [], at
+        if badge:
+            assert icon(w)["label"].endswith("Alex Chen's print failed at 3:12 pm.") or "Alex Chen's print failed" in icon(w)["label"], at
 
 
 def test_the_badge_goes_once_seen(page, printer_server):
@@ -229,7 +244,7 @@ def test_the_badge_goes_once_seen(page, printer_server):
     # report sent, on the paused clock.
     w = open_with(page, printer_server, example("printer-free.json"), width=320)
     printer_server.set_printer(with_news(example("printer-free.json")))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     visible = "() => !document.querySelector('#pstat .pbadge').hidden"
     w.until("return !document.querySelector('#pstat .pbadge').hidden;")
     assert w.page.evaluate(visible) is True
@@ -291,7 +306,7 @@ def test_a_case_is_drawn_at_320_px_with_the_mockups_list_grey_block_and_small_fo
     w.page.keyboard.press("Escape")
     # the printer rejected the access code: its field open from the start
     printer_server.set_printer(unreachable("printer-unreachable-access-code-rejected.json"))
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.printer.outage.case === 'access_code_rejected';")
     w.page.click("#pstat")
     assert pop.locator(".pp-field-access_code .pp-change-form").is_visible()
@@ -505,5 +520,5 @@ def test_against_a_front_server_of_phase_2_the_icon_is_hidden_and_not_asked_agai
     w.until("return wizard.store.get().printerStatus !== null;")
     assert icon(w)["hidden"] is True
     asked = sum(1 for p in front_server.requests if p.split("?")[0] == "/api/printer")
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     assert sum(1 for p in front_server.requests if p.split("?")[0] == "/api/printer") == asked == 1

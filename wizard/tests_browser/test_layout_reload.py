@@ -108,6 +108,7 @@ def back_on_the_layout_step(w, how, front_server):
         assert any(p.startswith("/signin") for p in front_server.requests), "the page went on the sign-in trip"
 
 
+@pytest.mark.draws
 @pytest.mark.parametrize("how", ["reload", "sign-in trip"])
 def test_coming_back_on_the_layout_step_draws_and_checks_every_stored_instance(page, front_server, how):
     w, stored, before = stored_plate_breaking_a_rule(page, front_server)
@@ -151,12 +152,12 @@ def test_a_reload_with_a_second_part_still_arriving_checks_the_plate_and_the_par
     front_server.script("POST", "/api/parts", first, again)
     w.page.click("#stepbar li[data-step=parts]")
     choose(w, third)
-    assert first.arrived.wait(10)
+    assert first.arrived.wait()
     w.page.click("#stepbar li[data-step=layout]")
     w.until("return wizard.store.get().step === 'layout';")
     w.run("await wizard.storage.written();")
     w.reload()
-    assert again.arrived.wait(10)
+    assert again.arrived.wait()
     w.until(ALL_DRAWN, len(stored))
     settle(w)
     assert w.run("return wizard.parts.rows().map((r) => r.arriving);") == [False, False, True]

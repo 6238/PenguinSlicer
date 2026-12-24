@@ -25,6 +25,7 @@ def test_a_trip_that_comes_back_still_not_signed_in_shows_its_message_in_place_o
     message with Sign in with Onshape in place of the step, the header's first line kept and
     nothing else of the panel; only a press of the button makes the trip again."""
     w = Wizard(page, front_server, fake_clock=False)
+    w.answered()
     front_server.withhold_cookie = True
     front_server.new_cookie_key()
     with w.page.expect_navigation():

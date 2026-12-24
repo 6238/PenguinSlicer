@@ -1,9 +1,9 @@
 """A server run as a process of its own, its every output line kept and announced.
 
 A test waits for a line, or for the process to end, by being told: each line read wakes
-every waiter, and a waiter that is not satisfied within its backstop fails the test with
-what it waited for and the last lines it saw. Nothing here waits a number of seconds to see
-whether something has happened.
+every waiter, and the process's end fails a waiter not satisfied by then with what it waited for
+and the last lines it saw. Nothing here waits a number of seconds to see whether something has
+happened.
 """
 
 import json
@@ -12,7 +12,8 @@ import signal
 import subprocess
 import threading
 
-from .waits import BACKSTOP_S, Backstop
+from .keeper import KEEPER
+from .waits import seen_last, waiting_for
 
 #: The setting, in this process's environment, of the bytes of address space each server may
 #: take; unset, no limit of the suite's own.
@@ -52,10 +53,18 @@ class Running:
         limit = os.environ.get(SERVER_AS_BYTES)
         if limit:
             argv = ["prlimit", f"--as={limit}", "--", *argv]
+        # A run started in the background by a shell without job control has SIGINT ignored, and
+        # so would every server it starts: the simulated printer, stopped as a person stops it, by
+        # Ctrl-C, would never hear it. A handler of the run's own is not passed on.
+        if signal.getsignal(signal.SIGINT) is signal.SIG_IGN:
+            signal.signal(signal.SIGINT, signal.default_int_handler)
         # A session of its own, so that a kill reaches every process it started (Orca).
         self.process = subprocess.Popen([str(a) for a in argv], env=env, cwd=cwd,
                                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, start_new_session=True)
+        # Should the run be cut off (its time limit, a kill, memory running out) no test's end
+        # stops the server: the keeper does.
+        KEEPER.keep(self.process.pid)
         self._readers = [threading.Thread(target=self._read, args=(stream, label), daemon=True,
                                           name=f"{name}-{label}")
                          for stream, label in ((self.process.stdout, "out"),
@@ -94,11 +103,11 @@ class Running:
         with self._changed:
             return len(self.lines)
 
-    def wait_for_line(self, test, what, *, since=0, backstop_s=BACKSTOP_S):
+    def wait_for_line(self, test, what, *, since=0):
         """The first line from `since` on for which `test(line)` is true. Fails when the
-        process ends first, or at the backstop."""
-        stop = Backstop(backstop_s, f"{self.name}: {what}")
-        with self._changed:
+        process ends first."""
+        awaited = seen_last(f"{self.name}: {what}", self.lines)
+        with waiting_for(awaited), self._changed:
             seen = since
             while True:
                 for line in self.lines[seen:]:
@@ -106,18 +115,16 @@ class Running:
                     if test(line):
                         return line
                 if self.returncode is not None:
-                    stop.fail(f"it exited {self.returncode} first", self.lines[-20:])
-                if not self._changed.wait(stop.left()):
-                    stop.fail("not seen", self.lines[-20:])
+                    raise AssertionError(f"it exited {self.returncode} first, waiting for {awaited()}")
+                self._changed.wait()
 
-    def wait_for_event(self, event, *, since=0, backstop_s=BACKSTOP_S, **fields):
+    def wait_for_event(self, event, *, since=0, **fields):
         """The first JSON line from `since` on with this `event` and these fields."""
         def test(line):
             return line.json is not None and line.json.get("event") == event and all(
                 line.json.get(k) == v for k, v in fields.items())
         described = ", ".join(f"{k}={v!r}" for k, v in fields.items())
-        return self.wait_for_line(test, f"a line {event!r} {described}", since=since,
-                                  backstop_s=backstop_s).json
+        return self.wait_for_line(test, f"a line {event!r} {described}", since=since).json
 
     def events(self, event=None):
         """Every JSON line so far, or those of one `event`."""
@@ -125,12 +132,10 @@ class Running:
             return [line.json for line in self.lines
                     if line.json is not None and (event is None or line.json.get("event") == event)]
 
-    def wait_for_exit(self, backstop_s=BACKSTOP_S):
-        stop = Backstop(backstop_s, f"{self.name}: its end")
-        with self._changed:
+    def wait_for_exit(self):
+        with waiting_for(seen_last(f"{self.name}: its end", self.lines)), self._changed:
             while self.returncode is None:
-                if not self._changed.wait(stop.left()):
-                    stop.fail("it did not exit", self.lines[-20:])
+                self._changed.wait()
             return self.returncode
 
     # Ending it.
@@ -159,5 +164,6 @@ class Running:
             os.killpg(self.process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
+        KEEPER.let_go(self.process.pid)
         self.wait_for_exit()
         self._log.close()

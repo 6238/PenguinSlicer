@@ -13,7 +13,6 @@ from joined.printer import Connector, SimulatedPrinter
 from joined.wizard_printer import (last_print_note, pair_and_add, press_send, seen, wait_card,
                                    wait_icon, watch)
 
-SLICE_BACKSTOP_MS = 120_000
 #: The simulated printer's whole print, reporting its nozzle as the H2S does: a printer whose
 #: nozzle is not known keeps Send off (as in together/tests/test_browser_printer.py).
 NOZZLE_REPORTED = "nozzle_new_form"
@@ -48,8 +47,7 @@ def test_a_plate_sliced_by_the_real_orca_is_sent_and_followed_to_a_finished_prin
         w.layout_settled(1)
         w.next("preview")
         w.until("const m = wizard.slicing.model(); return (m.kind === 'done' && m.details) "
-                "|| ['failed', 'busy', 'expired'].includes(m.kind);", what="the real Orca's slice",
-                backstop_ms=SLICE_BACKSTOP_MS)
+                "|| ['failed', 'busy', 'expired'].includes(m.kind);", what="the real Orca's slice")
         details = w.sliced()
         w.next("send")
         assert w.page.locator("#btn-do").inner_text().startswith(f"Send to {name}")

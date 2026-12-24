@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from tests_browser.conftest import DIST, HANG_GUARD_S, main_module
+from slow_and_stuck import waiting_for
+from tests_browser.conftest import DIST, NO_LONG_TIMERS, main_module, until_true
 from tests_browser.fake_front_server import FakeFrontServer, error_report, example
 
 FAKE = Path(__file__).resolve().parents[2] / "onshape" / "fake"
@@ -57,6 +58,7 @@ class Panel:
         self.server = server
         self.problems = []
         page.on("pageerror", lambda e: self.problems.append(str(e)))
+        page.add_init_script(NO_LONG_TIMERS)
         page.set_viewport_size({"width": 1000, "height": 760})
         query = {"panel": server.url + "?in=onshape", "kind": kind}
         if user:
@@ -81,9 +83,7 @@ class Panel:
             [self.main, arg])
 
     def until(self, condition, arg=None):
-        self.frame.wait_for_function(
-            f"async ([url, arg]) => {{ const {{ wizard }} = await import(url); return (() => {{ {condition} }})(); }}",
-            arg=[self.main, arg], timeout=HANG_GUARD_S * 1000, polling=50)
+        until_true(self.frame, self.main, condition, arg)
 
     def heard(self):
         """The messages the fake Onshape's page heard, in order."""
@@ -98,13 +98,12 @@ class Panel:
 
     def wait_line(self, kind, **fields):
         """Waits until the front server has a line of `kind` with `fields`: each batch arriving is
-        an event the fake tells (its `lines_arrived`); the deadline is a hang guard."""
+        an event the fake tells (its `lines_arrived`)."""
         def found():
             return [line for _h, batch in self.server.lines for line in batch["lines"]
                     if line["kind"] == kind and all(line.get(k) == v for k, v in fields.items())]
-        with self.server.lines_arrived:
-            assert self.server.lines_arrived.wait_for(found, timeout=HANG_GUARD_S), f"no line {kind} {fields}"
-            return found()
+        with waiting_for(f"a line {kind} {fields}"), self.server.lines_arrived:
+            return self.server.lines_arrived.wait_for(found)
 
 
 def test_the_page_says_hello_asks_for_one_solid_body_and_a_click_becomes_a_part(page, panel_server, fake_onshape):

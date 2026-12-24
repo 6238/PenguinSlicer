@@ -28,8 +28,7 @@ def opened(page, server, width):
     """The wizard at `width` with the printers list in its state and the area open on Printers."""
     w = Wizard(page, server, width, 720)
     w.run("wizard.store.set({printers: {...arg, answeredAt: Date.now()}});", LIST)
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-conn")
+    w.open_configuration(".cfg-conn")
     return w
 
 

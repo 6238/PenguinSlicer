@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of nineteen tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of twenty tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -95,11 +95,11 @@ prints under a hundred lines.
 |---|---|---|---|
 | The page's batches of lines in Onshape's panel | 2 s | 0.05 s | front server, `PENGUIN_PANEL_LINES_S`, written into the page it serves |
 | The front server's gathering of the slice service's lines, which a stopping slice service waits for | 5 s | 0.05 s | front server, `PENGUIN_LOG_GATHER_S` |
-| The relay's hold of an idle connector's sync | 55 s | 0.05 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
-| The page's asks of the printer's status | 10 s | 0.05 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
+| The relay's hold of an idle connector's sync | 55 s | 0.5 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
+| The page's asks of the printer's status | 10 s | 0.2 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
 | The page's first wait before it tries a failed request again or opens a closed progress stream again, as across a restart of the front server | 1 s, doubling | 0.05 s, doubling | front server, `PENGUIN_RETRY_FIRST_WAIT_S`, written into the page it serves |
 | The page's loop guard's ceilings (not a wait: raised because the intervals above make the page ask far more often than a person's page does) | 300 requests of one path, 60 messages, 300 lines of one kind a minute | twenty times those | front server, `PENGUIN_LOOP_GUARD_TIMES`, written into the page it serves |
-| The connector's offer of its pairing code | 6 s | 0.05 s | connector, `run --pairing-offer-seconds` |
+| The connector's offer of its pairing code | 6 s | 0.2 s | connector, `run --pairing-offer-seconds` |
 | The connector's look at the printer and at the relay's answers (its loop's tick) | 1 s | 0.02 s | connector, `run --tick-seconds` |
 | The connector's sync while it takes a delivery job | 1 s | 0.05 s | connector, `run --sync-taking-seconds` |
 | The connector's look at the printer after the start command | 2 s | 0.02 s | connector, `run --start-poll-seconds` |
@@ -118,33 +118,37 @@ suites only: its help shows none of them, and every person's connector runs at t
 of the connector's looks long, so that every stage of a print reaches the relay and the print
 card.
 
-At these rhythms a connector syncs and a page asks the printer's status about twenty times a
-second, and a connector offers its pairing code as often: past the relay's counts a minute (120
-syncs, 120 asks of the status, ten offers from one address). Those counts are a floor that would
+The three that repeat for as long as a test runs (the relay's hold, the page's asks, the
+offers) are not the shortest that would work: at 0.05 s each they kept the processors busy with
+requests that carried nothing new, and the tests took more than twice the processor time. News
+ends a hold at once, so no test waits a hold out.
+
+At these rhythms a connector with a print going syncs about twenty times a second, a page asks
+the printer's status five times and a connector offers its pairing code as often: past the relay's counts a minute (120
+syncs, 120 asks of the status, ten offers from one address and 60 from all). Those counts are a floor that would
 otherwise keep an interval long, so the run raises them instead, with the front server's
 `PENGUIN_RELAY_RATE_LIMITS`; production keeps the relay's own.
 
-One figure the run leaves at its default: the relay's 40 s before a running print is stale
-(`PENGUIN_RELAY_STALE_AFTER_S`). It is a threshold, not a wait, so no test waits on it, and it
-must stay longer than the connector's silence while the front server restarts, which is a
-process's start-up and no setting shortens; shorter, the restart during a print would show the
-print gone quiet.
+**No limit of real time.** A component gives up on another after so many seconds: the printer
+connector on a printer whose last report is 15 s old, the relay on a connector silent for 40 s, the
+page on a request with no answer in 15 s. Beside a joined test those limits would measure the
+machine. So each component runs through `joined/unhurried.py`, which takes its limits out of its
+source as Python loads it, and the front server serves a copy of the wizard's build whose page has
+none. The list of limits is there; `tests_guard/test_unhurried.py` holds that each is still where
+the list says. Each limit's rule and figure is tested in its component, on a clock the test moves.
+The downloaded `connector.py` (`tests/test_connector_file.py`) runs as a user's does but for the limit
+on `uv`'s fetch of its code; the test only pairs it, which no other limit changes.
 
 A stop sent to the front server the moment its start line is written, a failure the joined suite
 once found, is held by the front server's fast suite with the real signal and no second process
 (`front/tests/test_server.py`), not here.
 
-**A target for each test, reported, never failed.** No test passes or fails by how long it
-took: on a busy machine every test is slower, and failing one for it would be a false failure.
-A test that takes longer than `TEST_TARGET_S` (10 s, over twice the slowest test's 4.81 s of
-stage 1's run, in `tests/conftest.py`), its own servers' start-ups included, still passes, and the run names it
-in one line at the end as a finding, not a failure. The start of the servers the run shares,
-and of Chromium, falls in whichever test runs first: the run says its time on a line of its own
-and leaves it out of that test's time (`shared_start`). Confirm a finding on a quiet machine, with
-`make -C together test` and nothing else running; if the test is over the target there too, it
-waits on something real: find the wait and give its component a setting, rather than raise the
-target. The run also prints its ten slowest tests; a test that has grown by a second or two,
-one of the components' intervals, can be under the target and is found there.
+**A target for each test, reported, never failed.** A test that takes longer than 10 s
+(`slow_test_s`, `pyproject.toml`), its own servers' start-ups included, passes, and the run names it
+at the end (`SLOW: …`). The start of the servers the run shares, and of Chromium, falls in
+whichever test runs first. Confirm a finding on a quiet machine, with `make -C together test` and
+nothing else running; if the test is over the target there too, it waits on something real: find
+the wait and give its component a setting. The run also prints its ten slowest tests.
 
 ## How it runs
 
@@ -165,8 +169,9 @@ wizard's built page, never by importing their code.
   wrapper keep a copy of each sliced file the stand-in writes, to compare with a download. A
   test can have the wrapper pad each sliced file to an exact size (`joined/pad_sliced.py`, one
   more member of the archive, stored), so that an upload to the simulated printer lasts long
-  enough for its share sent to be seen. The stand-in ends itself 25 seconds after it starts
-  whatever it was asked to do, so a slice held for the test is let go by then at the latest.
+  enough for its share sent to be seen. The stand-in's own alarm, which
+  ends it 25 seconds after it starts, is off: a slice held for the test is held until the test
+  lets it go.
   A restart starts a new slice service process on the same port.
 - **The front server** runs with the development identity, a cookie key the suite makes (so
   a restart signs nobody out, unless a test changes the key), a relay key given the same way
@@ -204,10 +209,12 @@ wizard's built page, never by importing their code.
   a printer is added to it from the page, never by a command.
   A test marked `upload_rate` has the simulated printer read an upload at that many bytes a
   second (`--upload-bytes-per-second`), with the sliced file padded to 8 MB, larger than the
-  kernel's buffers on loopback hold, so that the share sent is seen rising. A test that must
-  see a print still going after something of its own holds the print's end
-  (`SimulatedPrinter.hold_end`, the simulated printer's `--hold-end-while`) before the send
-  and lets it go on the event it waits for (`let_end`): the restart during a print lets it go
+  kernel's buffers on loopback hold, so that the share sent is seen. A test that must
+  see a stage of an upload or of a print holds it there before the send
+  (`SimulatedPrinter.hold_upload`, `hold_print` and `hold_end`, the simulated printer's
+  `--hold-upload-while` and `--hold-while`) and lets it go on the event it waits for
+  (`let_upload`, `let_end`): the page is told only the latest report, so a stage that passes
+  while the page or the connector is slow is never seen. The restart during a print lets it go
   once the new front server has the connector's sync of the print going and the page's
   stream, since the print's few steps are shorter than a restart. The connector's
   screen holds only what a person needs, with everything else in its log file; a joined test
@@ -241,16 +248,26 @@ wizard's built page, never by importing their code.
 
 Every wait is on an event: a line a server writes when it listens or when something
 happens, a report on a progress stream, a process ending, the page reaching a state it is
-asked about on each animation frame. Behind each is a backstop (`joined/waits.py`, 60 s) that
-fails the test, naming what it waited for: a hang guard, many times longer than any wait of a
-passing run, never a check of speed. Each server's output is kept in `slice.log` and
+asked about on each animation frame. No wait has a limit of time. A test in which nothing can move
+any more is ended by `test_support/slow_and_stuck.py`, which says what was waited for
+(`joined/waits.py`). Each server's output is kept in `slice.log` and
 `front.log` in the test's temporary folder, which pytest prints when a test fails.
 
-**Limits.** The limits are hang guards, never a check of speed. The run has a time limit on
-pytest's own process (600 s) and pytest-timeout's limit on each test (180 s), and each server an
-address-space limit of 4 GB that the suite gives it (`JOINED_SERVER_AS_BYTES`); pytest itself
-has none, since Chromium cannot start under one. The real-Orca run gives none, since the
-slice service sets Orca's own.
+**Limits.** Each server has an address-space limit of 4 GB that the suite gives it
+(`JOINED_SERVER_AS_BYTES`); pytest itself has none, since Chromium cannot start under one. The
+real-Orca run gives none, since the slice service sets Orca's own.
+
+**A run cut off leaves nothing behind.** Each server is started in one place
+(`joined/processes.py`, `Running`), which names it to the run's keeper (`joined/keeper.py`): one
+small process that reads a pipe only the run holds open. When the run is gone, whatever ended it
+(a kill, memory running out), the pipe ends and the keeper kills every server
+still named, with all it started. `tests_guard/test_keeper.py` cuts a run off and sees nothing
+left.
+
+**The 3D views draw in one test,** the walk of `tests/test_browser_walk.py`, marked `draws`. In the
+others WebGL's draw calls do nothing (`DRAWS_NOTHING`, `tests/conftest.py`), as in the wizard's
+own browser tests, where what the views draw is tested: Chromium draws in software here, and
+each page's first drawing takes about two seconds of a processor.
 
 ## Where the tests are
 
@@ -258,6 +275,6 @@ slice service sets Orca's own.
 |---|---|
 | `joined/` | The fixtures: the servers, the page, the wizard in the browser, the printer's processes, the plates |
 | `tests/` | The joined suite, `make -C together test`: the HTTP tests, and the browser tests (`test_browser_*.py`) |
-| `tests_guard/` | The fast tests of the Makefile's guard on `TESTS` (`make -C together test-guard`, ten dry runs of `make -n`, under a second), which `make -C together test` runs before the joined run: no word of `TESTS` can make pytest collect `tests_orca/` and run the real Orca without its lock |
+| `tests_guard/` | The fast tests of the suite's own guards (`make -C together test-guard`): that a run cut off leaves no server behind, and the Makefile's guard on `TESTS` (ten dry runs of `make -n`, under a second), which `make -C together test` runs before the joined run: no word of `TESTS` can make pytest collect `tests_orca/` and run the real Orca without its lock |
 | `tests_orca/` | The three walks with the real Orca, `make -C together test-orca`: over HTTP, in the browser to a download, and in the browser from pairing to a finished print on the simulated printer; beside them the deploy command's walk ([deploy/README.md](../deploy/README.md#the-walk)) with the real Orca, which slices its tiny part in about 0.2 s; the browser walks are marked `keep_sliced`, the wrapper running the pinned Orca as its child and keeping a copy of the sliced file to compare with the download and with the file the printer received (`SliceService.sliced_files`, which leaves out the sliced file of the slice service's start-up slice). The printer walk (`test_real_orca_printer.py`) pairs a printer connector and adds the simulated printer through the Printers section with the joined suite's helper (`pair_and_add`), the printer playing `nozzle_new_form` |
 | `look_printer_walk.py` | The walk from pairing to a finished print with a picture of each step, against the five processes run by hand ([its pictures](../docs/orchestration/printer/look/final/index.html)) |

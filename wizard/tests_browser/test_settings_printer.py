@@ -124,6 +124,7 @@ def test_a_printer_type_no_filament_fits_greys_every_filament_holds_next_and_the
     first = page.locator("#p-filament ~ .pick-list .pick-item.off").first
     assert (first.get_attribute("data-tip") or first.get_attribute("title")) == "Generic PETG cannot be printed on a Bambu Lab X1 Carbon."
     page.click("#p-filament")
+    w.answered()                       # the printer type's plate, which an empty Layout step in sight is not told of
     w.set({"step": "layout"})
     w.until("return document.querySelector('#layout-info').textContent.startsWith('256');")
     assert page.locator("#layout-info").inner_text().startswith("256 × 256 mm, up to 250 mm tall, ")

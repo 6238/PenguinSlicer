@@ -21,6 +21,7 @@ REAL = WIZARD.parent / "contracts" / "examples" / "parts" / "real"
 MADE = WIZARD / "trials" / "parts"
 # The coarse checks of the look, the first trial's (wizard/trials/preview/run.py).
 COVERED = 0.05
+SPACER_COVERED = 0.002       # one spacer 16 mm across, framed on itself
 GROUP_SHOWN = 0.0005
 CHANGED = 0.01
 GHOST_SHOWN = 0.002
@@ -39,17 +40,23 @@ def modules():
     return {name: asset(name) for name in ("layer-preview", "preview-worker", "frames", "clock", "drawing")}
 
 
-# Puts a .gl-view in the Preview step, shown, and the layer preview in it, kept as
+# Puts a .gl-view in a step of its own, shown, and the layer preview in it, kept as
 # window.__preview with what it reported; then shows the sliced file `arg.sliced` with the ghost
 # of its plate's instances, each part read by the page's own worker.
 OPEN = """
     const m = {};
     for (const [name, url] of Object.entries(arg.modules)) m[name] = await import(url);
-    for (const s of document.querySelectorAll('section.step')) s.hidden = s.dataset.step !== 'preview';
+    // A step of its own, the wizard's five out of sight by their style: the wizard's next drawing
+    // (the printer's status arriving late) sets `hidden` on its steps again, and a view in a step
+    // it then hid would draw nothing.
+    for (const s of document.querySelectorAll('section.step')) s.style.display = 'none';
+    const place = document.createElement('section');
+    place.className = 'step';
+    document.querySelector('section[data-step="preview"]').after(place);
     const host = document.createElement('div');
     host.className = 'gl-view';
     host.id = 'test-preview';
-    document.querySelector('section[data-step="preview"]').append(host);
+    place.append(host);
     const seen = window.__seen = { progress: [], layers: [], reports: [], failures: [], workers: [] };
     // Each worker the view starts, kept to see when the view stops it.
     const startWorker = () => {
@@ -140,6 +147,7 @@ def changed(w, a, b):
     return w.run(CHANGED_SHARE, {"a": a, "b": b})
 
 
+@pytest.mark.draws
 def test_a_sliced_file_with_supports_draws_its_four_colours_its_ghost_and_changes_with_the_bar(page, front_server):
     w, opened = open_view(page, front_server, "pair-supports")
     assert opened["answer"] == {"ok": True, "layers": 132}, opened
@@ -165,28 +173,32 @@ def test_a_sliced_file_with_supports_draws_its_four_colours_its_ghost_and_change
     assert w.problems == []
 
 
+@pytest.mark.draws
 def test_the_view_draws_again_after_its_drawing_context_is_lost_twice_and_reports_each_loss(page, front_server):
-    w, opened = open_view(page, front_server, "pair-supports")
+    w, opened = open_view(page, front_server, "spacer-1")
     assert opened["answer"]["ok"] is True
-    w.run("window.__preview.setLayer(65);")
+    w.run("window.__preview.setLayer(6);")
+    look(w, "before")
+    look(w, "before-bare", ghost=False)
+    assert changed(w, "before", "before-bare") >= GHOST_SHOWN
     for n in (1, 2):
         with page.expect_request(lambda r: r.url.endswith("/api/reports/failure")) as sent:
             w.run(LOSE)
         assert json.loads(sent.value.post_data)["what"] == "drawing_context_lost"
-        after = look(w, f"after-{n}")
-        bare = look(w, f"after-{n}-bare", ghost=False)
-        assert after["covered"] >= COVERED, (n, after)
-        assert changed(w, f"after-{n}", f"after-{n}-bare") >= GHOST_SHOWN, (n, "the ghost is drawn again too")
-        assert bare["covered"] >= COVERED
+        assert look(w, f"after-{n}")["groups"][0] >= GROUP_SHOWN
+        assert changed(w, "before", f"after-{n}") == 0, (n, "every layer and the ghost drawn again as they were")
+        look(w, f"after-{n}-bare", ghost=False)
+        assert changed(w, "before-bare", f"after-{n}-bare") == 0, (n, "and without the ghost")
     assert w.problems == []
 
 
+@pytest.mark.draws
 def test_a_plate_without_supports_draws_its_three_groups_and_no_fourth(page, front_server):
     w, opened = open_view(page, front_server, "spacer-1")
     assert opened["answer"] == {"ok": True, "layers": 13}
     assert opened["groups"][3] == 0
     top = look(w, "top")
-    assert top["covered"] >= 0.002, top          # one spacer 16 mm across, framed on itself
+    assert top["covered"] >= SPACER_COVERED, top
     w.run("window.__preview.setLayer(6);")
     mid = look(w, "mid-bare", ghost=False)
     for g in (0, 1, 2):
@@ -220,6 +232,7 @@ def test_the_layer_bar_moves_by_keys_and_tells_a_screen_reader_its_layer(page, f
     assert bar.get_attribute("aria-valuenow") == "13"
 
 
+@pytest.mark.draws
 def test_reset_view_puts_the_camera_back_after_a_turn(page, front_server):
     w, opened = open_view(page, front_server, "spacer-1")
     assert opened["answer"]["ok"] is True
@@ -236,6 +249,7 @@ def test_reset_view_puts_the_camera_back_after_a_turn(page, front_server):
     assert changed(w, "first", "reset") == 0
 
 
+@pytest.mark.draws
 def test_a_turn_pivots_about_the_point_under_the_pointer_which_stays_still_on_the_screen(page, front_server):
     # What no Node test can show: that three.js's real OrbitControls, driven by a real mouse, call
     # the entry points the orbit centre takes over (src/orbit.js), so the picked point stays put.
@@ -554,10 +568,11 @@ WALL_SHADES = """
 """
 
 
+@pytest.mark.draws
 def test_the_walls_are_shaded_by_darkening_only(page, front_server):
-    w, opened = open_view(page, front_server, "pair-supports")
+    w, opened = open_view(page, front_server, "spacer-1")
     assert opened["answer"]["ok"] is True
-    w.run("window.__preview.setLayer(100);")
+    w.run("window.__preview.setLayer(9);")
     for view in ("default", "edge-on", "edge-on-side"):
         w.run(f"await window.__preview.setView('{view}');")
         shades = w.run(WALL_SHADES)

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from tests_browser.fake_front_server import example, new_answer, settings_table_2
-from tests_browser.test_panel import no_sideways_scroll
+from tests_browser.test_panel import no_sideways_scroll, sideways_scroll_at
 
 REAL_TABLE = Path(__file__).resolve().parents[2] / "slice" / "src" / "penguin_slice" / "settings" / "table.json"
 HAND = example("configuration-hand-written.json")
@@ -126,18 +126,19 @@ MENUS = ["#p-filament", "#p-profile", "#ov-infill", "#ov-walls", "#ov-supports",
 SELECTS = [m for m in MENUS if m != "#p-filament"]
 
 
-@pytest.mark.parametrize("px", [320, 479, 480, 520, 680, 900])
-def test_the_steps_menus_are_one_column_at_most_480_px_wide_held_at_the_left(settings_page, px):
-    w = settings_page(px)
-    boxes = [w.page.locator(m).bounding_box() for m in MENUS]
-    body = w.page.locator("#wiz-body").bounding_box()
-    # one column: one left edge, each menu below the one before
-    assert len({round(b["x"]) for b in boxes}) == 1
-    assert all(b["y"] > a["y"] for a, b in zip(boxes, boxes[1:]))
-    assert round(boxes[2]["x"] - body["x"]) == 16   # the panel's edge (type.css)
-    assert all(b["width"] <= 480 for b in boxes)
-    if px >= 680:
-        assert all(round(b["width"]) == 480 for b in boxes)
+def test_the_steps_menus_are_one_column_at_most_480_px_wide_held_at_the_left(settings_page):
+    w = settings_page(320)
+    for px in (320, 479, 480, 520, 680, 900):
+        w.width(px)
+        boxes = [w.page.locator(m).bounding_box() for m in MENUS]
+        body = w.page.locator("#wiz-body").bounding_box()
+        # one column: one left edge, each menu below the one before
+        assert len({round(b["x"]) for b in boxes}) == 1, px
+        assert all(b["y"] > a["y"] for a, b in zip(boxes, boxes[1:])), px
+        assert round(boxes[2]["x"] - body["x"]) == 16, px   # the panel's edge (type.css)
+        assert all(b["width"] <= 480 for b in boxes), px
+        if px >= 680:
+            assert all(round(b["width"]) == 480 for b in boxes), px
 
 
 def test_every_menu_has_room_between_its_chevron_and_its_right_edge(settings_page):
@@ -541,14 +542,16 @@ def test_the_changes_survive_a_refresh_and_advanced_settings_reopen(settings_pag
     assert page.locator("#wiz-summary #chg-chip").inner_text() == "+2 changes"
 
 
-@pytest.mark.parametrize("width", [320, 479, 480, 519, 520, 679, 680])
-def test_the_step_and_advanced_settings_have_no_sideways_scroll(settings_page, width):
-    w = settings_page(width)
+def test_the_step_and_advanced_settings_have_no_sideways_scroll(settings_page):
+    widths = [320, 479, 480, 519, 520, 679, 680]
+    w = settings_page(320)
     w.page.select_option("#ov-walls", "6")
     w.page.select_option("#ov-adhesion", "no_brim")
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, widths) == {}
     open_advanced(w)
-    assert no_sideways_scroll(w.page) == []
+    for px in widths:
+        width(w, px)                # once advanced settings has followed it: its tabs from 480 px
+        assert no_sideways_scroll(w.page) == [], px
     assert w.problems == []
 
 

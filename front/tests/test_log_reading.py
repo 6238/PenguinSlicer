@@ -402,6 +402,7 @@ def test_the_story_of_each_page_in_onshapes_panel(tmp_path):
                         "line)")
     assert "front panel_page  parameters=1  answer=connect" in out[connect + 1]
     wizard = next(i for i, text in enumerate(out) if text.startswith(f"page {WIZARD}"))
+    assert connect < wizard                 # the pages in the order of their first line
     assert out[wizard] == (f"page {WIZARD}: 9 lines, 2 calls to Onshape and 1 download "
                            f"after a redirect; user {USER}; page version {VERSION}; loaded "
                            f"after the Connect page {CONNECT}")

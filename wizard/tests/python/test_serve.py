@@ -26,7 +26,7 @@ def server():
 
 
 def get(port, path, method="GET"):
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    connection = http.client.HTTPConnection("127.0.0.1", port)
     try:
         connection.request(method, path)
         response = connection.getresponse()
@@ -91,7 +91,7 @@ def test_only_get_and_head_are_answered(server):
 
 
 def test_answers_are_never_cached(server):
-    connection = http.client.HTTPConnection("127.0.0.1", server, timeout=30)
+    connection = http.client.HTTPConnection("127.0.0.1", server)
     try:
         connection.request("GET", "/parts/hex-spacer.stl")
         response = connection.getresponse()

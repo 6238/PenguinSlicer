@@ -4,25 +4,20 @@ UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
 # (CLAUDE.md, "One real Orca at a time").
 ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
-# Every run of pytest is bounded on pytest's own process, never on a wrapper such as `uv run`,
-# which a timeout would kill while leaving pytest running: a wall-clock limit for the whole run
-# and a limit on its address space. The servers the tests start are processes of their own,
-# outside this limit; each test stops its own, and pytest's own end stops any left.
-# Both limits are hang guards, never a check of speed. The run is nineteen tests that wait on no
-# real interval (README.md, "No real waits"); it prints its ten slowest and names each test over
-# the target in tests/conftest.py (TEST_TARGET_S) as a finding, not a failure. Its figures are in
-# README.md.
-RUN_LIMIT_S ?= 600
+# No limit of time on the run or on a test, whose result never depends on how fast the machine is:
+# test_support/slow_and_stuck.py names a test over the target (pyproject.toml), and ends one in which
+# nothing can move any more. The servers the tests start are processes of their own; each test
+# stops its own, and the end of the run, however it ends, stops any left (joined/keeper.py).
 RUN_MEMORY ?= 4G
 PYTHON = $(CURDIR)/.venv/bin/python
-TIMED = env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(RUN_LIMIT_S)
+ARENAS = env MALLOC_ARENA_MAX=2
 # The limit on the address space is given to each server a test starts
 # (`JOINED_SERVER_AS_BYTES`, joined/processes.py), not to pytest: Chromium reserves far more
 # address space than it uses and cannot start under it. The real Orca run gives none, since the
 # slice service sets Orca's own.
 SERVER_LIMIT = JOINED_SERVER_AS_BYTES=$$(numfmt --from=iec $(RUN_MEMORY))
 PYTEST_ARGS = -m pytest -c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR)
-PYTEST = $(TIMED) env $(SERVER_LIMIT) $(PYTHON) $(PYTEST_ARGS)
+PYTEST = $(ARENAS) env $(SERVER_LIMIT) $(PYTHON) $(PYTEST_ARGS)
 # Playwright's Chromium, where the wizard's install puts it (wizard/Makefile, BROWSERS): the
 # folder PLAYWRIGHT_BROWSERS_PATH names when it can be written, else ~/.cache/ms-playwright.
 BROWSERS := $(shell d="$${PLAYWRIGHT_BROWSERS_PATH:-$$HOME/.cache/ms-playwright}"; \
@@ -77,10 +72,11 @@ check-tests:
 test: check-tests test-guard wizard-build
 	$(PYTEST) --durations=10 $(addprefix $(CURDIR)/,$(TESTS))
 
-# The fast tests of this Makefile's TESTS guard (tests_guard/): dry runs of `make -n test`,
-# with no server and no build, ten cases in under a second; `test` runs them first.
+# The fast tests of the suite's own guards (tests_guard/), with no server and no build: this
+# Makefile's TESTS guard, by dry runs of `make -n test`, and the keeper, which stops the servers
+# of a run that is cut off; `test` runs them first.
 test-guard:
-	$(TIMED) $(PYTHON) $(PYTEST_ARGS) -q $(CURDIR)/tests_guard
+	$(ARENAS) $(PYTHON) $(PYTEST_ARGS) -q $(CURDIR)/tests_guard
 
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
 # download, one in the browser from pairing to a finished print on the simulated printer.
@@ -88,4 +84,4 @@ test-guard:
 test-orca: wizard-build
 	$(MAKE) -C $(CURDIR)/../slice install-orca
 	mkdir -p $(dir $(ORCA_LOCK))
-	flock $(ORCA_LOCK) $(TIMED) $(PYTHON) $(PYTEST_ARGS) -v -p no:randomly $(CURDIR)/tests_orca
+	flock $(ORCA_LOCK) $(ARENAS) $(PYTHON) $(PYTEST_ARGS) -v -p no:randomly $(CURDIR)/tests_orca

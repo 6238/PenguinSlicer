@@ -43,11 +43,7 @@ def open_preview(page, server, width=320):
 
 def until_drawn(w):
     """Moves the page's clock a frame at a time until the layer preview has drawn its first layer."""
-    for _ in range(400):
-        if w.run("return !document.getElementById('btn-layer-up').disabled;"):
-            return
-        w.page.clock.run_for(50)
-    raise AssertionError("the layer preview never drew its first layer")
+    w.move_until("return !document.getElementById('btn-layer-up').disabled;", 50)
 
 
 def no_sideways_scroll_reading_and_drawn(w):
@@ -90,7 +86,7 @@ def test_entering_the_step_submits_the_plate_and_the_card_waits_behind_others_wi
     assert w.page.locator("#slice-stages li.now").inner_text() == "Waiting for the slicer"
     assert w.page.locator(".slice-actions").inner_text() == "Slicing goes on if you step back; change the plate and it starts again."
     assert w.page.locator("#slice-card button").count() == 0                  # no Cancel slice
-    w.page.clock.run_for(12_000)
+    w.move(12_000)
     assert w.page.locator("#slice-elapsed").inner_text() == "0:12"
     assert w.page.locator("#btn-next").is_disabled()
     assert no_sideways_scroll(page) == []

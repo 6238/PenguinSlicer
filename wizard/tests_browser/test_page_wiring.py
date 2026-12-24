@@ -8,10 +8,10 @@ instances as laid out on the other plate, the page line printer_chosen and the u
 printer kept after a send; and "How to pair a printer" opening Add a printer connector, whose
 pairing asks the printers list again. Time is the page's fake clock; each wait is on an event."""
 import json
-import time
 
 import pytest
 
+from slow_and_stuck import waiting_for
 from tests_browser import fake_front_server
 from tests_browser.conftest import DIST, Wizard
 from tests_browser.fake_front_server import FakeFrontServer, built_in_default_answer, example, printers_example
@@ -20,8 +20,8 @@ from tests_browser.test_preview_step import PARTS
 from tests_browser.test_result_send import sliced_stream
 
 HF6 = {"diameter_mm": 0.6, "flow": "high_flow"}
+LOOK_MS = 10      # how often the test looks whether the page has sent what is waited for
 X1C = {"printer": "Bambu Lab X1 Carbon 0.6 nozzle", "nozzle_flow": "high_flow"}
-HANG_GUARD_S = 60   # a hang guard: each request is an event, never waited out
 
 
 def lines(server, what):
@@ -34,12 +34,10 @@ def posted(server, path):
 
 
 def until_sent(w, read):
-    """Waits, a round trip to the page at a time, until `read()` gives something."""
-    guard = time.monotonic() + HANG_GUARD_S
-    while not (found := read()):
-        if time.monotonic() > guard:
-            raise AssertionError("the request never came")
-        w.page.wait_for_timeout(0)
+    """Waits, a look at a time, until `read()` gives something."""
+    with waiting_for("a request that has not come"):
+        while not (found := read()):
+            w.page.wait_for_timeout(LOOK_MS)
     return found
 
 

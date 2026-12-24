@@ -32,11 +32,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from playwright.sync_api import Error as PlaywrightError
 
-from joined.browser import BACKSTOP_MS, WIZARD_DIST, main_module
+from joined.browser import NO_LIMIT, WIZARD_DIST, main_module
 from joined.onshape import COMPANY, USER, OnshapeStandIn
 from joined.paths import FRONT_PYTHON, ROOT
 from joined.servers import FrontServer
-from joined.waits import BACKSTOP_S
 
 FAKE_PAGE = ROOT / "onshape" / "fake"
 
@@ -102,7 +101,7 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
     context = browser.new_context()
     try:
         page = context.new_page()
-        page.set_default_timeout(BACKSTOP_MS)
+        page.set_default_timeout(NO_LIMIT)
         page.set_viewport_size({"width": 1000, "height": 760})
         problems = []
         page.on("pageerror", lambda e: problems.append(str(e)))
@@ -138,7 +137,7 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
             panel.wait_for_function(
                 "() => { const rows = window.__joinedWizard.parts.rows(); "
                 "return rows.length === 1 && !rows[0].arriving && rows[0].drawn; }",
-                timeout=BACKSTOP_MS, polling=50)
+                timeout=NO_LIMIT, polling=50)
         except PlaywrightError as exc:
             state = panel.evaluate("() => JSON.stringify({rows: window.__joinedWizard.parts.rows(), "
                                    "notices: [...document.querySelectorAll('#notices .notice')]"
@@ -168,7 +167,7 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
                                ".length >= 2")
         page.click('button[data-fake-pick="part"]')
         panel.wait_for_function("() => window.__joinedWizard.parts.rows()[0].quantity === 2",
-                                timeout=BACKSTOP_MS, polling=50)
+                                timeout=NO_LIMIT, polling=50)
         panel_front.running.wait_for_event("panel_pick_repeat")
         cookies = [c["value"] for c in context.cookies()]
         assert problems == []
@@ -226,13 +225,16 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
                    panel_front.relay_key]:
         assert not any(secret in text for text in texts), "a secret is in the log folder"
 
-    # The story command reads the same folder: one heading for each page, the Connect page's
-    # first, the wizard's naming it, and the calls counted.
+    # The story command reads the same folder: one heading for each page, the
+    # wizard's naming the Connect page's, and the calls counted.
     story = subprocess.run(
         [FRONT_PYTHON, "-m", "penguin_front", "log", "--folder", str(panel_front.log_dir),
          "--report", "panel", "--since", "1h"],
-        cwd=ROOT, capture_output=True, text=True, timeout=BACKSTOP_S, check=True).stdout
-    headings = [text for text in story.splitlines() if text.startswith("page ")]
-    assert [h.split()[1].rstrip(":") for h in headings] == [connect_id, wizard_id], story
-    assert "4 calls to Onshape and 1 download" in headings[1], story
-    assert f"loaded after the Connect page {connect_id}" in headings[1], story
+        cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    # (the pages' order is by the lines' `time`, held by front/tests/test_log_reading.py: here the
+    # machine's clock may step back between the two)
+    headings = {text.split()[1].rstrip(":"): text for text in story.splitlines()
+                if text.startswith("page ")}
+    assert set(headings) == {connect_id, wizard_id}, story
+    assert "4 calls to Onshape and 1 download" in headings[wizard_id], story
+    assert f"loaded after the Connect page {connect_id}" in headings[wizard_id], story

@@ -17,7 +17,7 @@ REFUSAL = "TESTS must name tests or paths under tests/"
 def dry_run(tests):
     return subprocess.run(
         ["make", "-n", "-C", str(TOGETHER), "test", f"TESTS={tests}"],
-        capture_output=True, text=True, timeout=60, check=False,
+        capture_output=True, text=True, check=False,
     )
 
 

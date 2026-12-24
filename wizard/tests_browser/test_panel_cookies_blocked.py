@@ -10,7 +10,7 @@ import pytest
 from playwright.sync_api import Error
 
 from tests_browser.fake_front_server import FakeFrontServer
-from tests_browser.conftest import DIST, HANG_GUARD_S
+from tests_browser.conftest import DIST, NO_LIMIT
 from tests_browser.test_onshape_panel import Panel, fake_onshape, until_closed  # noqa: F401
 
 MESSAGE = "#connect-message:not([hidden])"
@@ -21,8 +21,8 @@ def blocking(browser, tmp_path):
     """A page of a Chromium whose user blocks other sites' cookies: a setting of the profile."""
     (tmp_path / "Default").mkdir()
     (tmp_path / "Default" / "Preferences").write_text(json.dumps({"profile": {"cookie_controls_mode": 1}}))
-    context = browser.browser_type.launch_persistent_context(tmp_path, channel="chromium", headless=True)
-    context.set_default_timeout(HANG_GUARD_S * 1000)
+    context = browser.browser_type.launch_persistent_context(tmp_path, channel="chromium", headless=True, timeout=NO_LIMIT)
+    context.set_default_timeout(NO_LIMIT)
     try:
         yield context.new_page()
     finally:

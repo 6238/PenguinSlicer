@@ -14,36 +14,17 @@ that needs a setting of the slice service's own marks itself `@pytest.mark.slice
 "value")`, and one of the front server's own `@pytest.mark.front_env(NAME="value")`; one that
 compares a download with what the stand-in Orca made marks itself `@pytest.mark.keep_sliced`.
 
-No test passes or fails by how long it took. A test that took longer than the target for one
-test (`TEST_TARGET_S`), its setup included, is named in one line at the end of the run as a
-finding to confirm on a quiet machine, never as a failure. The shared servers' and Chromium's
-start falls in whichever test runs first: it is reported on a line of its own and left out of
-that test's time.
+No test passes or fails by how long it took: one over the target (pyproject.toml, `slow_test_s`), its
+set-up included, is named at the end of the run (test_support/slow_and_stuck.py). The shared servers'
+and Chromium's start falls in whichever test runs first.
 """
-
-import time
 
 import pytest
 from playwright.sync_api import sync_playwright
 
-from joined.browser import WIZARD_DIST, Wizard
+from joined.browser import NO_LIMIT, WIZARD_DIST, Wizard
 from joined.page import Page
 from joined.servers import FrontServer, SliceService
-
-#: The target for one joined test, its own servers' start-ups included. The slowest tests of the
-#: run, the browser's two printer walks, took about 4 s each on an aarch64 Linux machine of 8
-#: processors (Fri 2026-12-04, three runs), nearly all of it processes starting and Chromium
-#: drawing. A test that waits through one of the components' own intervals at its default (the
-#: relay's 55 s hold, the page's 10 s poll, the connector's 5 s first wait after a failure) is
-#: over it at once; one of a second or two may not be, so the ten slowest the run prints are
-#: read too. A test over the target still passes: a busy machine is not a fault of the test.
-TEST_TARGET_S = 10
-#: What the run says of a test over the target, after its time and name.
-OVER_TARGET = ("is over the joined suite's target of {target} s for one test. A finding, not a "
-               "failure: confirm it on a quiet machine (make -C together test alone); if it holds "
-               "there, find the wait and give its component a setting (together/README.md, "
-               "\"No real waits\").")
-
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "slice_env(**settings): settings of the slice service's own")
@@ -55,60 +36,8 @@ def pytest_configure(config):
                                        "between the status documents of a print")
     config.addinivalue_line("markers", "upload_rate(bytes_per_second): the simulated printer "
                                        "reads an upload no faster")
+    config.addinivalue_line("markers", "draws: the 3D views draw for real (DRAWS_NOTHING)")
     config.addinivalue_line("markers", "printer_camera: the simulated printer has a camera")
-
-
-#: Each test over TEST_TARGET_S, its time with its setup and its name, in the order they ended.
-_over_target = []
-#: The seconds the run's shared starts took (the shared servers, Chromium), whichever test's setup
-#: they fell in: counted apart, never in that test's time against the target.
-_shared_start = {"s": 0.0}
-
-
-class shared_start:
-    """`with shared_start():` around a start that the whole run shares, so its time is reported
-    on its own line and left out of the test whose setup it fell in."""
-
-    def __enter__(self):
-        self.began = time.monotonic()
-        return self
-
-    def __exit__(self, *_exc):
-        _shared_start["s"] += time.monotonic() - self.began
-        return False
-
-
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_setup(item):
-    item.joined_shared_before_s = _shared_start["s"]
-    yield
-
-
-@pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_makereport(item, call):
-    """Notes a test that took longer than TEST_TARGET_S, its setup included but for a shared
-    start made during it. Its outcome is left as it was."""
-    yield
-    if call.when == "setup":
-        shared = _shared_start["s"] - getattr(item, "joined_shared_before_s", _shared_start["s"])
-        item.joined_setup_s = max(0.0, call.duration - shared)
-    elif call.when == "call":
-        took = getattr(item, "joined_setup_s", 0.0) + call.duration
-        if took > TEST_TARGET_S:
-            _over_target.append((took, item.nodeid))
-
-
-@pytest.hookimpl(trylast=True)
-def pytest_terminal_summary(terminalreporter):
-    """The shared starts' time on one line, then one line for each test over the target, at the
-    end of the run, after the slowest."""
-    if _shared_start["s"] > 0:
-        terminalreporter.write_line(
-            f"The shared servers and Chromium took {_shared_start['s']:.1f} s to start, left out "
-            "of the time of the test whose setup started them.")
-    for took, nodeid in _over_target:
-        terminalreporter.write_line(
-            f"{nodeid} took {took:.1f} s and " + OVER_TARGET.format(target=TEST_TARGET_S))
 
 
 # The servers the tests that stop or restart none share.
@@ -119,10 +48,9 @@ def shared_servers(tmp_path_factory):
     service = SliceService(folder / "slice", keep_sliced=True)
     front = None
     try:
-        with shared_start():
-            service.start()
-            front = FrontServer(folder / "front", service.url, wizard_dist=WIZARD_DIST)
-            front.start()
+        service.start()
+        front = FrontServer(folder / "front", service.url, wizard_dist=WIZARD_DIST)
+        front.start()
         yield service, front
     finally:
         if front is not None:
@@ -153,10 +81,10 @@ def shared_page(shared_front, shared_slice_service):
 
 
 @pytest.fixture
-def shared_wizard(browser, shared_front, shared_slice_service):
+def shared_wizard(request, browser, shared_front, shared_slice_service):
     """`shared_wizard(width=…)`: a tab of a fresh browser profile with the wizard opened on the
     shared front server."""
-    yield from _tabs(browser, shared_front)
+    yield from _tabs(request, browser, shared_front)
 
 
 # A test's own servers.
@@ -243,8 +171,7 @@ def browser():
         pytest.fail(f"the wizard is not built at {WIZARD_DIST}: make -C wizard build "
                     "(make -C together test runs it first)")
     with sync_playwright() as playwright:
-        with shared_start():
-            browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(headless=True, timeout=NO_LIMIT)
         try:
             yield browser
         finally:
@@ -262,14 +189,26 @@ def wizard_front(tmp_path, slice_service):
 
 
 @pytest.fixture
-def wizard(browser, wizard_front):
+def wizard(request, browser, wizard_front):
     """`wizard(width=…)`: a tab of a fresh browser profile with the wizard opened in it. A
     second call opens a second tab in the same profile."""
-    yield from _tabs(browser, wizard_front)
+    yield from _tabs(request, browser, wizard_front)
 
 
-def _tabs(browser, front):
+#: WebGL's draw calls made to do nothing. Chromium draws in software here, and each page's first
+#: drawing takes about two seconds of a processor; what the 3D views draw is tested in the wizard's
+#: browser tests. They still open, lay out and count their frames.
+DRAWS_NOTHING = """for (const context of [WebGLRenderingContext, WebGL2RenderingContext]) {
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) {
+    if (name in context.prototype) context.prototype[name] = () => {};
+  }
+}"""
+
+
+def _tabs(request, browser, front):
     context = browser.new_context(accept_downloads=True)
+    if not request.node.get_closest_marker("draws"):
+        context.add_init_script(DRAWS_NOTHING)
 
     def open_tab(**size):
         return Wizard(context, front, **size).open()

@@ -149,8 +149,7 @@ def test_the_help_icon_and_overlay_on_each_surface(page, help_server, width):
 
     # ---- the configuration area, on Printers: the Printers list's help text; closed by the
     # backdrop where there is one (from 480 px), else by ×
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden])")
+    w.open_configuration()
     w.until("return document.getElementById('cfg-screen-help-open').offsetParent !== null;")
     check_place(w, "config", width)
     w.page.click("#cfg-screen-help-open")
