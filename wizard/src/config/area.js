@@ -140,7 +140,8 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   const foot = el('div', 'cfg-foot-place');
   const column = el('div', 'cfg-col');
   column.append(ask, top, kind, placed, said, foot);
-  for (const type of ['click', 'input', 'change', 'focusin']) column.addEventListener(type, () => { page.touched = true; });
+  // (heard on the way down: a click that opens another screen touches the one it was made in)
+  for (const type of ['click', 'input', 'change', 'focusin']) column.addEventListener(type, () => { page.touched = true; }, true);
 
   // the sections as the registry makes them for the configuration as last read (a provider's, one
   // for each filament, follow it)
