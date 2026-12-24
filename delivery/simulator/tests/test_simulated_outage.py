@@ -236,8 +236,7 @@ def test_following_to_a_second_address_after_a_late_start(reconnects):
         printer.open_status_port()
         clock.advance(60)
         before = heard.facts.count('message')
-        looking.tick()
-        assert looking.outage.search.found == '127.0.0.2'
+        looking.tick()          # the outage may be over at once: what it found is in the note
         assert link.ip == '127.0.0.2' and saved == ['127.0.0.2']
         assert notes.events('printer_followed') == [
             {'from': '127.0.0.1', 'to': '127.0.0.2', 'found_by': 'searched'}]

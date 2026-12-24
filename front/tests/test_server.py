@@ -333,7 +333,8 @@ def test_the_running_servers_stop_ends_each_pages_progress_stream_before_its_sto
     events = [line["event"] for line in lines]
     [closed] = [line for line in lines if line["event"] == "stream_closed"]
     assert closed["why"] == "stopping" and closed["slice"] == "j1"
-    assert events.index("stream_closed") < events.index("stop") == len(events) - 1
+    # Not "the last line": the thread that follows the slice job may begin, and say so, after it.
+    assert events.index("stream_closed") < events.index("stop")
 
 
 @pytest.mark.parametrize("stop_s, bound", [(None, 10), ("4", 4), ("60", 10)])

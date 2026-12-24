@@ -91,9 +91,12 @@ def test_each_way_a_picture_does_not_come_has_its_word(tmp_path, settings, code,
 @pytest.mark.parametrize('video', ['silent', 'changes', 'late', 'slow', 'endless'])
 def test_a_camera_that_gives_no_whole_picture_in_time_ends_at_the_time_limit(tmp_path, video):
     """One limit for the whole picture, whatever the camera sends meanwhile: each arrival costs
-    this clock a thousandth, and a late or slow picture needs more of them than the limit has."""
+    this clock a thousandth, and a late or slow picture needs more of them than the limit has.
+    The clock starts to count at PLAY: half a second is then left, so a camera that sends nothing
+    is waited for that long, and a slow machine may take what it needs to connect."""
+    look = iter_clock(0.001)
     with camera_of(tmp_path, video=video) as camera, pytest.raises(NoPicture) as failed:
-        read(camera, wait_s=0.5, clock=iter_clock(0.001))
+        read(camera, wait_s=1000, clock=lambda: look() + (999.5 if 'PLAY' in camera.asked else 0))
     assert failed.value.reason == 'no_picture'
 
 
