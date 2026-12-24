@@ -66,7 +66,7 @@ test test-parallel:
 
 # The simulator's tests too, which run real threads.
 test-late:
-	@$(LATE) $(UV) pytest -q -m "not properties and not threads and not upstream" -n $(WORKERS) -p late_threads $(TESTS) || exit 1; done
+	@$(LATE) $(UV) pytest -q -m "not threads and not properties and not uv" -n $(WORKERS) -p late_threads $(TESTS) || exit 1; done
 
 test-repeat:
 	@for run in $$(seq 1 $(REPEATS)); do \
