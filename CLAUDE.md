@@ -602,6 +602,10 @@ file, nothing else.
   test): its promise counts as true, so the wait returns at once and the test is flaky. Wait with
   the suite's own `until` (`wizard/tests_browser/conftest.py`), whose condition is a plain
   function's body.
+- **A step draws what its model tells on the next animation frame.** A browser test that waits for
+  the model and reads the page at once sees the old state on a busy machine. `Wizard.until` returns
+  only once the next frame is drawn on a page with the browser's own clock (`fake_clock=False`); a
+  wait written past it does the same.
 - **A browser test that looks at what a 3D view draws carries `@pytest.mark.draws`;** in every
   other one WebGL's draw calls do nothing, since Chromium draws in software here at about two
   seconds of a processor a page. Look at several widths or states of a screen in one test on one
