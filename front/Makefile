@@ -38,7 +38,7 @@ test test-parallel: docs-environment
 
 .PHONY: test-late
 test-late: docs-environment
-	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(or $(TESTS),tests) || exit 1; done
+	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(LATE_TESTS) || exit 1; done
 
 # The calibration run of the stand-in for Onshape, outside every suite, run by hand once the
 # PenguinSlicer Onshape app exists: its client identifier filled in deploy/settings.toml and

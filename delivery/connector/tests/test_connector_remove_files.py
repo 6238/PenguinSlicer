@@ -214,8 +214,8 @@ class TestAFreeMoment(RemovalCase):
 
 
 class _WatchedLock:
-    """The run loop's hand-on lock, watched on one thread: `attempted` is set when that thread
-    comes to it, and `waited` says whether it found the lock held."""
+    """The run loop's hand-on lock, watched on one thread: `attempted` is set once that
+    thread has tried it, and `waited` says whether it found the lock held."""
 
     def __init__(self, inner, thread_name):
         self.inner, self.thread_name = inner, thread_name
@@ -224,9 +224,9 @@ class _WatchedLock:
 
     def __enter__(self):
         if threading.current_thread().name == self.thread_name:
-            self.attempted.set()
-            if not self.inner.acquire(blocking=False):
-                self.waited = True
+            self.waited = not self.inner.acquire(blocking=False)
+            self.attempted.set()                       # only now: whoever holds it may let go
+            if self.waited:
                 self.inner.acquire()
         else:
             self.inner.acquire()

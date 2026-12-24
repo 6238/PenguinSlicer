@@ -34,7 +34,7 @@ test test-parallel:
 
 .PHONY: test-late
 test-late:
-	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(or $(TESTS),tests) || exit 1; done
+	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(LATE_TESTS) || exit 1; done
 
 # The fast suite RUNS times on WORKERS workers, each run in a new random order: the seed is
 # drawn fresh from /dev/urandom and printed, so a failing order can be rerun with
