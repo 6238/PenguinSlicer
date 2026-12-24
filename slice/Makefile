@@ -62,24 +62,24 @@ test-orca: test-upstream
 # (the same path together/Makefile takes: one real Orca at a time), one test at a time, quiet.
 # TESTS names a file or folder, relative to slice/ or absolute; the whole of tests_orca/ by
 # default. pytest runs from the slice service's own environment, not through `uv run`, so the
-# time and memory limits bound pytest itself. Both limits are hang guards, never a check of
-# speed. No dependency on orca-source or install-orca, which may reach the network: Orca and
+# memory limit bounds pytest itself. No limit of time: a stuck test is ended by the plugin
+# (test_support/slow_and_stuck.py). No dependency on orca-source or install-orca, which may reach the network: Orca and
 # its source must already be in tools/.
 ORCA_LOCK ?= /var/tmp/penguin-locks/real-orca.lock
-ORCA_RUN_LIMIT_S ?= 3600
 ORCA_RUN_AS_BYTES ?= 4294967296
 TESTS ?= tests_orca
 test-orca-locked:
 	mkdir -p $(dir $(ORCA_LOCK))
-	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \
+	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 \
 		prlimit --as=$(ORCA_RUN_AS_BYTES) -- $(CURDIR)/.venv/bin/python -m pytest -q -p no:randomly \
 		-c $(CURDIR)/pyproject.toml --rootdir=$(CURDIR) $(TESTS)
 
 # The one-off slice per printer type and nozzle (scripts/catalog_calibration.py): a calibration
 # run of the catalog against the real Orca, never part of a suite, run by the agent who builds a
-# catalog, under the same lock and limits as test-orca-locked. It writes its record under
+# catalog, under the same lock and memory limit as test-orca-locked, and ended after an hour. It writes its record under
 # docs/orchestration/catalog/records/ (OUT names another file).
 OUT ?=
+ORCA_RUN_LIMIT_S ?= 3600
 catalog-calibration:
 	mkdir -p $(dir $(ORCA_LOCK))
 	cd $(CURDIR) && flock $(ORCA_LOCK) env MALLOC_ARENA_MAX=2 timeout --kill-after=10 $(ORCA_RUN_LIMIT_S) \

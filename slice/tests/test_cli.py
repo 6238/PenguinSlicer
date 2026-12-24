@@ -566,10 +566,11 @@ class TestRunUntilStopped:
         monkeypatch.setattr(cli, "MONOTONIC", lambda: next(moments))
         monkeypatch.setattr(cli, "STOP_END_S", 0)    # the wait for the shutdown ends at once
         pool, events, logs, outcome, given = FakePool(files=["j1"]), queue.SimpleQueue(), [], [], []
-        released = threading.Event()
+        begun, released = threading.Event(), threading.Event()
 
         def never_ends():
             pool.calls.append("shutdown")
+            begun.set()
             released.wait()
         pool.shutdown = never_ends
         thread = threading.Thread(target=lambda: outcome.append(run_until_stopped(
@@ -577,6 +578,7 @@ class TestRunUntilStopped:
         thread.start()
         events.put(STOP)
         thread.join()
+        begun.wait()                                 # its thread may begin after the end gave up on it
         released.set()
         assert outcome == ["stop_bound"] and pool.calls == ["stop", "shutdown"]
         assert {"event": "slice_service_orca_not_gone", "waited_s": 0} in logs

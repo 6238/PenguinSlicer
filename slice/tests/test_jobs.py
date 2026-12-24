@@ -60,20 +60,36 @@ def good_worker(job_id, payload, context):
             "orca_wall_s": 1.5}
 
 
+class Release(threading.Event):
+    """The test's word to every slice job waiting in a `Blocking`."""
+    def __init__(self):
+        super().__init__()
+        self.waiting = []
+
+    def set(self):
+        super().set()
+        for ended in self.waiting:
+            ended.set()
+
+
 class Blocking:
-    """A worker that reports one stage, then waits until released or stopped."""
+    """A worker that reports one stage, then waits until released or its own slice job is stopped."""
     def __init__(self, cancellable=True, result=None):
         self.started = threading.Event()
-        self.release = threading.Event()
+        self.release = Release()
         self.cancellable = cancellable
         self.result = result or {"file": "x.gcode.3mf"}
 
     def __call__(self, job_id, payload, context):
         context.progress("slicing_mesh", 0.07)
         self.started.set()
+        ended = threading.Event()           # this slice job's own: another's stop never ends it
+        self.release.waiting.append(ended)
+        if self.release.is_set():
+            ended.set()
         if self.cancellable:
-            context.stop.listen(self.release.set)
-        assert self.release.wait()
+            context.stop.listen(ended.set)
+        ended.wait()
         if self.cancellable and context.stop.is_set():
             raise SliceCancelled("stopped")
         return self.result
