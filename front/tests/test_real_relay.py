@@ -702,23 +702,25 @@ class _Jumping(FakeClock):
 
     jump = False
     readings = 0
-    #: Called at the second reading after the jump, the stop's look that finds its bound
-    #: passed: a test lets its held request go then, so the stop need not wait for it.
-    on_second = None
+    #: Called at the third reading after the jump: the second is the stop's look that finds its
+    #: bound passed, the third the time of the line it then writes, whose count of requests in
+    #: flight is taken by then. A test lets its held request go there, so the stop need not
+    #: wait for it.
+    on_third = None
 
     def now(self):
         if self.jump:
             self.advance(10)
             self.readings += 1
-            if self.readings == 2 and self.on_second is not None:
-                self.on_second()
+            if self.readings == 3 and self.on_third is not None:
+                self.on_third()
         return super().now()
 
 
 def test_a_connectors_request_still_in_flight_at_the_stops_bound_is_cut_with_a_line(tmp_path):
     clock = _Jumping()
     entered, release, threads = threading.Event(), threading.Event(), []
-    clock.on_second = release.set
+    clock.on_third = release.set
 
     def use(port, app, _server):
         relay = app.extensions["penguin_front"]["relay"]
