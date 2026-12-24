@@ -62,7 +62,8 @@
 //   settingsHeld  the Settings step's sentence that holds Next, or null (settings-watch.js)
 //   configOpen    whether the configuration area is open over the panel (config/area.js sets it;
 //                 the printer-status icon moves into its band while it is)
-//   configDirty   whether a form of the configuration area has changes not saved (config/area.js
+//   configDirty   whether a form of the configuration area has changes not saved, or a save of it no
+//                 answer yet, the area open or closed (config/area.js
 //                 sets it; reloading.js waits while it is true)
 //   configScreen  the screen the configuration area draws, {section, screen} (config/area.js tells
 //                 it at each draw), or null while it is closed: the help overlay's choice of help

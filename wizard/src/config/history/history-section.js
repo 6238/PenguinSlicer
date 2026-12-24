@@ -296,8 +296,15 @@ export function createHistorySection(deps = {}) {
     async function save(...press) {
       const { hold } = host.context.configuration;
       if (typeof hold !== 'function') { await send(...press); return; }
-      await hold(async () => { await send(...press); return notice !== null; });
+      await hold(async () => { await send(...press); return refusalOf(notice); });
     }
+    // what the notice says was refused, in the area's shape; true for a question still open
+    const refusalOf = (shown) => {
+      if (!shown) return false;
+      if (shown.conflict) return { kind: 'warn', what: shown.conflict, todo: null };
+      const { what, todo } = shown.failure ?? shown;
+      return what ? { what, todo } : true;
+    };
     async function send(open, fields, line, refused) {
       open.busy = true;
       open.conflict = null;

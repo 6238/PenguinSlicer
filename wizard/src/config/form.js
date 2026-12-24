@@ -6,6 +6,7 @@
 //   task    the task's name ("Add a printer"): a task's foot is its one button, and leaving it once
 //           something was typed asks whether to drop it
 //   button  a task's one button ("Add", "Pair", "Add printer")
+//   saving  what that button reads while its work is being answered ("Adding…"); "Saving…" if none
 //   buttonOff  () => the reason the task's button is off, its tooltip ("The configuration holds at
 //           most 20 filaments."), or null
 //   leave   a task's own question when leaving, in place of the usual one (Add a filament's)
@@ -32,7 +33,7 @@ export function footOf({ form, busy = false, outcome = null }) {
   if (form.task && form.button) {
     const on = valid && !busy;
     const title = !on && !busy && typeof form.buttonOff === 'function' ? form.buttonOff() : null;
-    return { kind: 'task', button: { label: busy ? FORM_SAVING : form.button, on, ...(title ? { title } : {}) } };
+    return { kind: 'task', button: { label: busy ? form.saving ?? FORM_SAVING : form.button, on, ...(title ? { title } : {}) } };
   }
   const dirty = form.dirty();
   const remove = form.remove ? { label: form.remove.label, on: !form.remove.off, title: form.remove.off ?? null } : null;

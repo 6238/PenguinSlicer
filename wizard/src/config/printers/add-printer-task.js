@@ -16,6 +16,8 @@
 //   set(key, text), typed()
 //   add()     resolves when the request is answered; the result comes later (onDone)
 //   onDone(listener)  told {lines} once the printer is added
+//   ended()   resolves once the last addition has its result: to null when it is added or dropped,
+//             to its refusal, {what, todo}, otherwise
 //   drop()    the fields go
 import { sentenceOf } from '../../pairing.js';
 import { retryWaitS } from '../../retry.js';
@@ -51,6 +53,8 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
   let busy = false;              // the request under way
   let addition = null;           // {id, printer, name, values, pressedAt, missing, resends, nextAt}
   let message = null;            // {lines: [..], kind}
+  let ended = Promise.resolve(null);
+  let end = () => {};            // resolves `ended`
   let gone = !connectorNow();
 
   const trimmed = (key) => fields[key].trim();
@@ -83,6 +87,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
     const values = { serial: trimmed('serial'), address: trimmed('address'), access_code: trimmed('access_code') };
     addition = { id: additionId(fill), printer: null, name: trimmed('name'), values, pressedAt: clock.now(), missing: 0, resends: 0, nextAt: 0 };
     message = null;
+    ended = new Promise((resolve) => { end = resolve; });
     for (const key of FIELDS) fieldRefusals[key] = null;
     const answer = await send();
     if (!addition) { tell(); return; }
@@ -101,6 +106,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
     if (key) fieldRefusals[key] = { text: sentenceOf(report), value: addition.values[key] ?? addition.name };
     else message = { kind: 'error', lines: [report.message, report.remedy].filter(Boolean) };
     addition = null;
+    end({ what: report.message, todo: report.remedy });
   }
 
   function finish(result, record) {
@@ -123,6 +129,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
       }
       for (const key of FIELDS) fields[key] = '';
       for (const listener of [...doneListeners]) listener({ lines, printer: done.printer });
+      end(null);
       return;
     }
     if (result === 'already_added') {
@@ -139,6 +146,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
     } else {
       message = null;
     }
+    end(message ? { what: message.lines[0], todo: message.lines[1] ?? null } : null);
   }
 
   // Each new printers list, read for this tab's addition.
@@ -180,6 +188,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
   function drop() {
     for (const key of FIELDS) fields[key] = '';
     addition = null;
+    end(null);
   }
 
   return {
@@ -193,6 +202,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
     set(key, text) { if (FIELDS.includes(key)) { fields[key] = String(text ?? ''); tell(); } },
     typed: () => FIELDS.some((k) => trimmed(k)),
     add,
+    ended: () => ended,
     onDone(listener) { doneListeners.add(listener); return () => doneListeners.delete(listener); },
     drop() { drop(); tell(); },
     close() { drop(); unsubscribe(); },

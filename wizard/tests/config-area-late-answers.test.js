@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import { createConfigArea } from '../src/config/area.js';
 import { createSectionRegistry } from '../src/config/sections.js';
+import { createGroupDetails } from '../src/panel/group-details.js';
 import { TRY_AGAIN } from '../src/sentences.js';
 import { createStore } from '../src/state.js';
 import { installDocument } from './fakes/dom.js';
@@ -37,6 +38,13 @@ async function setUp({ read = null, then = undefined } = {}) {
     put: (path, { json }) => new Promise((resolve) => { puts.push({ json, answer: resolve }); }),
   };
   const drawn = [];
+  const notices = [];
+  const reloads = [];
+  const panel = {
+    notify: (n) => { notices.push(n); },
+    dropNotice: (key) => { const at = notices.findIndex((n) => n.key === key); if (at >= 0) notices.splice(at, 1); },
+    reloadConfiguration: (how) => { reloads.push(how ?? null); },
+  };
   const registry = createSectionRegistry();
   const section = (id) => {
     const draw = (host) => {
@@ -60,10 +68,10 @@ async function setUp({ read = null, then = undefined } = {}) {
     own = { host, open: true };
     return { close() { own.open = false; } };
   } } });
-  const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel: null, extend: {} });
+  const area = createConfigArea({ root, registry, store, api, clock: { now: () => 0 }, storage: null, panel, extend: {} });
   const body = () => root.querySelector('#cfg-body');
   const page = {
-    area, store, answer, reads, puts, drawn, root, body, own: () => own,
+    area, store, answer, reads, puts, drawn, root, notices, reloads, body, own: () => own,
     field: () => find(body(), (n) => n.tagName === 'INPUT'),
     press: (id) => find(body(), (n) => n.id === id).click(),
     button: (label) => find(body(), (n) => n.tagName === 'BUTTON' && n.textContent === label),
@@ -184,4 +192,140 @@ test('after a read that failed, every section says so with Try again, which read
   await settled();
   assert.deepEqual(page.drawn, ['history']);
   assert.doesNotMatch(page.text(), /could not be read/);
+});
+
+// ---- the area closed while a save is being answered
+
+const closedWhileSaving = async () => {
+  const page = await setUp();
+  page.field().type('PETG');
+  page.press('cfg-save');
+  page.area.close();
+  return page;
+};
+
+test('Close during a save closes the area at once; saved, nothing is said and the page takes the configuration', async () => {
+  const page = await closedWhileSaving();
+  assert.equal(page.area.isOpen(), false);
+  assert.equal(page.store.get().configDirty, true, 'a reload for a new version waits');
+  page.puts[0].answer(OK);
+  await settled();
+  assert.deepEqual(page.notices, []);
+  assert.deepEqual(page.reloads.at(-1), { ownSave: true });
+  assert.equal(page.store.get().configDirty, false);
+  await page.area.open();
+  assert.equal(page.field().textContent, '', 'the area opens afresh');
+});
+
+test('a save refused after Close is told outside the area, with a way back to the form as it was left', async () => {
+  const page = await closedWhileSaving();
+  page.puts[0].answer(REFUSED);
+  await settled();
+  assert.equal(page.area.isOpen(), false);
+  const [{ key, action, ...said }] = page.notices;
+  assert.deepEqual(said, { kind: 'error', what: 'printers: It was not saved.', todo: 'Your change is not saved. Save it again.' });
+  assert.equal(page.store.get().configDirty, true);
+  assert.equal(action.label, 'Back to printers');
+  action.onClick();
+  assert.equal(page.area.isOpen(), true);
+  assert.equal(page.field().textContent, 'PETG');
+  assert.match(page.text(), /It was not saved\. Save it again\./);
+  assert.deepEqual(page.notices, []);
+  page.press('cfg-save');
+  assert.equal(page.puts.length, 2);
+});
+
+test('a conflict after Close is told without the buttons it names, and Save again stands in the form', async () => {
+  const page = await closedWhileSaving();
+  page.puts[0].answer({ ok: false, status: 409, report: { code: 'front.configuration_changed', message: 'Changed.', remedy: 'Read it.' } });
+  await settled();
+  assert.equal(page.notices[0].kind, 'warn');
+  assert.equal(page.notices[0].todo, 'Your change is not saved.');
+  await page.area.open();
+  assert.equal(page.field().textContent, 'PETG');
+  assert.ok(page.button('Save again'));
+});
+
+test('the area opened again before the answer shows the form being saved, and its refusal there', async () => {
+  const page = await closedWhileSaving();
+  await page.area.open();
+  assert.equal(page.field().textContent, 'PETG');
+  page.puts[0].answer(REFUSED);
+  await settled();
+  assert.match(page.text(), /It was not saved\. Save it again\./);
+  assert.deepEqual(page.notices, []);
+});
+
+test('two forms refused after Close are both told and both kept', async () => {
+  const page = await setUp();
+  page.field().type('PETG');
+  page.press('cfg-save');
+  page.choose('history');
+  page.field().type('more');
+  page.press('cfg-save');
+  page.area.close();
+  page.puts[0].answer(REFUSED);
+  await settled();
+  page.puts[1].answer(REFUSED);
+  await settled();
+  assert.deepEqual(page.notices.map((n) => n.action.label), ['Back to printers', 'Back to history']);
+  page.notices[0].action.onClick();
+  assert.equal(page.field().textContent, 'PETG');
+  page.press('cfg-revert');
+  page.field().type('');
+  page.choose('history');
+  assert.equal(page.field().textContent, 'more');
+});
+
+test('a refusal belongs to the Onshape group it was made for', async () => {
+  const page = await setUp();
+  page.field().type('PETG');
+  page.press('cfg-save');
+  page.store.set({ group: 'g-2' });
+  assert.equal(page.area.isOpen(), false);
+  page.puts[0].answer(REFUSED);
+  await settled();
+  assert.equal(page.notices[0].what, '6238 (Popcorn Penguins): printers: It was not saved.');
+  assert.equal(page.notices[0].action, undefined);
+  assert.equal(page.area.notSaved(), null);
+  await page.area.open();
+  assert.equal(page.field().textContent, '', 'the other Onshape group has a form of its own');
+  page.area.close();
+  page.store.set({ group: 'g-1' });
+  await page.area.open();
+  assert.equal(page.field().textContent, 'PETG');
+});
+
+test('a change of Onshape group, which opens the page again, names a form kept beyond the closing', async (t) => {
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  t.after(() => { delete globalThis.window; });
+  const page = await closedWhileSaving();
+  page.puts[0].answer(REFUSED);
+  await settled();
+  page.store.set({ groups: [{ id: 'g-1', name: 'One' }, { id: 'g-2', name: 'Two' }] });
+  const asked = [];
+  const changed = [];
+  createGroupDetails(page.root, {
+    store: page.store, notSaved: () => page.area.notSaved(),
+    groups: { offered: () => true, hasWork: () => false, change: async (id) => { changed.push(id); return true; } },
+    confirm: async (_, spec) => { asked.push(spec.question); return false; },
+  });
+  page.root.querySelector('#group-name').click();
+  find(page.root.querySelector('#group-pop'), (n) => n.tagName === 'BUTTON' && n.getAttribute('aria-checked') === 'false').click();
+  await settled();
+  assert.deepEqual(asked, ['printers has changes that are not saved. Change to Two? Your parts, layout and settings are cleared.']);
+  assert.deepEqual(changed, []);
+});
+
+test('a screen\'s own save refused after Close is told in its words', async () => {
+  const page = await setUp();
+  page.choose('own');
+  let answer;
+  page.own().host.context.configuration.hold(() => new Promise((resolve) => { answer = resolve; }));
+  page.area.close();
+  assert.equal(page.own().open, true);
+  answer({ what: 'It was not put back.', todo: 'Try later.' });
+  await settled();
+  assert.equal(page.notices[0].what, 'own: It was not put back.');
+  assert.equal(page.own().open, true);
 });
