@@ -716,9 +716,9 @@ named by `CHECK=1`, only when it shows something else (`same_picture`: a differe
 than `PIXELS_PAST_TOLERANCE`, 16, pixels with a colour channel more than `PIXEL_TOLERANCE`, 8,
 apart; the PNG decoded by the standard library),
 since Chromium rasterises a blurred shadow a level apart from take to take under load; the layer
-preview's rest (`at_rest`) is bounded by `HANG_GUARD_S` of the machine's time; and `Panel` moves
-the page's clock to the scene's time only once no fetch of the opening is on its way, as the
-browser suite's `Wizard` does (`conftest.FETCHES_IN_FLIGHT`, `stop_clock_where_it_is`). Tests in
+preview's rest (`at_rest`) is bounded by `HANG_GUARD_S` of the machine's time; and `Panel` opens
+the page on a clock that stands, and moves it to the scene's time once it has opened, as the
+browser suite's `Wizard` does (`Wizard.move`). Tests in
 `tests/python/test_docs_pictures.py` (59, in the tools' suite): the scene's answer to each of 24
 routes, five other requests refused and recorded, a refusal over loopback, the text check
 refusing each of 15 planted texts and passing every name, address and serial of the scene, the

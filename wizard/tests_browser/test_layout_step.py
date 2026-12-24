@@ -33,6 +33,7 @@ def open_layout(page, server, files, width=320, quantities=None):
     w.page.click("#stepbar li[data-step=layout]")
     w.until("return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length > 0 "
             "&& wizard.layout.model().instances.every((i) => i.bounds) && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    w.answered()                # an answer of the opening still on its way could move what the step shows
     settle(w)
     return w
 

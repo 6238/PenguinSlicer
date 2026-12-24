@@ -329,6 +329,7 @@ def test_a_request_answered_not_signed_in_makes_the_trip_and_comes_back_to_the_p
     w.page.check("#upload-units input[value=mm]")
     w.page.set_input_files("#f-upload", [{"name": "Spacer.stl", "mimeType": "application/octet-stream", "buffer": spacer()[1]}])
     w.until("return wizard.parts.rows().length === 1 && wizard.parts.rows().every((r) => !r.arriving);")
+    w.answered()                         # the next request refused is the upload, none of the opening's
     front_server.new_cookie_key()
     with w.page.expect_navigation():
         w.page.set_input_files("#f-upload", [{"name": "Bracket.stl", "mimeType": "application/octet-stream", "buffer": bracket()[1]}])
@@ -367,6 +368,7 @@ def test_a_trip_made_while_following_a_slice_comes_back_to_the_slicing_card_sayi
     w.page.click("#stepbar li[data-step=preview]")
     w.until("return wizard.slicing.model().kind === 'card' && wizard.slicing.model().card.pct === '42%';")
     # the restart: a new key, and the open stream ends; the page's next asking is refused
+    w.answered()
     front_server.new_cookie_key()
     with w.page.expect_navigation():
         first.release()

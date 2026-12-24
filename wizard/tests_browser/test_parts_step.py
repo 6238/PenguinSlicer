@@ -401,6 +401,7 @@ def test_a_part_the_page_cannot_draw_is_not_added_with_the_wizards_notification_
     assert w.page.locator("#notices .n-what").inner_text() == "broken: PenguinSlicer could not read this part's shape and did not add it."
     assert w.page.locator("#notices .n-todo").inner_text() == "Export the part again as a binary STL and add it again."
     w.until("return wizard.parts.rows().length === 0;")
+    w.server.until_asked("/api/reports/failure", 1)
     sent = reports(w.server)
     assert [(r["what"], r["part_sha256"]) for r in sent] == [("part_not_drawable", hashlib.sha256(data).hexdigest())]
 

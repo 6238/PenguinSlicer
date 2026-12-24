@@ -28,8 +28,7 @@ def keep_saves(w, printer=False):
 
 
 def open_history(w, width):
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-download")
+    w.open_configuration(".cfg-download")
     if width >= 480:
         w.page.click("#cfg-nav [data-section=history]")
     else:

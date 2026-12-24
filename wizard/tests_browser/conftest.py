@@ -13,7 +13,6 @@ import urllib.parse
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 from slow_and_stuck import waiting_for
@@ -105,23 +104,6 @@ def pytest_xdist_auto_num_workers(config):
     return max(1, cpus // 2)
 
 
-def stop_clock_where_it_is(page):
-    """Pauses the page's running fake clock a second ahead of where it is, firing only the timers
-    due in that second. The clock runs on while Playwright is asked, and on a loaded machine the
-    asking can take longer than the second; Playwright then refuses to go back, and the pause is
-    asked again from the clock's new time, twice as far ahead."""
-    ahead_ms = 1000
-    while True:
-        try:
-            # (Playwright for Python reads a number as Unix time in seconds; the page's in ms)
-            page.clock.pause_at((page.evaluate("Date.now()") + ahead_ms) / 1000)
-            return
-        except PlaywrightError as e:
-            if "to the past" not in str(e):
-                raise
-            ahead_ms *= 2
-
-
 @pytest.fixture(scope="session")
 def browser():
     if not (DIST / "index.html").is_file():
@@ -208,8 +190,8 @@ class Wizard:
         page.on("console", lambda m: self.problems.append(m.text) if m.type == "error" and not self.phase_2_printer(m) else None)
         page.on("pageerror", lambda e: self.problems.append(str(e)))
         page.add_init_script("Math.random = () => 0.5;")
+        page.add_init_script(FETCHES_IN_FLIGHT)
         if fake_clock:
-            page.add_init_script(FETCHES_IN_FLIGHT)
             # Time in the page moves only when a test moves it, from before the page loads, so no
             # request of the opening grows old however long it takes.
             page.clock.install(time=START)
@@ -279,6 +261,14 @@ class Wizard:
             while not self.run(f"return Boolean((() => {{ {condition} }})());"):
                 self.answered()
                 self.page.clock.run_for(step_ms)
+
+    def open_configuration(self, shows=""):
+        """Opens the configuration area by its gear, and waits until its reading of the configuration
+        is answered and its body holds `shows` (a selector). Until the answer the area shows what it
+        last held, and at the answer it goes to its first section, whatever was pressed before."""
+        self.page.click("#config-open")
+        self.answered()
+        self.page.wait_for_selector(f"#config:not([hidden]) #cfg-body {shows}".rstrip())
 
     def run(self, body, arg=None):
         """Runs `body`, the text of an async function of (wizard, arg), against the running wizard."""

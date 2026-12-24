@@ -52,7 +52,8 @@ def test_a_file_chosen_through_the_file_input_is_put_back_and_its_press_written(
         "Put back this Onshape group's changes from the file penguinslicer-6238-2026-12-15.json."
     saves = [json.loads(b) for m, p, b in printer_server.bodies if m == "PUT" and p.split("?")[0] == "/api/configuration"]
     assert saves[-1]["from_file"]["file_name"] == "penguinslicer-6238-2026-12-15.json"
-    lines = [json.loads(b) for m, p, b in printer_server.bodies if p == "/api/reports/failure"]
+    bodies = printer_server.until_body(lambda m, p, b: p == "/api/reports/failure" and b"config_file_chosen" in b)
+    lines = [json.loads(b) for m, p, b in bodies if p == "/api/reports/failure"]
     chosen = [line for line in lines if line.get("what") == "config_file_chosen"]
     assert [(c["chooser"], c["file_read"], c["file_bytes"]) for c in chosen] == \
         [("file", "configuration", len(json.dumps(OWN_FILE).encode()))]
@@ -66,6 +67,7 @@ def test_a_save_in_a_filaments_section_after_put_back_is_based_on_the_put_back(p
     history_put_back(w, 640)
     w.page.click(f"#cfg-body [data-entry={FIRST}] .cfg-put-back [data-act=yes]")
     w.page.wait_for_selector("#cfg-body .cfg-top .msg >> text=Put back this Onshape group")
+    w.answered()                         # the area's own reading of what was put back
     w.page.click("#cfg-nav [data-section=filament_dpetg]")
     w.page.wait_for_selector("#cfg-filament-name")
     assert w.page.locator("#cfg-filament-name").input_value() == "Black PETG"

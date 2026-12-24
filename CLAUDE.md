@@ -658,21 +658,17 @@ file, nothing else.
   not for a page that says "the caret beside it": the documentation check refuses a bare "beside
   it" only in a sentence that names a computer or the printer connector. `check_user_words.py`
   keeps the stricter rule for the sentences the product shows.
-- **A jump of the page's fake clock fires the time limit of every request still on its way.** The
-  browser suite's `Wizard` (and the pictures command's `Panel`) move the page's clock about ten
-  minutes on once the page has opened; on a loaded machine a request of the opening could still be
-  on its way, its 15 s attempt then timed out at once, and the page took it as lost (a report
-  taken as refused, which ends that kind of report for the page load; a printer's status never
-  read). The jump now waits until no fetch is on its way, counted by a wrapper round
-  `window.fetch` (`conftest.FETCHES_IN_FLIGHT`), after stopping the clock where it is. A test
-  that jumps the clock itself (`pause_at`, a large `run_for`) waits the same way. And a report
-  the page sends after a redraw (`seen-endings.js`'s `acted`) reaches the fake front server after
-  what the test sees on the page: wait for it with `FakeFrontServer.until_body`, never read
-  `bodies` at once.
-  A test moves the clock 10 s or more with `Wizard.move`, which waits for the answers on the way, and
-  to something the page comes to with `Wizard.move_until`: a count of steps is a limit of time, since
-  the geometry worker and the answers take what they take meanwhile. A request that nothing on the
-  page waits for (a report, a list read again) is waited for at the fake front server
+- **A jump of the page's fake clock fires the time limit of every request still on its way.** On a
+  loaded machine a request of the opening timed out so, and the page took it as lost: a report
+  refused, which ends that kind of report for the page load, or a printer's status never read.
+  Waiting first until no request is on its way is not enough: one can start between the look and
+  the jump. So the clock of the browser suite's `Wizard` (and the pictures command's `Panel`)
+  stands from before the page loads, and moves to its place once the page has opened in steps
+  under an attempt's 15 s, each once the page's requests are answered (`Wizard.move`).
+  A test moves the clock 10 s or more with `Wizard.move`, and to something the page comes to with
+  `Wizard.move_until`: a count of steps is a limit of time, since the geometry worker and the
+  answers take what they take meanwhile. A request that nothing on the page waits for (a report, a
+  list read again, a press whose button changes at once) is waited for at the fake front server
   (`until_asked`, `until_body`), never counted at once.
 - **Two takes of one screen are not always the same bytes.** Under load Chromium rasterises a
   blurred shadow a level apart from take to take, so the pictures command compares pixels with a

@@ -22,8 +22,7 @@ def keep(w, differences, until):
 
 def section(w, width, section_id):
     """The area open on a section: its row in the list from 480 px, the band's menu below."""
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-col")
+    w.open_configuration(".cfg-col")
     if width < 480:
         w.page.click("#cfg-menu-btn")
         w.page.click(f"#cfg-menu [data-section='{section_id}']")

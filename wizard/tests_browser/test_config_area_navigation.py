@@ -73,8 +73,7 @@ def area(wizard, width, filaments=0):
 
 
 def open_area(w):
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-download")
+    w.open_configuration(".cfg-download")
 
 
 def wide(width):
@@ -147,6 +146,7 @@ def test_the_area_opens_and_closes_by_keyboard(wizard, front_server):
     w = area(wizard, 640)
     w.page.focus("#config-open")
     w.page.keyboard.press("Enter")
+    w.answered()
     w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-download")
     assert w.page.evaluate("document.activeElement.id") == "cfg-close"
     w.page.keyboard.press("Tab")
@@ -314,8 +314,7 @@ def stage_2_screens():
     def listed(w):
         # the page's own printers list (GET /api/printers), never one put in its state
         w.until("return wizard.store.get().printers !== null && wizard.store.get().printers.printers.length > 0;")
-        w.page.click("#config-open")
-        w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-conn")
+        w.open_configuration(".cfg-conn")
 
     def then(*clicks, wait):
         def go(w, width):

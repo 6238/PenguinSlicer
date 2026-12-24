@@ -28,8 +28,7 @@ def kept_server():
 def on_profile(page, server, width, profile="dpetgstruct"):
     """The wizard at `width` with the area open on PETG's section, then on one of its profiles."""
     w = Wizard(page, server, width, 720)
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-col")
+    w.open_configuration(".cfg-col")
     if width < 480:
         w.page.click("#cfg-menu-btn")
         w.page.click("#cfg-menu [data-section='filament_dpetg']")
@@ -135,8 +134,7 @@ def test_back_from_advanced_settings_with_changes_keeps_the_form(page, kept_serv
 
 def test_add_a_profile_adds_it_in_one_save_and_opens_it(page, kept_server):
     w = Wizard(page, kept_server, 640, 720)
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-col")
+    w.open_configuration(".cfg-col")
     w.page.click("#cfg-nav [data-section='filament_dpetg']")
     w.page.click("#cfg-body button:text-is('Add a profile')")
     w.page.wait_for_selector("#cfg-add-profile-name")
