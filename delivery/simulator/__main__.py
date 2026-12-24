@@ -14,6 +14,7 @@ delivery/README-details.md; the suites drive the same class step by step instead
 import argparse
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -72,11 +73,33 @@ class HeldUploads:
         return min(now, self.held_from + held_at / self.rate)
 
 
+class Interrupt:
+    """Whether Ctrl-C was pressed, as the `stop` of `run`. `main` installs it as the handler, so
+    that the printer stops also when it was started in the background of a shell, which has its
+    programs ignore Ctrl-C. It only notes the press: an exception raised wherever the main thread
+    is can be lost in code that swallows one, or cut short the stop itself. It takes no lock either, as an event's
+    `set` does, which waits for ever when the main thread is inside that event's `wait`. A second
+    Ctrl-C interrupts as usual, for a stop that hangs."""
+
+    def __init__(self, sleep=time.sleep):
+        self.asked, self.sleep = False, sleep
+
+    def __call__(self, signum, frame):
+        if self.asked:
+            signal.default_int_handler(signum, frame)
+        self.asked = True
+
+    def wait(self, seconds):
+        if not self.asked:
+            self.sleep(seconds)
+        return self.asked
+
+
 def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=None,
         ready=None, clock=time.monotonic, keep_files=None, upload_bytes_per_second=None,
         as_recorded=False, access_code=None, hold_while=None, hold_upload_while=None, serial=None,
         camera=False):
-    """Serve until `stop` is set (or Ctrl-C). `ready(printer)` is called once listening.
+    """Serve until `stop` is set (`main` passes the `Interrupt` of a Ctrl-C). `ready(printer)` is called once listening.
     What the scenario plays goes one every `step_seconds`; `as_recorded`, a message of a
     scenario of whole messages goes its own `after_s` after the one before it.
     With `keep_files`, a folder, each file the printer receives is also written there
@@ -160,12 +183,12 @@ def run(scenario, *, mqtt_port, ftps_port, step_seconds, out=sys.stdout, stop=No
                 if held or not printer.step():
                     printer.publish({})
                 playing_since = clock()
-    except KeyboardInterrupt:
-        pass
     finally:
-        printer.stop()
-        tell()
-        say("stopped")
+        try:
+            printer.stop()
+        finally:
+            tell()
+            say("stopped")
     return 0
 
 
@@ -209,7 +232,16 @@ def main(argv=None):
                         help='with a camera, named in its report, that gives a made-up picture, '
                              'and two chamber lights, both off')
     args = parser.parse_args(argv)
-    return run(args.scenario, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
+    stop = Interrupt()
+    before = signal.signal(signal.SIGINT, stop)
+    try:
+        return _run(args, stop)
+    finally:
+        signal.signal(signal.SIGINT, before)
+
+
+def _run(args, stop):
+    return run(args.scenario, stop=stop, mqtt_port=args.mqtt_port, ftps_port=args.ftps_port,
                step_seconds=args.step_seconds, keep_files=args.keep_files,
                upload_bytes_per_second=args.upload_bytes_per_second,
                as_recorded=args.as_recorded, access_code=args.access_code,
