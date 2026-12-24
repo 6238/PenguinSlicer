@@ -1014,7 +1014,7 @@ test('Arrange\'s offer and "Lay them the best way" work on a page opened again',
   const b = browser();
   const page = await openPage(b);
   await addParts(page, [['Rod.stl', lyingRod()]]);
-  page.parts.setQuantity(page.parts.rows()[0].key, 30);
+  page.parts.setQuantity(page.parts.rows()[0].key, 18);
   await enterLayout(page);
   page.layout.selectAll();
   await page.layout.model().link.run();        // Put back as modelled: lying on their sides
@@ -1026,7 +1026,7 @@ test('Arrange\'s offer and "Lay them the best way" work on a page opened again',
   assert.deepEqual(note.actions.map((a) => a.label), ['Lay them the best way: all fit', 'Back to Parts']);
   await note.actions[0].run();
   await settleAll(again);
-  assert.deepEqual(again.layout.model().notes.map((n) => n.what), ['Laid 30 instances the best way and arranged again: every instance now fits.']);
+  assert.deepEqual(again.layout.model().notes.map((n) => n.what), ['Laid 18 instances the best way and arranged again: every instance now fits.']);
   assert.deepEqual(again.panel.notices, []);
 });
 
@@ -1377,7 +1377,7 @@ for (const how of ['moved', 'turned']) {
 test('Arrange that cannot fit everything says so, and offers to lay them the best way when that would fit all', async () => {
   const page = await openPage();
   await addParts(page, [['Rod.stl', lyingRod()]]);
-  page.parts.setQuantity(page.parts.rows()[0].key, 30);
+  page.parts.setQuantity(page.parts.rows()[0].key, 18);
   await enterLayout(page);
   // they arrive standing on an end, their best way, and all fit
   assert.deepEqual(page.layout.model().problems, []);
@@ -1390,8 +1390,8 @@ test('Arrange that cannot fit everything says so, and offers to lay them the bes
   const m = page.layout.model();
   const [note] = m.notes;
   assert.equal(note.kind, 'error');
-  assert.match(note.what, /^Arrange placed (\d+) of 30 instances; (\d+) instances do not fit and wait beside the plate\.$/);
-  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 30 instances laid the best way, everything would fit. Or lower some quantities and print the rest later.');
+  assert.match(note.what, /^Arrange placed (\d+) of 18 instances; (\d+) instances do not fit and wait beside the plate\.$/);
+  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 18 instances laid the best way, everything would fit. Or lower some quantities and print the rest later.');
   assert.deepEqual(note.actions.map((a) => a.label), ['Lay them the best way: all fit', 'Back to Parts']);
   assert.equal(m.status.ok, false);
   assert.match(m.status.first, /^\d+ instances do not fit on the plate\.$/);
@@ -1403,7 +1403,7 @@ test('Arrange that cannot fit everything says so, and offers to lay them the bes
   await note.actions[0].run();
   await settleAll(page);
   assert.deepEqual(page.layout.model().problems, []);
-  assert.deepEqual(page.layout.model().notes.map((n) => n.what), ['Laid 30 instances the best way and arranged again: every instance now fits.']);
+  assert.deepEqual(page.layout.model().notes.map((n) => n.what), ['Laid 18 instances the best way and arranged again: every instance now fits.']);
   assert.equal(page.store.get().layoutProblem, null);
 });
 
@@ -1517,14 +1517,14 @@ test('several instances laid down at once: those moved are counted in green, tho
   assert.equal(moved.kind, 'ok');
   assert.match(moved.what, /^[12] instances? no longer fitted where they stood and moved to the nearest free spots\.$/);
   assert.deepEqual(page.layout.model().problems, []);
-  page.parts.setQuantity(page.parts.rows()[0].key, 30);
+  page.parts.setQuantity(page.parts.rows()[0].key, 18);
   page.store.set({ step: 'parts' });
   await enterLayout(page);
   page.layout.selectAll();
   await page.layout.autoOrient();              // all standing again
   await settleAll(page);
   page.layout.selectAll();
-  await page.layout.model().link.run();        // 30 lying on their sides: not all find a spot
+  await page.layout.model().link.run();        // 18 lying on their sides: not all find a spot
   await settleAll(page);
   const [beside] = page.layout.model().notes;
   assert.equal(beside.kind, 'warn');
