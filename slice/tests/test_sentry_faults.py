@@ -12,7 +12,7 @@ from helpers import USER_KEY
 from penguin_slice import sentry
 from penguin_slice.web import create_app
 from sentry_helpers import made_sender, refused
-from sentry_ingest import FakeIngest
+from sentry_ingest import FakeIngest, close_library
 
 
 
@@ -25,9 +25,7 @@ def real_library(dsn, monkeypatch):
     try:
         yield
     finally:
-        sentry_sdk.get_client().close(timeout=0)
-        sentry_sdk.get_global_scope().set_client(None)
-        sentry._secrets_in_hand = ()
+        close_library()
 
 
 def test_the_routers_own_fault_changes_no_answer_and_no_line_and_is_said_once_a_minute(tmp_path, monkeypatch,

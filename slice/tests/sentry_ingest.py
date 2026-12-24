@@ -14,12 +14,27 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import sentry_sdk
 from sentry_sdk.envelope import Envelope
 
 import no_real_limits
+from penguin_slice import sentry
 from slow_and_stuck import waiting_for
 
 KEY = "0123456789abcdef0123456789abcdef"      # an invented DSN key: 32 hexadecimal digits
+
+
+def close_library():
+    """Close the library once all it holds is sent, or lost, and counted: a line still in its
+    sending thread's hands would be counted as lost in whichever test runs next."""
+    client = sentry_sdk.get_client()
+    flusher = client.log_batcher and client.log_batcher._flusher
+    if flusher:
+        client.log_batcher.kill()
+        flusher.join()
+    client.close(timeout=1)                 # no limit in this suite (no_real_limits.py)
+    sentry_sdk.get_global_scope().set_client(None)
+    sentry._secrets_in_hand = ()
 
 
 class FakeIngest:
