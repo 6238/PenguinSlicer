@@ -659,7 +659,9 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
         ifShown(drawChrome);
       },
       form(spec) { p.form = spec; ifShown(drawFoot); },
-      changed() { ifShown(drawFoot); },
+      // (called too by a screen that has just moved to another with the same form, once the move is
+      // over, for the foot of the screen then shown)
+      changed() { drawFoot(); },
       confirm(spec) { p.confirmation = spec; ifShown(drawFoot); },
       // {done: true}: the screen leaves by itself, its work done or its item gone
       open(sectionId, screenId = null, params = {}, { done = false } = {}) {
