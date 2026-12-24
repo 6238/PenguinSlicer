@@ -35,6 +35,8 @@ to each (`delivery/tests/test_connector_relay_contract.py` and the tests each ro
 | [telemetry-connection-checked.json](telemetry-connection-checked.json) | A telemetry report of the connection check (`connection_checked`): the login refused the access code at a `pair` on Windows |
 | [telemetry-outage-reports.json](telemetry-outage-reports.json) | A telemetry request holding one report of each event of a printer that cannot be connected to: `printer_probe`, `printer_certificate`, `connection_change`, `printer_follow_refused`, `printer_followed` |
 | [connector-entry.json](connector-entry.json) | The keyword arguments of the call that `connector.py` makes into the connector's code, at a start on Windows whose fetch failed; read by the connector's entry tests (`delivery/connector/tests/test_connector_entry.py`) |
+| [connector-current.json](connector-current.json) | The answer of `GET /connector/current`: the connector version served, each file by its download address |
+| [connector-version.json](connector-version.json) | `version.json`, a connector version's own report, each file by its name in the connector bucket |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md) and [relay-caller/](../relay-caller/README.md): the

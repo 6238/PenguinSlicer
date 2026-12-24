@@ -1,0 +1,13 @@
+backend_url = ""
+connector_id = ""
+token = ""
+
+[[printers]]
+printer = "p0123456789abcdef"
+pairing = ""
+unknown = false
+name = "kept"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""

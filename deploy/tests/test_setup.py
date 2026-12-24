@@ -55,7 +55,8 @@ def instance_of(railway, name):
 def test_from_nothing_it_makes_the_buckets_services_variables_domain_and_records():
     railway, cloudflare = FakeRailway(), FakeCloudflare(["penguinslicer-trial-1206"])
     said = run(railway, cloudflare)
-    assert cloudflare.buckets() == ["penguinslicer-log", "penguinslicer-state",
+    assert cloudflare.bucket_rules["penguinslicer-connector"] == []       # cleared by a deploy
+    assert cloudflare.buckets() == ["penguinslicer-connector", "penguinslicer-log", "penguinslicer-state",
                                     "penguinslicer-trial-1206"]
     assert cloudflare.bucket_rules["penguinslicer-state"][0]["conditions"] == {"prefix": "sliced/"}
     assert cloudflare.bucket_rules["penguinslicer-log"][0][

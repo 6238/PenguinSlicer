@@ -438,6 +438,40 @@ def test_the_paths_changed_with_real_git_a_move_a_deletion_and_odd_names(tmp_pat
         "penguinslicer-front", "penguinslicer-slice"}
 
 
+def test_the_connector_versions_commit_is_the_merge_with_real_git(tmp_path):
+    # GitHub builds the merge pushed to main, never the branch's own commit, and a later commit
+    # that leaves the folder alone has the same code id and the same commit to look for.
+    folder = tmp_path / "delivery" / "connector-rust"
+
+    def git(*argv):
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t",
+                               "-c", "user.email=t@example.invalid", *argv],
+                              check=True, capture_output=True).stdout.decode().strip()
+
+    def commit(path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        git("add", ".")
+        git("commit", "-qm", text)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q", "-b", "main")
+    before = commit(tmp_path / "README.md", "before")
+    git("checkout", "-qb", "branch")
+    own = commit(folder / "main.rs", "the connector")
+    git("checkout", "-q", "main")
+    commit(tmp_path / "README.md", "meanwhile")
+    git("merge", "-q", "--no-ff", "-m", "merge", "branch")
+    merge = git("rev-parse", "HEAD")
+    after = commit(tmp_path / "README.md", "after")
+    asked = Git(tmp_path)
+    assert asked.connector_commit(after) == asked.connector_commit(merge) == merge != own
+    code = git("rev-parse", f"{after}:delivery/connector-rust")[:12]
+    assert asked.connector_code(after) == asked.connector_code(own) == code
+    for unknown in (before, "f" * 40, "main", None):
+        assert asked.connector_code(unknown) is None
+
+
 def test_a_commit_is_exported_whole_with_real_git(tmp_path):
     repository = tmp_path / "repository"
     repository.mkdir()

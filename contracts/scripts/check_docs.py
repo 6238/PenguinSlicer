@@ -619,6 +619,9 @@ class Docs:
         self.how_to = list(self.order.get("how_to", []))
         self.reference = [p for group in self.order.get("reference", [])
                           for p in group.get("pages", [])]
+        #: Pages that no page's navigation and no other page links to, for whoever is given
+        #: the address.
+        self.unlinked = list(self.order.get("unlinked", []))
         self.not_found = self.order.get("not_found", "not-found")
         self.contents = self.order.get("contents", "index")
         self.glossary = self.order.get("glossary", "glossary")
@@ -1073,7 +1076,7 @@ def rule_glossary(docs, faults):
 
 
 def rule_order(docs, faults):
-    listed = [docs.contents, docs.not_found] + docs.how_to + docs.reference
+    listed = [docs.contents, docs.not_found] + docs.how_to + docs.reference + docs.unlinked
     counts = defaultdict(int)
     for page in listed:
         counts[page] += 1
@@ -1085,6 +1088,12 @@ def rule_order(docs, faults):
     for page in sorted(set(docs.pages) - set(listed)):
         faults.append(Fault(docs.page_rel(page), 1, "order", f"{ORDER} does not name this page: add "
                             "it to how_to or to a group of reference"))
+    for page, rendered in sorted(docs.rendered.items()):
+        for _line_no, href, _where in rendered.links:
+            match = PAGE_HREF_RE.fullmatch(href)
+            if match and match.group(1) in docs.unlinked and match.group(1) != page:
+                faults.append(Fault(docs.page_rel(page), 1, "order", f"links {match.group(1)}, "
+                                    "which order.json names under unlinked: no page links it yet"))
     if docs.glossary not in docs.reference:
         faults.append(Fault(ORDER, 1, "order", f"the glossary {docs.glossary} is in no group of "
                             "reference"))
@@ -1411,6 +1420,8 @@ PLANTINGS = [
     ("a term in a link to another page is not its first use",
      [(AS, A1, "See [the printer connector](first-steps.md). " + A1)], None),
     # 8. order
+    ("a link to an unlinked page", [(ORDER, '"contents": "index"',
+                                     '"unlinked": ["limits"], "contents": "index"')], ("order", IX)),
     ("a page order.json does not name", [(f"{PAGES}/stray.md", None, "# Stray\n"),
                                          (f"{RENDERED}/stray.html", None, '<h1 id="stray">Stray</h1>')],
      ("order", f"{PAGES}/stray.md")),

@@ -205,7 +205,8 @@ One to four blocks: paragraphs and at most one bullet list, with **bold** for a 
 
 **`order.json`.** `contents` (`index`) and `not_found` (`not-found`), apart; `how_to`, the seven
 how-to pages in reading order; `reference`, the reference pages as the contents' groups, each
-`{group, pages}`; `glossary` (`glossary`); `glossary_terms`, every term the glossary has a
+`{group, pages}`; `unlinked`, the pages that no page links to and no navigation shows, for
+whoever is given the address (the documentation check fails a link to one); `glossary` (`glossary`); `glossary_terms`, every term the glossary has a
 section for (its heading is the term); `enforced_terms`, the terms the documentation check's
 first-use rule reads.
 
@@ -228,8 +229,8 @@ renderer reads `name` and `width` only.
 
 ## The page ids, the help ids and the anchors
 
-The 26 page ids are the sources' names: `index`, `not-found`, the seven how-to pages of
-`order.json` and the seventeen reference pages. The 18 help ids are the names of `help/*.md`.
+The 27 page ids are the sources' names: `index`, `not-found`, the seven how-to pages of
+`order.json`, the seventeen reference pages and the one unlinked page, `printer-connector-program`. The 18 help ids are the names of `help/*.md`.
 
 Each page carries a heading for each section its description in the details names, and those
 headings' anchors are the ones other pages, the help texts and the wizard link to: a change keeps

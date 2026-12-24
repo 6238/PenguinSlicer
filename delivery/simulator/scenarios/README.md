@@ -132,6 +132,7 @@ a PenguinSlicer that is not hosted.
 | `believed` | A list of texts, each a thing in the scenario believed and not yet seen from the H2S; every invented scenario that reports a nozzle or filament sources has it |
 | `stopped` | Whole messages in the form of `messages_after_start`, played in place of what was left of the print once a stop is obeyed, the first at once after the echo. Left out, the ending a stop at the screen was seen to have on Sat 2026-12-05: `FAILED` with `print_error` 0, the stage -1 1.2 s later, then `print_error` 0x0300400C ("The task was canceled.") 3.4 s after that |
 | `tls` | `1.2` (the default) caps both servers at TLS 1.2; `1.3` makes them speak only TLS 1.3; `fail` makes the handshake fail on both ports with the printer's alert (`tls_fail`) |
+| `data_session` | `any` (the default) takes every data connection of the file port; `resumed` refuses one that does not resume the control connection's TLS session (believed of a printer; the printer connector in Rust is tested with it) |
 | `listen` | `both` (the default); `status_only` or `files_only` keeps the other port bound and refusing every connection (`listen_status_only`, `listen_files_only`) |
 | `file_login` | `accept` (the default); `refuse` makes the file port answer 530 to the access code the status port takes (`file_login_refused`) |
 | `pushall` | `answer` (the default) answers a request for the whole status (`pushall`) with it; `ignore` says nothing, as a printer whose stream went quiet (a test can also switch it with `answer_pushall`) |

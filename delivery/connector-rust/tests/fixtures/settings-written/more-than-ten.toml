@@ -1,0 +1,103 @@
+backend_url = ""
+connector_id = ""
+token = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "1"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "2"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "3"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "4"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "5"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "6"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "7"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "8"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "9"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""
+
+[[printers]]
+printer = ""
+pairing = ""
+unknown = false
+name = "10"
+printer_ip = ""
+printer_serial = ""
+access_code = ""
+printer_model = ""

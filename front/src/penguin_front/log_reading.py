@@ -43,7 +43,10 @@ found by `--event error`, `--incident` and `--code`. The reports:
 - `kept-routes`: for each route kept for pages of before (`kept_routes.KEPT`), its requests
   (the front server's `kept_route_request` lines): how many, the last, by status, the users
   and the page versions, or "no request", so that a shape is retired only after 7 days with
-  none (`report_kept_routes`: `make -C front log ARGS="--report kept-routes --since 7d"`).
+  none (`report_kept_routes`: `make -C front log ARGS="--report kept-routes --since 7d"`);
+- `connectors`: for each printer connector heard from, whether it is the Python or the Rust
+  connector, the last time, its code, its computer's system and its Onshape group, then the
+  count of each (`report_connectors`: `make -C front log ARGS="--report connectors --since 7d"`).
 
 Statuses: 0 read, 1 the log bucket could not be read, 2 a setting or an argument refused.
 """
@@ -68,7 +71,7 @@ READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
 #: The hosted log bucket (deploy/settings.toml), read when no other is named.
 LOG_BUCKET = "penguinslicer-log"
-REPORTS = ("active", "groups", "hours", "kept-routes", "onshape", "panel", "sends",
+REPORTS = ("active", "connectors", "groups", "hours", "kept-routes", "onshape", "panel", "sends",
            "slicing")
 #: How long before the span the report `sends` reads the slice job's lines: a sliced file's
 #: life, the longest a send can come after its slice.
@@ -318,7 +321,7 @@ def _number(value):
 #: The reports of who uses the service and how, from which the test identity's lines (the
 #: walk after each deploy, walk_identity.py) are left out, so that the owner's figures count
 #: users alone. Every line is still printed without `--report`, and `--user` finds them.
-WHO_USES = ("active", "groups", "hours", "kept-routes", "sends")
+WHO_USES = ("active", "connectors", "groups", "hours", "kept-routes", "sends")
 
 #: The report `sends` reads places as the contract writes them, counting from 0; the line under
 #: its heading says so, since users count slots from 1.
@@ -446,6 +449,35 @@ def report_kept_routes(lines):
                    + f"; {len(users)} {_plural(len(users), 'user')}; "
                    + (f"page versions {', '.join(versions)}" if versions
                       else "no page version"))
+    return out
+
+
+def report_connectors(lines):
+    """For each paired printer connector that sent telemetry, one line from its newest: which
+    connector it is by its `runtime` (`Rust ...`, else Python), then the count of each, the way
+    to see who has moved to the Rust connector."""
+    newest = {}
+    for moment, line in lines:
+        if line.get("component") == "connector" and line.get("verified") is True \
+                and isinstance(line.get("connector"), str) and isinstance(line.get("runtime"), str):
+            held = newest.get(line["connector"])
+            if held is None or moment >= held[0]:
+                newest[line["connector"]] = (moment, line)
+    if not newest:
+        return ["No printer connector in this time."]
+    out, count = [], Counter()
+    for connector, (moment, line) in sorted(newest.items(), key=lambda item: item[1][0],
+                                            reverse=True):
+        kind = "Rust" if line["runtime"].startswith("Rust") else "Python"
+        count[kind] += 1
+        system = " ".join(str(line[name]) for name in ("os", "os_version", "machine")
+                          if line.get(name))
+        out.append(f"{connector}: {kind}, last heard {pacific(moment)}; {line['runtime']}, code "
+                   f"{line.get('code_of') or 'not known'}, on {system or 'a system not known'}; "
+                   f"Onshape group {line.get('group') or 'not known'}")
+    total = sum(count.values())
+    out.append(f"{total} printer {_plural(total, 'connector')}: {count['Rust']} Rust, "
+               f"{count['Python']} Python")
     return out
 
 
@@ -730,7 +762,8 @@ def main(argv, *, environ, stdout, stderr, clock):
                 print(f"({walked} lines of the test identity, the walk after each deploy, "
                       "left out)", file=stdout)
         made = {"active": report_active, "groups": report_groups, "hours": report_hours,
-                "kept-routes": report_kept_routes, "panel": report_panel,
+                "kept-routes": report_kept_routes, "connectors": report_connectors,
+                "panel": report_panel,
                 "sends": lambda held: report_sends(held, slices=slices),
                 "slicing": report_slicing}
         result = report_onshape(lines, oldest) if args.report == "onshape" \

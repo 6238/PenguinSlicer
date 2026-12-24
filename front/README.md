@@ -1283,6 +1283,15 @@ about once a second meanwhile. The front server leaves that wait at the relay's 
 requests carry a token the relay issued and checks, and a connector not yet paired offers
 its pairing code with neither.
 
+**It also serves the printer connector as one program to download.** A second form of the printer
+connector is being built: one program each for Mac, Windows and Linux that needs nothing else
+installed. The front server serves its files to anyone, as it does the file described next, and
+says which code they are of, with each file's size and fingerprint. The files come with the
+release: the deploy puts them beside the front server's code, and the front server checks every
+one against the build's own report when it starts, and does not start on a file that differs. A
+release may have none, and the download addresses then answer that there is nothing there. No
+page links to them until the program can do the whole of the printer connector's work.
+
 **It hands out the printer connector.** The printer connector is one file that a person
 downloads from PenguinSlicer's own address, with no sign-in, and runs with a small program
 called uv. The front server writes an address into that file, and at every start the file
@@ -2403,7 +2412,8 @@ which anyone may download.
 **It serves code that runs on users' computers.** From phase 5 the front server hands out
 the printer connector's file and the code that file fetches at every start, which then runs
 on a computer on the same network as an Onshape group's printers. That code comes only from the front server's own
-copy of the repository, packed at its start; nothing a request carries changes it. Hosted,
+copy of the repository, packed at its start, and the programs from the files its release came
+with; nothing a request carries changes either. Hosted,
 the address written into the file is the front server's own setting, never one taken from
 the request. On one machine it is the address the download was asked at, written only when
 it is a name or numbers with perhaps a port and nothing else, since it lands inside code

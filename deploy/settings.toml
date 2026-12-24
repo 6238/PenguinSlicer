@@ -45,6 +45,10 @@ name = "production"
 address = "https://penguinslicer.popcornpenguins.com"
 state_bucket = "penguinslicer-state"
 log_bucket = "penguinslicer-log"
+# The connector versions the deploy command keeps. The setup command makes it with no rule for
+# deleting old files: the deploy command clears it up, since one a year old may still be served.
+# Also a constant of the commands' code, which refuse any other.
+connector_bucket = "penguinslicer-connector"
 
 [buckets.state]
 # Files under sliced/ go three days after they were last stored.

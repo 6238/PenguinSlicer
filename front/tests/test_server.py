@@ -126,6 +126,7 @@ def test_with_a_relay_the_start_line_names_the_code_id_and_build_time_of_the_con
     packed = relay_fake.pack_connector(tmp_path / "connector")
     assert (lines[0]["connector_code_of"], lines[0]["connector_build_time"]) == (
         packed.code_of, relay_fake.BUILD_TIME)
+    assert lines[0]["connector_version"] is None  # the checkout holds none
 
 
 @pytest.mark.parametrize("threads, followed, during", [(4, 2, 2), (2, 3, 1)])

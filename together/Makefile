@@ -64,6 +64,14 @@ wizard-build:
 # hold `..`: an empty TESTS, or one that climbs out of tests/ (`tests/../tests_orca`), would let
 # pytest collect tests_orca/ and run the real Orca without its lock, and an absolute path would
 # be joined to together/ and name nothing; each is refused before the build.
+#
+# CONNECTOR names the Rust connector's executable, built for this machine and for this suite
+# (`make -C delivery/connector-rust for-joined` writes out/for-joined; the file users get keeps its
+# limits of time and is refused): every test that uses a printer
+# connector then uses that one, and tests/test_connector_executable.py runs too. Without it they
+# use the Python connector.
+CONNECTOR ?=
+export PENGUIN_TEST_PROGRAM := $(abspath $(CONNECTOR))
 TESTS ?= tests
 TESTS_REFUSED = $(strip $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TESTS)) $(foreach w,$(TESTS),$(if $(findstring ..,$(w)),$(w))),(empty)))
 check-tests:

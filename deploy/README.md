@@ -12,8 +12,9 @@ it is built this way is [the hosting design](../docs/specs/2026-12-05-phase-3-ho
 
 Each command first checks that everything it needs is present (each variable, Railway's
 command-line tool for `deploy`, the front server's environment `front/.venv` for the checks
-and the walk) and stops, naming what is missing, before it changes anything. Deploying, the
-deploy check and the walk need Railway's token alone: the check asks the front server's
+and the walk) and stops, naming what is missing, before it changes anything. The deploy check
+and the walk need Railway's token alone, and so does a deploy, but for a new connector version
+([The connector version](#the-connector-version)): the check asks the front server's
 report of its joints (`GET /health/joints`) and holds no credential, and the walk reads the
 cookie key with that token. The deploy check is the front server's own
 (`make -C front test-hosted`, [its steps](../front/README-details.md#running-hosted)), run by the
@@ -36,6 +37,51 @@ The commands use Python's standard library only. Their fast suite, `make -C depl
 (`tests/fakes.py`) and for the hosted front server as the walk meets it
 (`tests/front_standin.py`), each behaviour of a stand-in marked as seen at the real service,
 with where, or believed.
+
+## The connector version
+
+Built Wed 2026-12-23 against stand-ins. That day a pull request's real build was fetched by hand with
+this code, matched its digest and its report, and was refused as a pull request's; the bucket and a
+build of `main` have not been met yet. The Rust printer
+connector's programs are built by GitHub Actions, never here. A deploy finds the **connector
+version** of its commit, keeps it in the bucket `penguinslicer-connector`, and puts its files into
+`front/connector-version/` of the files it sends to Railway (`penguin_deploy/connector_version.py`,
+[the design](../docs/specs/2026-12-22-rust-connector-design.md),
+[the files](../contracts/connector-relay.md#a-connector-version)).
+
+- **Which one.** Its code id is the first twelve digits of git's hash of `delivery/connector-rust/`
+  at the commit. A commit without that folder ships none.
+- **What is served now** is read from `/connector/current` at the hosted address. An answer
+  that is lost, or that does not carry the front server's `X-PenguinSlicer-Version`, says nothing: it is
+  asked for again after 2, 5 and 10 s, and then taken to be the one of the commit the front server
+  runs. When it is the commit's
+  own and the front server is not deployed, neither GitHub nor R2 is asked anything.
+- **Where the files come from:** the bucket, else the build GitHub made of the commit that last
+  changed the folder on `main` (`git log --first-parent`), checked and then stored. Files that
+  cannot be stored are not shipped.
+- **Which build is accepted** (`penguin_deploy/github.py`): a run of
+  [the workflow](../.github/workflows/connector.yml) from this repository's own `main`, started by a
+  push or by a request that names the commit; it succeeded; its commit is on `main`; the results
+  match the digest GitHub gives; the report names the commit and the code id; every file has the
+  report's size and SHA-256, and each program carries that code id and no other. When several runs
+  are of the commit, an accepted one is taken, else the newest speaks for them.
+- **When it cannot be had**, the front server ships with the connector version served now, from the
+  bucket or from its own download addresses, held to the SHA-256 there. When neither
+  has it, or what is served could not be read, the newest whole one of the bucket takes its place. The
+  front server ships with none only when it serves none now, or when nothing at all can be had,
+  which a line beginning `WARNING` says. The deploy says why and ends with status 4. When only
+  the connector changed, the front server is not deployed.
+- **`--require-connector`** stops with status 1, before either service is touched, unless the
+  commit's own can be had. It waits at most 30 minutes for a build that is running, asking every
+  30 seconds, and asks GitHub for a build once when there is none or its results are gone.
+  A failed build is not asked for again: run it again at GitHub, then deploy again.
+- **Clearing up.** After a deploy that shipped one, all but the newest 50 and the one shipped are
+  deleted from the bucket. A failure there is said and stops nothing.
+
+It uses `GH_TOKEN` and the agents' Cloudflare token, from which the bucket's keys are derived for the
+front server's command `connector-bucket` alone. Without either, a deploy goes on as above, and
+so it does after any error of this step, an unexpected one among them, whose kind alone is said. Each call
+waits at most 10 s for an answer. The addresses GitHub sends a download on to are given no token.
 
 ## Sentry
 
@@ -173,7 +219,8 @@ signing out and "not signed in" work as ever.
   busy", status 3, not a failure), two minutes for its slice once running, 30 s for a
   request, 45 s for a progress stream that carries nothing.
 - **Statuses** of the commands: 0 done; 1 failed (a deploy, the deploy check or the walk);
-  2 refused; 3 the walk not finished because the slicer was busy.
+  2 refused; 3 the walk not finished because the slicer was busy; 4 everything passed, and the
+  front server does not serve the connector version of the commit deployed.
 
 Its tests: `tests/test_walk.py` in the fast suite (each step failing, a held-back stream, a
 busy slicer, a missing key, a cookie the server refuses, the key never in any output); the

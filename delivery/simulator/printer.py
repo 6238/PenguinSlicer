@@ -48,6 +48,7 @@ import socket
 import ssl
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -106,6 +107,9 @@ FAILURES = {
     'tls': ('1.2', '1.3', 'fail'),
     # `refuse`: the file port refuses the access code the status port takes.
     'file_login': ('accept', 'refuse'),
+    # `resumed`: a data connection of the file port that does not resume its control
+    # connection's TLS session is refused, as a printer is BELIEVED to do.
+    'data_session': ('any', 'resumed'),
 }
 
 SOURCES = ('invented', 'from the log')
@@ -416,6 +420,11 @@ class SimulatedPrinter:
         self.removals = []
         self.published = []                # every message sent, whole: a dict, or bytes
         self.logins = []                   # (protocol, accepted)
+        #: For each data connection of the file port, whether it resumed a TLS session.
+        self.data_resumed = []
+        #: For each upload read to its end, whether that end was a TLS goodbye. Without one
+        #: the end of a file may be lost.
+        self.said_goodbye = []
         self.subscriptions = []            # every topic subscribed to, on any connection
         # A copy at every depth: what the printer plays never changes the scenario's idle.
         self.status = copy.deepcopy(self.scenario['idle'])
@@ -527,7 +536,10 @@ class SimulatedPrinter:
         held, self._held = self._held, None
         if held is None:
             return
-        self._serve_on(held, self._serve_mqtt)
+        if held.fileno() == -1:                     # let go, on a Mac
+            self._listen(self._serve_mqtt, self.mqtt_port)
+        else:
+            self._serve_on(held, self._serve_mqtt)
 
     def move_to(self, host, *, status_port_late=False):
         """The printer restarts at another address (`127.0.0.2`), on the same ports: every
@@ -618,13 +630,18 @@ class SimulatedPrinter:
     def _listen(self, handler, port=0, *, listening=True):
         """Bind a port on the printer's host (127.0.0.1 unless it was given another). Not
         `listening`, it is held bound and never listens, so that every connection to it is
-        refused and no other program takes it meanwhile."""
+        refused and, but on a Mac, no other program takes it meanwhile."""
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind((self.host, port))
         self._sockets.append(server)
         if not listening:
-            return server.getsockname()[1]
+            port = server.getsockname()[1]
+            if sys.platform == 'darwin':
+                # A Mac does not answer at all on a port that is bound and does not listen, so
+                # there the port is let go, and refuses as a free one does.
+                server.close()
+            return port
         self._serve_on(server, handler)
         return server.getsockname()[1]
 
@@ -1102,6 +1119,11 @@ class SimulatedPrinter:
                 data_listener.close()
                 data_listener = None
                 data = self._tls.wrap_socket(data_raw, server_side=True)
+                self.data_resumed.append(data.session_reused)
+                if not data.session_reused and self.scenario.get('data_session') == 'resumed':
+                    data.close()
+                    reply('522 SSL connection failed: session reuse required.')
+                    continue
                 if verb == 'LIST':
                     for name, size in self.listing(argument):
                         data.sendall(f'-rw-rw-rw- 1 root root {size} Nov 19 18:00 '
@@ -1166,8 +1188,9 @@ class SimulatedPrinter:
                     # well-behaved server does, so the client's close completes.
                     try:
                         data.unwrap()
+                        self.said_goodbye.append(True)
                     except (OSError, ssl.SSLError, ValueError):
-                        pass
+                        self.said_goodbye.append(False)
                     break
                 received += chunk
                 if paced:

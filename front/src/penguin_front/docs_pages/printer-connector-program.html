@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="penguin-docs-inputs" content="979748c01709082678b2b255eb7192f80e4497fd24a13bd64904c1eb34227bd1">
+<title>Try the printer connector as a program of its own · PenguinSlicer documentation</title>
+<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
+</head>
+<body>
+<header class="site-head">
+<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
+<p class="docs-nav"><a id="site-jump" href="/docs/printer-connector-program#all-pages">All pages</a></p>
+</header>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+</nav>
+<main class="docs">
+<h1 id="try-the-printer-connector-as-a-program-of-its-own">Try the printer connector as a program of its own</h1>
+<p>The <a href="/docs/glossary#printer-connector">printer connector</a> also comes as one program, called
+<code>penguinslicer-connector</code>, for macOS and Windows. It does the same work as <code>connector.py</code>: it
+fetches each print from PenguinSlicer, passes it to the printer, and reports back what the printer
+is doing. The difference is that it needs nothing else on the computer. You do not install uv or
+Python.</p>
+<p>The program is new, and few people have used it. This page is for someone who has agreed to try
+it. If you want the printer connector most people use, follow
+<a href="/docs/set-up-a-printer">Set up a printer</a> instead. On Linux, stay with <code>connector.py</code>: these steps
+do not cover it.</p>
+<p>The program carries no publisher's name yet, so macOS and Windows may warn you about it, or refuse
+to start it. <a href="/docs/printer-connector-program#what-your-computer-may-say">What your computer may say</a>
+describes the warnings to expect. They have not been tried on every kind of computer, so yours
+may use other words.</p>
+<h2 id="if-you-have-never-set-up-a-printer">If you have never set up a printer</h2>
+<p>First get the printer ready, as <a href="/docs/set-up-a-printer#get-the-printer-ready">Set up a printer</a>
+says. Then, on a computer on the same network as the printer:</p>
+<ol>
+<li>
+<p>Open a terminal window: Terminal on macOS (in Applications, then Utilities), or PowerShell on
+Windows (from the Start menu).</p>
+</li>
+<li>
+<p>Copy the line for your computer, paste it into that window and press Enter. On macOS:</p>
+<pre><code>mkdir -p ~/penguinslicer &amp;&amp; cd ~/penguinslicer &amp;&amp; curl -fLo download https://penguinslicer.popcornpenguins.com/connector/mac &amp;&amp; chmod +x download &amp;&amp; mv -f download penguinslicer-connector &amp;&amp; ./penguinslicer-connector
+</code></pre>
+<p>On Windows:</p>
+<pre><code>&amp; { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
+</code></pre>
+<p>The line makes a folder named <code>penguinslicer</code> in your home folder, downloads the program into
+it and starts it.</p>
+</li>
+<li>
+<p>Wait for the window to show a pairing code of eight letters and digits. Leave the window open:
+closing it stops the printer connector.</p>
+</li>
+<li>
+<p>In PenguinSlicer, <a href="/docs/set-up-a-printer#add-the-printer-connector">add the printer connector</a>
+with that pairing code, and then
+<a href="/docs/set-up-a-printer#add-the-printer">add the printer</a>.</p>
+</li>
+</ol>
+<p>PenguinSlicer then lists the printer with the word Free, and you can print on it.</p>
+<h2 id="if-you-use-connectorpy-now">If you use connector.py now</h2>
+<p>You keep the pairing and the printers. The program reads the same settings, in the folder named
+<code>printer-connector</code> beside <code>connector.py</code>, so it must be in the same folder as <code>connector.py</code>.
+A print that is already going on the printer goes on.</p>
+<ol>
+<li>
+<p>In the window where the printer connector runs, press Ctrl-C. It says that the printer
+connector is stopping. If you have no such window, open a terminal window and go to the folder
+that holds <code>connector.py</code>, as
+<a href="/docs/run-the-printer-connector#check-that-it-is-running">Check that it is running</a> says.</p>
+</li>
+<li>
+<p>In that window, paste the line for your computer and press Enter. On macOS:</p>
+<pre><code>curl -fLo download https://penguinslicer.popcornpenguins.com/connector/mac &amp;&amp; chmod +x download &amp;&amp; mv -f download penguinslicer-connector &amp;&amp; ./penguinslicer-connector
+</code></pre>
+<p>On Windows:</p>
+<pre><code>&amp; { $ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
+</code></pre>
+</li>
+<li>
+<p>Read the window. It says that the printer connector is running, and names your printer or says
+how many it serves. If it shows a pairing code instead, the window is in another folder: press
+Ctrl-C, go to the folder that holds <code>connector.py</code>, and paste the line again.</p>
+</li>
+<li>
+<p>If the computer starts the printer connector by itself, change that task or login item so that
+it starts <code>penguinslicer-connector</code>. Otherwise <code>connector.py</code> starts again the next time.</p>
+</li>
+</ol>
+<p>Within a minute, PenguinSlicer shows the printer's state again.</p>
+<p>Only one of the two runs at a time from one folder. If you start the second while the first runs,
+it says that the printer connector is already running, and ends.</p>
+<h2 id="go-back-to-connectorpy">Go back to connector.py</h2>
+<p>You can go back at any time, with the same pairing and printers. So leave <code>connector.py</code> and uv
+where they are.</p>
+<ol>
+<li>In the window where the program runs, press Ctrl-C.</li>
+<li>Type <code>./connector.py run</code> on macOS, or <code>uv run connector.py run</code> on Windows, and press Enter.</li>
+<li>If you changed a task or a login item, change it back.</li>
+</ol>
+<p>The window says that the printer connector is running and names your printer, as it did before.</p>
+<h2 id="use-it-from-day-to-day">Use it from day to day</h2>
+<p>Type these in the program's folder:</p>
+<div class="table-wrap">
+<table>
+<colgroup><col><col class="w40"><col class="w40"></colgroup>
+<thead>
+<tr>
+<th class="cell-short">What you want</th>
+<th class="cell-mid">macOS</th>
+<th class="cell-mid">Windows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-short">Start it</td>
+<td class="cell-mid"><code>./penguinslicer-connector</code></td>
+<td class="cell-mid"><code>.\penguinslicer-connector.exe</code></td>
+</tr>
+<tr>
+<td class="cell-short">Check that it is running</td>
+<td class="cell-mid"><code>./penguinslicer-connector status</code></td>
+<td class="cell-mid"><code>.\penguinslicer-connector.exe status</code></td>
+</tr>
+<tr>
+<td class="cell-short">Pair it again</td>
+<td class="cell-mid"><code>./penguinslicer-connector pair</code></td>
+<td class="cell-mid"><code>.\penguinslicer-connector.exe pair</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>What <a href="/docs/run-the-printer-connector">Keep the printer connector running</a> says about these commands
+is true of the program too.</p>
+<p>Each time it starts, the program asks PenguinSlicer whether there is a newer one. If there is, it
+downloads it, puts it in its own place and carries on. If that does not work, it says why in one
+line and runs as it is.</p>
+<p>You can also start it with a double-click. On Windows, if it then stops because of a fault, the
+window stays open until you press Enter, so that you can read why.</p>
+<h2 id="what-your-computer-may-say">What your computer may say</h2>
+<p>On macOS:</p>
+<ul>
+<li>When you paste the line, macOS normally starts the program without a warning.</li>
+<li>macOS may ask whether Terminal may find devices on your local network. Allow it. Without that,
+the printer connector cannot connect to the printer.</li>
+<li>If you download the program with a browser instead, from
+<code>https://penguinslicer.popcornpenguins.com/connector/mac.zip</code>, macOS refuses to open it the first
+time, because it does not know who made it. Close that message. Open System Settings, then
+Privacy &amp; Security, and press Open Anyway beside the program's name.</li>
+</ul>
+<p>On Windows:</p>
+<ul>
+<li>Windows may say that it protected your PC. Press More info, then Run anyway.</li>
+<li>A browser may say that the file is not commonly downloaded. Choose to keep it.</li>
+<li>Windows may ask whether the program may be reached from the network. You can press <strong>Cancel</strong>:
+the printer connector works without it.</li>
+<li>Smart App Control, on some computers with Windows 11, blocks the program and offers no way round.</li>
+<li>A virus scanner may remove the program or stop it.</li>
+</ul>
+<p>On a computer that a school or a company manages, the settings may forbid programs like this one.
+If your computer refuses it, stay with <code>connector.py</code>. Nothing in PenguinSlicer needs the program.</p>
+</main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector-program#if-you-have-never-set-up-a-printer">If you have never set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/printer-connector-program#if-you-use-connectorpy-now">If you use connector.py now</a></li>
+<li class="docs-nav"><a href="/docs/printer-connector-program#go-back-to-connectorpy">Go back to connector.py</a></li>
+<li class="docs-nav"><a href="/docs/printer-connector-program#use-it-from-day-to-day">Use it from day to day</a></li>
+<li class="docs-nav"><a href="/docs/printer-connector-program#what-your-computer-may-say">What your computer may say</a></li>
+</ul>
+</nav>
+</div>
+</body>
+</html>

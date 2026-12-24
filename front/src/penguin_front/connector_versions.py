@@ -1,0 +1,159 @@
+"""Serving the printer connector as one executable: `GET /connector/current` and the download
+addresses under `/connector/` (README-details.md, "The connector version and its download
+addresses"; contracts/wizard-front-server.md, "The printer connector as one executable").
+
+The files are one connector version, put into a folder (`PENGUIN_CONNECTOR_VERSION_DIR`) by the
+deploy command. They are read once, at start, held to the folder's own `version.json` and kept in
+memory, so nothing outside those five files is ever served and a change of the folder changes
+nothing until the next start. A folder with no connector version is right: each address then
+answers "not found", and a Rust connector goes on with the code it has. A folder with half of
+one, or one whose bytes differ from its `version.json`, stops the start."""
+
+import hashlib
+import json
+import re
+from dataclasses import dataclass
+
+from flask import Response, request
+
+from .answers import target_path
+from .context import context
+from .errors import FrontError
+from .settings import SettingError
+
+SETTING = "PENGUIN_CONNECTOR_VERSION_DIR"
+FORMAT = 1
+VERSION_FILE = "version.json"
+#: The one other file the folder may hold.
+README = "README.md"
+CODE = re.compile(r"[0-9a-f]{12}")
+BUILT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+#: A frame's `module:function`, and a class's name: what `names.json` may hold.
+FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,63}:[A-Za-z_][A-Za-z0-9_]{0,99}")
+CLASS = re.compile(r"[A-Z][A-Za-z0-9]{0,99}")
+BINARY = "application/octet-stream"
+
+
+@dataclass(frozen=True)
+class Download:
+    """One download address: its name under `/connector/`, the file of the connector version it
+    serves, its media type and the name a browser saves it under (None for none)."""
+    address: str
+    file: str
+    media_type: str
+    saved_as: str | None
+
+
+DOWNLOADS = (
+    Download("mac", "mac", BINARY, "penguinslicer-connector"),
+    Download("mac.zip", "mac.zip", "application/zip", "penguinslicer-connector-mac.zip"),
+    Download("windows", "windows.exe", BINARY, "penguinslicer-connector.exe"),
+    Download("linux", "linux", BINARY, "penguinslicer-connector"),
+    Download("names.json", "names.json", "application/json", None),
+)
+
+
+@dataclass(frozen=True)
+class Version:
+    """A connector version held in memory: its code id, build time and files by file name."""
+    code: str
+    built: str
+    files: dict
+    known_functions: frozenset
+    known_classes: frozenset
+
+    def current(self):
+        """The answer of `/connector/current`."""
+        return {"code": self.code, "built": self.built,
+                "files": {d.address: {"size": len(self.files[d.file]),
+                                      "sha256": _sha256(self.files[d.file])}
+                          for d in DOWNLOADS}}
+
+
+def _sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def load(folder):
+    """The connector version in `folder`; None when it holds none; a `SettingError` naming what
+    is wrong otherwise."""
+    def unusable(what):
+        return SettingError(SETTING, f"the folder {folder} holds no whole connector version: "
+                                     f"{what}")
+
+    names = {d.file for d in DOWNLOADS}
+    try:
+        found = {path.name for path in folder.iterdir()} - {README}
+    except FileNotFoundError:
+        raise SettingError(SETTING, f"there is no folder {folder}") from None
+    if not found:
+        return None
+    try:
+        report = json.loads((folder / VERSION_FILE).read_bytes())
+    except (OSError, ValueError):
+        raise unusable(f"{VERSION_FILE} is missing or cannot be read") from None
+    if not isinstance(report, dict) or report.get("format") != FORMAT \
+            or not CODE.fullmatch(str(report.get("code"))) \
+            or not BUILT.fullmatch(str(report.get("built"))) \
+            or not isinstance(report.get("files"), dict) or set(report["files"]) != names:
+        raise unusable(f"{VERSION_FILE} is not of its form")
+    files = {}
+    for name in sorted(names):
+        try:
+            files[name] = (folder / name).read_bytes()
+        except OSError:
+            raise unusable(f"{name} is missing or cannot be read") from None
+        if report["files"][name] != {"size": len(files[name]), "sha256": _sha256(files[name])}:
+            raise unusable(f"{name} is not the file {VERSION_FILE} names")
+    functions, classes = _names(files["names.json"])
+    if functions is None:
+        raise unusable("names.json is not of its form")
+    return Version(code=report["code"], built=report["built"], files=files,
+                   known_functions=functions, known_classes=classes)
+
+
+def _names(data):
+    """The names in `names.json`, or (None, None). They are kept in what is sent to Sentry, so
+    only names are taken."""
+    try:
+        names = json.loads(data)
+        functions, classes = names["functions"], names["classes"]
+        right = all(FUNCTION.fullmatch(name) for name in functions) \
+            and all(CLASS.fullmatch(name) for name in classes)
+    except (ValueError, KeyError, TypeError):
+        right = False
+    return (frozenset(functions), frozenset(classes)) if right else (None, None)
+
+
+def register(app):
+    """Offer the addresses; called only with a relay (`connector_files.register`)."""
+    app.add_url_rule("/connector/current", "connector_current", current, methods=["GET"])
+    for download in DOWNLOADS:
+        app.add_url_rule(f"/connector/{download.address}", "connector_" + download.address.replace(".", "_"),
+                         lambda download=download: _file(download), methods=["GET"])
+
+
+def _served():
+    version = context()["connector_files"].version
+    if version is None:
+        raise FrontError("front.no_such_request",
+                         f"{request.method} {target_path()}: no connector version is served")
+    return version
+
+
+def _nosniff(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def current():
+    return _nosniff(Response(json.dumps(_served().current()), 200,
+                             content_type="application/json"))
+
+
+def _file(download):
+    response = Response(_served().files[download.file], 200, content_type=download.media_type)
+    if download.saved_as is not None:
+        response.headers["Content-Disposition"] = \
+            f'attachment; filename="{download.saved_as}"'
+    return _nosniff(response)

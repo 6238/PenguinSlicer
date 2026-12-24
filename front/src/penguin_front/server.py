@@ -350,7 +350,9 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
     # With a relay, the code id and build time of the printer connector's code it serves, so
     # that a connector's `connector_started` line can be held against them.
     connector = {} if served is None else {"connector_code_of": served.code_of,
-                                           "connector_build_time": served.build_time}
+                                           "connector_build_time": served.build_time,
+                                           "connector_version": served.version
+                                           and served.version.code}
     log.write("start", version=app.extensions[EXTENSION]["version"], host=args.host,
               port=int(server.effective_port), threads=settings.threads,
               dev_identity=settings.dev_identity, **connector)

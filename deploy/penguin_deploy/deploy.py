@@ -4,7 +4,8 @@
 Deploy puts one commit of `main` into the services whose folders changed since the commit
 each is running (`config.DEPLOYED_VARIABLE` on the service, written only once Railway
 reports a deploy succeeded), the slice service first, waits
-for Railway's outcome of each deploy, then runs the deploy check with the commit each service
+for Railway's outcome of each deploy, with the connector version
+(`connector_version.ConnectorVersions`) among the front server's files, then runs the deploy check with the commit each service
 runs. There is one hosted environment, production. Nothing is rolled back by itself; putting
 a release back is this command with the earlier commit.
 
@@ -46,11 +47,13 @@ def _silent_run():
 
 
 def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_unmerged=False,
-           every_service=False, run=None):
+           every_service=False, run=None, connector=None):
     """Returns the commits each service runs once done; raises `DeployFailed` or
     `config.Refused`. `check(commits)` is the deploy check's status. `run`
     (`sentry_send.DeployRun`) is given the start, each step (each service's deploy, the check)
-    and a tick after each ask of a deploy's state."""
+    and a tick after each ask of a deploy's state. `connector`
+    (`connector_version.ConnectorVersions`) finds the connector version the front server ships
+    with, before either service is touched; None leaves it out."""
     run = run or _silent_run()
     environment = config.guard_environment(settings.environment.name)
     full = git.resolve(commit)
@@ -64,6 +67,9 @@ def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_un
                for s in settings.ordered_services()}
     names = [s.name for s in settings.ordered_services()] if every_service else \
         changed_services(settings, git, running, full)
+    if connector is not None and connector.decide(full, running[FRONT], FRONT in names).front \
+            and FRONT not in names:
+        names.append(FRONT)                              # The last of `ordered_services`.
     run.start(names, {name: full for name in names})
     if not names:
         say(f"nothing to deploy: both services already run what {full[:12]} holds")
@@ -74,7 +80,8 @@ def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_un
 
     for name in names:
         with run.step(f"deploy {name}"):
-            _one(railway, git, name, environment, full, say=say, clock=clock, sleep=ticking)
+            _one(railway, git, name, environment, full, say=say, clock=clock, sleep=ticking,
+                 place=connector.place if connector is not None and name == FRONT else None)
         running[name] = full
     # A service with no recorded commit was deployed above, so each has one now.
     commits = {name: running[name] for name in (FRONT, SLICE)}
@@ -85,10 +92,12 @@ def deploy(settings, commit, railway, git, check, *, say, clock, sleep, allow_un
         raise DeployFailed("the deploy check failed (its report is above). Nothing was rolled "
                            "back: see docs/guides/hosting.md, \"When the deploy check fails\"")
     say("the deploy check passed")
+    if connector is not None:
+        connector.clear_up()
     return commits
 
 
-def _one(railway, git, name, environment, full, *, say, clock, sleep):
+def _one(railway, git, name, environment, full, *, say, clock, sleep, place=None):
     """Deploy `full` to one service. The record of what it runs (`DEPLOYED_VARIABLE`) is
     written only once Railway reports success: whatever cuts the deploy short (an interrupt,
     a refusal, the request floor, a failure Railway reports) leaves it at what still runs."""
@@ -97,6 +106,8 @@ def _one(railway, git, name, environment, full, *, say, clock, sleep):
     railway.set_variable(name, environment, config.RELEASE_VARIABLE, full)
     folder = git.export(full)
     try:
+        if place is not None:
+            place(folder)
         railway.up(name, environment, folder, f"release {full}")
         outcome = wait_for_deploy(railway, name, environment, before, clock=clock, sleep=sleep)
     finally:
@@ -152,18 +163,20 @@ def run_credentials_check(settings, environ, *, run=subprocess.run,
     return done.returncode
 
 
-def run_check(settings, commits, environ, *, whole=False, run=subprocess.run,
+def run_check(settings, commits, environ, *, whole=False, connector=None, run=subprocess.run,
               front=config.REPOSITORY / "front"):
     """The deploy check (the front server's `check-deploy`), given the commit each service
-    runs; its status. It asks the hosted address what needs no sign-in, the front server's
+    runs, and the connector version to be served (`connector`, a code id or "none"; None asks
+    nothing of it); its status. It asks the hosted address what needs no sign-in, the front server's
     report of its joints among it, and is given no credential and no secret: every variable
-    of PenguinSlicer's, of the owner's and of Cloudflare's is left out of its environment."""
+    of PenguinSlicer's, of the owner's, of Cloudflare's and GitHub's is left out of its environment."""
     child = {k: v for k, v in environ.items()
              if not k.startswith(("PENGUIN_", "PENGUINSLICER_", "POPCORNPENGUINS_",
-                                  "RAILWAY_"))}
+                                  "RAILWAY_", "GH_"))}
     python = Path(front) / ".venv" / "bin" / "python"
     done = run([str(python), "-m", "penguin_front", "check-deploy", "--url",
                 settings.environment.address, "--expect", commits[FRONT],
-                "--expect-slice", commits[SLICE], *(["--whole"] if whole else [])],
+                "--expect-slice", commits[SLICE], *(["--whole"] if whole else []),
+                *(["--connector-version", connector] if connector else [])],
                env=child, stdout=sys.stdout, stderr=sys.stderr)
     return done.returncode

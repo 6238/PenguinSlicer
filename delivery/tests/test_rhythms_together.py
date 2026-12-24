@@ -1,93 +1,100 @@
-"""Phase 5's item 7 with both halves together: the connector's real RelayClient and RunLoop,
-its held sync on a thread of its own, talking to the contract's Relay through an
-in-process session, with both clocks fake. The held sync sleeps on the relay's fake clock;
-the test waits for it to reach its wait (an event), then makes what ends it.
+"""Phase 5's item 7 with both halves together: a connector's process (harness/) with its held
+sync on, talking to the contract's Relay through an in-process session, with both clocks fake.
+The connector sends its held sync at the command `held`; the relay, holding it, sleeps on its
+fake clock, and that sleep is where the test makes what ends it.
 
 The shop is the one of `test_pairing_together.py`."""
 
-import threading
-
 import pytest
 
-from connector_fakes import StepExecutor
 from test_pairing_together import Shop
 
 
+class HoldingShop(Shop):
+    """The shop, paired, its connector then started with the held sync on and its first sync
+    made."""
 
-class OneHeldThread:
-    """The held sync's runner of `run` (a thread of its own), which also says when the
-    held sync it ran has ended."""
+    def __init__(self, tmp_path):
+        super().__init__(tmp_path)
+        self.paired()
+        self.loop.end()
+        self.opened = {'held_sync': True, 'rand': [0.3]}
+        self.bodies = []
+        self.opened['sends'] = lambda path, body: self.bodies.append((path, body))
+        self.loop = self.start_connector()
+        self.tick()
 
-    def __init__(self):
-        self.ended = threading.Event()
-        self.threads = []
+    def held(self, meanwhile):
+        """The held sync sent, `meanwhile()` called once the relay holds it: what it does must
+        end the hold. Returns the seconds the relay asked its clock for."""
+        asked = []
 
-    def submit(self, fn):
-        def run():
-            try:
-                fn()
-            finally:
-                self.ended.set()
+        def sleep(seconds, stop):
+            asked.append(seconds)
+            until = self.wall.now() + seconds
+            meanwhile()
+            assert stop.is_set() or self.wall.now() >= until, 'the relay still holds the sync'
+            return stop.is_set()
 
-        thread = threading.Thread(target=run, name='held-sync', daemon=True)
-        self.threads.append(thread)
-        thread.start()
-
-    def wait(self):
-        assert self.ended.wait(), 'the held sync never ended'
-        for thread in self.threads:
-            thread.join()
-        self.ended.clear()
+        self.wall.sleep = sleep
+        try:
+            assert self.loop.do('held')['ran'], 'the connector has no held sync to send'
+        finally:
+            del self.wall.sleep
+        held_for, = asked
+        return held_for
 
 
 @pytest.fixture
 def shop(tmp_path):
-    shop = Shop(tmp_path).paired()
-    shop.runner = OneHeldThread()
-    shop.loop.held_executor = shop.runner
-    shop.jobs = StepExecutor()
-    shop.loop.executor = shop.jobs
-    return shop
+    return HoldingShop(tmp_path)
 
 
 def test_the_connector_learns_that_the_relay_holds_from_its_first_sync(shop):
-    assert shop.loop.relay_holds is True
+    (path, first), = shop.bodies
+    assert path == '/printer/connector/sync' and not first.get('hold')
+    assert shop.loop.do('held')['ran'] is False
+    shop.tick()
+    shop.held(shop.relay.stop)
+    assert [body.get('hold') for _path, body in shop.bodies[1:]] == [True]
 
 
 def test_a_send_during_a_held_sync_reaches_the_connector_at_once(shop):
+    answers = []
     shop.tick()                                   # idle: the held sync goes out
-    shop.wall.wait_for_sleepers(1)                # and the relay holds it
-    answer = shop.send()
+    shop.held(lambda: answers.append(shop.send()))
+    answer, = answers
     assert answer.status == 202
-    shop.runner.wait()
     delivery = answer.body['delivery']['id']
-    assert shop.loop.running_job_id == delivery and len(shop.jobs.pending) == 1
+    assert shop.printer.started == [f'Gusset_Plate-20261128-1205-{delivery}.gcode.3mf']
     assert shop.relay_bench.record(delivery)['collected_at'] is not None
-    syncs = [f for f in shop.relay_bench.log.events('connector_request') if f['route'] == 'sync']
-    assert syncs[-1]['held_s'] == 0               # answered the moment the send came
+    held = [f['held_s'] for f in shop.relay_bench.log.events('connector_request')
+            if f['route'] == 'sync' and f.get('held_s') is not None]
+    assert held == [0]                            # answered the moment the send came
 
 
 def test_an_idle_connectors_held_sync_is_answered_after_55_s_and_posted_again(shop):
     shop.tick()
-    shop.wall.wait_for_sleepers(1)
-    made = len(shop.session.calls)
-    shop.wall.advance(55)
-    shop.runner.wait()
-    assert shop.loop.held_in_flight is False
+    made = len(shop.bodies)
+
+    def nothing_comes():
+        for _ in range(11):                       # the main loop goes on meanwhile ...
+            shop.tick(5)
+        assert len(shop.bodies) == made + 1       # ... and posts no other sync
+
+    assert shop.held(nothing_comes) == 55
+    assert shop.loop.do('held')['ran'] is False
     shop.tick()                                   # the next held sync, at once
-    shop.wall.wait_for_sleepers(1)
-    assert len(shop.session.calls) == made + 1
-    shop.relay.stop()                             # ends it, so nothing is left running
-    shop.runner.wait()
+    shop.held(shop.relay.stop)
+    assert len(shop.bodies) == made + 2
 
 
 def test_a_deploy_answers_the_held_sync_and_the_connector_waits_its_random_time(shop):
-    shop.loop.rand = lambda: 0.3
     shop.tick()
-    shop.wall.wait_for_sleepers(1)
-    shop.relay.stop()                             # the front server is asked to stop
-    shop.runner.wait()
-    assert shop.loop.quiet_until == pytest.approx(shop.mono() + 3.0)
-    made = len(shop.session.calls)
-    shop.tick(2)
-    assert len(shop.session.calls) == made        # within its random wait: nothing
+    shop.held(shop.relay.stop)                    # the front server is asked to stop
+    made = len(shop.bodies)
+    shop.tick(2.9)
+    assert shop.loop.do('held')['ran'] is False   # within its random wait of 3 s: nothing
+    assert len(shop.bodies) == made
+    shop.tick(0.2)
+    assert len(shop.bodies) + shop.loop.do('held')['ran'] == made + 1

@@ -82,6 +82,51 @@ def test_no_string_in_printer_deliverys_code_says_the_old_words():
     assert found == []
 
 
+RUST_FOLDER = os.path.join(DELIVERY, 'connector-rust', 'src')
+#: A comment, a character, or a string of Rust, in the order they are met.
+RUST_PIECE = re.compile(r"""//[^\n]*|/\*.*?\*/|'(?:\\.[^']*|[^'\\])'"""
+                        r'''|r(?P<hashes>#*)"(?P<raw>.*?)"(?P=hashes)|"(?P<text>(?:\\.|[^"\\])*)"''',
+                        re.DOTALL)
+
+
+def rust_strings_in(path):
+    """Every string written in a Rust file but its tests', which end the file, with its line."""
+    with open(path, encoding='utf-8') as handle:
+        source = re.split(r'^#\[cfg\(test\)\]\n(?:pub(?:\(crate\))? )?mod \w+ \{', handle.read(),
+                          flags=re.MULTILINE)[0]
+    for piece in RUST_PIECE.finditer(source):
+        text = piece['text'] if piece['text'] is not None else piece['raw']
+        if text is not None:
+            yield source.count('\n', 0, piece.start()) + 1, re.sub(r'\\\n\s*', '', text)
+
+
+def rust_files():
+    """The Rust connector's, without its tests and the test build's own."""
+    for path in sorted(pathlib.Path(RUST_FOLDER).rglob('*.rs')):
+        parts = path.relative_to(RUST_FOLDER).with_suffix('').parts
+        if not {'tests', 'fakes', 'wire', 'recorder', 'connector-test-build'} & set(parts):
+            yield str(path)
+
+
+def test_no_string_of_the_rust_connector_says_what_the_python_ones_may_not():
+    refused = (OLD_WORDS, NOT_THE_CONNECTORS_SCREEN, RELAY_WORD)
+    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.90}'
+             for path in rust_files() for line, text in rust_strings_in(path)
+             if any(words.search(text) for words in refused)]
+    assert found == []
+
+
+def test_the_scan_of_rust_reads_strings_and_leaves_comments_and_tests(tmp_path):
+    planted = tmp_path / 'planted.rs'
+    planted.write_text('// "a mentor"\n'
+                       "const A: char = '\"';  // the \"team\"\n"
+                       'say("ask your \\\n        team \\"now\\"");\n'
+                       'say(r#"the "relay" said"#);\n'
+                       '#[cfg(test)]\nmod tests {\n    say("a mentor");\n}\n', encoding='utf-8')
+    assert list(rust_strings_in(planted)) == [(3, 'ask your team \\"now\\"'),
+                                              (5, 'the "relay" said')]
+
+
 #: The connector's own screen and its help name it "the printer connector": never "this
 #: program" or "the running program", and never a kind of network ("School networks").
 NOT_THE_CONNECTORS_SCREEN = re.compile(r'\bprogram\b|\b(?:school|shop) networks?\b',
