@@ -6809,6 +6809,13 @@ of forty progress streams holds about seventy threads, which with an arena each 
 Pacific time); the
 memory used is unchanged.
 
+A new test with threads or processes in it is tried by `make -C front test-late TESTS=<files>`:
+three runs, each with the threads late in another way
+([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
+started it goes on late, and each hand-over between two threads takes a random moment. A test that
+reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
+whole fast suite so.
+
 The fast suite uses no real network, no real waiting and no fixed ports, and passes in any
 order, any number of times. A test that fails once is fixed at its cause, never retried.
 

@@ -64,6 +64,10 @@ test test-parallel:
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
 	$(UV) pytest -q $(FAST) -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed
 
+# The simulator's tests too, which run real threads.
+test-late:
+	@$(LATE) $(UV) pytest -q -m "not properties and not threads and not upstream" -n $(WORKERS) -p late_threads $(TESTS) || exit 1; done
+
 test-repeat:
 	@for run in $$(seq 1 $(REPEATS)); do \
 		echo "== run $$run of $(REPEATS)"; \

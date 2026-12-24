@@ -36,6 +36,10 @@ test test-parallel: docs-environment
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
 	$(PYTEST) -q -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
+.PHONY: test-late
+test-late: docs-environment
+	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(or $(TESTS),tests) || exit 1; done
+
 # The calibration run of the stand-in for Onshape, outside every suite, run by hand once the
 # PenguinSlicer Onshape app exists: its client identifier filled in deploy/settings.toml and
 # its secret in PENGUINSLICER_ONSHAPE_CLIENT_SECRET. Serves at http://localhost:6238 (the only

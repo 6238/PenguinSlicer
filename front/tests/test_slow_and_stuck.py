@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SUPPORT = Path(__file__).resolve().parents[2] / "test_support"
 SAMPLE = '''
 import subprocess, sys, threading
@@ -62,3 +64,18 @@ def test_a_process_with_no_test_left_is_not_stuck_while_another_runs_a_long_one(
         "    end = time.process_time() + 2.5\n    while time.process_time() < end: pass\n")
     done = run(tmp_path, "stuck_idle_s = 1\nstuck_processor_s = 600\n", "-n", "2")
     assert "2 passed" in done and "STUCK" not in done, done
+
+
+@pytest.mark.parametrize("form, sample", [
+    ("begin", "    assert seen == ['done']"),              # it looks at once: too soon
+    ("start", "    assert seen == []"),                    # as wrong the other way round
+    ("handover", "    for n in range(2, 42):\n"
+                 "        threading.Thread(target=seen.append, args=(n,)).start()\n"
+                 "        assert len(seen) == n")])
+def test_threads_made_late_show_a_test_that_looks_too_soon(tmp_path, monkeypatch, form, sample):
+    monkeypatch.setenv("PENGUIN_LATE", form)
+    (tmp_path / "test_sample.py").write_text(
+        "import threading\n\ndef test_it():\n    seen = []\n"
+        "    threading.Thread(target=seen.append, args=('done',)).start()\n" + sample + "\n")
+    done = run(tmp_path, "", "-p", "late_threads")
+    assert "1 failed" in done and "STUCK" not in done, done

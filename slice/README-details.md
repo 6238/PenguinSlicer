@@ -4365,3 +4365,10 @@ its timer or sets it to 0. A test that runs a stand-in only a stop can end runs 
 `helpers.bounded` and kills it (`helpers.kill_fake`) if it is still there, and the stand-in and
 any child it starts end by themselves once the process that started them is gone
 (`fake_orca.ORPHAN_LOOK_S`).
+
+A new test with threads or processes in it is tried by `make -C slice test-late TESTS=<files>`:
+three runs, each with the threads late in another way
+([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
+started it goes on late, and each hand-over between two threads takes a random moment. A test that
+reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
+whole fast suite so.

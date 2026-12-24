@@ -6546,6 +6546,13 @@ wait, a socket's, the printer library's, a thread's end at a stop, are out in th
 tested by the clock a test moves or by a limit of 0. A start path that waits for ever fails in
 under a second.
 
+A new test with threads or processes in it is tried by `make -C delivery test-late TESTS=<files>`:
+three runs, each with the threads late in another way
+([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
+started it goes on late, and each hand-over between two threads takes a random moment. A test that
+reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
+whole fast suite and the simulator's tests so.
+
 When running a regression or anything that might hang by hand, bound the process that
 would hang, not a wrapper around it: run pytest straight from the project's environment
 under a memory limit, for example

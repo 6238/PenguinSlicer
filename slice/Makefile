@@ -32,6 +32,10 @@ test test-parallel:
 	@seed=$$(od -An -N4 -tu4 /dev/urandom | tr -d ' '); echo "random order: --randomly-seed=$$seed"; \
 	$(PYTEST) -q -n $(WORKERS) $(SLOWEST) -p randomly --randomly-seed=$$seed $(CURDIR)/tests
 
+.PHONY: test-late
+test-late:
+	@$(LATE) $(PYTEST) -q -n $(WORKERS) -p late_threads $(or $(TESTS),tests) || exit 1; done
+
 # The fast suite RUNS times on WORKERS workers, each run in a new random order: the seed is
 # drawn fresh from /dev/urandom and printed, so a failing order can be rerun with
 # `--randomly-seed=<seed>`.
