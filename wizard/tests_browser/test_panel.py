@@ -27,20 +27,34 @@ def no_sideways_scroll(page):
     }""")
 
 
+def sideways_scroll_at(w, widths):
+    """What scrolls sideways with the panel drawn at each of `widths` in turn, by width, nothing
+    where all fits; the panel is left at the width it had. The panel lays itself out by its own
+    width, so one page, brought to a state once, shows that state at every width."""
+    size = w.page.viewport_size
+    found = {}
+    for width in widths:
+        w.width(width, size["height"])
+        bad = no_sideways_scroll(w.page)
+        if bad:
+            found[width] = bad
+    w.width(size["width"], size["height"])
+    return found
+
+
 def visible(page, selector):
     return page.locator(selector).is_visible()
 
 
 # ---- the widths
 
-@pytest.mark.parametrize("width", [320, 479, 480, 519, 520, 679, 680])
-def test_every_step_at_each_width_has_no_sideways_scroll(wizard, width):
-    w = wizard(width)
+def test_every_step_at_each_width_has_no_sideways_scroll(wizard):
+    w = wizard(320)
     w.set({"plate": {**PLATE, "changes": CHANGES, "profile": "Structural with a very long name for a profile"},
            "configName": "6238 (Popcorn Penguins)", "sliced": True})
     for step in STEPS:
         w.set({"step": step})
-        assert no_sideways_scroll(w.page) == [], (width, step)
+        assert sideways_scroll_at(w, [320, 479, 480, 519, 520, 679, 680]) == {}, step
     assert w.problems == []
 
 

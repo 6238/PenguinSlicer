@@ -11,8 +11,7 @@ VALUES = example("wizard-front/printer-values.json")
 
 def printers(w, width):
     w.run("wizard.store.set({printers: {...arg, answeredAt: Date.now()}});", LIST)
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-conn")
+    w.open_configuration(".cfg-conn")
 
 
 def open_row(w, name):

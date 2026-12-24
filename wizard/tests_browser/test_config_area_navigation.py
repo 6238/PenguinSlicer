@@ -73,8 +73,7 @@ def area(wizard, width, filaments=0):
 
 
 def open_area(w):
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-download")
+    w.open_configuration(".cfg-download")
 
 
 def wide(width):
@@ -127,7 +126,7 @@ def test_the_gear_opens_the_area_on_printers_with_one_band_and_close_returns(wiz
     assert w.page.evaluate("document.activeElement.id") == "config-open"
     assert not w.run("return document.querySelector('#wiz-body').inert;")
     w.until("return wizard.store.get().configOpen === false;")
-    assert config_reads(front_server) == reads + 1, "leaving the area reads the page's configuration again"
+    assert front_server.until_asked("/api/configuration", reads + 1) == reads + 1, "leaving the area reads it again"
     assert w.problems == []
 
 
@@ -147,6 +146,7 @@ def test_the_area_opens_and_closes_by_keyboard(wizard, front_server):
     w = area(wizard, 640)
     w.page.focus("#config-open")
     w.page.keyboard.press("Enter")
+    w.answered()
     w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-download")
     assert w.page.evaluate("document.activeElement.id") == "cfg-close"
     w.page.keyboard.press("Tab")
@@ -314,8 +314,7 @@ def stage_2_screens():
     def listed(w):
         # the page's own printers list (GET /api/printers), never one put in its state
         w.until("return wizard.store.get().printers !== null && wizard.store.get().printers.printers.length > 0;")
-        w.page.click("#config-open")
-        w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-conn")
+        w.open_configuration(".cfg-conn")
 
     def then(*clicks, wait):
         def go(w, width):
@@ -366,7 +365,7 @@ def test_every_stage_2_screen_holds_the_six_rules(page, printer_server, name, re
     w = Wizard(page, printer_server, 640, 720)
     reach(w, 640)
     for width in WIDTHS:
-        w.page.set_viewport_size({"width": width, "height": 720})
+        w.width(width)
         stage_2_holds_rules_1_to_5(w, width, name, kind)
     # rule 6 (the mockup's "Nothing opens below an item"): on the printer's screen, Add a nozzle
     # adds a row of its list and Change opens its field, each inside the one form, above its one
@@ -462,7 +461,7 @@ def test_every_stage_3_screen_holds_the_six_rules(page, printer_server, name, re
     w = Wizard(page, printer_server, 320 if menu else 640, 720)
     reach(w, 320 if menu else 640)
     for width in ([320, 479] if menu else WIDTHS):
-        w.page.set_viewport_size({"width": width, "height": 720})
+        w.width(width)
         holds_the_six_rules(w, width, name, kind, screen, state)
     assert w.problems == []
 

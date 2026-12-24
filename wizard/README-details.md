@@ -716,9 +716,9 @@ named by `CHECK=1`, only when it shows something else (`same_picture`: a differe
 than `PIXELS_PAST_TOLERANCE`, 16, pixels with a colour channel more than `PIXEL_TOLERANCE`, 8,
 apart; the PNG decoded by the standard library),
 since Chromium rasterises a blurred shadow a level apart from take to take under load; the layer
-preview's rest (`at_rest`) is bounded by `HANG_GUARD_S` of the machine's time; and `Panel` moves
-the page's clock to the scene's time only once no fetch of the opening is on its way, as the
-browser suite's `Wizard` does (`conftest.FETCHES_IN_FLIGHT`, `stop_clock_where_it_is`). Tests in
+preview's rest (`at_rest`) is bounded by `HANG_GUARD_S` of the machine's time; and `Panel` opens
+the page on a clock that stands, and moves it to the scene's time once it has opened, as the
+browser suite's `Wizard` does (`Wizard.move`). Tests in
 `tests/python/test_docs_pictures.py` (59, in the tools' suite): the scene's answer to each of 24
 routes, five other requests refused and recorded, a refusal over loopback, the text check
 refusing each of 15 planted texts and passing every name, address and serial of the scene, the
@@ -1883,7 +1883,9 @@ for each filament, Add a filament and the History.
   covers (`#wiz-header`, `#wiz-body`, `#wiz-nav`) is inert. Opening puts the focus on the band's
   first visible control (the menu button below 480 px, Close from 480 px); closing gives it back to
   the gear. `createConfigArea(...).open(section?, screen?, params?)` opens on a named screen, else
-  on the first section, Printers.
+  on the first section, Printers. A section the user chooses before the configuration is read stays
+  when the answer comes, and so does the menu of sections if it is open. A read that fails is said
+  in place of every section's screen, with Try again where the report is `retryable`.
 - **The six rules of the navigation.** (1) One band, "Configuration · <name>" (`AREA_CAPTION`),
   cut with "…" and whole as its tooltip, with Close at its right end. (2) The registry's sections
   (`src/config/sections.js`) as one list from 480 px and as the band's menu below it (container
@@ -1898,6 +1900,13 @@ for each filament, Add a filament and the History.
   darker colour, as the mockup's `kindLine` (`kindParts`; the stage 3 review's N7). (5) One form with one foot. (6) A confirmation in place of the foot.
 - **One guard on every way off a form:** the back button, a section, Close, a change of the
   current Onshape group and a screen's own `host.open`. It asks at the top of the form.
+- **A screen left while its save is being answered** is kept with what was typed in it, and the
+  user stays where they went. Once saved, its green message waits in the section the save belongs
+  to, and the screen shown, unless the user has clicked or typed in it, is drawn from the new
+  configuration. Refused, the refusal's sentence shows at the top of the screen the user is on, and
+  going back to the section shows the form as it was left with the refusal above its foot. Closing
+  the area first shows such a form again and asks. Saves are sent one after another, each based on
+  the configuration the one before it left.
 - **A saved configuration that cannot be used** (a read answered with `unusable`): "The saved
   configuration of <name> cannot be used." and "PenguinSlicer uses its default until a change is
   saved here." at the top of each section's first screen, its `why` under Details.
@@ -3476,7 +3485,10 @@ part keeps every existing instance's.
 
 An instance Arrange left beside the plate has no message of its own (Arrange's message counts
 it), except one too long or too wide as turned, which has its row above and is not counted by
-Arrange. A click on a message selects the instances it names. **Turning supports on after
+Arrange. A click on a message selects the instances it names. **An instance moved or turned while
+Arrange, an auto-orient or a lay-down is being worked out** stays where the user put it. The other
+instances take the places found for them, no green note is shown, and the check names whatever is
+then too close or off the plate. **Turning supports on after
 arranging moves nothing**: instances now too close get the usual message until the user
 presses Arrange or drags them.
 
@@ -6910,7 +6922,9 @@ style sheet to the type scale ([Type and spacing](#type-and-spacing)). The tools
 `wizard/tests/python/` run in the same target, on pytest in a random order (pytest-randomly
 prints the seed in pytest's header, `Using --randomly-seed=<seed>`, and passing that
 option repeats an order; the target runs pytest without `-q`, which would
-hide the header, and a test checks the seed is printed), each bounded at 120 seconds.
+hide the header, and a test checks the seed is printed). No test has a limit of time:
+`scripts/run_page_tests.py` runs Node's runner and ends one that never ends, as
+`test_support/slow_and_stuck.py` does on pytest.
 
 **Tests in a browser** use Playwright for Python in the project's `uv` environment, driving
 the Chromium build Playwright installs (`playwright install chromium`), headless, with a
@@ -6996,7 +7010,7 @@ refused. Nothing else of `onshape/` is read: not `onshape/fake/`, not its tests
 |---|---|
 | `install` | The `uv` environment and Playwright's Chromium; fails naming the version when Node is older than 24 ("Node 22.3.0 is older than 24: the wizard's tests need Node 24 or later.") |
 | `test` | The tests without a browser window: the fast suite (Node's check, then `test-page`, the page's tests on Node, then `test-tools`, the tools' tests on pytest) |
-| `test-browser` | The tests in Chromium, after `build` |
+| `test-browser` | The tests in Chromium, after `build`: side by side, in random order, each worker with a Chromium of its own, `WORKERS` of them (`auto`, the default: half of the processors the container may use; `WORKERS=0` for one test at a time), the ten slowest named at the end; `PYTEST_FLAGS` goes to pytest (`PYTEST_FLAGS=--randomly-seed=<seed>` runs one order again) |
 | `build` | `wizard/dist/` from `wizard/src/`, `wizard/vendor/` and, from phase 4, `onshape/src/` (its `open/` folder also to `wizard/dist/open/`) |
 | `docs-pictures [CHECK=1] [ONLY="<name> …"]` | After `build`: the documentation's pictures of `docs/user/pictures.json`, each taken against the fake front server with the scene in front of it, its text checked, into `front/src/penguin_front/docs_pages/assets/pictures/` with `manifest.json`, writing only the pictures that show something else (`same_picture`); `CHECK=1` into a scratch folder it names, listing those pictures and writing nothing in the checkout; with `DISPLAY=:99` in the agent container, 41 pictures in about a minute with the build (`tests_browser/docs_pictures.py`, [The help icon and the help overlay](#the-help-icon-and-the-help-overlay)) |
 | `look` | After `build`: pictures of the panel as a whole beside the mockup's, at 320, 480, 520 and 680 px, into `docs/orchestration/phase-2/look/wizard-2/` with an `index.html` showing the pairs |
@@ -7048,15 +7062,28 @@ renders and report. A trial's script starts the trials' server itself with
 - **The 3D views are tested coarsely,** by Playwright in Chrome's engine on real sliced files, as
   [The layer preview](#the-layer-preview) says; whether they look right is a person's judgement of the
   test renders.
+- **A browser test draws in 3D only where the test is of the drawing.** Chromium here draws in software,
+  and the first drawing of each page costs about two seconds of a processor. The `page` fixture
+  therefore makes WebGL's draw calls do nothing (`DRAWS_NOTHING`, `tests_browser/conftest.py`): the
+  views still open, lay out, pick and count their frames. A test that reads the picture is marked
+  `@pytest.mark.draws` and draws for real; without the mark it sees an empty picture and fails.
+- **A screen looked at in several widths or states is loaded once,** and resized or given its next
+  state within one test, which names the width or state in what it says when it fails: the page's
+  load, about two hundred requests, is most of a short test's cost.
 - **The page measures itself in the tests as in real use.**
 - **No test passes or fails by how long it took.** A figure of the page's speed measured on the
   real clock in a browser test, the main thread's longest hold against `MAIN_THREAD_HOLD_MS`, is
   reported, never asserted: the `over_target` fixture of `tests_browser/conftest.py` names each
   figure at or over its target in one line at the end of the run, as a finding to confirm on a
   quiet machine (`make -C wizard test-browser` with nothing else running); if it holds there, the
-  slowness is a defect to fix. A wait for the page to reach a state (`Wizard.until`) and each of
-  Playwright's waits for an event end when the event comes; their deadline (`HANG_GUARD_S`, 60 s)
-  is a hang guard, met only by a page that never gets there, never a check of speed.
+  slowness is a defect to fix. A test over 5 s is named the same way (`SLOW: …`). No wait has a
+  limit: the wait for the page to reach a state (`Wizard.until`) and each of Playwright's end when
+  the event comes, and a test in which nothing can move any more is ended by
+  `test_support/slow_and_stuck.py`, which says what was waited for.
+- **The page's time moves only when a test moves it,** from before the page loads. A test of what
+  the page draws or measures by itself leaves the page on the browser's clock, without its timers of
+  2 s or more (`NO_LONG_TIMERS`): each is a limit or a message's time on the screen, which a slow
+  machine would let run out in the middle of the test.
 - **The previous release's page runs against the new fake front server,** from the second release
   on (item 19 of [By phase](#by-phase)); until then, a page whose files the front server no longer
   serves is shown to draw its layer preview (`tests_browser/test_coming_back.py`).

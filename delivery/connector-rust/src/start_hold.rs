@@ -3,6 +3,7 @@
 //! (delivery/README-details.md, "How a start is decided"). While it is unsettled no other start command
 //! goes to the printer.
 
+use crate::limits;
 use crate::planted::{self, Planted};
 use crate::print_names::reports_file;
 use crate::print_sighting::is_going;
@@ -150,7 +151,7 @@ impl StartHold {
     /// asking PenguinSlicer: it was watching, so that time does not make the gap too long.
     pub fn watch(&mut self, picture: &Picture, now: f64, fresh: bool, asked_s: f64) -> Option<Outcome> {
         let since = self.last_at.map_or(0.0, |at| (now - at).max(0.0));
-        let since = if since > FRESH_REPORT_S + asked_s.max(0.0) { 0.0 } else { since };
+        let since = if since > limits::seconds(FRESH_REPORT_S) + asked_s.max(0.0) { 0.0 } else { since };
         self.first_watch_at.get_or_insert(now);
         self.last_at = Some(now);
         let state = picture.state;

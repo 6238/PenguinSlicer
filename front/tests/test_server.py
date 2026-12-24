@@ -439,9 +439,9 @@ class _NotingHandler(io.StringIO):
 
 
 def test_a_sigterm_while_serving_ends_the_serving_with_the_stop_line(tmp_path, clock):
-    # The signal a deploy sends, while the web server's loop waits for its sockets: the
-    # handler raises KeyboardInterrupt there, and the stop is the same as every other. Run
-    # in the main thread, where the front server takes the signals.
+    # The signal a deploy sends, while the web server's loop waits for its sockets: it wakes the
+    # loop, and the stop is the same as every other. Run in the main thread, where the front
+    # server takes the signals.
     stdout, answered = io.StringIO(), []
 
     def answered_then_stopped(port):
@@ -457,6 +457,70 @@ def test_a_sigterm_while_serving_ends_the_serving_with_the_stop_line(tmp_path, c
                        args=(int(server.effective_port),)).start())
     assert status == 0 and answered == [404]
     assert [json.loads(line)["event"] for line in stdout.getvalue().splitlines()][-1] == "stop"
+
+
+@pytest.mark.parametrize("where, before", [
+    ("parsed", True), ("handed_to_a_thread", True), ("handed_to_a_thread", False)],
+    ids=["read and not yet parsed", "parsed and not yet handed on", "just handed on"])
+def test_a_request_being_read_when_the_sigterm_comes_is_answered_and_holds_no_stop(
+        tmp_path, clock, monkeypatch, where, before):
+    # The signal is delivered to the main thread at a chosen place in its reading of a request. A
+    # reading cut in two there left the request unanswered and its connection busy for ever, so
+    # the stop waited out the whole of its bound. Such a connection is closed below, so that the
+    # test then fails and does not wait.
+    from waitress.parser import HTTPRequestParser
+    from waitress.task import ThreadedTaskDispatcher
+
+    import penguin_front.server as server_module
+
+    owner, name = {"parsed": (HTTPRequestParser, "received"),
+                   "handed_to_a_thread": (ThreadedTaskDispatcher, "add_task")}[where]
+    real, real_end = getattr(owner, name), server_module._end
+    sent, whole, cut, answers = [], [], [], []
+
+    def signalled(self, *args):
+        first = not sent
+        if first:
+            sent.append(name)
+            if before:
+                os.kill(os.getpid(), signal.SIGTERM)
+        result = real(self, *args)
+        if first:
+            if not before:
+                os.kill(os.getpid(), signal.SIGTERM)
+            whole.append(name)
+        return result
+
+    def end(follower, ctx, server, *args):
+        if not whole:
+            cut.append(name)
+            for channel in list(server.active_channels.values()):
+                channel.handle_close()
+        return real_end(follower, ctx, server, *args)
+
+    def ask(port):
+        try:
+            answers.append(httpx.get(f"http://127.0.0.1:{port}/nothing", timeout=None).status_code)
+        except httpx.HTTPError as exc:
+            answers.append(type(exc).__name__)
+
+    asking = []
+
+    def listening(server):
+        asking.append(threading.Thread(target=ask, args=(int(server.effective_port),)))
+        asking[0].start()
+
+    monkeypatch.setattr(owner, name, signalled)
+    monkeypatch.setattr(server_module, "_end", end)
+    stdout = io.StringIO()
+    status = serve(parse_args(["serve", "--port", "0"]),
+                   environ=environ(tmp_path, PENGUIN_FRONT_THREADS="2"), stdout=stdout,
+                   stderr=io.StringIO(), clock=clock, on_listening=listening)
+    asking[0].join()
+    assert sent == [name] and cut == []
+    assert status == 0 and answers == [404]
+    events = [json.loads(line)["event"] for line in stdout.getvalue().splitlines()]
+    assert "stop_requests_cut" not in events and events[-1] == "stop"
 
 
 def test_a_stop_is_heard_from_before_the_start_line(tmp_path, clock):

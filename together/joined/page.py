@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from .waits import BACKSTOP_S, Backstop
+from .waits import seen_last, waiting_for
 
 GROUP = "dev-group"
 FINAL_STATES = ("done", "failed", "cancelled")
@@ -40,7 +40,7 @@ class Page:
         self.front = front
         self.group = group
         self.version = None
-        self.client = httpx.Client(base_url=front.url, timeout=BACKSTOP_S, trust_env=False,
+        self.client = httpx.Client(base_url=front.url, timeout=None, trust_env=False,
                                    follow_redirects=False)
         if cookie is not None:
             self.client.cookies.set("penguinslicer", cookie)
@@ -221,7 +221,7 @@ class Stream:
         self._changed = threading.Condition()
         self._client = httpx.Client(base_url=page.front.url, trust_env=False,
                                     cookies=page.client.cookies,
-                                    timeout=httpx.Timeout(BACKSTOP_S))
+                                    timeout=None)
         self._headers = page._headers()
         self._thread = threading.Thread(target=self._read, daemon=True, name=f"stream-{slice_id}")
         self._thread.start()
@@ -271,10 +271,10 @@ class Stream:
                 self.reports.append(value)
             self._changed.notify_all()
 
-    def wait_for(self, test, what, backstop_s=BACKSTOP_S):
+    def wait_for(self, test, what):
         """The first progress report for which `test(report)` is true."""
-        stop = Backstop(backstop_s, f"the stream of {self.slice_id}: {what}")
-        with self._changed:
+        awaited = seen_last(f"the stream of {self.slice_id}: {what}", self.reports)
+        with waiting_for(awaited), self._changed:
             seen = 0
             while True:
                 for report in self.reports[seen:]:
@@ -282,20 +282,17 @@ class Stream:
                     if test(report):
                         return report
                 if self.closed:
-                    stop.fail(f"it closed first ({self.failure or self.refusal or 'no failure'})",
-                              self.reports[-5:])
-                if not self._changed.wait(stop.left()):
-                    stop.fail("not seen", self.reports[-5:])
+                    raise AssertionError(f"it closed first ({self.failure or self.refusal or 'no failure'}), "
+                                         f"waiting for {awaited()}")
+                self._changed.wait()
 
     def wait_for_stage(self, stage):
         return self.wait_for(lambda r: r.get("stage") == stage, f"the stage {stage!r}")
 
-    def wait_closed(self, backstop_s=BACKSTOP_S):
-        stop = Backstop(backstop_s, f"the end of the stream of {self.slice_id}")
-        with self._changed:
+    def wait_closed(self):
+        with waiting_for(seen_last(f"the end of the stream of {self.slice_id}", self.reports)), self._changed:
             while not self.closed:
-                if not self._changed.wait(stop.left()):
-                    stop.fail("still open", self.reports[-5:])
+                self._changed.wait()
         if self.failure is not None:
             raise self.failure
         return self

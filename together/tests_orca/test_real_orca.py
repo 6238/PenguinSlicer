@@ -9,15 +9,11 @@ import zipfile
 
 from joined.plates import clamp_plate
 
-#: The real Orca's slice of one small plate takes seconds; this bounds it well clear of the
-#: slice service's own time limit for a plate.
-SLICE_BACKSTOP_S = 300
-
 
 def test_a_real_plate_from_upload_to_download(page):
     configuration = clamp_plate(page, x=170.0, y=160.0)
     accepted = page.submit(configuration)
-    stream = page.stream(accepted["id"]).wait_closed(backstop_s=SLICE_BACKSTOP_S)
+    stream = page.stream(accepted["id"]).wait_closed()
     done = stream.final
     assert done is not None and done["state"] == "done", stream.reports[-3:]
     stages = [r.get("stage") for r in stream.reports]

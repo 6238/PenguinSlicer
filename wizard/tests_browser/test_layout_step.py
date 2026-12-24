@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from tests_browser.conftest import DRAWING_BUFFER, Wizard, zoom
-from tests_browser.test_parts_step import choose, no_sideways_scroll
+from tests_browser.test_panel import no_sideways_scroll
+from tests_browser.test_parts_step import choose
 
 PARTS = Path(__file__).resolve().parent.parent.parent / "contracts" / "examples" / "parts"
 LAYOUT = "section.step[data-step=layout]"
@@ -32,6 +33,7 @@ def open_layout(page, server, files, width=320, quantities=None):
     w.page.click("#stepbar li[data-step=layout]")
     w.until("return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length > 0 "
             "&& wizard.layout.model().instances.every((i) => i.bounds) && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    w.answered()                # an answer of the opening still on its way could move what the step shows
     settle(w)
     return w
 
@@ -69,6 +71,7 @@ PIXELS = """
 """
 
 
+@pytest.mark.draws
 def test_the_view_draws_the_plate_and_its_instances_filling_roughly_the_expected_part_of_it(page, front_server):
     w = open_layout(page, front_server, [spacer(), bracket()])
     w.run("wizard.layoutStep.view().viewPlate(true); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));")
@@ -470,16 +473,19 @@ def test_the_four_keys_and_the_keys_that_do_nothing(page, front_server):
     assert w.problems == []
 
 
-@pytest.mark.parametrize("width", [320, 479, 480, 519, 520, 679, 680])
-def test_the_step_has_no_sideways_scroll_and_its_view_is_square_then_4_by_3(page, front_server, width):
-    w = open_layout(page, front_server, [spacer(), bracket()], width=width)
+def test_the_step_has_no_sideways_scroll_and_its_view_is_square_then_4_by_3(page, front_server):
+    w = open_layout(page, front_server, [spacer(), bracket()], width=320)
     w.run("wizard.layout.select(wizard.layout.model().instances[0].id, 'only');")
-    settle(w)
-    assert no_sideways_scroll(w.page) == []
-    box = w.page.locator("#layout-view").bounding_box()
-    ratio = box["width"] / box["height"]
-    panel = w.run("return document.getElementById('wizard').getBoundingClientRect().width;")
-    assert abs(ratio - (4 / 3 if panel >= 520 else 1)) < 0.02, (panel, ratio)
+    for width in (320, 479, 480, 519, 520, 679, 680):
+        w.width(width)
+        settle(w)
+        assert no_sideways_scroll(w.page) == [], width
+        box = w.page.locator("#layout-view").bounding_box()
+        ratio = box["width"] / box["height"]
+        panel = w.run("return document.getElementById('wizard').getBoundingClientRect().width;")
+        assert panel == width
+        assert abs(ratio - (4 / 3 if panel >= 520 else 1)) < 0.02, (panel, ratio)
+    assert w.problems == []
 
 
 def test_the_views_drawing_buffer_follows_the_browsers_zoom(page, front_server):

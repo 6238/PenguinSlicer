@@ -126,10 +126,13 @@ impl Timing {
             &mut self.pairing_code_seconds,
             &mut self.printer_wait_seconds,
             &mut self.gate_wait_seconds,
+            &mut self.start_slow_seconds,
+            &mut self.held_word_seconds,
             &mut self.warning_report_wait_seconds,
             &mut self.serial_check_seconds,
             &mut self.first_status_seconds,
             &mut self.no_status_seconds,
+            &mut self.port_seconds,
             &mut self.address_try_seconds,
         ] {
             *limit_s = limits::seconds(*limit_s);

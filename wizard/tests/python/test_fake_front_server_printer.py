@@ -46,7 +46,7 @@ def ask(server, method, path, body=None, group=True):
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(server.url.rstrip("/") + path, method=method, data=data, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=10) as answer:
+        with urllib.request.urlopen(request) as answer:
             status, headers, raw = answer.status, answer.headers, answer.read()
     except urllib.error.HTTPError as error:
         status, headers, raw = error.code, error.headers, error.read()
@@ -153,7 +153,7 @@ class Events:
 
     def __init__(self, server, path):
         host, port = server.httpd.server_address[:2]
-        self.sock = socket.create_connection((host, port), timeout=10)
+        self.sock = socket.create_connection((host, port))
         self.sock.sendall(f"GET {path} HTTP/1.1\r\nHost: x\r\nX-PenguinSlicer-Group: g\r\n\r\n".encode())
         self.file = self.sock.makefile("rb")
         self.status = int(self.file.readline().split()[1])

@@ -137,6 +137,7 @@ def test_a_plate_is_taken_from_parts_through_send_to_a_prints_end_by_keyboard_al
         tab_to(w, ".confirm-pop .btn.primary")
         w.page.keyboard.press("Enter")
         w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+        server.until_asked("/api/printer/print-stop", 1)
         assert [p for (m, p, b) in server.bodies if p == "/api/printer/print-stop"] == ["/api/printer/print-stop"]
         server.set_printer(example("printer-free.json"))
         done = example("printer-delivery-done.json")["progress"]

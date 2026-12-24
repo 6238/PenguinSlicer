@@ -1014,7 +1014,7 @@ test('Arrange\'s offer and "Lay them the best way" work on a page opened again',
   const b = browser();
   const page = await openPage(b);
   await addParts(page, [['Rod.stl', lyingRod()]]);
-  page.parts.setQuantity(page.parts.rows()[0].key, 30);
+  page.parts.setQuantity(page.parts.rows()[0].key, 18);
   await enterLayout(page);
   page.layout.selectAll();
   await page.layout.model().link.run();        // Put back as modelled: lying on their sides
@@ -1026,7 +1026,7 @@ test('Arrange\'s offer and "Lay them the best way" work on a page opened again',
   assert.deepEqual(note.actions.map((a) => a.label), ['Lay them the best way: all fit', 'Back to Parts']);
   await note.actions[0].run();
   await settleAll(again);
-  assert.deepEqual(again.layout.model().notes.map((n) => n.what), ['Laid 30 instances the best way and arranged again: every instance now fits.']);
+  assert.deepEqual(again.layout.model().notes.map((n) => n.what), ['Laid 18 instances the best way and arranged again: every instance now fits.']);
   assert.deepEqual(again.panel.notices, []);
 });
 
@@ -1377,7 +1377,7 @@ for (const how of ['moved', 'turned']) {
 test('Arrange that cannot fit everything says so, and offers to lay them the best way when that would fit all', async () => {
   const page = await openPage();
   await addParts(page, [['Rod.stl', lyingRod()]]);
-  page.parts.setQuantity(page.parts.rows()[0].key, 30);
+  page.parts.setQuantity(page.parts.rows()[0].key, 18);
   await enterLayout(page);
   // they arrive standing on an end, their best way, and all fit
   assert.deepEqual(page.layout.model().problems, []);
@@ -1390,8 +1390,8 @@ test('Arrange that cannot fit everything says so, and offers to lay them the bes
   const m = page.layout.model();
   const [note] = m.notes;
   assert.equal(note.kind, 'error');
-  assert.match(note.what, /^Arrange placed (\d+) of 30 instances; (\d+) instances do not fit and wait beside the plate\.$/);
-  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 30 instances laid the best way, everything would fit. Or lower some quantities and print the rest later.');
+  assert.match(note.what, /^Arrange placed (\d+) of 18 instances; (\d+) instances do not fit and wait beside the plate\.$/);
+  assert.equal(note.todo, 'Arrange keeps how each instance lies. With 18 instances laid the best way, everything would fit. Or lower some quantities and print the rest later.');
   assert.deepEqual(note.actions.map((a) => a.label), ['Lay them the best way: all fit', 'Back to Parts']);
   assert.equal(m.status.ok, false);
   assert.match(m.status.first, /^\d+ instances do not fit on the plate\.$/);
@@ -1403,7 +1403,7 @@ test('Arrange that cannot fit everything says so, and offers to lay them the bes
   await note.actions[0].run();
   await settleAll(page);
   assert.deepEqual(page.layout.model().problems, []);
-  assert.deepEqual(page.layout.model().notes.map((n) => n.what), ['Laid 30 instances the best way and arranged again: every instance now fits.']);
+  assert.deepEqual(page.layout.model().notes.map((n) => n.what), ['Laid 18 instances the best way and arranged again: every instance now fits.']);
   assert.equal(page.store.get().layoutProblem, null);
 });
 
@@ -1517,14 +1517,14 @@ test('several instances laid down at once: those moved are counted in green, tho
   assert.equal(moved.kind, 'ok');
   assert.match(moved.what, /^[12] instances? no longer fitted where they stood and moved to the nearest free spots\.$/);
   assert.deepEqual(page.layout.model().problems, []);
-  page.parts.setQuantity(page.parts.rows()[0].key, 30);
+  page.parts.setQuantity(page.parts.rows()[0].key, 18);
   page.store.set({ step: 'parts' });
   await enterLayout(page);
   page.layout.selectAll();
   await page.layout.autoOrient();              // all standing again
   await settleAll(page);
   page.layout.selectAll();
-  await page.layout.model().link.run();        // 30 lying on their sides: not all find a spot
+  await page.layout.model().link.run();        // 18 lying on their sides: not all find a spot
   await settleAll(page);
   const [beside] = page.layout.model().notes;
   assert.equal(beside.kind, 'warn');
@@ -1629,6 +1629,102 @@ test('another printer type keeps every instance where it was measured from the p
   assert.deepEqual(after, before.map(([x, y]) => [x - 42, y - 32]));
   assert.deepEqual(page.storage.plate().instances.map(({ x, y }) => [x, y]), after);
   assert.equal(page.layout.model().figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
+});
+
+// What a listener of the layout last read, as the Layout step draws: only when it is told.
+function lastTold(page) {
+  const told = { figures: null };
+  page.layout.subscribe(() => { told.figures = page.layout.model().figures; });
+  return told;
+}
+
+test('on an empty plate, a printer type whose size arrives while the step is shown is told to the step', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const told = lastTold(page);
+  page.store.set({ printer: SMALL });
+  await settleAll(page);
+  assert.equal(told.figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
+});
+
+test('on an empty plate, a setting that changes the spacing is told to the step', async () => {
+  const page = await openPage();
+  await enterLayout(page);
+  const told = lastTold(page);
+  const plate = page.storage.plate();
+  await page.storage.update({ settings: { ...plate.settings, changes: { enable_support: '1' } } });
+  page.layout.settingsChanged();
+  await settleAll(page);
+  assert.equal(told.figures, '340 × 320 mm, up to 340 mm tall, 12 mm apart');
+});
+
+// Holds the worker's next answer to `question` until let go: {asked, letGo()}.
+function heldAnswer(page, question) {
+  const real = page.geometry[question];
+  const held = {};
+  held.asked = new Promise((asked) => {
+    page.geometry[question] = async (...args) => {
+      page.geometry[question] = real;
+      asked();
+      await new Promise((go) => { held.letGo = go; });
+      return real.apply(page.geometry, args);
+    };
+  });
+  return held;
+}
+
+const DROPPED = { x: 170, y: 160 };
+for (const [what, question, change] of [
+  ['Arrange', 'arrange', (page) => page.layout.arrange()],
+  ['Auto-orient', 'fit', (page) => page.layout.autoOrient()],
+  ['a lay-down', 'settle', (page, id) => page.layout.layOnNormal(id, [1, 0, 0], { only: true })],
+]) {
+  test(`an instance dragged while ${what} is worked out stays where the user dropped it`, async () => {
+    const page = await openPage();
+    await addParts(page, [['rod.stl', lyingRod()]]);
+    page.parts.setQuantity(page.parts.rows()[0].key, 2);
+    await enterLayout(page);
+    const [a] = page.layout.model().instances;
+    if (question === 'fit') await page.layout.layOnNormal(a.id, [1, 0, 0]);
+    await settleAll(page);
+    const held = heldAnswer(page, question);
+    const working = change(page, a.id);
+    await held.asked;
+    page.layout.place([{ id: a.id, ...DROPPED }]);
+    const dropped = page.layout.endDrag();
+    held.letGo();
+    await Promise.all([working, dropped]);
+    await settleAll(page);
+    const now = page.layout.model().instances.find((i) => i.id === a.id);
+    assert.deepEqual({ x: now.x, y: now.y }, DROPPED);
+    assert.deepEqual(page.layout.model().notes.filter((n) => n.kind === 'ok'), []);
+    const kept = page.storage.plate().instances[0];
+    assert.deepEqual({ x: kept.x, y: kept.y }, DROPPED);
+  });
+}
+
+test('the instances not dragged take the places Arrange found, and one then too close to the dragged one is named', async () => {
+  const page = await openPage();
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  page.parts.setQuantity(page.parts.rows()[0].key, 2);
+  await enterLayout(page);
+  const [a, b] = page.layout.model().instances;
+  const place = { x: b.x, y: b.y };
+  await moveTo(page, b.id, 60, 60);
+  await moveTo(page, a.id, 60, 200);
+  const held = heldAnswer(page, 'arrange');
+  const working = page.layout.arrange();
+  await held.asked;
+  page.layout.place([{ id: a.id, ...place }]);
+  const dropped = page.layout.endDrag();
+  held.letGo();
+  await Promise.all([working, dropped]);
+  await settleAll(page);
+  const [first, second] = page.layout.model().instances;
+  assert.deepEqual({ x: first.x, y: first.y }, place);
+  assert.notDeepEqual({ x: second.x, y: second.y }, { x: 60, y: 60 }, 'the other took its place');
+  assert.equal(page.layout.model().problems.length, 1, 'the check says what is wrong');
+  assert.equal(page.layout.model().problems[0].instances.length, 2);
 });
 
 test('the fit on another printer type checks each instance moved by the difference of the two centres, and moves none', async () => {

@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::json;
 
+use crate::limits;
 use crate::ports::{Chance, Clock, Moment, Tell};
 use crate::print_names::{job_in_name, strip_job_suffix};
 use crate::printer_link::{Picture, State};
@@ -89,7 +90,7 @@ impl PrintSighting {
 
     pub fn sight(&self) -> Sight {
         let state = self.state();
-        let recent = state.seen_at.is_some_and(|at| self.clock.since(at) <= SIGHT_S);
+        let recent = state.seen_at.is_some_and(|at| self.clock.since(at) <= limits::seconds(SIGHT_S));
         Sight { known: state.sight.known && recent, ..state.sight.clone() }
     }
 
@@ -115,7 +116,7 @@ impl PrintSighting {
         let ended = {
             let mut state = self.state();
             state.sight.known = known;
-            let long_ago = |at| self.clock.since(at) > WATCH_GAP_S;
+            let long_ago = |at| self.clock.since(at) > limits::seconds(WATCH_GAP_S);
             let gap = state.seen_at.replace(self.clock.moment()).is_some_and(long_ago);
             let same = state.sight.watch.as_ref().is_some_and(|watch| watch.name == *name);
             let how = match picture.state {

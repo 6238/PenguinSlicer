@@ -1,4 +1,4 @@
-.PHONY: install test lint build port-report
+.PHONY: install test lint build for-joined port-report
 
 CARGO ?= cargo
 FEATURES = --locked --offline --features test-build
@@ -18,6 +18,11 @@ lint:
 # What there is to follow of the Python connector, here or AT=<commit>. It fails nothing.
 port-report:
 	@python3 $(CURDIR)/scripts/port_report.py $(if $(AT),--at "$(AT)")
+
+# The program for the joined suite, out/for-joined: compiled as the released ones are, with the feature
+# `test-build`, so that the suite can take its limits of real time out (src/limits.rs).
+for-joined:
+	$(CURDIR)/scripts/for_joined.sh
 
 # This computer's file, in out/, built as the released ones are.
 build:

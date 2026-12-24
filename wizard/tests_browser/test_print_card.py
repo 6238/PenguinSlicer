@@ -14,7 +14,7 @@ import time
 import pytest
 
 from tests_browser.fake_front_server import camera_picture
-from tests_browser.test_panel import no_sideways_scroll
+from tests_browser.test_panel import no_sideways_scroll, sideways_scroll_at
 from tests_browser.test_printer_icon import example
 from tests_browser.test_result_send import JOB
 from tests_browser.test_send_printer import CLEAR, open_send_with, printer_server, text_of  # noqa: F401
@@ -45,9 +45,8 @@ def track(w):
     return [(li.inner_text(), li.get_attribute("class") or "") for li in card(w).locator(".pc-track li").all()]
 
 
-@pytest.mark.parametrize("width", [320, 480, 520, 680])
-def test_an_accepted_send_shows_the_print_card_on_its_track_with_cancel_sending(page, printer_server, width):
-    w = sent(page, printer_server, width=width)
+def test_an_accepted_send_shows_the_print_card_on_its_track_with_cancel_sending(page, printer_server):
+    w = sent(page, printer_server)
     c = card(w)
     assert c.locator(".pc-state").inner_text() == "Sending to Shop H2S"
     assert c.locator(".pc-file").inner_text() == "2 instances, on Shop H2S"
@@ -60,8 +59,10 @@ def test_an_accepted_send_shows_the_print_card_on_its_track_with_cancel_sending(
     assert w.page.locator("#btn-do").is_disabled()
     assert w.page.locator("#send-printer .plate-clear-line").count() == 0
     # the card is at the top of the step, above the card of what will be printed
-    assert c.bounding_box()["y"] < w.page.locator("#send-summary .card").bounding_box()["y"]
-    assert no_sideways_scroll(w.page) == []
+    for width in (320, 480, 520, 680):
+        w.width(width)
+        assert c.bounding_box()["y"] < w.page.locator("#send-summary .card").bounding_box()["y"], width
+        assert no_sideways_scroll(w.page) == [], width
     assert w.problems == []
 
 
@@ -136,9 +137,8 @@ def waiting(sequence, **fields):
     return {k: v for k, v in r.items() if v is not None}
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear_line(page, printer_server, width):
-    w = sent(page, printer_server, width=width)
+def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear_line(page, printer_server):
+    w = sent(page, printer_server)
     printer_server.feed_delivery(ID, waiting(60))
     w.until("return document.querySelector('#send-live .print-card.waiting') !== null;")
     assert card(w).locator(".pc-state").inner_text() == "Waiting for a person"
@@ -176,7 +176,7 @@ def test_waiting_for_a_person_and_a_failure_with_send_back_under_the_plate_clear
     w.until("return ['Send to Shop H2S', 'Send'].includes(document.getElementById('btn-do').textContent);")
     assert not w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#send-printer .plate-clear-line").replace("\n", " ") == CLEAR
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 680]) == {}
     assert w.problems == []
 
 
@@ -258,7 +258,7 @@ def test_stop_following_in_the_printer_details_for_the_sender_only(page, printer
     other = example("printer-gone-quiet.json")
     other["printer"]["current"].update(sender={"name": "Sam Rivera", "you": False}, delivery=None)
     printer_server.set_printer(other)
-    w.page.clock.run_for(10_000)
+    w.move(10_000)
     w.until("return wizard.store.get().printerStatus.printer.current.delivery === null;")
     assert w.page.locator("#pstat-pop .pp-stop").is_hidden()
     assert w.problems == []
@@ -278,7 +278,7 @@ def test_stop_following_in_the_printer_details_refused_by_the_rate_limit_says_so
     assert line.get_attribute("role") == "alert"
     assert stop.is_disabled(), "off for the wait"
     assert len([p for (m, p, b) in printer_server.bodies if p.endswith("/stop-following")]) == 1
-    w.page.clock.run_for(30_000)
+    w.move(30_000)
     w.until("return document.querySelector('#pstat-pop .pp-stop-error').hidden;")
     assert not stop.is_disabled()
     assert no_sideways_scroll(w.page) == []
@@ -348,9 +348,8 @@ def cells_of(w):
     return [t.replace("\n", "") for t in card(w).locator(".pc-grid > div").all_inner_texts()]
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_report_brings_new_ones(page, printer_server, width):
-    w = sent(page, printer_server, width=width)
+def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_report_brings_new_ones(page, printer_server):
+    w = sent(page, printer_server)
     printer_server.feed_delivery(ID, report(57))
     w.until("return document.querySelector('#send-live .pc-pct').textContent === '38%';")
     printing = cells_of(w)
@@ -359,12 +358,12 @@ def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_repo
     # `printing` with none of the printer's word, which the card shows by its head. The pause's
     # report comes 30 s later and the restart 40 s after it (each shorter than the stream's
     # silence), across a minute: the expected finish stays as of the kept figures' arrival
-    w.page.clock.run_for(30_000)
+    w.move(30_000)
     printer_server.feed_delivery(ID, report(60, stage="waiting_for_person", stage_label="The printer is waiting for someone",
                                           printer_stage="paused_filament_runout", waiting_label="Filament ran out",
                                           at_the_printer="Load new filament."))
     w.until("return document.querySelector('#send-live .pc-state').textContent.startsWith('Waiting for a person');")
-    w.page.clock.run_for(40_000)
+    w.move(40_000)
     printer_server.restart(50)
     w.until("return document.querySelector('#send-live .pc-state').textContent === 'Printing';")
     assert card(w).locator(".pc-pct").inner_text() == "38%", "the last figures kept"
@@ -377,13 +376,12 @@ def test_a_restart_of_the_front_server_keeps_the_cards_last_figures_until_a_repo
     printer_server.feed_delivery(ID, report(51, percent=40, layer=80, remaining_min=30))
     w.until("return document.querySelector('#send-live .pc-pct').textContent === '40%';")
     assert cells_of(w)[0] == "80 of 200layer"
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 680]) == {}
     assert w.problems == []
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_the_wait_after_the_upload_keeps_the_bar_full_and_says_the_file_is_on_the_printer(page, printer_server, width):
-    w = sent(page, printer_server, width=width)
+def test_the_wait_after_the_upload_keeps_the_bar_full_and_says_the_file_is_on_the_printer(page, printer_server):
+    w = sent(page, printer_server)
     bare = dict(percent=None, layer=None, total_layers=None, remaining_min=None, printer_stage=None, printer_stage_label=None)
     printer_server.feed_delivery(ID, report(6, stage="uploading", stage_label="Sending the file to the printer",
                                           bytes_sent=4, bytes_total=4, **bare))
@@ -394,14 +392,13 @@ def test_the_wait_after_the_upload_keeps_the_bar_full_and_says_the_file_is_on_th
     assert card(w).locator(".pc-pct").inner_text() == "100%"
     assert card(w).locator(".pc-state").inner_text() == "Sending to Shop H2S"
     assert card(w).locator(".pc-cancel").inner_text() == "Cancel sending"
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 680]) == {}
     assert w.problems == []
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_the_send_step_while_the_users_other_plate_prints_shows_its_print_card_sent_by_you(page, printer_server, width):
+def test_the_send_step_while_the_users_other_plate_prints_shows_its_print_card_sent_by_you(page, printer_server):
     # sent from another tab: this page never followed it
-    w = open_send_with(page, printer_server, example("printer-printing-yours.json"), width=width)
+    w = open_send_with(page, printer_server, example("printer-printing-yours.json"))
     w.until("return document.querySelector('#send-live .print-card .pc-file')?.textContent === '8 instances of Gusset Plate, sent by you';")
     assert card(w).locator(".pc-pct").inner_text() == "38%"
     assert "Send comes back when the printer is free; nothing queues." in text_of(w, "#send-printer")
@@ -409,7 +406,7 @@ def test_the_send_step_while_the_users_other_plate_prints_shows_its_print_card_s
     assert w.page.locator("#btn-do").is_disabled()
     assert text_of(w, "#btn-do") in ("Send to Shop H2S", "Send")
     assert w.page.locator("#send-printer .plate-clear-line").count() == 0
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 680]) == {}
     assert w.problems == []
 
 
@@ -424,12 +421,12 @@ def test_unpairing_drops_the_last_print_note_and_a_new_pairing_never_brings_it_b
     printer_server.set_printer(free)
     w.run("await wizard.printerStatus.refresh();")
     w.until(FINISHED)
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     printer_server.set_printer(example("printer-unpaired.json"))
     w.run("await wizard.printerStatus.refresh();")
     w.until(GONE)
     # paired again: the front server's last_print still names the print of the earlier pairing
-    w.page.clock.run_for(60_000)
+    w.move(60_000)
     printer_server.set_printer(free)
     w.run("await wizard.printerStatus.refresh();")
     w.until(GONE)
@@ -465,9 +462,8 @@ def printing_with_stop(page, server, width=320, **current):
     return w
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_stop_print_asks_first_keep_printing_changes_nothing_then_stopping(page, printer_server, width):
-    w = printing_with_stop(page, printer_server, width=width)
+def test_stop_print_asks_first_keep_printing_changes_nothing_then_stopping(page, printer_server):
+    w = printing_with_stop(page, printer_server)
     assert card(w).locator(".pc-cancel").count() == 0, "never both"
     halt = card(w).locator(".pc-halt")
     assert halt.inner_text() == "Stop print"
@@ -481,8 +477,9 @@ def test_stop_print_asks_first_keep_printing_changes_nothing_then_stopping(page,
     w.page.locator(".confirm-pop").get_by_role("button", name="Stop print").click()
     w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
     assert card(w).locator(".pc-halt").is_disabled()
+    printer_server.until_asked("/api/printer/print-stop", 1)
     assert stop_prints(printer_server) == [{"print": ID}]
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 680]) == {}
     assert w.problems == []
 
 
@@ -509,6 +506,7 @@ def test_another_user_stops_a_print_from_its_card(page, printer_server):
     assert confirm.locator("p").inner_text() == "Stop Sam Rivera's print of 8 instances of Gusset Plate? This cannot be undone."
     confirm.get_by_role("button", name="Stop print").click()
     w.until("return document.querySelector('#send-live .pc-halt')?.textContent === 'Stopping…';")
+    printer_server.until_asked("/api/printer/print-stop", 1)
     assert stop_prints(printer_server) == [{"print": ID}]
     assert w.problems == []
 
@@ -516,17 +514,16 @@ def test_another_user_stops_a_print_from_its_card(page, printer_server):
 # ---- a warning answered from the card (the contract's "Answering a warning"): what the built page
 # draws and sends; its rules are tests/pause-warning.test.js's
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(page, printer_server, width):
+def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(page, printer_server):
     shown = example("printer-waiting-with-hint.json")["printer"]["current"]
-    w = sent(page, printer_server, width=width)
+    w = sent(page, printer_server)
     printer_server.set_printer(printing_status("waiting_for_person", **{
         key: shown[key] for key in ("printer_fault", "at_the_printer", "pause_warning")}))
     printer_server.feed_delivery(ID, waiting(57, printer_fault=shown["printer_fault"]))
     w.until("return document.querySelectorAll('#send-live .pc-answer').length === 2;")
     buttons = card(w).locator(".pc-answer")
     assert buttons.all_inner_texts() == ["Try again", "Ignore and continue"]
-    assert no_sideways_scroll(w.page) == []
+    assert sideways_scroll_at(w, [320, 680]) == {}
     buttons.nth(1).click()
     confirm = w.page.locator(".confirm-pop")
     assert shown["pause_warning"]["risk"] in confirm.locator("p").inner_text()
@@ -534,6 +531,7 @@ def test_a_camera_warning_is_ignored_from_the_users_own_card_after_its_question(
     w.until("return document.querySelector('#send-live .pc-warning-lines') !== null;")
     assert card(w).locator(".pc-warning-lines").inner_text() == "You pressed Ignore and continue. Waiting for the printer."
     assert card(w).locator(".pc-answer").count() == 0
+    printer_server.until_asked("/api/printer/warning-answer", 1)
     assert [json.loads(b) for (m, p, b) in printer_server.bodies if p == "/api/printer/warning-answer"] == [
         {"print": ID, "warning": shown["pause_warning"]["id"], "answer": "ignore"}]
     assert w.problems == []

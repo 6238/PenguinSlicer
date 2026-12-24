@@ -45,7 +45,7 @@ def ask(server, method, path, headers=None, body=b"{}"):
     request = urllib.request.Request(server.url.rstrip("/") + path, method=method,
                                      data=body if method != "GET" else None, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=10) as answer:
+        with urllib.request.urlopen(request) as answer:
             status, headers, body = answer.status, answer.headers, answer.read()
     except urllib.error.HTTPError as error:
         status, headers, body = error.code, error.headers, error.read()

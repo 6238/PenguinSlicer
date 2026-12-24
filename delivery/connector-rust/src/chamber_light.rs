@@ -197,7 +197,7 @@ impl ChamberLight {
     /// back since makes it too old as well.
     pub fn gave_up(&mut self) -> bool {
         let age = self.clock.wall() - self.at;
-        if !self.owes() || ((0.0..LIGHT_OWED_S).contains(&age) && self.tries < LIGHT_TRIES) {
+        if !self.owes() || ((0.0..limits::seconds(LIGHT_OWED_S)).contains(&age) && self.tries < LIGHT_TRIES) {
             return false;
         }
         self.settle();

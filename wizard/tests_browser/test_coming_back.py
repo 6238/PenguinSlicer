@@ -13,9 +13,11 @@ page's fake clock a frame at a time, so that no figure is the machine's. Every w
 event, never a duration."""
 import json
 
+import pytest
+
 from tests_browser.conftest import Wizard
 from tests_browser.fake_front_server import progress_event, stream, version_event
-from tests_browser.test_layout_step import bracket, drag, open_layout, settle, spacer
+from tests_browser.test_layout_step import bracket, open_layout, settle, spacer
 from tests_browser.test_parts_step import choose
 from tests_browser.test_preview_step import open_preview
 from tests_browser.test_result_send import until_drawn
@@ -46,11 +48,7 @@ def drive_layers(w, jump_ms=0):
         w.page.clock.run_for(50)
         assert not w.run("return window.__driven;"), "the drive ended before the jump"
         w.page.clock.fast_forward(jump_ms)
-    for _ in range(400):
-        if w.run("return window.__driven;"):
-            break
-        w.page.clock.run_for(50)
-    assert w.run("return window.__driven;")
+    w.move_until("return window.__driven;", 50)
 
 
 def page_failed(response):
@@ -139,7 +137,14 @@ def test_leaving_the_layout_step_after_a_drag_sends_one_drawing_summary_with_no_
     a = w.run("return wizard.layout.model().instances[0];")
     start = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"], a["y"]])
     end = w.run("return wizard.layoutStep.view().plateAt(arg[0], arg[1]);", [a["x"] + 30, a["y"]])
-    drag(w, start, end, steps=12)
+    # held until frames are drawn as it moves: the summary's rate is of the time between two of them
+    w.page.mouse.move(start["x"], start["y"])
+    w.page.mouse.down()
+    for share in (0.2, 0.4, 0.6, 0.8, 1):
+        frames = w.run("return wizard.layoutStep.view().frames();")
+        w.page.mouse.move(start["x"] + (end["x"] - start["x"]) * share, start["y"] + (end["y"] - start["y"]) * share)
+        w.until("return wizard.layoutStep.view().frames() > arg;", frames)
+    w.page.mouse.up()
     settle(w)
     with w.page.expect_response(lambda r: r.url.endswith("/api/reports/drawing")):
         w.page.click("#stepbar li[data-step=parts]")
@@ -168,6 +173,7 @@ LOSE_LAYOUT = """
 """
 
 
+@pytest.mark.draws
 def test_the_layout_view_draws_again_after_its_drawing_context_is_lost_twice_and_reports_each_loss(page, front_server):
     from tests_browser.test_layout_step import PIXELS
     w = open_layout(page, front_server, [spacer(), bracket()])
@@ -214,13 +220,12 @@ def test_a_second_use_of_the_layer_preview_is_timed_from_its_own_opening_and_mea
         w.page.click("#stepbar li[data-step=layout]")
     w.until("return wizard.store.get().step === 'layout';")
     # a minute away on the Layout step, then the same sliced plate's Preview step again
-    w.page.clock.run_for(AWAY_MS)
+    w.move(AWAY_MS)
+    opened = w.run("return Date.now();")
     w.page.click("#stepbar li[data-step=preview]")
     w.until("return wizard.store.get().step === 'preview';")
-    for _ in range(400):
-        if w.run("return wizard.previewStep.view().summary().first_layer_ms !== null;"):
-            break
-        w.page.clock.run_for(50)
+    w.move_until("return wizard.previewStep.view().summary().first_layer_ms !== null;", 50)
+    since_opened = w.run("return Date.now();") - opened
     # a use is sent only with frames drawn while the view moved
     drive_layers(w)
     with w.page.expect_response(drawing_answered):
@@ -228,7 +233,7 @@ def test_a_second_use_of_the_layer_preview_is_timed_from_its_own_opening_and_mea
     w.until("return wizard.store.get().step === 'layout';")
     [(first, _), (second, _)] = drawing_reports(front_server)
     assert first["view"] == second["view"] == "preview"
-    assert 0 <= second["first_layer_ms"] < AWAY_MS, ("timed from the second opening", second["first_layer_ms"])
+    assert 0 <= second["first_layer_ms"] <= since_opened, ("timed from the second opening", second["first_layer_ms"])
     # a figure carried over from the first use would put the first use's jump in the second's
     assert first["fps_worst"] < 1 and first["longest_hold_ms"] >= JUMP_MS, first
     assert second["fps_worst"] > first["fps_worst"], (first, second)
@@ -258,25 +263,16 @@ WALL_STEP_MS = 200
 FRAME_MS = 16
 
 
-def pump(w, condition):
-    """Moves the page's fake clock a frame at a time until `condition` holds (fake time only)."""
-    for _ in range(400):
-        if w.run(f"return Boolean((() => {{ {condition} }})());"):
-            return
-        w.page.clock.run_for(FRAME_MS)
-    raise AssertionError(f"the page never reached, in 400 frames of its clock: {condition}")
-
-
 def layout_on_the_fake_clock(page, server):
     """The Layout step with the contract's spacer and bracket, on the page's fake clock."""
     w = Wizard(page, server, width=320)
     w.run("wizard.settings.setQuick('supports', '0');")
     w.page.check("#upload-units input[value=mm]")
     choose(w, spacer(), bracket())
-    pump(w, "return wizard.parts.rows().length === 2 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
+    w.move_until("return wizard.parts.rows().length === 2 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);", FRAME_MS)
     w.page.click("#stepbar li[data-step=layout]")
-    pump(w, "return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length === 2 "
-            "&& wizard.layout.model().instances.every((i) => i.bounds) && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    w.move_until("return wizard.store.get().step === 'layout' && wizard.layout.model().instances.length === 2 "
+            "&& wizard.layout.model().instances.every((i) => i.bounds) && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;", FRAME_MS)
     return w
 
 
@@ -316,7 +312,7 @@ def test_a_second_use_of_the_layout_view_measures_its_figures_afresh(page, front
     w.until("return wizard.store.get().step === 'parts';")
     # the Layout step shown again, and one drag with no jump
     w.page.click("#stepbar li[data-step=layout]")
-    pump(w, "return wizard.store.get().step === 'layout' && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;")
+    w.move_until("return wizard.store.get().step === 'layout' && wizard.layoutStep.view() && wizard.layoutStep.view().frames() > 0;", FRAME_MS)
     drag_on_the_fake_clock(w, -30)
     with w.page.expect_response(drawing_answered):
         w.page.click("#stepbar li[data-step=parts]")
@@ -340,6 +336,7 @@ def test_a_request_answered_not_signed_in_makes_the_trip_and_comes_back_to_the_p
     w.page.check("#upload-units input[value=mm]")
     w.page.set_input_files("#f-upload", [{"name": "Spacer.stl", "mimeType": "application/octet-stream", "buffer": spacer()[1]}])
     w.until("return wizard.parts.rows().length === 1 && wizard.parts.rows().every((r) => !r.arriving);")
+    w.answered()                         # the next request refused is the upload, none of the opening's
     front_server.new_cookie_key()
     with w.page.expect_navigation():
         w.page.set_input_files("#f-upload", [{"name": "Bracket.stl", "mimeType": "application/octet-stream", "buffer": bracket()[1]}])
@@ -378,6 +375,7 @@ def test_a_trip_made_while_following_a_slice_comes_back_to_the_slicing_card_sayi
     w.page.click("#stepbar li[data-step=preview]")
     w.until("return wizard.slicing.model().kind === 'card' && wizard.slicing.model().card.pct === '42%';")
     # the restart: a new key, and the open stream ends; the page's next asking is refused
+    w.answered()
     front_server.new_cookie_key()
     with w.page.expect_navigation():
         first.release()

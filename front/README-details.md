@@ -4523,7 +4523,11 @@ newest front server's rounds end at the stop is checked
 once-a-minute line's is not. The signals are taken before the `start` line is written (`server.serve`), so a
 stop sent the moment that line appears ends the serving the same way, `stop` line and
 gathered lines included, never by the signal's default action; a stop that arrives before
-the web server runs is caught there (`KeyboardInterrupt`) and ends the same. Once the stop
+the web server runs is caught there (`KeyboardInterrupt`) and ends the same. While the web
+server runs, the signal only asks for the stop and wakes the web server's loop
+(`_stop_on_signals.ask`), which ends between two rounds: an exception raised there could cut the
+reading of a request in two, leaving it unanswered and its connection busy until the stop's bound
+(`test_a_request_being_read_when_the_sigterm_comes_is_answered_and_holds_no_stop`). Once the stop
 has begun, a second `SIGTERM` or Ctrl-C is ignored, so the stop is never cut short before its
 `stop` line and the gathered lines are written; a host that will not wait ends the process
 outright. Tested in `tests/test_server.py`, in the main thread where the handlers are taken

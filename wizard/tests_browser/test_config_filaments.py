@@ -26,8 +26,7 @@ def opened(page, server, width, section=None):
     """The wizard at `width` with the area open, on a section when named (its row clicked in the
     list from 480 px, or chosen from the band's menu below)."""
     w = Wizard(page, server, width, 720)
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-col")
+    w.open_configuration(".cfg-col")
     if section:
         if width < 480:
             w.page.click("#cfg-menu-btn")

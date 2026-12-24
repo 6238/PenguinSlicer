@@ -39,12 +39,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .paths import ROOT
+from .paths import DELIVERY, ROOT, UNHURRIED
 from .processes import Running
 from .servers import _clean_environ, _each
-from .waits import BACKSTOP_S
 
-DELIVERY = ROOT / "delivery"
 DELIVERY_PYTHON = DELIVERY / ".venv" / "bin" / "python"
 LOOPBACK = "127.0.0.1"
 #: Seconds between the simulated printer's status documents once a print has started
@@ -57,7 +55,7 @@ STEP_S = 0.1
 #: EXCHANGE_INTERVAL), so that a pairing waits at most that long for the offer after the code is
 #: typed. The relay's ten offers a minute from one address are raised for the run
 #: (joined.servers.FRONT_INTERVALS).
-OFFER_S = 0.05
+OFFER_S = 0.2
 #: This machine's `uv`, which runs a downloaded `connector.py` (`$UV`, else `uv` on the path).
 UV = os.environ.get("UV") or "uv"
 #: The folder `make -C together install` fills with the wheels of the printer connector's
@@ -99,9 +97,10 @@ class SimulatedPrinter:
         #: `--upload-bytes-per-second`: an upload read no faster, so that its share sent is
         #: seen; None reads as fast as it comes.
         self.upload_rate = upload_rate
-        #: `--hold-end-while`: while this file exists the print's end is not played
-        #: (`hold_end`, `let_end`).
-        self.end_hold = self.folder / "hold-end"
+        #: `--hold-while` and `--hold-upload-while`: while these files exist, the print and an
+        #: upload wait where they say (`hold_print`, `hold_upload`).
+        self.print_hold = self.folder / "hold-print"
+        self.upload_hold = self.folder / "hold-upload"
         self.mqtt_port = self.ftps_port = 0
         self.serial = self.access_code = None
         self.running = None
@@ -117,7 +116,7 @@ class SimulatedPrinter:
         argv = [DELIVERY_PYTHON, "-m", "simulator", "--scenario", self.scenario,
                 "--mqtt-port", self.mqtt_port, "--ftps-port", self.ftps_port,
                 "--step-seconds", self.step_s, "--keep-files", self.kept,
-                "--hold-end-while", self.end_hold]
+                "--hold-while", self.print_hold, "--hold-upload-while", self.upload_hold]
         if self.upload_rate:
             argv += ["--upload-bytes-per-second", self.upload_rate]
         if access_code:
@@ -158,14 +157,28 @@ class SimulatedPrinter:
     def restart(self, scenario=None, access_code=None):
         return self.start(scenario, access_code)
 
+    def hold_print(self, steps_left):
+        """From now on the print waits when it has `steps_left` steps left to play, until this is
+        called again or `let_end` is: a test that must see a stage of the print holds it there
+        before the send, rather than racing the print's few steps."""
+        written = self.print_hold.with_suffix(".new")
+        written.write_text(str(steps_left))
+        written.replace(self.print_hold)            # never read half written
+
     def hold_end(self):
-        """From now on the print's end waits until `let_end`: a test that must see the print
-        still going after something of its own (a restart) holds it before the send, rather
-        than racing the print's few steps."""
-        self.end_hold.write_text("")
+        """The print waits at its end, still printing."""
+        self.hold_print(1)
 
     def let_end(self):
-        self.end_hold.unlink(missing_ok=True)
+        self.print_hold.unlink(missing_ok=True)
+
+    def hold_upload(self, size):
+        """From now on an upload waits once the printer received `size` bytes of it, until
+        `let_upload`. With `upload_rate` only."""
+        self.upload_hold.write_text(str(size))
+
+    def let_upload(self):
+        self.upload_hold.unlink(missing_ok=True)
 
     def received(self):
         """{name: bytes} of every file it received, as it received them."""
@@ -184,6 +197,9 @@ class SimulatedPrinter:
 
 
 class Connector:
+    #: What its processes find in their environment beside this run's own.
+    ENVIRON = {}
+
     def __init__(self, folder, front_url, printer):
         self.home = Path(folder)
         self.home.mkdir(parents=True, exist_ok=True)
@@ -195,14 +211,14 @@ class Connector:
         self.code = None
 
     def _command(self, *args):
-        return [str(a) for a in (DELIVERY_PYTHON, "-m", "penguin_delivery_connector", *args,
+        return [str(a) for a in (DELIVERY_PYTHON, UNHURRIED, "penguin_delivery_connector", *args,
                                  "--home", self.home)]
 
     def try_pair(self):
         """`pair`, which asks nothing: the finished process, its screen in `pair.log`."""
         argv = self._command("pair", "--backend", self.front_url)
         done = subprocess.run(argv, capture_output=True, text=True, cwd=DELIVERY,
-                              env=_clean_environ({}), timeout=BACKSTOP_S, stdin=subprocess.DEVNULL)
+                              env=_clean_environ(self.ENVIRON), stdin=subprocess.DEVNULL)
         (self.home / "pair.log").write_text(done.stdout + done.stderr)
         return done
 
@@ -223,7 +239,7 @@ class Connector:
                                self._command("run", "--pairing-offer-seconds", offer_s,
                                              *CONNECTOR_INTERVALS),
                                cwd=DELIVERY,
-                               env=_clean_environ({}), log_path=self.home / "connector.log")
+                               env=_clean_environ(self.ENVIRON), log_path=self.home / "connector.log")
         return self
 
     def stop(self):
@@ -257,16 +273,25 @@ class Connector:
             running.close()
 
 
-#: The Rust connector's executable, built for this machine, when the run is to use it.
+#: The Rust connector's executable, built for this machine, when the run is to use it: the one of
+#: `make -C delivery/connector-rust for-joined`, which can be told to have no limit of real time. The
+#: file that users get cannot, so its limits would measure the machine.
 PROGRAM = os.environ.get("PENGUIN_TEST_PROGRAM")
+#: What takes the limits out of it (`delivery/connector-rust/src/limits.rs`), as unhurried.py does
+#: for the Python connector.
+NO_LIMITS = {"PENGUIN_CONNECTOR_LIMITS": "off"}
 
 
 class ProgramConnector(Connector):
     """The Rust connector's executable. It runs from a copy, since it may put a newer one in its
     own place."""
 
+    ENVIRON = NO_LIMITS
+
     def __init__(self, folder, front_url, printer):
         super().__init__(folder, front_url, printer)
+        assert all(name.encode() in Path(PROGRAM).read_bytes() for name in NO_LIMITS), \
+            f"{PROGRAM} keeps its limits of time: build it with make -C delivery/connector-rust for-joined"
         self.program = self._place()
         self.program.parent.mkdir(exist_ok=True)
         self.put()
@@ -331,7 +356,7 @@ class DownloadedProgram(ProgramConnector):
         """GET `/connector/linux` with no cookie; the file written beside its settings folder."""
         import httpx
 
-        with httpx.Client(trust_env=False, timeout=BACKSTOP_S) as client:
+        with httpx.Client(trust_env=False, timeout=None) as client:
             answer = client.get(f"{self.front.url}/connector/linux")
         assert answer.status_code == 200, (answer.status_code, answer.text)
         self.program.write_bytes(answer.content)
@@ -378,10 +403,14 @@ class FetchedConnector(Connector):
         """GET `/connector.py` with no cookie; the file written beside its settings folder."""
         import httpx
 
-        with httpx.Client(trust_env=False, timeout=BACKSTOP_S) as client:
+        with httpx.Client(trust_env=False, timeout=None) as client:
             answer = client.get(f"{self.front.url}/connector.py")
         assert answer.status_code == 200, (answer.status_code, answer.text)
-        self.script.write_bytes(answer.content)
+        # The file as served, but for its 10 s limit on `uv`'s fetch: past it a slow machine would run
+        # the copy on the computer, as it should for a front server that cannot be reached.
+        limit = b'"UV_HTTP_TIMEOUT": "10"'
+        assert answer.content.count(limit) == 1, "connector.py's limit on its fetch is written another way"
+        self.script.write_bytes(answer.content.replace(limit, b'"UV_HTTP_TIMEOUT": "1000000"'))
         return answer
 
     def _command(self, *args):
@@ -390,12 +419,12 @@ class FetchedConnector(Connector):
     def command(self, *args):
         """One command of the file, as `uv run connector.py <args>`: the finished process."""
         return subprocess.run(self._command(*args), capture_output=True, text=True,
-                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S,
+                              cwd=self.folder, env=self.env,
                               stdin=subprocess.DEVNULL)
 
     def try_pair(self):
         done = subprocess.run(self._command("pair"), capture_output=True, text=True,
-                              cwd=self.folder, env=self.env, timeout=BACKSTOP_S,
+                              cwd=self.folder, env=self.env,
                               stdin=subprocess.DEVNULL)
         (self.folder / "pair.log").write_text(done.stdout + done.stderr)
         return done

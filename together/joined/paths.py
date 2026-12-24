@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SLICE = ROOT / "slice"
 FRONT = ROOT / "front"
+DELIVERY = ROOT / "delivery"
 EXAMPLES = ROOT / "contracts" / "examples"
 REAL_PARTS = EXAMPLES / "parts" / "real"
 
@@ -15,6 +16,10 @@ REAL_PARTS = EXAMPLES / "parts" / "real"
 #: the server itself and not a wrapper that would pass it on a second time.
 SLICE_PYTHON = SLICE / ".venv" / "bin" / "python"
 FRONT_PYTHON = FRONT / ".venv" / "bin" / "python"
+
+#: Runs a component's start command with none of its limits of real time (its docstring says why):
+#: in the place of `-m`.
+UNHURRIED = Path(__file__).with_name("unhurried.py")
 
 #: The slice service's stand-in for Orca's command line (slice/tests/fake_orca.py), run with
 #: Python by a wrapper the suite writes: the file is not executable by itself.

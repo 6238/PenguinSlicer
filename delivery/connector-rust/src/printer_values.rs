@@ -13,6 +13,7 @@
 
 use serde_json::{Value, json};
 
+use crate::limits;
 use crate::ports::{Command, Source, StartAddress, WarningAnswer};
 use crate::python_json;
 
@@ -64,12 +65,12 @@ pub const WARNING_REPORT_S: f64 = 3.0;
 
 /// Whether a start may rest on a report of that age.
 pub fn fresh(age_s: f64) -> bool {
-    age_s <= FRESH_REPORT_S
+    age_s <= limits::seconds(FRESH_REPORT_S)
 }
 
 /// Whether a warning answer may.
 pub fn fresh_for_a_warning(age_s: f64) -> bool {
-    age_s < WARNING_REPORT_S
+    age_s < limits::seconds(WARNING_REPORT_S)
 }
 
 /// SEEN: the request for a whole report.

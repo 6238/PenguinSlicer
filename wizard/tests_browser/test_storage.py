@@ -21,14 +21,17 @@ STL_OF = """
     const BOX = [[0,0,0, 20,10,0, 20,0,0], [0,0,0, 0,10,0, 20,10,0], [0,0,5, 20,0,5, 20,10,5], [0,0,5, 20,10,5, 0,10,5],
                  [0,0,0, 20,0,0, 20,0,5], [0,0,0, 20,0,5, 0,0,5], [0,10,0, 20,10,5, 20,10,0], [0,10,0, 0,10,5, 20,10,5],
                  [0,0,0, 0,0,5, 0,10,5], [0,0,0, 0,10,5, 0,10,0], [20,0,0, 20,10,0, 20,10,5], [20,0,0, 20,10,5, 20,0,5]];
-    const stlOf = (i) => {
-        const bytes = new Uint8Array(84 + 50 * 157284);
-        const view = new DataView(bytes.buffer);
+    const blank = new Uint8Array(84 + 50 * 157284);
+    {
+        const view = new DataView(blank.buffer);
         view.setUint32(80, 157284, true);
         for (let t = 0; t < 157284; t += 1) {
             const tri = BOX[t % 12];
             for (let k = 0; k < 9; k += 1) view.setFloat32(84 + 50 * t + 12 + 4 * k, tri[k], true);
         }
+    }
+    const stlOf = (i) => {
+        const bytes = blank.slice();
         bytes[0] = i;
         bytes[bytes.length - 1] = i;
         return bytes;
@@ -134,6 +137,7 @@ def test_a_storage_the_browser_cleared_opens_an_empty_plate_and_reports_it_once(
         r.onsuccess = () => resolve(); r.onerror = () => reject(r.error); })""")
     a.reload()
     assert plate_id(a) != first
+    front_server.until_asked("/api/reports/failure", 1)
     reports = [json.loads(body) for (method, path, body) in front_server.bodies if path == "/api/reports/failure"]
     assert [r["what"] for r in reports] == ["storage_cleared"]
     assert reports[0]["step"] == "parts"

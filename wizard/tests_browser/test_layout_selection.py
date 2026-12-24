@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tests_browser.conftest import DRAWING_BUFFER
 from tests_browser.test_layout_step import FRAMES, open_layout, settle, spacer, bracket
 from tests_browser.test_parts_step import box_stl
 
@@ -89,43 +90,59 @@ def from_above(w):
     w.run(f"wizard.layoutStep.view().topView(); {FRAMES}")
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_a_selected_instance_is_the_one_blue_among_instances_of_every_part_colour(page, front_server, width):
-    w = open_layout(page, front_server, BOXES, width=width, quantities={0: 2, 1: 2, 2: 2})
+def at_each_width(w):
+    """The view seen from above with the panel at 320 px, then at 680: what a test looks at in one
+    state of the layout, it looks at in both. The pointer is taken off the view first: resting where
+    a drag ended, it is over a face patch at the next width, which whitens under it."""
+    for width in (320, 680):
+        w.page.mouse.move(1, 1)
+        w.width(width)
+        w.until(DRAWING_BUFFER, ["#layout-view canvas.gl-canvas", 1])   # the view has followed the width
+        from_above(w)
+        yield width
+
+
+@pytest.mark.draws
+def test_a_selected_instance_is_the_one_blue_among_instances_of_every_part_colour(page, front_server):
+    w = open_layout(page, front_server, BOXES, quantities={0: 2, 1: 2, 2: 2})
     from_above(w)
     own = own_colours(w)
     ids = list(own)
     assert len(ids) == 6 and len(set(own.values())) == 3
     assert drawn(w) == own
-    nothing = read(w, ids)
-    assert all(kind(c) == "part" for c in nothing["at"].values()), nothing
-    assert nothing["blue"] < 30, nothing["blue"]
+    for width in at_each_width(w):
+        nothing = read(w, ids)
+        assert all(kind(c) == "part" for c in nothing["at"].values()), (width, nothing)
+        assert nothing["blue"] < 30, (width, nothing["blue"])
     # one selected
     w.run("wizard.layout.select(arg, 'only');", ids[0])
     settle(w)
     assert drawn(w) == {**own, ids[0]: SELECTED}
-    one = read(w, ids)
-    assert kind(one["at"][str(ids[0])]) == "blue", one
-    assert all(kind(c) == "part" for i, c in one["at"].items() if i != str(ids[0])), one
-    assert one["blue"] > 300, one["blue"]
+    for width in at_each_width(w):
+        one = read(w, ids)
+        assert kind(one["at"][str(ids[0])]) == "blue", (width, one)
+        assert all(kind(c) == "part" for i, c in one["at"].items() if i != str(ids[0])), (width, one)
+        assert one["blue"] > 300, (width, one["blue"])
     # several, one of each part
     several = [ids[1], ids[2], ids[5]]
     w.run("wizard.layout.select(arg, 'set');", several)
     settle(w)
     assert drawn(w) == {**own, **{i: SELECTED for i in several}}
-    many = read(w, ids)
-    assert [kind(many["at"][str(i)]) for i in ids] == ["blue" if i in several else "part" for i in ids], many
+    for width in at_each_width(w):
+        many = read(w, ids)
+        assert [kind(many["at"][str(i)]) for i in ids] == ["blue" if i in several else "part" for i in ids], (width, many)
     # the selection cleared: each instance its part's own colour again
     w.run("wizard.layout.clearSelection();")
     settle(w)
     assert drawn(w) == own
-    assert all(kind(c) == "part" for c in read(w, ids)["at"].values())
+    for width in at_each_width(w):
+        assert all(kind(c) == "part" for c in read(w, ids)["at"].values()), width
     assert w.problems == []
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_a_selected_instance_that_breaks_a_rule_is_a_darker_red_with_its_outline_and_handle(page, front_server, width):
-    w = open_layout(page, front_server, [BOXES[0]], width=width, quantities={0: 2})
+@pytest.mark.draws
+def test_a_selected_instance_that_breaks_a_rule_is_a_darker_red_with_its_outline_and_handle(page, front_server):
+    w = open_layout(page, front_server, [BOXES[0]], quantities={0: 2})
     a, b = instances(w)
     # 3 mm apart: too close with supports off
     w.run("wizard.layout.place([{ id: arg[0], x: arg[1], y: arg[2] }]); await wizard.layout.endDrag();", [b["id"], a["x"], a["y"] + 23])
@@ -136,45 +153,47 @@ def test_a_selected_instance_that_breaks_a_rule_is_a_darker_red_with_its_outline
     assert w.run("return wizard.layout.model().problems.length;") == 1
     assert drawn(w) == {a["id"]: BAD, b["id"]: SELECTED_BAD}
     assert w.run("return [arg.map((id) => wizard.layoutStep.view().red(id))];", [a["id"], b["id"]]) == [[True, True]]
-    seen = read(w, [a["id"], b["id"]])
-    sel, other = seen["at"][str(b["id"])], seen["at"][str(a["id"])]
-    assert kind(sel) == "red" and kind(other) == "red", seen
-    # the selected one a darker red, under the white of its face patches: told apart from the other
-    assert sel["mean"][0] < other["mean"][0] - 30, f"the selected red is the darker: {sel} against {other}"
+    for width in at_each_width(w):
+        seen = read(w, [a["id"], b["id"]])
+        sel, other = seen["at"][str(b["id"])], seen["at"][str(a["id"])]
+        assert kind(sel) == "red" and kind(other) == "red", (width, seen)
+        # the selected one a darker red, under the white of its face patches: told apart from the other
+        assert sel["mean"][0] < other["mean"][0] - 30, f"the selected red is the darker at {width} px: {sel} against {other}"
     # selection is not told by colour alone: the dashed outline and the handle stay
     assert len(w.run("return wizard.layoutStep.view().selectionOutline();")) > 0
     assert w.run("return wizard.layoutStep.view().handleAt();") is not None
     assert w.problems == []
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_the_coarse_copies_of_a_heavy_plate_keep_the_colours_at_rest_and_while_moving(page, front_server, width):
+@pytest.mark.draws
+def test_the_coarse_copies_of_a_heavy_plate_keep_the_colours_at_rest_and_while_moving(page, front_server):
     # two hubs of 150,000 triangles: past the figure at rest, so each unselected one is its coarse copy
     hub = ("Hub.stl", (MADE / "hub-150k.stl").read_bytes())
-    w = open_layout(page, front_server, [hub], width=width, quantities={0: 2})
+    w = open_layout(page, front_server, [hub], quantities={0: 2})
     from_above(w)
     a, b = instances(w)
     w.run("wizard.layout.select(arg, 'only');", a["id"])
     settle(w)
     w.until("return wizard.layoutStep.view().coarse(arg[1]) && !wizard.layoutStep.view().coarse(arg[0]);", [a["id"], b["id"]])
     assert drawn(w) == {a["id"]: SELECTED, b["id"]: PART_COLOURS[0]}
-    rest = read(w, [a["id"], b["id"]])
-    assert [kind(rest["at"][str(a["id"])]), kind(rest["at"][str(b["id"])])] == ["blue", "part"], rest
-    # held mid-drag: every instance its coarse copy, the colours the same
-    start = w.run("return wizard.layoutStep.view().screenOf(arg);", a["id"])
-    other = w.run("return wizard.layoutStep.view().screenOf(arg);", b["id"])
-    away = -1 if other["x"] > start["x"] else 1                # away from the other hub, breaking no rule
-    p = w.page
-    p.mouse.move(start["x"], start["y"])
-    p.mouse.down()
-    for k in range(1, 5):
-        p.mouse.move(start["x"] + away * 3 * k, start["y"])
-    w.until("return wizard.layoutStep.view().coarse(arg);", a["id"])
-    assert drawn(w) == {a["id"]: SELECTED, b["id"]: PART_COLOURS[0]}
-    moving = w.run(PIXELS, [a["id"], b["id"]])
-    assert [kind(moving["at"][str(a["id"])]), kind(moving["at"][str(b["id"])])] == ["blue", "part"], moving
-    p.mouse.up()
-    settle(w)
+    for _width in at_each_width(w):
+        rest = read(w, [a["id"], b["id"]])
+        assert [kind(rest["at"][str(a["id"])]), kind(rest["at"][str(b["id"])])] == ["blue", "part"], rest
+        # held mid-drag: every instance its coarse copy, the colours the same
+        start = w.run("return wizard.layoutStep.view().screenOf(arg);", a["id"])
+        other = w.run("return wizard.layoutStep.view().screenOf(arg);", b["id"])
+        away = -1 if other["x"] > start["x"] else 1                # away from the other hub, breaking no rule
+        p = w.page
+        p.mouse.move(start["x"], start["y"])
+        p.mouse.down()
+        for k in range(1, 5):
+            p.mouse.move(start["x"] + away * 3 * k, start["y"])
+        w.until("return wizard.layoutStep.view().coarse(arg);", a["id"])
+        assert drawn(w) == {a["id"]: SELECTED, b["id"]: PART_COLOURS[0]}
+        moving = w.run(PIXELS, [a["id"], b["id"]])
+        assert [kind(moving["at"][str(a["id"])]), kind(moving["at"][str(b["id"])])] == ["blue", "part"], moving
+        p.mouse.up()
+        settle(w)
     assert w.problems == []
 
 
@@ -312,27 +331,28 @@ def test_alt_is_read_when_the_pointer_button_is_released(page, front_server):
     assert w.problems == []
 
 
-@pytest.mark.parametrize("width", [320, 680])
-def test_the_face_patches_are_white_over_the_selected_blue(page, front_server, width):
-    w = open_layout(page, front_server, [BOXES[0]], width=width)
+@pytest.mark.draws
+def test_the_face_patches_are_white_over_the_selected_blue(page, front_server):
+    w = open_layout(page, front_server, [BOXES[0]])
     (a,) = [i["id"] for i in instances(w)]
     pickable_patch(w, a)
     settle(w)
     look = w.run("return wizard.layoutStep.view().patchLook();")
     assert look and all(p["colour"] == 0xFFFFFF and abs(p["opacity"] - 0.3) < 1e-9 for p in look), look
     assert w.run("return wizard.layoutStep.view().colour(arg);", a) == SELECTED
-    # in the picture, the middle of a patch is still blue, whitened by the patch
-    patch = w.run("return wizard.layoutStep.view().patchesInSight().find((p) => p.pickable);")
-    seen = w.run("""
-        const v = wizard.layoutStep.view();
-        const { width: w, height: h, pixels: px } = v.snapshot();
-        const r = v.canvas.getBoundingClientRect();
-        const x = Math.round((arg.x - r.left) * w / r.width), y = Math.round(h - 1 - (arg.y - r.top) * h / r.height);
-        const k = (y * w + x) * 4;
-        return [px[k], px[k + 1], px[k + 2]];
-    """, patch)
-    assert seen[2] - seen[0] >= 40, f"still blue under the patch: {seen}"
-    assert seen[0] > 0x2F + 40, f"whitened by the patch: {seen}"
+    for _width in at_each_width(w):
+        # in the picture, the middle of a patch is still blue, whitened by the patch
+        patch = w.run("return wizard.layoutStep.view().patchesInSight().find((p) => p.pickable);")
+        seen = w.run("""
+            const v = wizard.layoutStep.view();
+            const { width: w, height: h, pixels: px } = v.snapshot();
+            const r = v.canvas.getBoundingClientRect();
+            const x = Math.round((arg.x - r.left) * w / r.width), y = Math.round(h - 1 - (arg.y - r.top) * h / r.height);
+            const k = (y * w + x) * 4;
+            return [px[k], px[k + 1], px[k + 2]];
+        """, patch)
+        assert seen[2] - seen[0] >= 40, f"still blue under the patch: {seen}"
+        assert seen[0] > 0x2F + 40, f"whitened by the patch: {seen}"
     assert w.problems == []
 
 

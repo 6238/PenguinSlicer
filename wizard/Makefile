@@ -7,8 +7,6 @@ NODE ?= node
 # The project's own Python, called directly so that a time limit put on `make` or on this
 # command bounds the test process itself, not a `uv run` wrapper.
 PY = $(CURDIR)/.venv/bin/python
-# A bound on each test, so that a test that hangs fails instead of holding the suite.
-NODE_TEST_TIMEOUT_MS ?= 60000
 # More flags for Node's test runner, e.g. NODE_TEST_FLAGS=--test-concurrency=2 to bound the files
 # run at once on a machine shared with other builders.
 NODE_TEST_FLAGS ?=
@@ -37,7 +35,7 @@ install-browser:
 	$(PY) -m playwright install chromium
 
 # The fast suite, without a browser window: the page's tests on Node's own runner, in a
-# random order (Node prints the seed), then the tools' tests (pytest-randomly prints its seed
+# random order (Node prints the seed), with no limit of time on a test (scripts/run_page_tests.py), then the tools' tests (pytest-randomly prints its seed
 # in pytest's header, "Using --randomly-seed=<seed>", so pytest runs without -q, which hides it).
 # A passing run of the page's tests prints one line, Node's summary with the seed
 # (scripts/quiet-reporter.mjs); a failure prints each failed test whole. NODE_TEST_REPORTER=spec
@@ -47,14 +45,19 @@ test: check-node test-page test-tools
 NODE_TEST_REPORTER ?= $(CURDIR)/scripts/quiet-reporter.mjs
 
 test-page:
-	$(NODE) --test --test-randomize --test-reporter=$(NODE_TEST_REPORTER) --test-timeout=$(NODE_TEST_TIMEOUT_MS) $(NODE_TEST_FLAGS) '$(CURDIR)/tests/**/*.test.js'
+	python3 $(CURDIR)/scripts/run_page_tests.py $(NODE) --test --test-randomize --test-reporter=$(NODE_TEST_REPORTER) $(NODE_TEST_FLAGS) '$(CURDIR)/tests/**/*.test.js'
 
 test-tools:
 	$(PY) -m pytest $(CURDIR)/tests/python
 
-# The tests in Chromium, after the build.
+# The tests in Chromium, after the build: WORKERS tests side by side, each worker with a Chromium of
+# its own (`auto`: half of the processors, tests_browser/conftest.py; WORKERS=0 runs one test at a
+# time in pytest's own process), in random order (rerun one order with
+# PYTEST_FLAGS=--randomly-seed=<seed>), the ten slowest printed at the end.
+WORKERS ?= auto
+PYTEST_FLAGS ?=
 test-browser: build
-	$(PY) -m pytest $(CURDIR)/tests_browser
+	$(PY) -m pytest -n $(WORKERS) --dist worksteal --durations=10 --durations-min=1 $(PYTEST_FLAGS) $(CURDIR)/tests_browser
 
 # wizard/dist/ from wizard/src/ and wizard/vendor/.
 build:

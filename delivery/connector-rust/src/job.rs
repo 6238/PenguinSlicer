@@ -27,7 +27,7 @@ use crate::start_hold::{Outcome, StartHold, Started};
 use crate::start_record::Phase;
 use crate::system::{fault_of, said};
 use crate::telemetry::{fields, round};
-use crate::{paths, printer_values, python_json, retrying};
+use crate::{limits, paths, printer_values, python_json, retrying};
 
 /// CHOICE: the start gate's yes is good for this long from the ask. Far above the time PenguinSlicer has to
 /// answer: only a sleep of the computer passes it.
@@ -896,7 +896,7 @@ impl JobRun<'_> {
         }
         let yes_s = run.state().gate_asked.map_or(f64::INFINITY, |at| shared.clock.since(at));
         let report_s = (picture.report_age_s as f64 + shared.clock.since(looked)).floor();
-        if yes_s > GATE_YES_S || !printer_values::fresh(report_s) {
+        if yes_s > limits::seconds(GATE_YES_S) || !printer_values::fresh(report_s) {
             let _ = paths::remove(&run.state().start_note.clone());
             self.remove(name);
             let detail = format!(

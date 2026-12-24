@@ -1,5 +1,5 @@
-//! The limits on real waits: for the network, a printer, another program. Each is given in seconds where it
-//! is used, and becomes a length of time here.
+//! The limits of real time: on a wait for the network, a printer or another program, and on the age of what
+//! was heard. Each is given in seconds where it is used, and passes through here.
 //!
 //! A limit ends something that may still have come, so one that passes on a slow computer would decide a
 //! test. In the tests a limit of a second or more is therefore none: what is waited for comes, however late.
@@ -7,6 +7,9 @@
 //! PENGUIN_CONNECTOR_LIMITS=off in its environment. The file that users get is built without that feature: it
 //! does not know the variable, and scripts/build.sh holds every built file to that. A shorter limit stays: a test gives one where it is the limit that must pass, for something
 //! that never comes.
+//!
+//! The joined suite runs a program of that feature so, as it takes the same limits out of the Python
+//! connector (`together/joined/unhurried.py`).
 
 use std::time::Duration;
 

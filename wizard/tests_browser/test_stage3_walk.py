@@ -53,8 +53,7 @@ def test_a_filament_and_its_profile_made_in_the_area_are_sliced_with_changed_put
     w.until("return wizard.parts.rows().length === 2 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
 
     # ---- Add a filament: Generic PETG from the catalog, in one save, its section opened
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-col")
+    w.open_configuration(".cfg-col")
     open_section(w, "add_filament")
     w.page.locator("#cfg-body .cfg-result", has_text="Generic PETG").locator("input").check()
     w.page.click("#cfg-task-button")
@@ -143,8 +142,7 @@ def test_a_filament_and_its_profile_made_in_the_area_are_sliced_with_changed_put
 
     # ---- History: the configuration as the user's own last save put back, then an entry downloaded
     sliced(kept_server)
-    w.page.click("#config-open")
-    w.page.wait_for_selector("#config:not([hidden]) #cfg-body .cfg-col")
+    w.open_configuration(".cfg-col")
     open_section(w, "history")
     w.page.wait_for_selector("#cfg-body .cfg-entry")
     entries = w.page.locator("#cfg-body .cfg-entry")

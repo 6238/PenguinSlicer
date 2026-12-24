@@ -19,7 +19,7 @@ documentation, and no other page links to it.
 | `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
 | `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
 | `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the Rust test build, and the tests here that need the Python connector's packages (`tests/with_packages/`). Needs `uv` and its packages |
-| `make -C ../../together test CONNECTOR=<file>` | The joined suite with this connector in the place of the Python one |
+| `make for-joined`, then `make -C ../../together test CONNECTOR=$PWD/out/for-joined` | The joined suite with this connector in the place of the Python one, without its limits of real time |
 | `make port-report` | What this connector has still to follow of the Python one. `AT=<commit>` asks it of the Python one at that commit |
 | `make lint` | The formatter's and the linter's check, a warning being a fault |
 | `make build` | This computer's file in `out/here`, built as the released files are |
@@ -125,7 +125,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 - **No test passes or fails by how long it took,** however slow the computer. Every limit on a real wait goes through
   `src/limits.rs`, and in the tests one of a second or more is none: always in the modules' own tests, and in a
   program of the feature `test-build` with `PENGUIN_CONNECTOR_LIMITS=off` in its environment, as `tests/programs.py`
-  gives it. The file that users get does not know that variable (`scripts/shipped.py`). A test of a
+  and the joined suite give it. The most that a report's age may be is such a limit too. The file that users get does not know that variable (`scripts/shipped.py`). A test of a
   limit gives a short one, of that wait alone, for something that never comes, and expects what is the same
   whenever it passes. A rule about time is tested on `FakeClock`, or by a function that is given the moment. A
   test's own wait is for an event and has no limit. `tests/run.py` names a test that took over 5 s, which passes, and on
