@@ -20,7 +20,7 @@ dependencies = [
     "bambulabs_api==2.6.6",
     "paho-mqtt==2.2.0",
     "pillow==13.0.0",
-    "requests==2.31.0",
+    "requests==2.33.0",
     "tomli-w==1.2.0",
 ]
 
