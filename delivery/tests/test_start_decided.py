@@ -15,7 +15,7 @@ from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_relay import deliveries as dl
 
 from link_faults import (BASE, PROPERTY_GUARD_SECONDS, PROPERTY_SETTINGS, ConnectorDied,
-                         Shop, check_start_path)
+                         Shop, check_start_path, on_one_chunk)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
 
 PREVIOUS = 'previous_part-j00000001'
@@ -842,6 +842,7 @@ DEATHS = (None, 'gate', 'noted', 'sent')
 START_FAULTS = (None, 'before', 'after')
 
 
+@on_one_chunk
 def starts_case(tmp_path, *, show_after=None, previous_end=None, linger=False, partial=(),
                 quiet=(), outages=(), stop_at=None, resend_at=None, restart_at=None,
                 whole_after=0, someone=None, cancel_at=None, death=None, start_fault=None,
@@ -860,6 +861,7 @@ def starts_case(tmp_path, *, show_after=None, previous_end=None, linger=False, p
                       relay_restart_at=relay_restart_at)
 
 
+@on_one_chunk
 def resend_case(tmp_path, *, show_after=None, previous_end=None, linger=False, quiet_at=0,
                 quiet_for=12, stop_after=11, resend_after=0, restart_at=None,
                 whole_after=0, death=None, relay_restart=None, damage_note=False):
