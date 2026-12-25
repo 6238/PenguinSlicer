@@ -284,7 +284,7 @@ def test_a_value_other_than_the_one_sent_out_is_refused(client, onshape, log):
     answer = callback(client, {**query, "state": query["state"][:-1] + "x"})
     assert answer.status_code == 401 and answer.mimetype == "text/html"
     text = report_on(answer, "front.sign_in_failed")
-    assert 'href="/signin?return=%2F%3Fplate%3D2"' in text
+    assert 'href="/signin?return=%2Fapp%3Fplate%3D2"' in text
     [line] = log.events("error")
     assert line["code"] == "front.sign_in_failed" and line["status"] == 401
     assert line["path"] == "/signin/callback" and "not the one sent out" in line["detail"]
