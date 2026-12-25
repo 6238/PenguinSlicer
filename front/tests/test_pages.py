@@ -4,6 +4,7 @@ wizard-front-server.md, "The page files and the version" and "The wizard's built
 import io
 import json
 import re
+from urllib.robotparser import RobotFileParser
 
 import pytest
 
@@ -347,10 +348,18 @@ def test_a_build_without_the_mark_answers_the_favicon_not_offered(client):
     assert answer.status_code == 404 and answer.get_json()["code"] == "front.no_such_request"
 
 
-def test_robots_txt_asks_every_crawler_to_stay_away_with_no_sign_in(client):
+def test_robots_txt_opens_the_landing_page_and_the_documentation_and_not_the_app(client):
     answer = client.get("/robots.txt")
     assert answer.status_code == 200 and answer.mimetype == "text/plain"
-    assert answer.get_data(as_text=True) == "User-agent: *\nDisallow: /\n"
+    text = answer.get_data(as_text=True)
+    assert "Content-Signal: search=yes, ai-input=yes\n" in text
+    rules = RobotFileParser()
+    rules.parse(text.splitlines())
+    for agent in ("Googlebot", "Claude-User", "ClaudeBot", "GPTBot"):
+        for path in ("/", "/docs", "/docs/getting-started", "/docs/assets/docs.css"):
+            assert rules.can_fetch(agent, path), (agent, path)
+        for path in ("/app", "/api/me", "/signin?return=%2Fapp"):
+            assert not rules.can_fetch(agent, path), (agent, path)
 
 
 @pytest.mark.parametrize("agent", [CHROME, EDGE, CHROME_IOS, SAFARI, SAFARI_IPAD, FIREFOX, None])

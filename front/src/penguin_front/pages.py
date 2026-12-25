@@ -18,8 +18,8 @@ content security policy, whose `frame-ancestors` is `'self'` on one machine and 
 address alone hosted.
 
 Two files every browser and crawler asks of a site by itself are answered with no sign-in:
-`GET /favicon.ico`, the wizard's mark from the build's assets, and `GET /robots.txt`, which asks
-every crawler to stay away (the Sentry design's details, "Where each stream goes").
+`GET /favicon.ico`, the wizard's mark from the build's assets, and `GET /robots.txt`, which lets
+search engines and AI agents read the landing page and the documentation.
 """
 
 import mimetypes
@@ -162,8 +162,17 @@ def register(app):
     app.add_url_rule("/robots.txt", "robots", robots, methods=["GET"])
 
 
-#: The file for crawlers: nothing of the front server is for a search engine.
-ROBOTS = "User-agent: *\nDisallow: /\n"
+#: The file for crawlers (the owner's decision of Fri 2026-12-25): the landing page and the
+#: documentation are open to search engines and AI agents; what needs a sign-in has nothing for them.
+#: `Content-Signal` says the pages may be searched, and read by an AI that answers someone.
+#: Cloudflare puts a block of its own before this one, for the whole domain.
+ROBOTS = """User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Disallow: /api/
+Disallow: /app
+Disallow: /signin
+Allow: /
+"""
 #: The wizard's mark in the build's `assets/`: `favicon.<hash>.svg`.
 _MARK = re.compile(r"favicon\.[0-9a-f]+\.svg")
 
@@ -182,7 +191,7 @@ def favicon():
 
 
 def robots():
-    """`GET /robots.txt`: every crawler asked to stay away, with no sign-in."""
+    """`GET /robots.txt`: what crawlers may read, with no sign-in."""
     return Response(ROBOTS, 200, mimetype="text/plain")
 
 

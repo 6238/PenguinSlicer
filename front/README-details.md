@@ -450,7 +450,9 @@ followed by `-0000000`. A hosted release's image holds the built folder.
   answers `200` with the wizard's mark from the build's `assets/` (the first by name of
   the files named `favicon.<hash>.svg`, `pages._MARK`), `image/svg+xml` and `X-Content-Type-Options:
   nosniff`, or `404` `front.no_such_request` when the build holds none; `GET /robots.txt`
-  answers `200` `text/plain` with `User-agent: *` and `Disallow: /` (`pages.ROBOTS`). Neither
+  answers `200` `text/plain` with `pages.ROBOTS`: every crawler may read all but `/api/`, `/app` and
+  `/signin`, so search engines and AI agents find the landing page and the documentation (Fri
+  2026-12-25); Cloudflare puts its own block first, for the whole domain. Neither
   needs a sign-in. Tests: `tests/test_pages.py` (additions), and the two rows of "The requests
   at a glance" held by `tests/test_rules.py`.
 

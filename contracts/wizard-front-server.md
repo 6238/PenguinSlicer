@@ -121,7 +121,7 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/docs/<page>` | A documentation page, or the page for a missing address; no sign-in | documentation |
 | `GET` | `/docs/assets/<file>` | The documentation's stylesheet or one of its pictures, `<file>` being `<name>.<hash>.<ext>`; no sign-in | documentation |
 | `GET` | `/favicon.ico` | The wizard's mark, which a browser asks of every site by itself; no sign-in | 3 |
-| `GET` | `/robots.txt` | `User-agent: *` and `Disallow: /`, for crawlers; no sign-in | 3 |
+| `GET` | `/robots.txt` | For crawlers: all but `/api/`, `/app` and `/signin` is open to them; no sign-in | 3 |
 | `POST` | `/api/onshape/parts` | Inside Onshape's panel: one pick turned into one part ([the Onshape integration and the front server](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)) | 4 |
 | `POST` | `/api/onshape/lines` | Inside Onshape's panel: a batch of the page's lines for the log; a reduced set with no sign-in ([the same contract](onshape-front-server.md#post-apionshapelines--the-pages-lines)) | 4 |
 | `GET` | `/open/<file>` | The small scripts of the Connect page and of the small window's last page; no sign-in ([the same contract](onshape-front-server.md#the-small-scripts-and-their-pages)) | 4 |
@@ -193,7 +193,7 @@ These hold for every request and every answer below, and are not repeated under 
 Every request needs a signed-in user, except `/`, `/app`, `/signin`, `/signin/callback`,
 `/api/signout`, `/signed-out`, `/health`, `/health/joints`, `/guides/<guide>`, `/docs`,
 `/docs/`, `/docs/<page>`, `/docs/assets/<file>` ([the user documentation](#the-user-documentation)),
-`/favicon.ico` (the wizard's mark) and `/robots.txt` (`User-agent: *` and `Disallow: /`), and,
+`/favicon.ico` (the wizard's mark) and `/robots.txt` (what crawlers may read), and,
 from phase 4, `/open/<file>` and `/api/onshape/lines`, which each say what they do without one. The sign-in is the **cookie**, one
 encrypted cookie the front server sets and the page's code never reads
 ([The cookie](../front/README.md#the-cookie-and-why-there-are-no-sessions)). An `/api/` or
