@@ -101,7 +101,7 @@ def test_a_walk_that_passes_prints_a_few_lines_with_its_total_and_slowest_steps(
     assert seen == [(KEY, True)]
     asked = [(method, path.split("?")[0]) for method, path, _h, _b in standin.requests]
     assert asked == [("GET", "/api/me"), ("GET", "/api/configuration"),
-                     ("GET", "/api/settings-table"), ("GET", "/"),
+                     ("GET", "/api/settings-table"), ("GET", "/app"),
                      ("GET", "/assets/panel.3f9a1c2b7e04.js"), ("POST", "/api/parts"),
                      ("POST", "/api/slices"), ("GET", "/api/slices/s1/events"),
                      ("GET", "/api/slices/s1/summary"), ("GET", "/api/slices/s1/file"),
@@ -176,7 +176,7 @@ BROKEN = {
     "me": (("GET", "/api/me"), 500, "front.unexpected"),
     "configuration": (("GET", "/api/configuration"), 403, "front.group_not_allowed"),
     "settings-table": (("GET", "/api/settings-table"), 503, "front.slice_unreachable"),
-    "page": (("GET", "/"), 500, "front.unexpected"),
+    "page": (("GET", "/app"), 500, "front.unexpected"),
     "asset": (("GET", "/assets/panel.3f9a1c2b7e04.js"), 404, "front.no_such_request"),
     "part": (("POST", "/api/parts"), 422, "slice.part_unreadable"),
     "submit": (("POST", "/api/slices"), 422, "slice.unknown_printer"),
@@ -214,7 +214,7 @@ def test_an_answer_that_is_not_the_front_servers_is_said_to_be_so(clock):
 
 @pytest.mark.parametrize("route, body, step, words", [
     (("GET", "/api/settings-table"), {"format": 1}, "settings-table", "a format and its settings"),
-    (("GET", "/"), b"<!doctype html><p>hello</p>", "page", "naming its version and its files"),
+    (("GET", "/app"), b"<!doctype html><p>hello</p>", "page", "naming its version and its files"),
     (("GET", "/assets/panel.3f9a1c2b7e04.js"), b"", "asset", "an empty file"),
     (("POST", "/api/slices"), {"slice": {}}, "submit", "the slice job's id"),
     (("GET", "/api/slices/s1/summary"), {"sliced_file": {"slice": "s1", "file": "f",

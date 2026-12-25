@@ -16,7 +16,7 @@ an argument refused), so whatever runs it can tell the owner.
 1. `health`: `GET /health` answers `200` with the version expected (`--expect`: a whole
    version, or the commit its version ends with), and carries it in
    `X-PenguinSlicer-Version`.
-2. `page`: `GET /` with no sign-in answers `302` to `/signin` (the wizard's page is the
+2. `landing`: `GET /` answers `200` with the landing page, which links the app; `page`: `GET /app` with no sign-in answers `302` to `/signin` (the wizard's page is the
    start of a sign-in until one is made), with the version.
 3. `file`: `GET /assets/<a name>` with no sign-in answers `401` `front.not_signed_in`
    (no browser without a sign-in is given the wizard's code), and `GET /connector.py`
@@ -133,14 +133,23 @@ class Check:
                                f"{version!r} (header {header!r}), expected {self.expect}")
 
     def page(self):
-        answer = self.ask("page", "GET", "/")
+        answer = self.ask("page", "GET", "/app")
         if answer is None:
             return
         place = answer.headers.get("Location", "")
         ok = answer.status_code == 302 and place.split("?")[0].endswith("/signin") \
             and self._versioned(answer)
-        self.say("page", ok, f"GET / with no sign-in answered {answer.status_code} to "
+        self.say("page", ok, f"GET /app with no sign-in answered {answer.status_code} to "
                              f"{place!r}, expected 302 to /signin")
+
+    def landing(self):
+        answer = self.ask("landing", "GET", "/")
+        if answer is None:
+            return
+        whole = 'href="/app"' in answer.text
+        self.say("landing", answer.status_code == 200 and whole and self._versioned(answer),
+                 f"GET / with no sign-in answered {answer.status_code}"
+                 + (", the landing page" if whole else ", with no link to the app"))
 
     def file(self):
         answer = self.ask("file", "GET", "/assets/panel.js")
@@ -419,7 +428,7 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
         reduced = _reduced(_report(check)[0])
         for what in reduced:
             stdout.write(f"WARNING  reduced: {REDUCED.get(what, what)}\n")
-        for step in (check.health, check.page, check.file, check.onshape, check.mark,
+        for step in (check.health, check.page, check.landing, check.file, check.onshape, check.mark,
                      check.signed_out, check.docs):
             step()
         rounds = max(1, int(args.wait_s // args.round_s) + 1)

@@ -404,7 +404,7 @@ class Walk:
         return f"{len(answer.body):,} bytes, Orca {table.get('orca_version')}"
 
     def step_page(self):
-        answer = self.expect(self.ask("GET", "/", group=False), 200, "the wizard's page")
+        answer = self.expect(self.ask("GET", "/app", group=False), 200, "the wizard's page")
         text = answer.body.decode("utf-8", "replace")
         found = re.search(r'/assets/([A-Za-z0-9._-]+)', text)
         if 'name="penguinslicer-version"' not in text or found is None:

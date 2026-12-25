@@ -245,7 +245,7 @@ def wizard_pictures(browser, server, width, words):
     now = START + datetime.timedelta(minutes=10)
     page = browser.new_page(viewport={"width": width, "height": HEIGHT})
     page.clock.install(time=START)
-    page.goto(server.url)
+    page.goto(server.url + "app")
     page.wait_for_selector('html[data-opened="true"]', state="attached")
     page.clock.pause_at(now)
     run(page, "wizard.store.set({configName: '6238 (Popcorn Penguins)'});")

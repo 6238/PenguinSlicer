@@ -124,8 +124,8 @@ def test_the_authorization_asks_three_permissions_and_none_to_write(client):
 
 
 @pytest.mark.parametrize("given", ["//other.example/", "https://other.example/", "x"])
-def test_a_return_that_is_not_a_path_of_this_site_comes_back_as_slash(client, onshape, given):
-    assert trip(client, onshape, given).headers["Location"] == "/"
+def test_a_return_that_is_not_a_path_of_this_site_comes_back_to_the_app(client, onshape, given):
+    assert trip(client, onshape, given).headers["Location"] == "/app"
 
 
 def test_the_hosted_trip_cookie_is_secure_and_of_the_embedded_kind(tmp_path, clock, log,

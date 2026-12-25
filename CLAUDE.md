@@ -249,6 +249,11 @@ at hand.
 - **A value of the owner's that fails its check:** look at its shape before anything else,
   without printing it (its length, its character set, whether two values are equal). The
   first R2 credential stored was the variable's own name in both values.
+- **The landing page** is `docs/user/landing/landing.html` (its words and its drawing) and
+  `landing.css`; change them, run `make -C docs/user render` and commit both sources and outputs. The
+  words of the documentation check do not apply to it: it may say "team". The bar across the landing
+  page, the documentation and the app in a tab is one: its markup is the `nav.site-bar` of
+  `wizard/src/index.html` and its style `wizard/src/css/site-bar.css`, and the renderer takes both.
 - **A documentation page or a help text** (the documentation site,
   `https://penguinslicer.popcornpenguins.com/docs`, open to anyone, and the help overlay's
   texts) is written to [the writers' brief](docs/specs/2026-12-21-documentation-design-details.md#the-writers-brief),
@@ -410,7 +415,7 @@ file, nothing else.
   front server's log before it types the code, then for `token_collected`. The page's tab that
   paired asks the printer's status every second for up to thirty seconds, so its icon turns
   within a second of the connector's first report. The joined suite gives the connector
-  `run --pairing-offer-seconds 0.05`; an idle connector offering that often meets the relay's
+  `run --pairing-offer-seconds 0.2`; an idle connector offering that often meets the relay's
   ten offers a minute from one address within a second, so the run raises that count with the
   front server's `PENGUIN_RELAY_RATE_LIMITS`, as it does the relay's 120 syncs and 120 asks of
   the status a minute. A near-zero interval in a joined run needs every count a minute it

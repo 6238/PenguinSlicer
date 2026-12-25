@@ -112,6 +112,12 @@ def write(path, text):
         path.write_text(text, encoding="utf-8")
 
 
+LANDING = """<link rel="stylesheet" href="{landing.css}">
+{site-bar}
+<img src="picture:shot" alt="A part">
+"""
+
+
 def make_tree(root, pages=None, helps=None, published=(), redirects=None, pictures=None,
               docs_links=None):
     user = root / "docs" / "user"
@@ -134,6 +140,11 @@ def make_tree(root, pages=None, helps=None, published=(), redirects=None, pictur
     write(root / "wizard" / "src" / "css" / "panel.css", PANEL_CSS)
     write(root / "wizard" / "src" / "css" / "type.css",
           (render.ROOT / "wizard" / "src" / "css" / "type.css").read_text(encoding="utf-8"))
+    for name in ("css/site-bar.css", "index.html"):
+        write(root / "wizard" / "src" / name,
+              (render.ROOT / "wizard" / "src" / name).read_text(encoding="utf-8"))
+    write(user / "landing" / "landing.css", "h1 { margin: 0; }\n")
+    write(user / "landing" / "landing.html", LANDING)
     write(root / "slice" / "src" / "penguin_slice" / "settings" / "table.json", json.dumps(TABLE))
     write(render.pictures_dir(root) / "shot.png", render.grey_png(960, 600))
     if docs_links is not None:
@@ -185,7 +196,7 @@ def test_tables_and_code_blocks_render(tmp_path):
 def test_a_how_to_page_carries_its_number_its_first_line_and_its_next(tmp_path):
     root = make_tree(tmp_path)
     first, second = rendered(root, "a"), rendered(root, "b")
-    head = '<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>'
+    head = '<a class="site-bar-link" href="/docs" aria-current="page">Docs</a>'
     assert head in first and head in second
     assert '<p class="docs-crumb">How-to · page 1 of 2</p>' in first
     assert '<h1 id="first-thing">1. First thing</h1>' in first
@@ -195,6 +206,23 @@ def test_a_how_to_page_carries_its_number_its_first_line_and_its_next(tmp_path):
     assert "Previous" not in first and "docs-next" not in second
     assert ('<p class="docs-nav"><span>Previous</span><a href="/docs/a">1. First thing</a></p>'
             in second)
+
+
+def test_the_landing_page_has_the_bar_its_style_and_its_pictures_at_their_addresses(tmp_path):
+    root = make_tree(tmp_path)
+    outputs = render.render(root).outputs
+    html = outputs[render.landing_path(root)].decode("utf-8")
+    css = outputs[render.assets_dir(root) / "landing.css"]
+    assert f'href="{render.asset_address("landing.css", css)}"' in html
+    assert css.endswith(b"h1 { margin: 0; }\n") and b"--text-lead" in css and b".site-bar" in css
+    assert re.search(r'<img src="/docs/assets/shot\.[0-9a-f]{12}\.png" width="480" height="300"', html)
+    # the app's bar, with this page marked in place of the app, shown, each link in the same tab
+    bar = html[html.index("<nav"):html.index("</nav>")]
+    assert '<a class="site-bar-home" href="/" aria-current="page">' in bar
+    assert bar.count("aria-current") == 1 and "hidden>" not in bar and "_blank" not in bar
+    write(root / "docs" / "user" / "landing" / "landing.html", '<img src="picture:gone">')
+    with pytest.raises(render.RenderFaults, match="no picture gone"):
+        render.render(root)
 
 
 def test_a_reference_page_has_no_number_and_no_next(tmp_path):
@@ -208,7 +236,8 @@ def test_every_page_carries_the_navigation_with_its_own_page_marked(tmp_path):
     root = make_tree(tmp_path)
     for page in ("index", "not-found", "a", "b", "ref"):
         html = rendered(root, page)
-        nav = html[html.index('<nav class="site-nav"'):html.index("</nav>")]
+        nav = html[html.index('<nav class="site-nav"'):]
+        nav = nav[:nav.index("</nav>")]
         assert '<p class="nav-label">How-to</p>' in nav and '<p class="nav-label">Reference</p>' in nav
         assert '<p class="nav-group">Things</p>' in nav
         links = re.findall(r'<li class="docs-nav"><a href="/docs/([a-z-]+)"( aria-current="page")?>'

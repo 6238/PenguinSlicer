@@ -342,7 +342,7 @@ def test_a_request_answered_not_signed_in_makes_the_trip_and_comes_back_to_the_p
         w.page.set_input_files("#f-upload", [{"name": "Bracket.stl", "mimeType": "application/octet-stream", "buffer": bracket()[1]}])
     w.wait_opened()
     w.until("return wizard.parts.rows().length === 2 && wizard.parts.rows().every((r) => !r.arriving && r.drawn);")
-    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2F"]
+    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2Fapp"]
     uploads = [(m, p) for (m, p, _h) in front_server.request_headers if p.startswith("/api/parts")]
     assert len(uploads) == 3                     # the first part, the refused one, and it again
     assert w.run("return sessionStorage.getItem('penguinslicer.sign_in_trip');") == ""
@@ -381,7 +381,7 @@ def test_a_trip_made_while_following_a_slice_comes_back_to_the_slicing_card_sayi
         first.release()
     w.wait_opened()
     w.until("return wizard.store.get().step === 'preview' && wizard.slicing.model().kind === 'card';")
-    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2F"] * 2
+    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2Fapp"] * 2
     assert w.run("return sessionStorage.getItem('penguinslicer.sign_in_trip');") == ""
     assert notices(w) == []
     assert len([b for (m, p, b) in front_server.bodies if m == "POST" and p == "/api/slices"]) == 1

@@ -43,7 +43,7 @@ def test_the_extra_origin_passes_the_rule_exactly(tmp_path):
     assert not is_onshape_origin(EXTRA + "1", EXTRA)
 
 
-def policy_of(client, path="/"):
+def policy_of(client, path="/app"):
     return client.get(path).headers["Content-Security-Policy"]
 
 
@@ -110,4 +110,4 @@ def test_the_settings_are_unused_by_a_page_in_a_tab(tmp_path, clock):
     client = front(tmp_path, clock, Lines(), PENGUIN_ONSHAPE_EXTRA_ORIGIN=EXTRA,
                    PENGUIN_PANEL_LINES_S="0.05").test_client()
     sign_in(client)
-    assert b"extra-origin" not in client.get("/").get_data()
+    assert b"extra-origin" not in client.get("/app").get_data()

@@ -55,7 +55,7 @@ CONNECT_PAGE = (
     '<p id="connect-message" hidden></p>\n'
     '<p id="connect-remedy" hidden></p>\n'
     '<p><button id="connect" type="button">Connect</button></p>\n'
-    '<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>'
+    '<p><a id="connect-tab" href="/app" target="_blank" rel="noopener" hidden>'
     'Open PenguinSlicer in its own tab</a></p>\n'
     "</main>\n"
     '<script type="module" src="/open/connect.js"></script>\n'

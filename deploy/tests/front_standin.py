@@ -189,7 +189,7 @@ class FrontStandIn:
         if path == "/api/settings-table":
             return self.json(handler, 200, {"format": 1, "orca_version": "2.4.2",
                                             "settings": [{"key": "wall_loops"}]})
-        if path == "/":
+        if path == "/app":
             page = (b'<!doctype html><meta name="penguinslicer-version" content="' +
                     VERSION.encode() + b'"><script src="/assets/panel.3f9a1c2b7e04.js">'
                     b"</script>")

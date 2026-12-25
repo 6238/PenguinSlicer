@@ -191,7 +191,7 @@ CONNECT_PAGE = """<!doctype html>
 <p id="connect-message" hidden></p>
 <p id="connect-remedy" hidden></p>
 <p><button id="connect" type="button">Connect</button></p>
-<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>Open PenguinSlicer in its own tab</a></p>
+<p><a id="connect-tab" href="/app" target="_blank" rel="noopener" hidden>Open PenguinSlicer in its own tab</a></p>
 </main>
 <script type="module" src="/open/connect.js"></script>
 </body></html>
@@ -714,13 +714,13 @@ class FakeFrontServer:
                     self.json(401, error_report("front.not_signed_in"))
                     return
                 if server.sign_in_required and not self.signed_in():
-                    if method == "GET" and self.path.split("?")[0] == "/":
+                    if method == "GET" and self.path.split("?")[0] == "/app":
                         self.answer(302, "text/plain", b"", headers={
                             "Location": "/signin?return=" + urllib.parse.quote(self.path, safe="")})
                     else:
                         self.json(401, error_report("front.not_signed_in"))
                     return
-                if method == "GET" and self.path == "/":
+                if method == "GET" and self.path == "/app":
                     self.answer(200, TYPES[".html"], server.page.encode("utf-8"), page=True)
                     return
                 if method == "GET" and self.path.startswith("/assets/"):

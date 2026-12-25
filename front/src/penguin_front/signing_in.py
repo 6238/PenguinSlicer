@@ -39,7 +39,7 @@ from .connector_routes import client_of
 from .context import context
 from .cookie import Identity, cookie_name
 from .errors import FrontError
-from .identity import (DEV_IDENTITY, cookie_attributes, identity_or_none, safe_return,
+from .identity import (APP, DEV_IDENTITY, cookie_attributes, identity_or_none, safe_return,
                        session_cookie_name, set_cookie_for, sign_in_dev_identity)
 from .onshape import OnshapeRefused, OnshapeUnreachable
 from .panel_rules import is_page_id
@@ -175,12 +175,12 @@ def callback():
                          "GET /signin/callback: the development identity is on, and no trip "
                          "to Onshape is made")
     if ctx["onshape"] is None:
-        return _not_set_up(ctx, "/")
+        return _not_set_up(ctx, APP)
     recorder = ctx["onshape"].recorder
     if recorder is not None:
         recorder.callback(request.args)
     trip, why = _open_trip(ctx)
-    return_to = trip["return"] if trip is not None else "/"
+    return_to = trip["return"] if trip is not None else APP
     page = trip.get("page") if trip is not None else None
     g.penguin_trip = {"window": trip is not None and trip.get("window") is True,
                       "page_id": page if is_page_id(page) else None,

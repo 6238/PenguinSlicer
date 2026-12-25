@@ -688,7 +688,7 @@ is a calibration run of that stand-in: what real Onshape must confirm, most doub
 is listed in [the front server's sign-in record](../orchestration/phase-3/records/front-signin.md).
 
 1. Once the deploy check passes with the owner's secrets in place, open
-   `https://penguinslicer.popcornpenguins.com/` in Chrome on the Mac.
+   `https://penguinslicer.popcornpenguins.com/app` in Chrome on the Mac.
 2. Sign in to Onshape if asked, and allow the PenguinSlicer app.
 3. The wizard opens, signed in. If it does not, note the page's words and the time.
 4. Ask an agent to read the log for that time (`--since 30m`): the lines of the sign-in,

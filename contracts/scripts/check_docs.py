@@ -645,6 +645,8 @@ class Docs:
             return f"{href} is an http:// link: write https://"
         if href.startswith("/docs/assets/"):
             return None
+        if href in ("/", "/app"):      # the site's bar: the landing page and the app
+            return None
         match = PAGE_HREF_RE.fullmatch(href)
         if not match:
             return (f"{href} is not a documentation page or an https:// address: link a page "

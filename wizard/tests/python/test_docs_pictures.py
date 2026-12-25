@@ -110,7 +110,7 @@ def test_attached_to_the_fake_front_server_the_scene_answers_every_api_request_a
         with pytest.raises(urllib.error.HTTPError) as refused:
             urllib.request.urlopen(server.url + "api/printer/pairing")
         assert refused.value.code == 404
-        with urllib.request.urlopen(server.url) as page:                 # the page itself, from the fake
+        with urllib.request.urlopen(server.url + "app") as page:                 # the page itself, from the fake
             assert page.read().startswith(b"<html>")
         scene.stop()
     assert scene.unanswered == ["GET /api/printer/pairing"]

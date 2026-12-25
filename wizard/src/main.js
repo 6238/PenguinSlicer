@@ -101,6 +101,8 @@ const metaOf = (name) => {
 // a Sign out link, and how the current group is chosen.
 const pageQuery = new URLSearchParams(location.search);
 const inOnshape = pageQuery.get('in') === 'onshape';
+// The site's bar is a browser tab's alone: Onshape's panel has Onshape around it.
+document.getElementById('site-bar').hidden = inOnshape;
 // The panel, once made below: the failed trip's message, or Connect, is drawn in it.
 let panel = null;
 // The module that makes every request, once made below; the panel's pieces made before it reach it

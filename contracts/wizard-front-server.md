@@ -63,7 +63,9 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 
 | Method | Path | For | Phase |
 |---|---|---|---|
-| `GET` | `/` | The wizard's page, or the start of a sign-in | 2 |
+| `GET` | `/app` | The wizard's page, or the start of a sign-in | 2 |
+| `GET` | `/app/` | To `/app` | 2 |
+| `GET` | `/` | The landing page; with `in=onshape`, the wizard's page in Onshape's panel | documentation |
 | `GET` | `/assets/<file>` | One file of the wizard's code, styles or fonts | 2 |
 | `GET` | `/signin` | Start the trip to Onshape and back | 2 (development identity), 3 |
 | `GET` | `/signin/callback` | Onshape's return from the trip | 3 |
@@ -188,7 +190,7 @@ These hold for every request and every answer below, and are not repeated under 
 
 ### Signed in
 
-Every request needs a signed-in user, except `/`, `/signin`, `/signin/callback`,
+Every request needs a signed-in user, except `/`, `/app`, `/signin`, `/signin/callback`,
 `/api/signout`, `/signed-out`, `/health`, `/health/joints`, `/guides/<guide>`, `/docs`,
 `/docs/`, `/docs/<page>`, `/docs/assets/<file>` ([the user documentation](#the-user-documentation)),
 `/favicon.ico` (the wizard's mark) and `/robots.txt` (`User-agent: *` and `Disallow: /`), and,
@@ -392,12 +394,13 @@ The tests of the front server run the previous release's page against the new fr
 
 ## The page files and the version
 
-### `GET /` — the wizard's page
+### `GET /app` — the wizard's page
 
 **For:** loading the wizard in a tab or, from phase 4, in Onshape's panel.
 
-**Request.** No body. Any query string is kept through a sign-in. Inside Onshape's panel, from
-phase 4, the address registered with the Onshape app carries `in=onshape` and Onshape's own
+**Request.** No body. `GET /` with `in=onshape` is answered as `GET /app` with it; `GET /app/` is
+`308` to `/app`, its query kept. Any query string is kept through a sign-in. Inside Onshape's panel, from
+phase 4, the address registered with the Onshape app is `/`, and carries `in=onshape` and Onshape's own
 parameters ([the panel context](onshape-front-server.md#the-panel-context)). The front
 server reads none of them but `in`: with `in=onshape` it makes
 [a page id](onshape-front-server.md#the-page-id), writes it into the page it answers, and
@@ -452,7 +455,7 @@ the content security policy).*
 - **The version.** `index.html` carries exactly
   `<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">`. The front server
   reads `index.html` once at start, replaces that one placeholder with its version, and serves
-  the result as [`GET /`](#get---the-wizards-page). The page reads its version from that tag.
+  the result as [`GET /app`](#get-app--the-wizards-page). The page reads its version from that tag.
 - **The printer's status, asked more often.** When the front server's setting
   `PENGUIN_PRINTER_POLL_S` is given (seconds above zero, for a joined run on one machine that
   waits on no real time), the front server writes
@@ -474,7 +477,7 @@ the content security policy).*
   Unset, as when run from a checkout, the version is the moment the front server started, in
   UTC, then `-0000000`: `20261127T221405Z-0000000`. So each start on one machine is a newer
   version, and an open page reloads itself as it would after a deploy.
-- **The content security policy.** Every page answer (`/`, the Connect page, the failed
+- **The content security policy.** Every page answer (`/app`, the Connect page, the failed
   sign-in page and the signed-out page) carries exactly:
 
   ```
@@ -528,7 +531,7 @@ sequenceDiagram
 
 | Parameter | Required | Meaning |
 |---|---|---|
-| `return` | no | The path, with its query, to come back to. It must start with a single `/`; anything else (another site, `//…`) is ignored and `/` used |
+| `return` | no | The path, with its query, to come back to. It must start with a single `/`; anything else (another site, `//…`) is ignored and `/app` used, as it is for `/` alone, which a page of a release from before the landing page sends |
 | `window` | no | `1` when the trip is made in the small window that the Connect button opens (phase 4). The trip keeps it, with `page`, in its short-lived cookie |
 | `page` | no | With `window=1`: [the page id](onshape-front-server.md#the-page-id) of the page that opened the window, written in the trip's lines. A value not in a page id's form is ignored (phase 4) |
 | `press` | no | With `window=1`: `1` asks that the window, once signed in, close at a press of Continue and not by itself ([A browser that keeps the sign-in from the panel](onshape-front-server.md#a-browser-that-keeps-the-sign-in-from-the-panel)). The trip keeps it as it keeps `window` |
@@ -3252,6 +3255,20 @@ The documentation site's routes, the redirects of the addresses under `/guides/`
 page's two help lines, as [the design of the user
 documentation](../docs/specs/2026-12-21-documentation-design.md) gives them. The pages
 themselves are made from `docs/user/` ([its README](../docs/user/README.md)).
+
+### `GET /` — the landing page
+
+**For:** a visitor's first page: what PenguinSlicer is for, with links to the app, the documentation
+and GitHub. Made from `docs/user/landing/` with the site's bar; its style sheet and pictures are
+[assets of the documentation](#get-docsassetsnamehashext--the-stylesheet-and-the-pictures).
+
+**Answers.** `200`, whoever asks, with the documentation pages' headers and `304` rule. Its policy
+allows its one inline script too, by that script's SHA-256: a tab that was open on the app at this
+address in a release from before the landing page, and reloads itself, is sent on to `/app`. With
+`in=onshape` the answer is [the wizard's page's](#get-app--the-wizards-page). Each landing page
+answered writes the line `landing_page`, within the documentation lines' count an hour.
+
+**Signed in:** not needed; no cookie is read or set. **Group:** none. **Repeat:** safe.
 
 ### `GET /docs`, `GET /docs/<page>` — a documentation page
 

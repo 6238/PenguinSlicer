@@ -418,7 +418,12 @@ checkout), reads `index.html` once at start, replaces the placeholder
 version is `PENGUIN_VERSION`, set by a release build, or, unset, the moment it started in UTC
 followed by `-0000000`. A hosted release's image holds the built folder.
 
-- **`GET /`.** Signed in: the wizard's page, with its version in
+- **`GET /`.** The landing page (`landing.py`, built Fri 2026-12-25), for anyone, no sign-in read:
+  `landing.html` beside the module, rendered from `docs/user/landing/` by `docs/user/render.py`; its
+  style sheet and pictures are served by `docs.py` under `/docs/assets/`. Its policy names its one
+  inline script by its SHA-256. It writes `landing_page` on the documentation's count of lines. With
+  `in=onshape`, the address registered with the Onshape app, the answer is `panel.panel_page`'s.
+- **`GET /app`.** Signed in: the wizard's page, with its version in
   `<meta name="penguinslicer-version">`, `Cache-Control: private, no-cache`. Not signed in,
   outside Onshape's panel: `302` to `/signin?return=<path and query>`; in phase 2 the trip
   signs in [the development identity](#the-development-identity) at once. Not signed in,
@@ -454,7 +459,7 @@ and the bytes of every file directly in `assets/` once, at start, so a rebuild o
 while the front server runs changes nothing it serves; a file in a folder inside `assets/`
 or one whose name starts with `.` is not served. A folder that cannot be served raises
 `PagesUnusable`, a `SettingError` of `PENGUIN_WIZARD_DIST`, so the start writes
-`start_refused` naming the setting and the folder and exits with status 2. `GET /` without
+`start_refused` naming the setting and the folder and exits with status 2. `GET /app` without
 a sign-in answers `302` to `/signin?return=` followed by the path and query as sent,
 percent-encoded whole. An asset answers with its kind from a fixed table (`.js` and `.mjs`
 `text/javascript`, `.css`, `.woff2`, `.woff`, `.svg`, `.png`, `.json`, `.wasm`, `.map`), and
@@ -471,10 +476,12 @@ given (one machine only) (`CSP_HOSTED`, `CSP_ONE_MACHINE`, `pages.policy`,
 Built: `tests/test_pages.py`; the Connect page
 (phase 4) in `tests/test_panel_page.py`.
 
-- `GET /` with no cookie answers `302` to `/signin` with `return`, and the answer holds no
+- `GET /` answers the landing page with no cookie, and every address it names is served
+  (`tests/test_landing.py`).
+- `GET /app` with no cookie answers `302` to `/signin` with `return`, and the answer holds no
   byte of the wizard's built files; `GET /assets/<file>` with no cookie answers `401`
   `front.not_signed_in`.
-- With a cookie, `GET /` answers the page with the version in its `meta` and
+- With a cookie, `GET /app` answers the page with the version in its `meta` and
   `private, no-cache`; an asset answers with `immutable`; an unknown asset `404`.
 - A Chrome, Edge, Safari and Firefox user agent, and none, receive the wizard.
 - Every page answer carries the contract's whole content security policy, with
@@ -506,7 +513,7 @@ A sign-in is a **trip**: the browser goes to Onshape and comes back.
    cookie of its own for the callback to compare (*proposed*: OAuth's `state`, in a cookie
    named `penguinslicer_trip`, hosted `__Host-penguinslicer_trip`, lasting ten minutes,
    `SIGNIN_TRIP_S` 600). `return` must
-   start with a single `/`; anything else is ignored and `/` used. A signed-in browser makes
+   start with a single `/`; anything else is ignored and `/app` used, as for `/` alone. A signed-in browser makes
    the trip as well; each trip makes a fresh value and the last one wins. In phase 2,
    with the development identity on, it sets the development identity's cookie and goes
    straight to `return`.
@@ -565,7 +572,7 @@ open page to make the trip at a quiet moment and return to the same step; a page
 back still not signed in does not leave again by itself
 ([the wizard's guide](../wizard/README.md#signing-in)). The front server's part is to answer
 `401` `front.not_signed_in` to every `/api/` and `/assets/` request without a readable
-cookie in date, and `302` to `/signin` for `GET /`. Nothing offers a user a way to sign in
+cookie in date, and `302` to `/signin` for `GET /app`. Nothing offers a user a way to sign in
 again by hand.
 
 **As built** (`penguin_front.signing_in`, `penguin_front.onshape`,
@@ -1131,7 +1138,7 @@ Onshape's panel, panel context, pick, resolving, export, call, page id.
 
 ### The page id and the Connect page
 
-`GET /` with `in=onshape` (`panel.panel_page`, reached from `pages.page`) makes a page id
+`GET /` with `in=onshape` (`panel.panel_page`, reached from `landing.landing_page`, and from `pages.page` at `/app`) makes a page id
 (`panel_rules.new_page_id`, a version 4 UUID in lowercase) whatever it answers, and writes
 `panel_page`: `page_id`, `answer` (`wizard` or `connect`), `cookie` (`none`,
 `unreadable`, `read`), `user_key` when read, `parameters` (at most 24, each `name` cut to 40
@@ -4063,7 +4070,7 @@ join of each with its row is `tests/test_sentry_front_lines.py` (J3).
   handed to waitress (a progress stream to its first report), every request of the printer
   connector's the same through the relay's own WSGI application, which `register` wraps, and
   each call out to the slice service, R2 and Onshape around the call (their clients' `timer`).
-  Nine types (`PENGUIN_SENTRY_SLOW_S`, the contract's table): `entry` (`GET /`, `/signin`,
+  Nine types (`PENGUIN_SENTRY_SLOW_S`, the contract's table): `entry` (`GET /`, `/app`, `/signin`,
   `/signin/callback`), `transfer` (`POST /api/parts`, a sliced file served), `stream_first`
   (the two progress streams), `page` (every other request of the page's), `connector`,
   `connector_fetch`, `call`, `store` and `onshape`. The health routes and the connector's held
@@ -6149,7 +6156,7 @@ It is given both services' commits, `--expect` for the front service and `--expe
 for the slice service, each a commit (seven to forty hexadecimal digits) or a whole version,
 both required, since a release that changes one service leaves the other on the commit it
 ran. `health` (`200` with the version expected, and that version in the header), `page`
-(`GET /` `302` to `/signin`), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`,
+(`GET /app` `302` to `/signin`), `landing` (`GET /` `200` with its link to the app), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`,
 and `GET /connector.py` `200` naming the address checked), `onshape` (from phase 4:
 `GET /?in=onshape` `200`, the Connect page with its button, the version and a policy whose
 `frame-ancestors` names Onshape; `GET /open/connect.js` and `/open/window-end.js` `200`;
@@ -7045,7 +7052,7 @@ release's page and the previous slice service's stand-in, which wait for a secon
    ([The development identity](#the-development-identity), [The cookie](#the-cookie);
    contract: [`GET /signin`](../contracts/wizard-front-server.md#get-signin--start-the-trip),
    [Signed in](../contracts/wizard-front-server.md#signed-in)).
-6. **Serving the wizard's pages** (built): `GET /` and `GET /assets/<file>`, `frame-ancestors 'self'`
+6. **Serving the wizard's pages** (built): `GET /app` (at `/` until Fri 2026-12-25) and `GET /assets/<file>`, `frame-ancestors 'self'`
    ([Serving the wizard's pages](#serving-the-wizards-pages); contract:
    [The page files](../contracts/wizard-front-server.md#the-page-files-and-the-version)).
 7. **The current group's check and `GET /api/me`** (built)
