@@ -1,4 +1,4 @@
-"""Serving the wizard's pages: `GET /` and `GET /assets/<file>` (README-details.md, "Serving
+"""Serving the wizard's pages: `GET /app` and `GET /assets/<file>` (README-details.md, "Serving
 the wizard's pages"; contracts/wizard-front-server.md, "The wizard's built files").
 
 The wizard's build leaves `index.html` and a flat `assets/` folder in `PENGUIN_WIZARD_DIST`.
@@ -8,7 +8,10 @@ runs changes nothing it serves (the front server is restarted to serve a new bui
 open page then reloads itself for the new version). A folder without `index.html`, or an
 `index.html` without the placeholder, is `PagesUnusable`, which stops the start.
 
-Without a sign-in, `GET /` sends the browser to `/signin` with the path and query to come
+`GET /` is the landing page (landing.py), but with `in=onshape`: the address registered with the
+Onshape app is that one, so the page in Onshape's panel is answered there as at `/app`.
+
+Without a sign-in, `GET /app` sends the browser to `/signin` with the path and query to come
 back to, and an asset is `401` `front.not_signed_in`, so that no browser without a
 signed-in user receives the wizard's code. Every page answer carries the contract's whole
 content security policy, whose `frame-ancestors` is `'self'` on one machine and Onshape's
@@ -152,7 +155,8 @@ def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,
 
 
 def register(app):
-    app.add_url_rule("/", "wizard_page", page, methods=["GET"])
+    app.add_url_rule("/app", "wizard_page", page, methods=["GET"])
+    app.add_url_rule("/app/", "wizard_page_slash", slash, methods=["GET"])
     app.add_url_rule("/assets/<file>", "wizard_asset", asset, methods=["GET"])
     app.add_url_rule("/favicon.ico", "favicon", favicon, methods=["GET"])
     app.add_url_rule("/robots.txt", "robots", robots, methods=["GET"])
@@ -188,6 +192,12 @@ def policy(settings):
     page in a frame, and `'self'` on one machine, with the fake Onshape's origin after them
     when PENGUIN_ONSHAPE_EXTRA_ORIGIN gives one (one machine only)."""
     return _POLICY.format(ancestors=frame_ancestors(settings))
+
+
+def slash():
+    """`GET /app/`: to `/app`, its query kept."""
+    query = request.query_string.decode("latin-1")
+    return redirect("/app" + ("?" + query if query else ""), 308)
 
 
 def page():

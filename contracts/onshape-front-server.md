@@ -480,7 +480,7 @@ brackets is the front server's to fill in; nothing else varies:
 <p id="connect-message" hidden></p>
 <p id="connect-remedy" hidden></p>
 <p><button id="connect" type="button">Connect</button></p>
-<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>Open PenguinSlicer in its own tab</a></p>
+<p><a id="connect-tab" href="/app" target="_blank" rel="noopener" hidden>Open PenguinSlicer in its own tab</a></p>
 </main>
 <script type="module" src="/open/connect.js"></script>
 </body></html>

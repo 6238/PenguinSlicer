@@ -18,6 +18,10 @@ from playwright.sync_api import sync_playwright
 from slow_and_stuck import waiting_for
 from tests_browser.fake_front_server import FakeFrontServer
 
+#: The site's bar above the panel in a browser tab (css/site-bar.css): a test's height is the
+#: panel's, so the window is taller by this.
+SITE_BAR_H = 48
+
 DIST = Path(__file__).resolve().parent.parent / "dist"
 START = datetime.datetime(2026, 11, 28, 20, 0, tzinfo=datetime.timezone.utc)
 #: The page's time once it has opened, and how long its clock moves from the page's load to there:
@@ -199,8 +203,8 @@ class Wizard:
             page.clock.pause_at(OPENED_AT - datetime.timedelta(milliseconds=OPENING_MS))
         else:
             page.add_init_script(NO_LONG_TIMERS)
-        page.set_viewport_size({"width": width, "height": height})
-        page.goto(server.url)
+        page.set_viewport_size({"width": width, "height": height + SITE_BAR_H})
+        page.goto(server.url + "app")
         self.wait_opened()
         self.main = main_module()
         if fake_clock:
@@ -289,7 +293,7 @@ class Wizard:
         itself (the printer details among them) in its listeners for the window's size and its
         ResizeObservers, which the browser calls on its next frame: read before that frame, a
         place is still the old width's. An observer made last is called after all of those."""
-        self.page.set_viewport_size({"width": width, "height": height})
+        self.page.set_viewport_size({"width": width, "height": height + SITE_BAR_H})
         self.page.evaluate("""(width) => new Promise((followed) => {
             const last = new ResizeObserver(() => {
                 if (window.innerWidth !== width) return;

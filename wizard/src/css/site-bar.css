@@ -1,0 +1,22 @@
+/* The bar across the top of every page of the site: the landing page, the documentation and the
+   app in a browser tab (never inside Onshape's panel). Its markup is in
+   wizard/src/index.html. The renderer docs/user/render.py takes both from here, and puts this file into the documentation's and the landing page's style
+   sheets, so the bar is changed here once for all three. */
+.site-bar { display: flex; align-items: center; gap: var(--space-7); box-sizing: border-box; height: 48px; padding: 0 var(--space-7); background: #ffffff; border-bottom: 1px solid #d0d7de; color: #1f2328; font: var(--text-body)/var(--lh-body) var(--font-sans); position: sticky; top: 0; z-index: 2; }
+.site-bar[hidden] { display: none; }
+.site-bar a { color: inherit; text-decoration: none; white-space: nowrap; }
+.site-bar a:focus-visible { outline: 2px solid #2f81f7; outline-offset: 2px; border-radius: 4px; }
+.site-bar .site-bar-home { display: flex; align-items: center; gap: var(--space-4); margin-right: auto; font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-strong); }
+.site-bar-home svg { width: 20px; height: 20px; }
+.site-bar .site-bar-link { color: #5a6570; }
+.site-bar .site-bar-link:hover, .site-bar .site-bar-link[aria-current] { color: #1f2328; }
+.site-bar .site-bar-link[aria-current] { font-weight: var(--weight-strong); }
+.site-bar .site-bar-app { padding: var(--space-2) var(--space-5); border: 1px solid #d0d7de; border-radius: 6px; font-weight: var(--weight-strong); }
+.site-bar .site-bar-app:hover { background: #eef1f4; }
+.site-bar .site-bar-app[aria-current] { background: #ddeafd; border-color: #ddeafd; color: #0b3d91; }
+@media (max-width: 479px) {
+  .site-bar { gap: var(--space-5); padding: 0 var(--space-5); }
+}
+@media (max-width: 359px) {
+  .site-bar .site-bar-link[href^="https:"] { display: none; }
+}

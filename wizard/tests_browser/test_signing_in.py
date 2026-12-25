@@ -31,7 +31,7 @@ def test_a_trip_that_comes_back_still_not_signed_in_shows_its_message_in_place_o
     with w.page.expect_navigation():
         w.run("wizard.api.get('/api/me');")
     w.page.wait_for_selector("#in-place .msg.error")
-    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2F"]
+    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2Fapp"]
     message = w.page.locator("#in-place .msg")
     refusal = error_report("front.not_signed_in")
     assert message.locator(".what").inner_text() == refusal["message"]
@@ -44,7 +44,7 @@ def test_a_trip_that_comes_back_still_not_signed_in_shows_its_message_in_place_o
     with w.page.expect_navigation():
         message.get_by_role("button", name="Sign in with Onshape").click()
     w.page.wait_for_selector("#in-place .msg.error")
-    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2F"] * 2
+    assert [p for p in front_server.requests if p.startswith("/signin")] == ["/signin?return=%2Fapp"] * 2
     assert [p for p in w.problems if "status of 401" not in p] == []
 
 
@@ -69,7 +69,7 @@ def test_sign_out_sits_under_back_and_next_on_every_step_and_leaves_for_the_sign
     assert len(signouts) == 1 and signouts[0].get("x-penguinslicer-wizard") == "1"
     # the stored work is left where it is: the same user, signing in again, finds it
     front_server.new_cookie_key()
-    w.page.goto(front_server.url)
+    w.page.goto(front_server.url + "app")
     w.wait_opened()
     assert w.run("return wizard.storage.plate().plate_id;") == plate
     w.until("return wizard.parts.rows().length === 1;")

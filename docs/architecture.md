@@ -125,8 +125,10 @@ flowchart TB
 One address serves everything: `https://penguinslicer.popcornpenguins.com/`, the one hosted
 environment (the Railway project's `production`; there is no staging environment, and a
 release goes straight to it, as [the hosting design](specs/2026-12-05-phase-3-hosting-design.md)
-says). The wizard's
-pages, the address a connector is given for the relay and the redirect address of the
+says). The landing page is at `/`, the wizard in a browser tab at `/app` and the user
+documentation at `/docs`, under one bar of links; the page in Onshape's panel is at `/` with
+`in=onshape`, the address registered with Onshape. All of
+these, the address a connector is given for the relay and the redirect address of the
 Onshape app are all on it. The domain's DNS is at Cloudflare, whose proxy hides the
 host's address and turns away floods of requests; it holds no logic of PenguinSlicer's.
 The browser and the connectors talk only to the front server, and the front server calls the

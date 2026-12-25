@@ -17,7 +17,7 @@ def open_page(page, front_server):
     problems = []
     page.on("console", lambda message: problems.append(message.text) if message.type == "error" and not phase_2_printer(message) else None)
     page.on("pageerror", lambda error: problems.append(str(error)))
-    page.goto(front_server.url)
+    page.goto(front_server.url + "app")
     page.wait_for_selector('html[data-started="true"]', state="attached")   # an event, bounded by Playwright's timeout
     return problems
 
@@ -54,7 +54,7 @@ def test_the_page_asks_only_for_itself_its_assets_and_what_it_opens_with(page, f
     # answers 404 front.no_such_request, hiding the icon; from several printers it asks for the
     # printers list first, once, and on its 404 for the printer's status as built
     page.wait_for_selector("#pstat", state="hidden")
-    assert front_server.requests[0] == "/"
+    assert front_server.requests[0] == "/app"
     assert len(front_server.requests) > 1
     others = [path.split("?")[0] for path in front_server.requests[1:] if not path.startswith("/assets/") and path != "/favicon.ico"]
     assert sorted(others) == ["/api/catalog/entries", "/api/configuration", "/api/me", "/api/printer", "/api/printers", "/api/settings-table"]
@@ -65,7 +65,7 @@ def test_an_opening_that_throws_is_sent_as_a_page_failed_report_and_marks_the_pa
     code while it opens, made here by a structuredClone that throws, reaches the front server."""
     page.add_init_script("globalThis.structuredClone = () => { throw new TypeError('made to fail by the test'); };")
     with page.expect_request(lambda r: r.url.endswith("/api/reports/failure")) as sent:
-        page.goto(front_server.url)
+        page.goto(front_server.url + "app")
         page.wait_for_selector('html[data-opened="failed"]', state="attached")
     body = json.loads(sent.value.post_data)
     assert body["what"] == "page_failed"

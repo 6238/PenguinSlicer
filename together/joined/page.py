@@ -75,9 +75,9 @@ class Page:
     def sign_in(self):
         """The trip: `GET /signin` sets the development identity's cookie and sends the
         browser back to `return`."""
-        answer = self.client.get("/signin", params={"return": "/"})
+        answer = self.client.get("/signin", params={"return": "/app"})
         assert answer.status_code == 302, answer.text
-        assert answer.headers["location"] == "/"
+        assert answer.headers["location"] == "/app"
         assert "penguinslicer" in self.client.cookies
         self._answer(answer, (302,))
         return self

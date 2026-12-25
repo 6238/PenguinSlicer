@@ -9,6 +9,8 @@ stylesheet and the help texts' module (README.md; the design's details, "The ren
 It writes:
 - front/src/penguin_front/docs_pages/<page>.html for each pages/<page>.md;
 - front/src/penguin_front/docs_pages/assets/docs.css, from panel.css's #wizard rule;
+- front/src/penguin_front/landing.html and docs_pages/assets/landing.css, the landing page, from
+  landing/ (its words, its drawing and its style), with the site's bar;
 - wizard/src/help/screen-help-texts.js, the help texts as runs of text, never markup;
 - the new addresses of published.json, which only grows.
 
@@ -92,6 +94,18 @@ def panel_css_path(root):
 
 def type_css_path(root):
     return Path(root) / "wizard" / "src" / "css" / "type.css"
+
+
+def site_bar_css_path(root):
+    return Path(root) / "wizard" / "src" / "css" / "site-bar.css"
+
+
+def app_page_path(root):
+    return Path(root) / "wizard" / "src" / "index.html"
+
+
+def landing_path(root):
+    return Path(root) / "front" / "src" / "penguin_front" / "landing.html"
 
 
 def docs_links_path(root):
@@ -233,15 +247,13 @@ a { color: #0b5cd5; text-decoration: none; }
 a:hover { text-decoration: underline; }
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 
-/* the band across the top */
-.site-head { display: flex; align-items: center; gap: var(--space-6); height: 48px; padding: 0 var(--space-7); border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
-.site-head p { margin: 0; }
-#site-name { font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-strong); color: var(--ink); }
-.site-head p:last-child { margin-left: auto; font-size: var(--text-body); line-height: var(--lh-body); }
+.site-jump p { margin: 0; }
+/* a narrow window's way to the navigation, which is under the page there */
+.site-jump { margin: 0; padding: var(--space-5) var(--space-6) 0; font-size: var(--text-body); line-height: var(--lh-body); }
 
 /* three columns: every page, the page, the page's sections */
 .site { display: grid; grid-template-columns: 272px minmax(0, 1fr) 224px; align-items: start; max-width: 1480px; }
-.site-nav, .page-toc { position: sticky; top: 49px; max-height: calc(100vh - 49px); overflow-y: auto; box-sizing: border-box; font-size: var(--text-body); line-height: var(--lh-body); }
+.site-nav, .page-toc { position: sticky; top: 48px; max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box; font-size: var(--text-body); line-height: var(--lh-body); }
 .site-nav { padding: var(--space-6) var(--space-6) var(--space-7) var(--space-7); border-right: 1px solid var(--line); }
 .page-toc { padding: var(--space-7) var(--space-7) var(--space-8) var(--space-6); }
 .docs { min-width: 0; max-width: 60rem; padding: var(--space-7) var(--space-8) var(--space-8); }
@@ -302,7 +314,7 @@ td code { overflow-wrap: anywhere; }
   .page-toc { display: none; }
 }
 @media (min-width: 900px) {
-  #site-jump { display: none; }
+  .site-jump { display: none; }
 }
 @media (max-width: 899px) {
   .site { display: flex; flex-direction: column; align-items: stretch; }
@@ -315,10 +327,9 @@ td code { overflow-wrap: anywhere; }
 WIDTH_STEPS = range(10, 95, 5)
 
 
-def docs_css(root):
-    """docs.css: the type scale of the wizard's type.css (its :root block, whole), the custom
-    properties of panel.css's #wizard rule (its colours), and the site's own rules, which name a
-    size, a line height, a weight or a spacing step only through the type scale."""
+def _tokens(root, name):
+    """The head of a style sheet of the site: what made it, then the type scale of the wizard's
+    type.css (its :root block, whole) and the colours of panel.css's #wizard rule."""
     scale_path = type_css_path(root)
     scale = re.search(r"^:root\s*\{(.*?)^\}", scale_path.read_text(encoding="utf-8"), re.S | re.M)
     path = panel_css_path(root)
@@ -329,9 +340,9 @@ def docs_css(root):
     faults = []
     if scale is None or "--text-lead" not in scale.group(1):
         faults.append(f"{_rel(root, scale_path)}:1: no :root rule with the type scale to make "
-                      "docs.css from")
+                      f"{name} from")
     if not props:
-        faults.append(f"{_rel(root, path)}:1: no #wizard rule with colours to make docs.css from")
+        faults.append(f"{_rel(root, path)}:1: no #wizard rule with colours to make {name} from")
     if faults:
         raise RenderFaults(faults)
     lines = ["/* Made by docs/user/render.py from wizard/src/css/type.css (the type scale) and",
@@ -341,8 +352,14 @@ def docs_css(root):
     lines += [line.rstrip() for line in scale.group(1).strip("\n").split("\n")]
     lines += [""] + [f"  {name}: {value.strip()};" for name, value in props]
     lines.append("}")
+    return "\n".join(lines) + "\n" + site_bar_css_path(root).read_text(encoding="utf-8")
+
+
+def docs_css(root):
+    """docs.css: the scale and the colours, the site's bar, and the documentation's own rules,
+    which name a size, a line height, a weight or a spacing step only through the type scale."""
     widths = "".join(f"col.w{step} {{ width: {step}%; }}\n" for step in WIDTH_STEPS)
-    return ("\n".join(lines) + "\n" + CSS_BODY % {"widths": widths}).encode("utf-8")
+    return (_tokens(root, "docs.css") + CSS_BODY % {"widths": widths}).encode("utf-8")
 
 
 # ---- the table of settings, generated ------------------------------------------------------------
@@ -637,6 +654,48 @@ def _lay_tables(tokens):
     return out
 
 
+def site_bar(root, current):
+    """The site's bar as the app's page has it (its one source), for the page at `current`: that
+    page marked, and every link opening in the same tab."""
+    text = app_page_path(root).read_text(encoding="utf-8")
+    found = re.search(r'<nav class="site-bar".*?</nav>\n', text, re.S)
+    if found is None:
+        raise RenderFaults([f"{_rel(root, app_page_path(root))}:1: no nav.site-bar to make the "
+                            "site's bar from"])
+    bar = found.group(0)
+    for of_the_app in (' hidden>', ' target="_blank" rel="noopener"', ' aria-current="page"'):
+        bar = bar.replace(of_the_app, ">" if of_the_app.endswith(">") else "")
+    return bar.replace(f'href="{current}"', f'href="{current}" aria-current="page"')
+
+
+def landing(root):
+    """The landing page's files, {path: bytes}: landing/landing.html with the site's bar, its style
+    sheet and its pictures (`picture:<name>`, the documentation's own) at their addresses."""
+    source = user_dir(root) / "landing"
+    css = (_tokens(root, "landing.css")
+           + (source / "landing.css").read_text(encoding="utf-8")).encode("utf-8")
+    css_path = assets_dir(root) / "landing.css"
+    text = (source / "landing.html").read_text(encoding="utf-8")
+    text = text.replace("{site-bar}\n", site_bar(root, "/"))
+    text = text.replace("{landing.css}", asset_address(css_path, css))
+    faults = []
+
+    def picture(match):
+        path = pictures_dir(root) / f"{match.group(1)}.png"
+        if not path.is_file():
+            faults.append(f"{_rel(root, source / 'landing.html')}:1: no picture {match.group(1)}")
+            return ""
+        data = path.read_bytes()
+        width, height = png_size(data)
+        return (f'src="{asset_address(path, data)}" width="{width // 2}" '
+                f'height="{height // 2}"')
+
+    text = re.sub(rf'src="picture:({NAME})"', picture, text)
+    if faults:
+        raise RenderFaults(faults)
+    return {css_path: css, landing_path(root): text.encode("utf-8")}
+
+
 def _nav_title(page, pages, order):
     return order.get("nav_titles", {}).get(page) or pages[page].title
 
@@ -726,10 +785,8 @@ def _page_html(md, root, entry, pages, order, css, css_address):
             f"<title>{escapeHtml(head_title)}</title>\n"
             f'<link rel="stylesheet" href="{css_address}">\n'
             "</head>\n<body>\n"
-            '<header class="site-head">\n'
-            f'<p class="docs-nav"><a id="site-name" href="/docs">{SITE}</a></p>\n'
-            f'<p class="docs-nav"><a id="site-jump" href="{address}#all-pages">All pages</a></p>\n'
-            "</header>\n"
+            f"{site_bar(root, '/docs')}"
+            f'<div class="site-jump"><p class="docs-nav"><a id="site-jump" href="{address}#all-pages">All pages</a></p></div>\n'
             '<div class="site">\n'
             f"{_site_nav(entry, pages, order)}"
             f'<main class="docs">\n{_crumb(entry, order)}{body}{ending}</main>\n'
@@ -980,7 +1037,8 @@ def render(root=ROOT):
             addresses.add(address)
     if faults:
         raise RenderFaults(faults)
-    outputs = {assets_dir(root) / "docs.css": css, help_module_path(root): help_module(texts)}
+    outputs = {assets_dir(root) / "docs.css": css, help_module_path(root): help_module(texts),
+               **landing(root)}
     for page, entry in pages.items():
         outputs[pages_dir(root) / f"{page}.html"] = _page_html(md, root, entry, pages, order,
                                                                css, css_address)

@@ -299,6 +299,9 @@ def build(src, dist, vendor=None, onshape=None):
         start = match.group(1)
         value, quote = next((match.group(i), match.group(i + 1)) for i in (2, 4, 6) if match.group(i) is not None)
         opening = match.group(0)[len(start)] if quote else ""
+        tag = html[html.rfind("<", 0, match.start()):match.start()]
+        if start.strip().lower().startswith("href") and tag.split(None, 1)[0].lower() == "<a":
+            return match.group(0)                 # a link the user follows: the page loads nothing by it
         if OTHER_SITE.match(value):
             raise BuildError(f"index.html loads {value} from another site; the page loads nothing from another site")
         if value.startswith("#"):

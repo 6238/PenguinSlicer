@@ -37,6 +37,6 @@ def test_a_page_following_its_slice_signs_in_again_and_comes_back_to_it_saying_n
     assert details["slice"] == job, "the same slice job, followed to its result"
     assert w.page.locator("#notices .notice").count() == 0
     trips = [(method, path) for method, path, status in w.answers if path.startswith("/signin")]
-    assert trips == [("GET", "/signin?return=%2F")] * 2
+    assert trips == [("GET", "/signin?return=%2Fapp")] * 2
     assert len([p for m, p, s in w.answers if m == "POST" and p == "/api/slices"]) == 1
     assert w.problems == []

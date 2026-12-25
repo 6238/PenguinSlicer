@@ -19,6 +19,8 @@
 #wizard .screen-help-sheet { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0;
                              padding: 16px; border: 0; background: var(--panel); color: var(--ink);
                              font-size: var(--text-body); line-height: var(--lh-body); overflow: hidden; }
+/* in a browser tab it opens under the site's bar */
+.site-bar:not([hidden]) ~ #wizard .screen-help-sheet { top: 48px; }
 #wizard .screen-help-sheet[open] { display: flex; flex-direction: column; }
 #wizard .screen-help-sheet::backdrop { background: rgba(31, 35, 40, 0.35); }
 @container wiz (min-width: 480px) {

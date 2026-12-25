@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<!-- Made by docs/user/render.py from docs/user/landing/: do not edit; run `make -C docs/user render`. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PenguinSlicer: from Onshape to your 3D printer</title>
+<meta name="description" content="PenguinSlicer slices parts from Onshape in your browser and sends them to a Bambu Lab printer. No slicer to install, and the same settings for your whole team.">
+<script>
+// The app was at this address before the landing page. A tab still open there reloads itself for the
+// new release: it goes on at the app's own address, with its work, which the browser keeps.
+try {
+  const seen = sessionStorage.getItem('penguinslicer_landing');
+  const how = performance.getEntriesByType('navigation')[0];
+  if (!seen && how && how.type === 'reload') location.replace('/app');
+  else sessionStorage.setItem('penguinslicer_landing', '1');
+} catch { /* no storage: the landing page */ }
+</script>
+<link rel="stylesheet" href="/docs/assets/landing.26999d9964ed.css">
+</head>
+<body>
+<nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
+<a class="site-bar-home" href="/" aria-current="page"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
+<a class="site-bar-link" href="/docs">Docs</a>
+<a class="site-bar-link" href="https://github.com/6238/PenguinSlicer">GitHub</a>
+<a class="site-bar-app" href="/app">Open app</a>
+</nav>
+<main>
+
+<section class="hero">
+<div class="hero-words">
+<h1>From Onshape to your 3D printer</h1>
+<p class="lead">PenguinSlicer slices your parts and starts the print, right from your browser. There is no slicer to install and no file to carry between programs.</p>
+<p class="actions"><a class="button primary" href="/app">Log in to the web app</a><a class="button" href="/docs/getting-started">Read how it works</a></p>
+<p class="note">You sign in with your Onshape account.</p>
+</div>
+<svg class="print" viewBox="0 0 480 400" role="img" aria-label="A gear being printed, layer by layer, on a build plate">
+  <defs>
+    <path id="gear" fill-rule="evenodd" transform="matrix(.866 .5 -.866 .5 0 0)" d="M81.4 -9.6L97.8 -6.5L97.8 6.5L81.4 9.6L78.9 22.3L92.8 31.4L87.8 43.5L71.5 40.1L64.4 50.8L73.8 64.5L64.5 73.8L50.8 64.4L40.1 71.5L43.5 87.8L31.4 92.8L22.3 78.9L9.6 81.4L6.5 97.8L-6.5 97.8L-9.6 81.4L-22.3 78.9L-31.4 92.8L-43.5 87.8L-40.1 71.5L-50.8 64.4L-64.5 73.8L-73.8 64.5L-64.4 50.8L-71.5 40.1L-87.8 43.5L-92.8 31.4L-78.9 22.3L-81.4 9.6L-97.8 6.5L-97.8 -6.5L-81.4 -9.6L-78.9 -22.3L-92.8 -31.4L-87.8 -43.5L-71.5 -40.1L-64.4 -50.8L-73.8 -64.5L-64.5 -73.8L-50.8 -64.4L-40.1 -71.5L-43.5 -87.8L-31.4 -92.8L-22.3 -78.9L-9.6 -81.4L-6.5 -97.8L6.5 -97.8L9.6 -81.4L22.3 -78.9L31.4 -92.8L43.5 -87.8L40.1 -71.5L50.8 -64.4L64.5 -73.8L73.8 -64.5L64.4 -50.8L71.5 -40.1L87.8 -43.5L92.8 -31.4L78.9 -22.3zM-20.0 0.0a20 20 0 1 0 40 0a20 20 0 1 0 -40 0zM38.0 0.0a13 13 0 1 0 26 0a13 13 0 1 0 -26 0zM12.5 44.2a13 13 0 1 0 26 0a13 13 0 1 0 -26 0zM-38.5 44.2a13 13 0 1 0 26 0a13 13 0 1 0 -26 0zM-64.0 0.0a13 13 0 1 0 26 0a13 13 0 1 0 -26 0zM-38.5 -44.2a13 13 0 1 0 26 0a13 13 0 1 0 -26 0zM12.5 -44.2a13 13 0 1 0 26 0a13 13 0 1 0 -26 0z"/>
+    <g id="side"><use href="#gear" y="5"/><use href="#gear" y="3"/><use href="#gear" y="1"/></g>
+    <use id="top" href="#gear"/>
+  </defs>
+  <g transform="translate(240 262)">
+    <g transform="matrix(.866 .5 -.866 .5 0 0)">
+      <rect class="plate-edge" x="-124" y="-124" width="260" height="260" rx="10"/>
+      <rect class="plate" x="-130" y="-130" width="260" height="260" rx="10"/>
+      <path class="grid" d="M-104 -130V130M-130 -104H130M-78 -130V130M-130 -78H130M-52 -130V130M-130 -52H130M-26 -130V130M-130 -26H130M0 -130V130M-130 0H130M26 -130V130M-130 26H130M52 -130V130M-130 52H130M78 -130V130M-130 78H130M104 -130V130M-130 104H130"/>
+    </g>
+    <g class="layer" transform="translate(0 0)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -5)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -10)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -15)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -20)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -25)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -30)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -35)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -40)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -45)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -50)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -55)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -60)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -65)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -70)"><use href="#side"/><use href="#top"/></g>
+    <g class="layer" transform="translate(0 -75)"><use href="#side"/><use href="#top"/></g>
+    <g class="lift"><g class="sweep">
+      <path class="nozzle" d="M-5 -2h10l9 -14h-28z"/>
+      <rect class="hotend" x="-20" y="-46" width="40" height="30" rx="4"/>
+      <rect class="hotend-fan" x="-26" y="-92" width="52" height="46" rx="6"/>
+    </g></g>
+  </g>
+</svg>
+</section>
+
+<section class="reason">
+<div>
+<h2>Nothing to install</h2>
+<p>Getting a slicer installed and set up is often what stands between a finished part and a first print. PenguinSlicer runs Orca Slicer on its own server, so anyone on your team can print from any computer with a browser.</p>
+<p>You still see every layer, the print time and the filament before you send it.</p>
+</div>
+<div class="shot"><img src="/docs/assets/preview-result.0c5198e0f64e.png" width="480" height="640" alt="The Preview step: the sliced part, its print time and its filament" loading="lazy"></div>
+</section>
+
+<section class="reason">
+<div>
+<h2>Faster from design to print</h2>
+<p>In Onshape, PenguinSlicer opens in the panel beside your design. Click the parts you want, and they are ready to lay out and print.</p>
+<p>You do not export a file, find it again, open it in a slicer and send it on. When the design changes, pick the part again.</p>
+</div>
+<div class="shot"><img src="/docs/assets/parts-rows.d02ccb19f3d6.png" width="480" height="640" alt="The Parts step: a bracket and a pulley, with how many of each to print" loading="lazy"></div>
+</section>
+
+<section class="reason">
+<div>
+<h2>The same settings for the whole team</h2>
+<p>Your team shares one set of templates, called profiles, for each filament: one for brackets that carry load, one for pulleys, one for a quick draft.</p>
+<p>Everyone picks from the same list, so the same kind of part is sliced the same way, whoever prints it. Improve a profile once, and everyone has it.</p>
+</div>
+<div class="shot"><img src="/docs/assets/filament-section.e2e549d81d2c.png" width="480" height="640" alt="The profiles for PETG: Structural, Pulley, Mount and Draft, each with what it is for" loading="lazy"></div>
+</section>
+
+<section class="band">
+<div>
+<h2>Try it</h2>
+<p>Anyone with an Onshape account is welcome to log in to the web app and slice an STL file. PenguinSlicer is made for Bambu Lab printers with one nozzle: it can send a print straight to one, or give you the sliced file to download.</p>
+<p>To print by clicking parts inside Onshape, PenguinSlicer has to be made available to your Onshape account first. <a href="/docs/getting-started#where-it-runs">Where it runs</a> explains both ways.</p>
+<p class="actions"><a class="button primary" href="/app">Log in to the web app</a><a class="button" href="/docs/set-up-a-printer">Set up a printer</a></p>
+</div>
+</section>
+
+<section class="about">
+<h2>Made by the Popcorn Penguins</h2>
+<p>We are the <a href="https://www.popcornpenguins.com/">Popcorn Penguins</a>, FRC Team 6238 from Los Altos, California. PenguinSlicer builds on our work to make fabrication easier for our students, so that more of them can turn a design of their own into a real part.</p>
+<p>It started with <a href="https://github.com/6238/PenguinCAM">PenguinCAM</a>, which takes plates and tubes from Onshape to a CNC router. PenguinSlicer does the same for 3D printing.</p>
+<p>Both are open source. The code is <a href="https://github.com/6238/PenguinSlicer">on GitHub</a>, where you can also report a problem or suggest an idea.</p>
+</section>
+
+</main>
+</body>
+</html>

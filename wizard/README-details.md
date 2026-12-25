@@ -347,7 +347,7 @@ another site.
 
 | Request | For | Here | Phase |
 |---|---|---|---|
-| `GET /` | The page; with `in=onshape`, the Connect page from phase 4 | [Signing in](#signing-in-and-signing-out) | 2 |
+| `GET /app` | The page; at `/` with `in=onshape`, the Connect page from phase 4 | [Signing in](#signing-in-and-signing-out) | 2 |
 | `GET /assets/<file>` | The page's code, styles and fonts, all fetched at load | [Reloading](#reloading-for-a-new-version) | 2 |
 | `GET /signin?return=…` | The trip to Onshape; in phase 2 it signs in the development identity at once | [Signing in](#signing-in-and-signing-out) | 2, 3 |
 | `POST /api/signout`, then `GET /signed-out` | Sign out, outside Onshape | [Sign-out](#sign-out) | 3 |
@@ -1260,7 +1260,7 @@ What the user sees is the guide's [Signing in](README.md#signing-in); the reques
 contract's [Signing in and signing out](../contracts/wizard-front-server.md#signing-in-and-signing-out).
 
 **Phase 2.** The front server signs in a fixed made-up user and group, the development
-identity. `GET /` without a cookie answers `302` to `/signin`, which sets the development
+identity. `GET /app` without a cookie answers `302` to `/signin`, which sets the development
 identity's cookie and returns at once; `GET /api/me` names that user and group. The wizard
 opens straight on its first step, with no sign-in screen and no Sign out link.
 
@@ -1296,7 +1296,7 @@ against the real front server, while following a slice job.
 
 | Case | What the page does | What the user sees |
 |---|---|---|
-| Opening the wizard with no sign-in | `GET /` answers `302` to `/signin?return=…`; the trip goes to Onshape and back to the same address | Nothing of PenguinSlicer's; the first time, Onshape's request to allow PenguinSlicer to read who they are, the companies and classrooms they belong to, and their documents |
+| Opening the wizard with no sign-in | `GET /app` answers `302` to `/signin?return=…`; the trip goes to Onshape and back to the same address | Nothing of PenguinSlicer's; the first time, Onshape's request to allow PenguinSlicer to read who they are, the companies and classrooms they belong to, and their documents |
 | A request answered `401` `front.not_signed_in` on an open page (the sign-in ran out, or every sign-in was ended by replacing the cookie's key) | Waits for a quiet moment, notes in the browser's storage that it is making a trip (the record `signInTrip`, `penguinslicer.sign_in_trip` in the tab's `sessionStorage`, with the time, built in phase 2), and goes to `/signin?return=<the page's address>`. The plate and its step are already in the browser's storage, so the page returns to the same step with the plate as it was, and coming back says nothing on that load | A moment's navigation and nothing else |
 | The page comes back and its first request is again `front.not_signed_in` while `signInTrip` is set | Takes the trip as failed and does not leave again by itself, so a browser that withholds the cookie cannot repeat sign-ins without end. It replaces the step's content with a message holding that report's `message` and `remedy`, "Your parts, layout and settings are kept in this browser.", and **Sign in with Onshape**, a link to `/signin` with the same `return` | A message in place of the step; the header keeps its first line; from phase 5 the printer-status icon a grey dot and "…" |
 | The trip itself fails: the user refuses Onshape's request, Onshape does not answer, or the returned value is wrong | Nothing: the front server serves the **failed sign-in page** at its callback, with `front.sign_in_refused`, `front.onshape_unreachable` or `front.sign_in_failed`, and Sign in with Onshape | The front server's sentences, of this kind: "PenguinSlicer could not sign you in with Onshape.", then what is specific, then "Your parts, layout and settings are kept in this browser." |
@@ -6956,7 +6956,7 @@ shapes, on a port the system chooses. They cover what needs drawing or the real 
 3D views coarsely, as [The layer preview](#the-layer-preview) says; the widths; focus and
 keyboard; the real IndexedDB and locks across several tabs; a reload. On a machine without a
 graphics card Chromium draws 3D in software. Like the other suite, they wait on events, never
-on a duration. As built, the fake front server serves `GET /` with the version filled in and
+on a duration. As built, the fake front server serves `GET /app` with the version filled in and
 the contract's exact content security policy, and `GET /assets/<file>`; the tests check the
 page runs with no error under that policy, that an inline script would be reported, that the
 page reads its version, and that it asks only for itself, its assets and the three reads it opens

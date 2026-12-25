@@ -22,7 +22,8 @@ REQUIRED = {"code": str, "message": str, "remedy": str, "retryable": bool, "deta
 
 #: The contract's requests the front server offers, as (method, path): with phase 2 built,
 #: every phase 2 row of the contract's table, which the test below holds it to.
-BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/<file>"),
+BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/app"), ("GET", "/app/"),
+         ("GET", "/assets/<file>"),
          ("GET", "/api/configuration"), ("PUT", "/api/configuration"),
          ("GET", "/api/settings-table"), ("POST", "/api/parts"), ("POST", "/api/slices"),
          ("GET", "/api/slices/<slice>"), ("GET", "/api/slices/<slice>/events"),
@@ -34,7 +35,8 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/"), ("GET", "/assets/
          ("GET", "/health"), ("GET", "/health/joints"),
          # An old guide page's address, now a redirect to the documentation site.
          ("GET", "/guides/<guide>"),
-         # The documentation site, for anyone with its address.
+         # The landing page, and the documentation site, for anyone with their address.
+         ("GET", "/"),
          ("GET", "/docs"), ("GET", "/docs/"), ("GET", "/docs/<page>"),
          ("GET", "/docs/assets/<file>"),
          # The wizard's mark and the file for crawlers, which browsers and crawlers ask.
@@ -70,12 +72,12 @@ BUILT_PHASE_3 = {("GET", "/signin"), ("GET", "/signin/callback"), ("POST", "/api
                  ("GET", "/guides/<guide>"), ("GET", "/favicon.ico"), ("GET", "/robots.txt")}
 #: The routes of the documentation site, the rows of phase "documentation" in the contract's
 #: table (its section "The user documentation").
-BUILT_DOCS = {("GET", "/docs"), ("GET", "/docs/"), ("GET", "/docs/<page>"),
+BUILT_DOCS = {("GET", "/"), ("GET", "/docs"), ("GET", "/docs/"), ("GET", "/docs/<page>"),
               ("GET", "/docs/assets/<file>")}
 #: The requests whose answers are page files, marked to be kept, not `no-store`: the wizard's
 #: page and files, the documentation site's pages and assets, and the redirects of the old
 #: guide pages, each with its own cache.
-PAGE_FILES = {("GET", "/"), ("GET", "/assets/<file>"), ("GET", "/docs"),
+PAGE_FILES = {("GET", "/"), ("GET", "/app"), ("GET", "/assets/<file>"), ("GET", "/docs"),
               ("GET", "/docs/<page>"), ("GET", "/docs/assets/<file>"),
               ("GET", "/guides/<guide>")}
 #: The address of the documentation's stylesheet in this release.
@@ -179,8 +181,8 @@ def test_the_contracts_table_is_read_whole():
     # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change; 39 with
     # the wizard's mark and the file for crawlers; 47 with stage 1's eight; 55 with stage 2's
     # eight; 59 with the documentation site's four;
-    # 60 with the warning answer.
-    assert len(table) == 60 and table[("GET", "/api/me")] == "2"
+    # 60 with the warning answer; 62 with the landing page and `/app/`.
+    assert len(table) == 62 and table[("GET", "/api/me")] == "2"
     assert len({request for request, phase in table.items() if phase == "stage 2"}) == 8
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
     assert {request for request, phase in table.items()

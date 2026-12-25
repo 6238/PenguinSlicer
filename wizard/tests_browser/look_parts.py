@@ -59,7 +59,7 @@ def main():
         browser = playwright.chromium.launch(headless=True)
         try:
             page = browser.new_page()
-            page.goto(server.url)
+            page.goto(server.url + "app")
             page.wait_for_selector('html[data-opened="true"]', state="attached")
             for path in PARTS:
                 result = page.evaluate(

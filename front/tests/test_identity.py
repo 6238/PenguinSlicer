@@ -76,7 +76,7 @@ def test_signin_with_the_development_identity_sets_its_cookie_and_goes_to_return
         answer = client.get("/signin?return=/%3Fplate%3D2")
     finally:
         onshape.stop()
-    assert answer.status_code == 302 and answer.headers["Location"] == "/?plate=2"
+    assert answer.status_code == 302 and answer.headers["Location"] == "/app?plate=2"
     assert cookie_header(answer) is not None
     assert onshape.calls == []
     who = client.get("/api/test-who")
@@ -97,17 +97,19 @@ def test_the_development_identitys_four_values_are_the_tables():
 
 @pytest.mark.parametrize("given", ["//other.example/", "https://other.example/", "x", "",
                                    "/\\other.example", "\\\\other.example", "/a\r\nSet-Cookie: x",
-                                   "/a\tb", "/a\x7fb"])
-def test_a_return_that_is_not_a_path_of_this_site_comes_back_as_slash(client, given):
+                                   "/a\tb", "/a\x7fb",
+                                   # the landing page: a page of a release from before it asks so
+                                   "/"])
+def test_a_return_that_is_not_a_path_of_this_site_comes_back_to_the_app(client, given):
     answer = client.get("/signin", query_string={"return": given})
-    assert answer.status_code == 302 and answer.headers["Location"] == "/"
+    assert answer.status_code == 302 and answer.headers["Location"] == "/app"
 
 
-def test_a_signin_without_return_goes_to_slash(client):
-    assert client.get("/signin").headers["Location"] == "/"
+def test_a_signin_without_return_goes_to_the_app(client):
+    assert client.get("/signin").headers["Location"] == "/app"
 
 
-@pytest.mark.parametrize("given", ["/", "/?in=x&plate=2", "/assets/a.js", "/a//b"])
+@pytest.mark.parametrize("given", ["/app", "/app?in=x&plate=2", "/?in=onshape&documentId=x", "/assets/a.js", "/a//b"])
 def test_a_return_that_is_a_path_of_this_site_is_kept(client, given):
     answer = client.get("/signin", query_string={"return": given})
     assert answer.headers["Location"] == given
@@ -123,7 +125,7 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
 
 #: The requests that need no signed-in user (README-details.md, "Which requests need a
 #: signed-in user"), each answering in its own way without one.
-NO_SIGN_IN = {"/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
+NO_SIGN_IN = {"/", "/app", "/app/", "/signin", "/signin/callback", "/api/signout", "/signed-out",
               "/connector.py", "/connector/<wheel>", "/health", "/health/joints",
               "/guides/<guide>",
               # The documentation site, open to anyone given its address.
@@ -144,7 +146,7 @@ def test_every_request_but_the_exceptions_refuses_one_without_a_cookie(tmp_path,
     found = offered(app)
     # The printer connector's file and its code are offered only with a relay.
     assert {path for _method, path in found} & NO_SIGN_IN == {
-        "/", "/signin", "/signin/callback", "/api/signout", "/signed-out", "/health",
+        "/", "/app", "/app/", "/signin", "/signin/callback", "/api/signout", "/signed-out", "/health",
         "/health/joints", "/guides/<guide>", "/open/<file>", "/api/onshape/lines",
         "/favicon.ico", "/robots.txt", "/docs", "/docs/", "/docs/<page>",
         "/docs/assets/<file>"} | (

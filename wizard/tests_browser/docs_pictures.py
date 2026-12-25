@@ -390,15 +390,15 @@ class Panel:
         self.problems = []
         self.clip = None                    # the selectors a picture is cropped to; the panel when None
         page.on("pageerror", lambda e: self.problems.append(str(e)))
-        from tests_browser.conftest import FETCHES_IN_FLIGHT, FETCHES_IN_FLIGHT_NAME, OPENING_MS
+        from tests_browser.conftest import FETCHES_IN_FLIGHT, FETCHES_IN_FLIGHT_NAME, OPENING_MS, SITE_BAR_H
         page.add_init_script("Math.random = () => 0.5;")
         page.add_init_script(FETCHES_IN_FLIGHT)
         # stopped from before the page loads, and moved to NOW once it has opened, as the browser
         # suite's Wizard does: no request of the opening grows old however long it takes
         page.clock.install(time=docs_scene.NOW - datetime.timedelta(minutes=10))
         page.clock.pause_at(docs_scene.NOW - datetime.timedelta(milliseconds=OPENING_MS))
-        page.set_viewport_size({"width": width, "height": height})
-        page.goto(server.url)
+        page.set_viewport_size({"width": width, "height": height + SITE_BAR_H})
+        page.goto(server.url + "app")
         page.wait_for_selector('html[data-started="true"]', state="attached")
         page.wait_for_selector('html[data-opened="true"]', state="attached")
         self.main = main_module()

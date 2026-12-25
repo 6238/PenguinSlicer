@@ -75,12 +75,21 @@ def session_cookie_name(settings):
     return cookie_name(_hosted(settings))
 
 
+#: The app's address in a browser tab, where a sign-in ends unless it names another page.
+APP = "/app"
+
+
 def safe_return(value):
     """`value` when it is a path of this site (a single leading `/`, no backslash, which a
-    browser reads as a slash, and no control character); otherwise `/`."""
+    browser reads as a slash, and no control character); otherwise the app, `/app`. `/`, the
+    landing page, needs no sign-in and becomes the app too, its query kept (but for the panel's): a page of a release from before the landing page, when the
+    app was at `/`, asks to come back there."""
     if not value.startswith("/") or value.startswith("//") or "\\" in value \
             or any(ord(c) < 0x20 or ord(c) == 0x7f for c in value):
-        return "/"
+        return APP
+    path, mark, query = value.partition("?")
+    if path == "/" and "in=onshape" not in query.split("&"):
+        return APP + mark + query
     return value
 
 
