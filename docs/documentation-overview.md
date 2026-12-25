@@ -180,24 +180,16 @@ option is the dark house style the old guide pages had. The backing is in
 
 ### Search engines
 
-The design recommended keeping the site closed to search engines for now, and PenguinSlicer's
-own robots file does ask every crawler to stay out. That is not what a crawler gets. Read
-live on Mon 2026-12-21, Cloudflare puts its own managed block first in that file for the
-whole `popcornpenguins.com` zone, and that block allows search engines everywhere. With both
-rules present, Google follows the more permissive one, so the documentation site can be
-listed. The design did not know this.
+Decided by the owner on Fri 2026-12-25: the landing page and the documentation are open to search
+engines and AI agents. PenguinSlicer's robots file closes only the app, its interface and the
+sign-in.
 
-- **Leave it as it is.** The site can appear in search results. The pages are written for
-  the public and hold nothing private.
-- **Close it in PenguinSlicer.** A "noindex" header on the documentation pages, a small
-  change. Search engines then drop the pages whatever the robots file says.
-- **Change the zone's setting.** It belongs to the Popcorn Penguins' zone, which serves
-  other sites, and was not touched.
-
-Recommendation: leave it as it is, which reverses the design's recommendation: the reason
-for closing was to stay unlisted while PenguinSlicer is proven with its first Onshape
-groups, and a listed documentation page lets nobody in without an Onshape sign-in. Not
-known: whether the owner wants PenguinSlicer to be findable yet.
+Cloudflare puts its own managed block first in that file for the whole `popcornpenguins.com`
+zone. That block lets search engines in, asks the crawlers that collect text to train AI models
+to stay out, and Cloudflare answers those `403` whatever PenguinSlicer's file says (read live on
+Fri 2026-12-25). An AI assistant that opens a page for somebody is let in. The zone serves other
+sites and its settings are not PenguinSlicer's to change
+([the backlog entry](plans/penguin-slicer-plan.md#the-documentation-open-to-search-engines)).
 
 ### Test time
 
