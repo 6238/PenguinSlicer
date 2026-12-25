@@ -76,7 +76,7 @@ def test_signin_with_the_development_identity_sets_its_cookie_and_goes_to_return
         answer = client.get("/signin?return=/%3Fplate%3D2")
     finally:
         onshape.stop()
-    assert answer.status_code == 302 and answer.headers["Location"] == "/?plate=2"
+    assert answer.status_code == 302 and answer.headers["Location"] == "/app?plate=2"
     assert cookie_header(answer) is not None
     assert onshape.calls == []
     who = client.get("/api/test-who")
@@ -109,7 +109,7 @@ def test_a_signin_without_return_goes_to_the_app(client):
     assert client.get("/signin").headers["Location"] == "/app"
 
 
-@pytest.mark.parametrize("given", ["/app", "/?in=x&plate=2", "/assets/a.js", "/a//b"])
+@pytest.mark.parametrize("given", ["/app", "/app?in=x&plate=2", "/?in=onshape&documentId=x", "/assets/a.js", "/a//b"])
 def test_a_return_that_is_a_path_of_this_site_is_kept(client, given):
     answer = client.get("/signin", query_string={"return": given})
     assert answer.headers["Location"] == given

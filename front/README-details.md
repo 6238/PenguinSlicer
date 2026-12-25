@@ -513,7 +513,8 @@ A sign-in is a **trip**: the browser goes to Onshape and comes back.
    cookie of its own for the callback to compare (*proposed*: OAuth's `state`, in a cookie
    named `penguinslicer_trip`, hosted `__Host-penguinslicer_trip`, lasting ten minutes,
    `SIGNIN_TRIP_S` 600). `return` must
-   start with a single `/`; anything else is ignored and `/app` used, as for `/` alone. A signed-in browser makes
+   start with a single `/`; anything else is ignored and `/app` used; `/` becomes `/app`, its
+   query kept, but for `in=onshape`. A signed-in browser makes
    the trip as well; each trip makes a fresh value and the last one wins. In phase 2,
    with the development identity on, it sets the development identity's cookie and goes
    straight to `return`.

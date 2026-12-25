@@ -531,7 +531,7 @@ sequenceDiagram
 
 | Parameter | Required | Meaning |
 |---|---|---|
-| `return` | no | The path, with its query, to come back to. It must start with a single `/`; anything else (another site, `//…`) is ignored and `/app` used, as it is for `/` alone, which a page of a release from before the landing page sends |
+| `return` | no | The path, with its query, to come back to. It must start with a single `/`; anything else (another site, `//…`) is ignored and `/app` used, and `/` becomes `/app`, its query kept, unless the query has `in=onshape`: a page of a release from before the landing page asks for `/` |
 | `window` | no | `1` when the trip is made in the small window that the Connect button opens (phase 4). The trip keeps it, with `page`, in its short-lived cookie |
 | `page` | no | With `window=1`: [the page id](onshape-front-server.md#the-page-id) of the page that opened the window, written in the trip's lines. A value not in a page id's form is ignored (phase 4) |
 | `press` | no | With `window=1`: `1` asks that the window, once signed in, close at a press of Continue and not by itself ([A browser that keeps the sign-in from the panel](onshape-front-server.md#a-browser-that-keeps-the-sign-in-from-the-panel)). The trip keeps it as it keeps `window` |

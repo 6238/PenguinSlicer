@@ -151,7 +151,7 @@ def test_a_hosted_sign_in_sets_the_host_only_cookie_and_reads_no_other(tmp_path,
         back = http.get(approval[len(onshape.url):]).headers["Location"]
     assert back.startswith(HOSTED + "/signin/callback?")
     answer = client.get("/signin/callback", query_string=query_of(back))
-    assert answer.status_code == 302 and answer.headers["Location"] == "/?plate=2"
+    assert answer.status_code == 302 and answer.headers["Location"] == "/app?plate=2"
     parts = [p.strip() for p in set_cookie(answer, HOSTED_COOKIE).split(";")]
     assert {"Secure", "HttpOnly", "Path=/", "SameSite=None"} <= set(parts)
     assert not any(p.lower().startswith("domain=") for p in parts)
@@ -188,7 +188,7 @@ def test_a_trip_cookie_without_the_prefix_ends_no_hosted_callback(tmp_path, cloc
 def test_a_sign_in_makes_two_calls_sets_the_cookie_and_goes_back_to_return(
         tmp_path, client, onshape, log, clock):
     answer = trip(client, onshape, "/?plate=2")
-    assert answer.status_code == 302 and answer.headers["Location"] == "/?plate=2"
+    assert answer.status_code == 302 and answer.headers["Location"] == "/app?plate=2"
     assert set_cookie(answer, COOKIE_NAME) is not None
     removed = set_cookie(answer, TRIP_COOKIE)
     assert "Path=/signin" in removed and ("Max-Age=0" in removed or "Expires=Thu, 01 Jan 1970"

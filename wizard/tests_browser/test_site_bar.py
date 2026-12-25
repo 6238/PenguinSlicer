@@ -12,7 +12,7 @@ ASSET = re.compile(r"/docs/assets/([a-z0-9-]+)\.[0-9a-f]{12}\.(css|png)")
 
 
 def test_the_bar_is_above_the_panel_and_leaves_the_plate_as_it_was(wizard):
-    w = wizard
+    w = wizard()
     bar, panel = (w.page.locator(s).bounding_box() for s in ("#site-bar", "#wizard"))
     assert bar["y"] == 0 and bar["height"] == panel["y"] == 48 and bar["width"] == panel["width"]
     links = w.page.locator("#site-bar a").evaluate_all("all => all.map(a => [a.getAttribute('href'), a.target])")

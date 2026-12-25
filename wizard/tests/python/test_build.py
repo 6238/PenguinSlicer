@@ -110,6 +110,8 @@ def test_the_real_page_builds(tmp_path):
      "index.html loads https://cdn.example/x.js from another site"),
     (f"<html>{VERSION_META}<link href=//cdn.example/x.css></html>",
      "index.html loads //cdn.example/x.css from another site"),
+    (f'<html>{VERSION_META}<img alt="see <a here" src="https://cdn.example/x.png"></html>',
+     "index.html loads https://cdn.example/x.png from another site"),
     (f"<html>{VERSION_META}<script src='missing.js'></script></html>", "index.html names missing.js, which is not in"),
     (f"<html>{VERSION_META}<script src=missing.js></script></html>", "index.html names missing.js, which is not in"),
 ])
@@ -118,6 +120,13 @@ def test_a_page_the_contract_forbids_is_refused_saying_why(tmp_path, index, says
     with pytest.raises(build.BuildError) as raised:
         build.build(src, tmp_path / "dist")
     assert says in str(raised.value)
+
+
+def test_a_link_the_user_follows_is_left_as_written(tmp_path):
+    link = '<a class="x" href="/docs">Docs</a><a href="https://example.com/">Out</a>'
+    src = page(tmp_path, {"main.js": "export {};\n"}, index=f"<html>{VERSION_META}{link}</html>")
+    build.build(src, tmp_path / "dist")
+    assert link in (tmp_path / "dist" / "index.html").read_text()
 
 
 def test_two_files_of_the_same_name_are_refused_naming_both(tmp_path):
