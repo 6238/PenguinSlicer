@@ -629,7 +629,7 @@ it:
 | What you see | Models | Can PenguinSlicer send to it? |
 |---|---|---|
 | Nothing extra | The H2S | Yes |
-| "PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints." | The X1, P1 and A1 families | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
+| "Watch the printer's own screen during the first prints." | The X1, P1 and A1 families | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
 | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." | The P2S | No. Slice for it under For download and download the file. |
 | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." | The H2D, H2D Pro and X2D | No |
 | "PenguinSlicer cannot slice for a Bambu Lab H2C." or "PenguinSlicer does not slice for a Bambu Lab H2C yet." | The H2C, the A2L and newer models | No |

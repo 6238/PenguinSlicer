@@ -224,9 +224,9 @@ set the **Supports** menu on the Settings step to Off: the same profiles then sl
 
 ## First prints on a new model
 
-On some models a line in the configuration area says "PenguinSlicer has not printed on a Bambu Lab
-X1 Carbon yet. Watch the printer's own screen during its first prints." The printer's own screen
-there is its touchscreen. During the first prints on such a model:
+For the X1, P1 and A1 families a line in the configuration area says "Watch the printer's own screen
+during the first prints." The printer's own screen there is its touchscreen. During the first prints
+on such a model:
 
 - Trust the printer's touchscreen over what PenguinSlicer shows, on the
   [printer-status icon](glossary.md#printer-status-icon) and in the

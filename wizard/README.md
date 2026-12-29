@@ -1073,9 +1073,8 @@ with its status ("Online", "Offline since 11:12 am", "Not heard from since it wa
 "Pairing"), and under each its printers by name: "Bambu Lab H2S · Free · 2 nozzles", the state
 in the printer-status icon's words ("Printing 61%, Sam Rivera"). A printer PenguinSlicer cannot
 send to has its reason in amber ("PenguinSlicer cannot send to a Bambu Lab P1S yet. To slice for
-it, add a Bambu Lab P1S under For download."); a model PenguinSlicer has not printed on yet says
-"PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen
-during its first prints."; and two printers of one model whose serial numbers end alike on two
+it, add a Bambu Lab P1S under For download."); a printer of the X1, P1 or A1 family says
+"Watch the printer's own screen during the first prints."; and two printers of one model whose serial numbers end alike on two
 printer connectors are named together, with "If they are one printer, remove one of them." No
 sentence puts a printer connector's name in quotation marks, and the sentences of a printer that
 cannot be connected to name the printer and its printer connector by their names in place of

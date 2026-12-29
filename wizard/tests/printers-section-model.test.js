@@ -66,7 +66,7 @@ test('a printer that is not supported: its line by standing, the model as the pr
   // a believed model with no offered nozzle, and one the catalog does not hold
   assert.equal(line({ model_standing: 'believed', model: 'Bambu Lab P1P' }), 'PenguinSlicer does not slice for a Bambu Lab P1P yet.');
   assert.equal(line({ model_standing: 'believed', model: 'Bambu Lab X9' }), 'PenguinSlicer cannot slice for a Bambu Lab X9.');
-  assert.equal(firstPrintsLine(SHOP_P1S), 'PenguinSlicer has not printed on a Bambu Lab P1S yet. Watch the printer\'s own screen during its first prints.');
+  assert.equal(firstPrintsLine(SHOP_P1S), 'Watch the printer\'s own screen during the first prints.');
   assert.equal(firstPrintsLine(SHOP_H2S), null);
 });
 

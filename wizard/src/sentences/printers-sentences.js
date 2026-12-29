@@ -39,7 +39,7 @@ export const CANNOT_SLICE_FOR = (model) => `PenguinSlicer cannot slice for a ${m
 export const DOES_NOT_SLICE_FOR = (model) => `PenguinSlicer does not slice for a ${model} yet.`;
 export const TWO_NOZZLES = 'PenguinSlicer cannot slice for or send to a printer with two nozzles yet.';
 export const SLICING_ONLY = (model) => `PenguinSlicer cannot send to a ${model} yet. To slice for it, add a ${model} under For download.`;
-export const FIRST_PRINTS = (model) => `PenguinSlicer has not printed on a ${model} yet. Watch the printer's own screen during its first prints.`;
+export const FIRST_PRINTS = "Watch the printer's own screen during the first prints.";
 // A fitted nozzle the catalog does not hold for a supported printer, above its nozzles.
 export const CANNOT_SLICE_NOZZLE = (model, nozzle) => `PenguinSlicer cannot slice for a ${model} with a ${nozzle} nozzle.`;
 export const DOES_NOT_SLICE_NOZZLE = (model, nozzle) => `PenguinSlicer does not slice for a ${model} with a ${nozzle} nozzle yet.`;

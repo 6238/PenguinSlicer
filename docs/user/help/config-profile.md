@@ -10,6 +10,6 @@ Here you change one profile of a filament: its name, what it is for, its layers 
 - Press **Edit advanced settings** to change settings, with a value for each nozzle flow where that matters. **What it changes** lists them.
 - Press **Save**.
 
-A setting PenguinSlicer no longer has shows in amber: press **Drop this setting**, then save. If another user saved first, an amber message offers **Save again** or **Revert**. Nobody has yet printed with a profile made here, so watch its first print.
+A setting PenguinSlicer no longer has shows in amber: press **Drop this setting**, then save. If another user saved first, an amber message offers **Save again** or **Revert**. Watch the first print with a new profile.
 
 [Read more: Filaments and profiles in the configuration area](filaments-section.md#a-profiles-screen)

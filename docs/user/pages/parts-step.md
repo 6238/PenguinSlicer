@@ -50,9 +50,8 @@ Onshape." This works in a Part Studio and in an Assembly.
 
 A second click on the same unchanged part is instant: PenguinSlicer remembers what the first click
 said and raises the quantity without asking Onshape again. Any difference, including a change you
-made to the part in Onshape, counts as a new click, and PenguinSlicer fetches the part again. Nobody
-has yet checked that Onshape reports every kind of change this way. If a changed part keeps its old
-shape after a click, remove it from the list and click it again.
+made to the part in Onshape, counts as a new click, and PenguinSlicer fetches the part again. If a
+changed part keeps its old shape after a click, remove it from the list and click it again.
 
 If the panel was opened without a document, the step says "PenguinSlicer was opened without a
 document." and "Close this panel and open it from a Part Studio or an Assembly in Onshape."
