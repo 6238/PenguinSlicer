@@ -308,6 +308,8 @@ def test_an_open_page_refused_shows_connect_in_place_and_goes_on_after_the_trip(
     until_closed(popup.value)
     frame.locator("#stepbar").wait_for()
     assert not frame.locator("#sign-out").is_visible(), "no Sign out inside Onshape's panel"
+    assert not frame.locator("#site-bar").is_visible(), "no bar of the site's inside Onshape's panel"
+    assert frame.locator("#wizard").evaluate("w => w.getBoundingClientRect().top") == 0
 
 
 def test_a_page_opened_without_a_document_says_so_and_asks_onshape_for_nothing(page, front_server):

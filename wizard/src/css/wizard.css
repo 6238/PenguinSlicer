@@ -5,6 +5,8 @@
 /* The page: the panel fills the tab, on the panel's own background. */
 html, body { margin: 0; height: 100%; }
 body { background: #f6f8fa; }
+/* In a browser tab the site's bar is above the panel (css/site-bar.css). */
+.site-bar:not([hidden]) ~ #wizard { top: 48px; }
 
 /* The panel line's lasting use (designed in the guide): amber while the browser retries, with
    its links Try now and Stop while the wait is longer than 15 s; red, the line's own colour, once

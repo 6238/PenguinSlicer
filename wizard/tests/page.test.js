@@ -74,7 +74,8 @@ test('a style element and a style attribute are caught', () => {
 });
 
 test('index.html loads nothing from another site', () => {
-  assert.deepEqual(otherSites(html), []);
+  // the site's bar links to GitHub; a link the user follows loads nothing
+  assert.deepEqual(otherSites(html.replace(/<a\s[^>]*>/g, '')), []);
 });
 
 const MOCKUP = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'mockups', 'print-wizard');
@@ -92,9 +93,9 @@ test('every id of the page is one of the mockup\'s, in the mockup\'s order', () 
   // "before other Onshape groups"'s, docs/mockups/before-other-groups/index.html; the three help
   // icons and the help overlay are the user documentation's design's; the Send step's camera view
   // is the camera's design's; Bed adhesion stands where the mockup has Brim, at the owner's request
-  // of Wed 2026-12-23)
+  // of Wed 2026-12-23; the site's bar above the panel is his request of Fri 2026-12-25)
   assert.deepEqual(ours.filter((id) => !mockup.includes(id)),
-    ['screen-help-open', 'config-status', 'config-name', 'group-name', 'config-open', 'group-pop', 'ov-adhesion', 'send-ended', 'send-again', 'send-camera', 'nav-foot', 'sign-out',
+    ['site-bar', 'screen-help-open', 'config-status', 'config-name', 'group-name', 'config-open', 'group-pop', 'ov-adhesion', 'send-ended', 'send-again', 'send-camera', 'nav-foot', 'sign-out',
       'adv-screen-help-open',
       'config', 'cfg-screen-help-open', 'cfg-band', 'cfg-line', 'cfg-close', 'cfg-menu', 'cfg-nav', 'cfg-head', 'cfg-body',
       'screen-help', 'screen-help-title', 'screen-help-close', 'screen-help-body', 'screen-help-foot']);

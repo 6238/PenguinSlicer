@@ -60,7 +60,7 @@ def test_a_browser_signs_in_with_onshape_signs_out_and_a_refused_trip_ends_on_th
         browser, onshape_front, onshape):
     context = browser.new_context()
     try:
-        # The trip: / → /signin → Onshape's approval page → /signin/callback → / signed in.
+        # The trip: /app → /signin → Onshape's approval page → /signin/callback → /app signed in.
         w = Wizard(context, onshape_front).open()
         status, who = me(w)
         assert status == 200 and who["user"]["name"] == USER["name"]
@@ -86,7 +86,7 @@ def test_a_browser_signs_in_with_onshape_signs_out_and_a_refused_trip_ends_on_th
 
         # A refused trip ends on the front server's failed sign-in page, with its one link.
         onshape.refuse = True
-        answer = w.page.goto(onshape_front.url + "/")
+        answer = w.page.goto(onshape_front.url + "/app")
         assert answer.status == 401 and "/signin/callback" in w.page.url
         assert w.page.locator("a", has_text="Sign in with Onshape").count() == 1
         assert w.page.locator("html[data-started]").count() == 0, "not the wizard's page"

@@ -5,6 +5,8 @@
 // one checked. A click on another makes it the current group, asking first in a confirmation when
 // there is work to lose; a click elsewhere, Escape or the name again closes the box. For a user in
 // one group, or where the page's home offers no choice, the name is plain text.
+// A form of the configuration area kept beyond its closing (config/area.js, notSaved) goes with the
+// reload too, so it is named in the same question.
 import { CANCEL, CHANGE_GROUP, CHANGE_GROUP_QUESTION, GROUP_DETAILS_TIP } from '../sentences.js';
 import { el, joinedBox } from './telling.js';
 
@@ -13,9 +15,9 @@ export function groupRows(state) {
   return state.groups.map((g) => ({ id: g.id, name: g.name, current: g.id === state.group }));
 }
 
-// createGroupDetails(root, {store, groups, confirm}): `groups` the current group's module
-// (groups.js), `confirm(anchor, spec)` the panel's confirmation.
-export function createGroupDetails(root, { store, groups, confirm }) {
+// createGroupDetails(root, {store, groups, confirm, notSaved}): `groups` the current group's module
+// (groups.js), `confirm(anchor, spec)` the panel's confirmation, `notSaved()` the area's.
+export function createGroupDetails(root, { store, groups, confirm, notSaved = () => null }) {
   const $ = (selector) => root.querySelector(selector);
   const plain = $('#config-name');
   const name = $('#group-name');
@@ -31,8 +33,9 @@ export function createGroupDetails(root, { store, groups, confirm }) {
   async function pick(id, label) {
     close();
     if (changing) return;
-    if (groups.hasWork()) {
-      const go = await confirm(name, { question: CHANGE_GROUP_QUESTION(label), go: CHANGE_GROUP, keep: CANCEL });
+    const form = notSaved();
+    if (form || groups.hasWork()) {
+      const go = await confirm(name, { question: [form, CHANGE_GROUP_QUESTION(label)].filter(Boolean).join(' '), go: CHANGE_GROUP, keep: CANCEL });
       if (!go) { name.focus(); return; }
     }
     changing = true;

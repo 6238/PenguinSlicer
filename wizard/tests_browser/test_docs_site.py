@@ -28,7 +28,7 @@ MEASURE = """() => {
     nav: nav && {left: nav.left, top: nav.top, right: nav.right},
     main: main && {left: main.left, top: main.top, width: main.width},
     toc: !!toc && getComputedStyle(toc).display !== 'none',
-    jump: getComputedStyle(document.getElementById('site-jump')).display !== 'none',
+    jump: document.getElementById('site-jump').checkVisibility(),
     current: document.querySelectorAll('.site-nav a[aria-current="page"]').length,
     scrolling: tables.filter((w) => w.scrollWidth > w.clientWidth + 1).length,
     tables: tables.length,

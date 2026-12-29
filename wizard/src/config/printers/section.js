@@ -46,6 +46,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
   const timing = () => ({ now: now(), answeredAt: store.get().printers?.answeredAt ?? now(), offsetMin });
   const toList = (host, told = null) => host.open(SECTION, 'list', told ? { told } : {}, { done: Boolean(told) });
   const back = (host) => host.back(PRINTERS_LABEL, () => toList(host));
+  const refusedBy = (host, report) => host.refused({ what: report.message, todo: report.remedy });
 
   // ---- the rows
   function list(host, params = {}) {
@@ -199,7 +200,10 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
           const removed = await form.remove();
           removing = false;
           if (removed.ok) { leave([P.PRINTER_REMOVED(name)]); return true; }
-          if (removed.report) host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+          if (removed.report) {
+            host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+            refusedBy(host, removed.report);
+          }
           return false;
         },
       };
@@ -211,8 +215,11 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       valid: () => form.valid(),
       save: async () => {
         const result = await form.save();
-        if (result.gone) { leave([P.GONE_PRINTER]); return false; }
+        if (result.gone) { host.refused({ what: P.GONE_PRINTER, gone: true }); leave([P.GONE_PRINTER]); return false; }
         if (result.lines.length) host.tell({ kind: 'ok', text: result.lines.join(' ') });
+        if (result.report) refusedBy(host, result.report);
+        // a new access code or IP address is tried by the printer connector after this answer
+        if (result.ok) host.during(async () => { const refusal = await form.changeEnded(); if (refusal) host.refused(refusal); });
         return result.ok;
       },
       revert: () => { form.revert(); nameInput.value = form.model().draftName ?? ''; },
@@ -267,7 +274,10 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
           const removed = await form.remove();
           removing = false;
           if (removed.ok) { leave([P.CONNECTOR_REMOVED(m.connector.name)]); return true; }
-          if (removed.report) host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+          if (removed.report) {
+            host.tell({ kind: 'error', text: [removed.report.message, removed.report.remedy].filter(Boolean).join(' ') });
+            refusedBy(host, removed.report);
+          }
           return false;
         },
       };
@@ -279,8 +289,9 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       valid: () => form.valid(),
       save: async () => {
         const result = await form.save();
-        if (result.gone) { leave([P.GONE_CONNECTOR]); return false; }
+        if (result.gone) { host.refused({ what: P.GONE_CONNECTOR, gone: true }); leave([P.GONE_CONNECTOR]); return false; }
         if (result.lines.length) host.tell({ kind: 'ok', text: result.lines.join(' ') });
+        if (result.report) refusedBy(host, result.report);
         return result.ok;
       },
       revert: () => { form.revert(); nameInput.value = form.model().draftName ?? ''; },
@@ -307,6 +318,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     const press = async () => {
       const paired = await task.pair();
       if (paired.ok) { toList(host, [P.CONNECTOR_PAIRED(paired.name)]); return true; }
+      if (paired.report) refusedBy(host, paired.report);
       return false;
     };
     body.replaceChildren(
@@ -371,11 +383,21 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     }
     task.onDone(({ lines }) => leave(lines));
     // The task's one button is the foot's: "Add printer", "Adding…" while the addition waits for
-    // its result (read by the area at each redraw).
+    // its result, which its save waits for: a user who leaves meanwhile is asked nothing, and hears of
+    // a refusal where they are.
     host.form({
       task: P.ADD_PRINTER,
-      get button() { const m = task.model(); return m.busy || m.waiting ? P.ADDING_PRINTER : P.ADD_PRINTER_BUTTON; },
-      dirty: () => task.typed(), valid: () => task.model().canAdd, save: async () => { await task.add(); return false; }, revert: () => {},
+      button: P.ADD_PRINTER_BUTTON,
+      saving: P.ADDING_PRINTER,
+      dirty: () => task.typed(),
+      valid: () => task.model().canAdd,
+      save: async () => {
+        await task.add();
+        const refusal = await task.ended();
+        if (refusal) host.refused(refusal);
+        return false;
+      },
+      revert: () => {},
     });
     unsubscribe = task.subscribe(draw);
     draw();

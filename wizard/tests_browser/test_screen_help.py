@@ -50,6 +50,7 @@ DIALOG = """() => {
   const r = d.getBoundingClientRect();
   return { open: d.open, left: r.left, right: r.right, width: r.width, height: r.height,
            vw: document.documentElement.clientWidth, vh: document.documentElement.clientHeight,
+           panel: document.getElementById('wizard').getBoundingClientRect().height,
            active: document.activeElement ? document.activeElement.id : null,
            inside: d.contains(document.activeElement),
            title: document.getElementById('screen-help-title').textContent,
@@ -97,7 +98,7 @@ def check_dialog_width(w, width):
         want = min(800, max(420, d["vw"] * 2 / 3))
         assert abs(d["width"] - want) < 1, f"two thirds of the panel, 420 to 800 px, at {width} px: {d}"
         assert abs(d["right"] - d["vw"]) < 0.5, f"at the right edge at {width} px: {d}"
-    assert abs(d["height"] - d["vh"]) < 0.5, f"full height at {width} px: {d}"
+    assert abs(d["height"] - d["panel"]) < 0.5, f"the panel's height at {width} px: {d}"
     return d
 
 

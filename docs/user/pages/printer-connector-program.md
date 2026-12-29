@@ -1,15 +1,16 @@
 # Try the printer connector as a program of its own
 
 The [printer connector](glossary.md#printer-connector) also comes as one program, called
-`penguinslicer-connector`, for macOS and Windows. It does the same work as `connector.py`: it
+`penguinslicer-connector`, for macOS, Windows and Linux. It does the same work as `connector.py`: it
 fetches each print from PenguinSlicer, passes it to the printer, and reports back what the printer
 is doing. The difference is that it needs nothing else on the computer. You do not install uv or
 Python.
 
 The program is new, and few people have used it. This page is for someone who has agreed to try
 it. If you want the printer connector most people use, follow
-[Set up a printer](set-up-a-printer.md) instead. On Linux, stay with `connector.py`: these steps
-do not cover it.
+[Set up a printer](set-up-a-printer.md) instead. The Linux program is for computers with a 64-bit
+Intel or AMD processor. On a Raspberry Pi, or another computer with an Arm processor that runs
+Linux, stay with `connector.py`.
 
 The program carries no publisher's name yet, so macOS and Windows may warn you about it, or refuse
 to start it. [What your computer may say](printer-connector-program.md#what-your-computer-may-say)
@@ -22,7 +23,7 @@ First get the printer ready, as [Set up a printer](set-up-a-printer.md#get-the-p
 says. Then, on a computer on the same network as the printer:
 
 1. Open a terminal window: Terminal on macOS (in Applications, then Utilities), or PowerShell on
-   Windows (from the Start menu).
+   Windows (from the Start menu), or a terminal on Linux.
 2. Copy the line for your computer, paste it into that window and press Enter. On macOS:
 
    ```
@@ -33,6 +34,12 @@ says. Then, on a computer on the same network as the printer:
 
    ```
    & { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
+   ```
+
+   On Linux:
+
+   ```
+   mkdir -p ~/penguinslicer && cd ~/penguinslicer && curl -fLo download https://penguinslicer.popcornpenguins.com/connector/linux && chmod +x download && mv -f download penguinslicer-connector && ./penguinslicer-connector
    ```
 
    The line makes a folder named `penguinslicer` in your home folder, downloads the program into
@@ -67,6 +74,12 @@ A print that is already going on the printer goes on.
    & { $ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
    ```
 
+   On Linux:
+
+   ```
+   curl -fLo download https://penguinslicer.popcornpenguins.com/connector/linux && chmod +x download && mv -f download penguinslicer-connector && ./penguinslicer-connector
+   ```
+
 3. Read the window. It says that the printer connector is running, and names your printer or says
    how many it serves. If it shows a pairing code instead, the window is in another folder: press
    Ctrl-C, go to the folder that holds `connector.py`, and paste the line again.
@@ -84,7 +97,7 @@ You can go back at any time, with the same pairing and printers. So leave `conne
 where they are.
 
 1. In the window where the program runs, press Ctrl-C.
-2. Type `./connector.py run` on macOS, or `uv run connector.py run` on Windows, and press Enter.
+2. Type `./connector.py run` on macOS or Linux, or `uv run connector.py run` on Windows, and press Enter.
 3. If you changed a task or a login item, change it back.
 
 The window says that the printer connector is running and names your printer, as it did before.
@@ -93,7 +106,7 @@ The window says that the printer connector is running and names your printer, as
 
 Type these in the program's folder:
 
-| What you want | macOS | Windows |
+| What you want | macOS or Linux | Windows |
 |---|---|---|
 | Start it | `./penguinslicer-connector` | `.\penguinslicer-connector.exe` |
 | Check that it is running | `./penguinslicer-connector status` | `.\penguinslicer-connector.exe status` |

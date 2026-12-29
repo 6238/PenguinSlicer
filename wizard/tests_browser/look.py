@@ -152,7 +152,7 @@ def mockup_pictures(browser, width):
 def wizard_at(browser, server, width):
     page = browser.new_page(viewport={"width": width, "height": HEIGHT})
     page.clock.install(time=datetime.datetime(2026, 11, 28, 20, 0, tzinfo=datetime.timezone.utc))
-    page.goto(server.url)
+    page.goto(server.url + "app")
     page.wait_for_selector('html[data-started="true"]', state="attached")
     page.wait_for_selector('html[data-opened="true"]', state="attached")     # the opening's own state set first
     return page
@@ -231,7 +231,7 @@ def paused_page(browser, server, width):
     page = browser.new_page(viewport={"width": width, "height": HEIGHT})
     page.add_init_script("Math.random = () => 0.5;")
     page.clock.install(time=START)
-    page.goto(server.url)
+    page.goto(server.url + "app")
     page.wait_for_selector('html[data-started="true"]', state="attached")
     page.wait_for_selector('html[data-opened="true"]', state="attached")
     page.clock.pause_at(START + datetime.timedelta(minutes=10))

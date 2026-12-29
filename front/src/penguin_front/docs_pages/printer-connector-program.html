@@ -3,15 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="979748c01709082678b2b255eb7192f80e4497fd24a13bd64904c1eb34227bd1">
+<meta name="penguin-docs-inputs" content="90f1cf63a85ffad01bedb69fd793d009616bbf147b5c4db4bcecdc7c36bf255a">
 <title>Try the printer connector as a program of its own · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
+<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
 </head>
 <body>
-<header class="site-head">
-<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
-<p class="docs-nav"><a id="site-jump" href="/docs/printer-connector-program#all-pages">All pages</a></p>
-</header>
+<nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
+<a class="site-bar-home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
+<a class="site-bar-link" href="/docs" aria-current="page">Docs</a>
+<a class="site-bar-link" href="https://github.com/6238/PenguinSlicer">GitHub</a>
+<a class="site-bar-app" href="/app">Open app</a>
+</nav>
+<div class="site-jump"><p class="docs-nav"><a id="site-jump" href="/docs/printer-connector-program#all-pages">All pages</a></p></div>
 <div class="site">
 <nav class="site-nav" id="all-pages" aria-label="All pages">
 <p class="nav-label">How-to</p>
@@ -61,14 +64,15 @@
 <main class="docs">
 <h1 id="try-the-printer-connector-as-a-program-of-its-own">Try the printer connector as a program of its own</h1>
 <p>The <a href="/docs/glossary#printer-connector">printer connector</a> also comes as one program, called
-<code>penguinslicer-connector</code>, for macOS and Windows. It does the same work as <code>connector.py</code>: it
+<code>penguinslicer-connector</code>, for macOS, Windows and Linux. It does the same work as <code>connector.py</code>: it
 fetches each print from PenguinSlicer, passes it to the printer, and reports back what the printer
 is doing. The difference is that it needs nothing else on the computer. You do not install uv or
 Python.</p>
 <p>The program is new, and few people have used it. This page is for someone who has agreed to try
 it. If you want the printer connector most people use, follow
-<a href="/docs/set-up-a-printer">Set up a printer</a> instead. On Linux, stay with <code>connector.py</code>: these steps
-do not cover it.</p>
+<a href="/docs/set-up-a-printer">Set up a printer</a> instead. The Linux program is for computers with a 64-bit
+Intel or AMD processor. On a Raspberry Pi, or another computer with an Arm processor that runs
+Linux, stay with <code>connector.py</code>.</p>
 <p>The program carries no publisher's name yet, so macOS and Windows may warn you about it, or refuse
 to start it. <a href="/docs/printer-connector-program#what-your-computer-may-say">What your computer may say</a>
 describes the warnings to expect. They have not been tried on every kind of computer, so yours
@@ -79,7 +83,7 @@ says. Then, on a computer on the same network as the printer:</p>
 <ol>
 <li>
 <p>Open a terminal window: Terminal on macOS (in Applications, then Utilities), or PowerShell on
-Windows (from the Start menu).</p>
+Windows (from the Start menu), or a terminal on Linux.</p>
 </li>
 <li>
 <p>Copy the line for your computer, paste it into that window and press Enter. On macOS:</p>
@@ -87,6 +91,9 @@ Windows (from the Start menu).</p>
 </code></pre>
 <p>On Windows:</p>
 <pre><code>&amp; { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
+</code></pre>
+<p>On Linux:</p>
+<pre><code>mkdir -p ~/penguinslicer &amp;&amp; cd ~/penguinslicer &amp;&amp; curl -fLo download https://penguinslicer.popcornpenguins.com/connector/linux &amp;&amp; chmod +x download &amp;&amp; mv -f download penguinslicer-connector &amp;&amp; ./penguinslicer-connector
 </code></pre>
 <p>The line makes a folder named <code>penguinslicer</code> in your home folder, downloads the program into
 it and starts it.</p>
@@ -120,6 +127,9 @@ that holds <code>connector.py</code>, as
 <p>On Windows:</p>
 <pre><code>&amp; { $ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
 </code></pre>
+<p>On Linux:</p>
+<pre><code>curl -fLo download https://penguinslicer.popcornpenguins.com/connector/linux &amp;&amp; chmod +x download &amp;&amp; mv -f download penguinslicer-connector &amp;&amp; ./penguinslicer-connector
+</code></pre>
 </li>
 <li>
 <p>Read the window. It says that the printer connector is running, and names your printer or says
@@ -139,7 +149,7 @@ it says that the printer connector is already running, and ends.</p>
 where they are.</p>
 <ol>
 <li>In the window where the program runs, press Ctrl-C.</li>
-<li>Type <code>./connector.py run</code> on macOS, or <code>uv run connector.py run</code> on Windows, and press Enter.</li>
+<li>Type <code>./connector.py run</code> on macOS or Linux, or <code>uv run connector.py run</code> on Windows, and press Enter.</li>
 <li>If you changed a task or a login item, change it back.</li>
 </ol>
 <p>The window says that the printer connector is running and names your printer, as it did before.</p>
@@ -151,7 +161,7 @@ where they are.</p>
 <thead>
 <tr>
 <th class="cell-short">What you want</th>
-<th class="cell-mid">macOS</th>
+<th class="cell-mid">macOS or Linux</th>
 <th class="cell-mid">Windows</th>
 </tr>
 </thead>

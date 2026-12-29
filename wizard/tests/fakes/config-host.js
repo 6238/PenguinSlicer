@@ -6,7 +6,7 @@
 //   const host = new FakeConfigHost({context});
 //   host.draw(section, screenId, params)   draws a screen of a section in this host
 //   host.calls                             [{method, args}], in order
-//   host.titleText, host.line, host.backLabel, host.formSpec, host.confirmation, host.told, host.opened,
+//   host.titleText, host.line, host.backLabel, host.formSpec, host.confirmation, host.told, host.refusals, host.opened,
 //   host.groupsSpec                        what the screen last gave groups() (null after draw())
 //   host.chooseGroup(id)                   an item of those groups chosen
 //   host.pressBack()                       the back button
@@ -28,6 +28,7 @@ export class FakeConfigHost {
     this.changes = 0;
     this.confirmation = null;
     this.told = [];
+    this.refusals = [];
     this.opened = [];
     this.screen = null;
     this.groupsSpec = null;
@@ -48,6 +49,8 @@ export class FakeConfigHost {
   confirm(spec) { this.note('confirm', [spec]); this.confirmation = spec; }
   open(section, screen, params = {}) { this.note('open', [section, screen, params]); this.opened.push({ section, screen, params }); }
   tell(message) { this.note('tell', [message]); this.told.push(message); }
+  refused(refusal) { this.note('refused', [refusal]); this.refusals.push(refusal); }
+  during(work) { this.note('during', []); return work(); }
   // a profile's advanced settings: its groups in the list's place (unit 3A); null puts the sections back
   groups(spec) { this.note('groups', [spec]); this.groupsSpec = spec ?? null; }
 

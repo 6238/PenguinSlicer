@@ -68,7 +68,7 @@ def test_a_page_differs_from_the_rendered_one_only_in_its_links(exported):
     for page in exported.glob("*.html"):
         rendered = (render.pages_dir(CHECKOUT) / page.name).read_text(encoding="utf-8")
         mine = page.read_text(encoding="utf-8")
-        assert LINK.sub("", mine) == LINK.sub("", rendered), page.name
+        assert LINK.sub("", mine) == LINK.sub("", export.SITE_BAR.sub("", rendered)), page.name
 
 
 def test_the_reading_order_lists_the_how_to_pages_then_the_reference_pages_in_groups(exported):

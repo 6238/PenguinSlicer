@@ -66,7 +66,7 @@ def timing_of(app):
 # What each request is.
 
 @pytest.mark.parametrize("method, route, kind", [
-    ("GET", "/", "entry"), ("GET", "/signin", "entry"), ("GET", "/signin/callback", "entry"),
+    ("GET", "/", "entry"), ("GET", "/app", "entry"), ("GET", "/signin", "entry"), ("GET", "/signin/callback", "entry"),
     ("POST", "/api/parts", "transfer"), ("GET", "/api/slices/<slice>/file", "transfer"),
     ("GET", "/api/slices/<slice>/events", "stream_first"),
     ("GET", "/api/printer/deliveries/<delivery>/events", "stream_first"),

@@ -45,6 +45,7 @@ export const CONFLICT_REMOVED = (who, item, when) => `${who} removed ${item} at 
 export const CONFLICT_UNKNOWN = (name) => `Another user of ${name} saved a change after you opened this screen.`;
 export const CONFLICT_OTHER_TODO = 'Save again to add your change to theirs, or Revert to see theirs.';
 export const CONFLICT_SAME_TODO = 'Save again to replace their change with yours, or Revert to see theirs.';
+export const CONFLICT_NOT_SAVED = 'Your change is not saved.';
 export const CONFLICT_REMOVED_ITEM_TODO = 'Your change is not saved. The button at the top goes back.';
 export const CONFLICT_REMOVED_SECTION_TODO = 'Your change is not saved. Choose another section.';
 

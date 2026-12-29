@@ -168,7 +168,10 @@ def test_the_switch_is_kept_through_a_refresh(wizard):
     w = wizard(320)
     w.page.check("#upload-units input[value=in]")
     w.until("return wizard.parts.units() === 'in';")
+    # the browser has stored it: a refresh before then may lose it
+    assert w.run("return wizard.storage.choice('uploadUnits');") == "in"
     w.reload()
+    w.until("return wizard.parts.units() === 'in';")   # and the step has drawn it
     assert w.page.locator("#upload-units input[value=in]").is_checked()
 
 

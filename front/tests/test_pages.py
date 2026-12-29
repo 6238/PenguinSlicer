@@ -4,6 +4,7 @@ wizard-front-server.md, "The page files and the version" and "The wizard's built
 import io
 import json
 import re
+from urllib.robotparser import RobotFileParser
 
 import pytest
 
@@ -39,7 +40,7 @@ def wizard_bytes():
 # Not signed in.
 
 @pytest.mark.parametrize("target, back", [
-    ("/", "/"), ("/?plate=2", "/?plate=2"), ("/?in=x&a=%2F", "/?in=x&a=%2F"),
+    ("/app", "/app"), ("/app?plate=2", "/app?plate=2"), ("/app?in=x&a=%2F", "/app?in=x&a=%2F"),
 ])
 def test_the_page_without_a_cookie_sends_the_browser_to_signin_with_return(client, target,
                                                                          back):
@@ -56,13 +57,13 @@ def test_the_page_without_a_cookie_sends_the_browser_to_signin_with_return(clien
 def test_raw_bytes_in_the_query_are_kept_as_sent_through_the_sign_in(client):
     # A client that is not a browser may send "é" as its two UTF-8 bytes, unencoded; the
     # server gives them as the Latin-1 text WSGI uses for bytes.
-    answer = client.get("/", environ_overrides={"QUERY_STRING": "q=\xc3\xa9"})
-    assert answer.headers["Location"] == "/signin?return=%2F%3Fq%3D%C3%A9"
-    assert client.get(answer.headers["Location"]).headers["Location"] == "/?q=%C3%A9"
+    answer = client.get("/app", environ_overrides={"QUERY_STRING": "q=\xc3\xa9"})
+    assert answer.headers["Location"] == "/signin?return=%2Fapp%3Fq%3D%C3%A9"
+    assert client.get(answer.headers["Location"]).headers["Location"] == "/app?q=%C3%A9"
 
 
 def test_the_trip_from_the_page_comes_back_signed_in_to_the_page(client):
-    first = client.get("/?plate=2")
+    first = client.get("/app?plate=2")
     back = client.get(first.headers["Location"]).headers["Location"]
     page = client.get(back)
     assert page.status_code == 200 and b"/assets/panel.3f9a1c2b7e04.js" in page.data
@@ -79,7 +80,7 @@ def test_an_asset_without_a_cookie_is_front_not_signed_in(client):
 
 def test_the_page_carries_its_version_in_its_meta_and_is_private_no_cache(client):
     sign_in(client)
-    answer = client.get("/")
+    answer = client.get("/app")
     assert answer.status_code == 200 and answer.mimetype == "text/html"
     text = answer.get_data(as_text=True)
     assert f'<meta name="penguinslicer-version" content="{VERSION}">' in text
@@ -90,7 +91,7 @@ def test_the_page_carries_its_version_in_its_meta_and_is_private_no_cache(client
 
 def test_a_head_of_the_page_is_answered(client):
     sign_in(client)
-    answer = client.head("/")
+    answer = client.head("/app")
     assert answer.status_code == 200 and answer.data == b""
 
 
@@ -136,7 +137,7 @@ def test_the_assets_are_read_at_start_and_a_rebuild_changes_nothing_served(tmp_p
     (tmp_path / "dist" / "index.html").write_text("rebuilt " + PLACEHOLDER)
     assert client.get(f"/assets/{ASSET}").data == ASSETS[ASSET]
     assert client.get("/assets/new.111111111111.js").status_code == 404
-    assert b"rebuilt" not in client.get("/").data
+    assert b"rebuilt" not in client.get("/app").data
 
 
 # The content security policy.
@@ -144,7 +145,7 @@ def test_the_assets_are_read_at_start_and_a_rebuild_changes_nothing_served(tmp_p
 def test_every_page_answer_carries_the_contracts_whole_policy_on_one_machine(client):
     assert CSP_ONE_MACHINE == CONTRACT_CSP
     sign_in(client)
-    assert client.get("/").headers["Content-Security-Policy"] == CONTRACT_CSP
+    assert client.get("/app").headers["Content-Security-Policy"] == CONTRACT_CSP
 
 
 def test_the_policy_names_onshape_alone_as_frame_ancestor_hosted(tmp_path, clock):
@@ -155,7 +156,7 @@ def test_the_policy_names_onshape_alone_as_frame_ancestor_hosted(tmp_path, clock
     app = front(tmp_path, clock, PENGUIN_BASE_URL="https://penguinslicer.popcornpenguins.com")
     client = app.test_client()
     sign_in(client)
-    assert client.get("/").headers["Content-Security-Policy"] == CSP_HOSTED
+    assert client.get("/app").headers["Content-Security-Policy"] == CSP_HOSTED
 
 
 def test_the_contract_states_the_policy_this_file_checks():
@@ -273,14 +274,14 @@ def test_a_placeholder_with_no_end_of_its_tag_cannot_carry_the_retry_setting(tmp
 def test_the_front_server_serves_the_page_with_its_retry_setting(tmp_path, clock):
     client = front(tmp_path, clock, PENGUIN_RETRY_FIRST_WAIT_S="0.05").test_client()
     sign_in(client)
-    page = client.get("/").get_data(as_text=True)
+    page = client.get("/app").get_data(as_text=True)
     assert '<meta name="penguinslicer-retry-first-wait-s" content="0.05">' in page
 
 
 def test_the_front_server_serves_the_page_with_its_printer_poll_setting(tmp_path, clock):
     client = front(tmp_path, clock, PENGUIN_PRINTER_POLL_S="1").test_client()
     sign_in(client)
-    page = client.get("/").get_data(as_text=True)
+    page = client.get("/app").get_data(as_text=True)
     assert '<meta name="penguinslicer-printer-poll-s" content="1">' in page
 
 
@@ -309,7 +310,7 @@ def test_with_the_version_unset_the_page_carries_the_start_moment(tmp_path, cloc
     app = front(tmp_path, clock, version=None, PENGUIN_VERSION=None)
     client = app.test_client()
     sign_in(client)
-    assert 'content="20261127T221405Z-0000000"' in client.get("/").get_data(as_text=True)
+    assert 'content="20261127T221405Z-0000000"' in client.get("/app").get_data(as_text=True)
 
 
 # Every browser gets the same page.
@@ -347,16 +348,24 @@ def test_a_build_without_the_mark_answers_the_favicon_not_offered(client):
     assert answer.status_code == 404 and answer.get_json()["code"] == "front.no_such_request"
 
 
-def test_robots_txt_asks_every_crawler_to_stay_away_with_no_sign_in(client):
+def test_robots_txt_opens_the_landing_page_and_the_documentation_and_not_the_app(client):
     answer = client.get("/robots.txt")
     assert answer.status_code == 200 and answer.mimetype == "text/plain"
-    assert answer.get_data(as_text=True) == "User-agent: *\nDisallow: /\n"
+    text = answer.get_data(as_text=True)
+    assert "Content-Signal: search=yes, ai-input=yes\n" in text
+    rules = RobotFileParser()
+    rules.parse(text.splitlines())
+    for agent in ("Googlebot", "Claude-User", "ClaudeBot", "GPTBot"):
+        for path in ("/", "/docs", "/docs/getting-started", "/docs/assets/docs.css"):
+            assert rules.can_fetch(agent, path), (agent, path)
+        for path in ("/app", "/api/me", "/signin?return=%2Fapp"):
+            assert not rules.can_fetch(agent, path), (agent, path)
 
 
 @pytest.mark.parametrize("agent", [CHROME, EDGE, CHROME_IOS, SAFARI, SAFARI_IPAD, FIREFOX, None])
 def test_every_browser_gets_the_wizard(client, agent):
     headers = {} if agent is None else {"User-Agent": agent}
-    assert client.get("/", headers=headers).status_code == 302
+    assert client.get("/app", headers=headers).status_code == 302
     sign_in(client)
-    answer = client.get("/", headers=headers)
+    answer = client.get("/app", headers=headers)
     assert answer.status_code == 200 and b"/assets/panel.3f9a1c2b7e04.js" in answer.get_data()

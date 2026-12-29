@@ -36,8 +36,8 @@ You can open PenguinSlicer in two places:
 - In Onshape's right panel. Open a Part Studio or an Assembly in Onshape and click
   PenguinSlicer's icon among the panels at the right edge of the window. You then add parts by
   clicking them in Onshape.
-- In a Chrome tab, at https://penguinslicer.popcornpenguins.com. You then add parts as STL
-  files.
+- In a Chrome tab, at https://penguinslicer.popcornpenguins.com/app. You then add parts as
+  STL files.
 
 The icon is in Onshape only once whoever runs PenguinSlicer's app in Onshape has made it available
 to your Onshape account, or to the company or classroom you work in; you cannot add it yourself. If

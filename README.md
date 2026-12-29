@@ -24,6 +24,8 @@ and how the hosted service is set up, deployed and fixed in
 Phase 4, PenguinSlicer in Onshape's right panel, is built, joined on one machine against
 a fake Onshape, and first used in real Onshape on Sun 2026-12-06: adding the panel to the
 Onshape app and trying it is [the owner's guide](docs/guides/onshape-panel-setup.md).
+The landing page, `https://penguinslicer.popcornpenguins.com/`, says what PenguinSlicer is for; its
+words are in [docs/user/landing/landing.html](docs/user/landing/landing.html). The app in a browser tab is at `/app`.
 The documentation for the people who use PenguinSlicer is public at
 `https://penguinslicer.popcornpenguins.com/docs`: how-to pages read in order, reference pages
 for every screen, message and figure, and a help icon on every screen of the wizard. Its

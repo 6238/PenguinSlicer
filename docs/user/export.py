@@ -45,15 +45,19 @@ def _assets(root):
     """{plain name: bytes} of the stylesheet and every picture: the CSS and PNG files only, since
     the pictures' folder also holds the pictures command's manifest.json, which is no asset."""
     found = {}
-    for folder, pattern in ((render.assets_dir(root), "*.css"), (render.pictures_dir(root), "*.png")):
+    for folder, pattern in ((render.assets_dir(root), "docs.css"), (render.pictures_dir(root), "*.png")):
         for path in sorted(folder.glob(pattern)) if folder.is_dir() else ():
             if path.is_file():
                 found[path.name] = path.read_bytes()
     return found
 
+SITE_BAR = re.compile(r'<nav class="site-bar".*?</nav>\n', re.S)
+
 
 def _rewrite(page, html, pages, assets):
-    """`html` with every address rewritten to the files beside it, and the faults found."""
+    """`html` without the site's bar, whose links lead out of the documentation, with every address
+    rewritten to the files beside it, and the faults found."""
+    html = SITE_BAR.sub("", html)
     faults = []
 
     def one(match):

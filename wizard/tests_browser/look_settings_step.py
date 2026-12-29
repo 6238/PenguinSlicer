@@ -198,7 +198,7 @@ def wizard_pictures(browser, server, width, table, entries, configuration):
     page = browser.new_page(viewport={"width": width, "height": HEIGHT})
     page.add_init_script("Math.random = () => 0.5;")
     page.clock.install(time=START)
-    page.goto(server.url)
+    page.goto(server.url + "app")
     page.wait_for_selector('html[data-opened="true"]', state="attached")
     page.clock.pause_at(START + datetime.timedelta(minutes=10))
     data = box_stl(b"Gusset Plate", (50.8, 50.8, 6.35))

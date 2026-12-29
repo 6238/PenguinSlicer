@@ -7,6 +7,7 @@
 <title>PenguinSlicer</title>
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="css/type.css">
+<link rel="stylesheet" href="css/site-bar.css">
 <link rel="stylesheet" href="css/panel.css">
 <link rel="stylesheet" href="css/wizard.css">
 <link rel="stylesheet" href="css/config.css">
@@ -20,6 +21,14 @@
 <script type="module" src="main.js"></script>
 </head>
 <body>
+<!-- The bar of every page of the site, shown in a browser tab only (main.js). The landing page's
+     and the documentation's bars are made from this markup by docs/user/render.py. -->
+<nav class="site-bar" id="site-bar" aria-label="PenguinSlicer" hidden>
+<a class="site-bar-home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
+<a class="site-bar-link" href="/docs" target="_blank" rel="noopener">Docs</a>
+<a class="site-bar-link" href="https://github.com/6238/PenguinSlicer" target="_blank" rel="noopener">GitHub</a>
+<a class="site-bar-app" href="/app" aria-current="page">Open app</a>
+</nav>
 <!-- The panel: the mockup's markup (docs/mockups/print-wizard/index.html, version 8) from
      #wizard down, as far as the panel as a whole, the Settings step's and the Parts step's
      bodies and advanced settings; each other step's body comes with its step. The printer-status

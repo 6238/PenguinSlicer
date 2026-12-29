@@ -54,7 +54,7 @@ class Wizard:
     def open(self):
         """Go to the front server's address as a user does: `/` sends a browser with no
         sign-in on the trip, which signs in the development identity and comes back."""
-        self.page.goto(self.front.url + "/")
+        self.page.goto(self.front.url + "/app")
         self.wait_opened()
         return self
 

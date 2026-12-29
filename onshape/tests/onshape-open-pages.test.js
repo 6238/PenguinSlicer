@@ -19,7 +19,7 @@ const PAGE_ID = '0b8e4c1a-6d2f-4a3b-9c7e-1f2a3b4c5d6e';
 const OWN = 'https://penguinslicer.popcornpenguins.com';
 
 test('the contract\'s markup holds every element and tag the scripts read', () => {
-  for (const piece of ['id="connect-message" hidden', 'id="connect-remedy" hidden', '<button id="connect" type="button">Connect</button>', '<a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>',
+  for (const piece of ['id="connect-message" hidden', 'id="connect-remedy" hidden', '<button id="connect" type="button">Connect</button>', '<a id="connect-tab" href="/app" target="_blank" rel="noopener" hidden>',
     '<meta name="penguinslicer-page-id"', '<meta name="penguinslicer-version"', 'src="/open/connect.js"', 'href="/open/open.css"']) {
     assert.ok(CONNECT_MARKUP.includes(piece), piece);
   }

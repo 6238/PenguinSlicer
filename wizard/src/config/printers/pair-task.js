@@ -11,7 +11,7 @@
 // createPairTask({api, store, printersList}):
 //   model()       {code, name, busy, nameProblem, message, canPair}
 //   setCode(text), setName(text), typed()  (typed: whether anything is typed, for leaving)
-//   pair()        resolves to {ok, name}
+//   pair()        resolves to {ok, name}, refused to {ok: false, report}
 import { sentenceOf } from '../../pairing.js';
 import * as P from '../../sentences/printers-sentences.js';
 import { connectorNamesTaken, foldedName, nameProblem } from './printers-model.js';
@@ -69,7 +69,7 @@ export function createPairTask({ api, store, printersList = null }) {
       }
       if (NAME_CODES.has(report.code)) nameRefusal = { text: sentenceOf(report), name: wanted };
       else message = sentenceOf(report);
-      return { ok: false };
+      return { ok: false, report };
     } finally {
       busy = false;
       if (printersList) printersList.refresh();

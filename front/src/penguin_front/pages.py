@@ -1,4 +1,4 @@
-"""Serving the wizard's pages: `GET /` and `GET /assets/<file>` (README-details.md, "Serving
+"""Serving the wizard's pages: `GET /app` and `GET /assets/<file>` (README-details.md, "Serving
 the wizard's pages"; contracts/wizard-front-server.md, "The wizard's built files").
 
 The wizard's build leaves `index.html` and a flat `assets/` folder in `PENGUIN_WIZARD_DIST`.
@@ -8,15 +8,18 @@ runs changes nothing it serves (the front server is restarted to serve a new bui
 open page then reloads itself for the new version). A folder without `index.html`, or an
 `index.html` without the placeholder, is `PagesUnusable`, which stops the start.
 
-Without a sign-in, `GET /` sends the browser to `/signin` with the path and query to come
+`GET /` is the landing page (landing.py), but with `in=onshape`: the address registered with the
+Onshape app is that one, so the page in Onshape's panel is answered there as at `/app`.
+
+Without a sign-in, `GET /app` sends the browser to `/signin` with the path and query to come
 back to, and an asset is `401` `front.not_signed_in`, so that no browser without a
 signed-in user receives the wizard's code. Every page answer carries the contract's whole
 content security policy, whose `frame-ancestors` is `'self'` on one machine and Onshape's
 address alone hosted.
 
 Two files every browser and crawler asks of a site by itself are answered with no sign-in:
-`GET /favicon.ico`, the wizard's mark from the build's assets, and `GET /robots.txt`, which asks
-every crawler to stay away (the Sentry design's details, "Where each stream goes").
+`GET /favicon.ico`, the wizard's mark from the build's assets, and `GET /robots.txt`, which lets
+search engines and AI agents read the landing page and the documentation.
 """
 
 import mimetypes
@@ -152,14 +155,24 @@ def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,
 
 
 def register(app):
-    app.add_url_rule("/", "wizard_page", page, methods=["GET"])
+    app.add_url_rule("/app", "wizard_page", page, methods=["GET"])
+    app.add_url_rule("/app/", "wizard_page_slash", slash, methods=["GET"])
     app.add_url_rule("/assets/<file>", "wizard_asset", asset, methods=["GET"])
     app.add_url_rule("/favicon.ico", "favicon", favicon, methods=["GET"])
     app.add_url_rule("/robots.txt", "robots", robots, methods=["GET"])
 
 
-#: The file for crawlers: nothing of the front server is for a search engine.
-ROBOTS = "User-agent: *\nDisallow: /\n"
+#: The file for crawlers (the owner's decision of Fri 2026-12-25): the landing page and the
+#: documentation are open to search engines and AI agents; what needs a sign-in has nothing for them.
+#: `Content-Signal` says the pages may be searched, and read by an AI that answers someone.
+#: Cloudflare puts a block of its own before this one, for the whole domain.
+ROBOTS = """User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Disallow: /api/
+Disallow: /app
+Disallow: /signin
+Allow: /
+"""
 #: The wizard's mark in the build's `assets/`: `favicon.<hash>.svg`.
 _MARK = re.compile(r"favicon\.[0-9a-f]+\.svg")
 
@@ -178,7 +191,7 @@ def favicon():
 
 
 def robots():
-    """`GET /robots.txt`: every crawler asked to stay away, with no sign-in."""
+    """`GET /robots.txt`: what crawlers may read, with no sign-in."""
     return Response(ROBOTS, 200, mimetype="text/plain")
 
 
@@ -188,6 +201,12 @@ def policy(settings):
     page in a frame, and `'self'` on one machine, with the fake Onshape's origin after them
     when PENGUIN_ONSHAPE_EXTRA_ORIGIN gives one (one machine only)."""
     return _POLICY.format(ancestors=frame_ancestors(settings))
+
+
+def slash():
+    """`GET /app/`: to `/app`, its query kept."""
+    query = request.query_string.decode("latin-1")
+    return redirect("/app" + ("?" + query if query else ""), 308)
 
 
 def page():

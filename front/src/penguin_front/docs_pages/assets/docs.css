@@ -42,21 +42,41 @@
   --canvas-bg: #f2f4f7;
   --hover: #e3e8ed;
 }
+/* The bar across the top of every page of the site: the landing page, the documentation and the
+   app in a browser tab (never inside Onshape's panel). Its markup is in
+   wizard/src/index.html. The renderer docs/user/render.py takes both from here, and puts this file into the documentation's and the landing page's style
+   sheets, so the bar is changed here once for all three. */
+.site-bar { display: flex; align-items: center; gap: var(--space-7); box-sizing: border-box; height: 48px; padding: 0 var(--space-7); background: #ffffff; border-bottom: 1px solid #d0d7de; color: #1f2328; font: var(--text-body)/var(--lh-body) var(--font-sans); position: sticky; top: 0; z-index: 2; }
+.site-bar[hidden] { display: none; }
+.site-bar a { color: inherit; text-decoration: none; white-space: nowrap; }
+.site-bar a:focus-visible { outline: 2px solid #2f81f7; outline-offset: 2px; border-radius: 4px; }
+.site-bar .site-bar-home { display: flex; align-items: center; gap: var(--space-4); margin-right: auto; font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-strong); }
+.site-bar-home svg { width: 20px; height: 20px; }
+.site-bar .site-bar-link { color: #5a6570; }
+.site-bar .site-bar-link:hover, .site-bar .site-bar-link[aria-current] { color: #1f2328; }
+.site-bar .site-bar-link[aria-current] { font-weight: var(--weight-strong); }
+.site-bar .site-bar-app { padding: var(--space-2) var(--space-5); border: 1px solid #d0d7de; border-radius: 6px; font-weight: var(--weight-strong); }
+.site-bar .site-bar-app:hover { background: #eef1f4; }
+.site-bar .site-bar-app[aria-current] { background: #ddeafd; border-color: #ddeafd; color: #0b3d91; }
+@media (max-width: 479px) {
+  .site-bar { gap: var(--space-5); padding: 0 var(--space-5); }
+}
+@media (max-width: 359px) {
+  .site-bar .site-bar-link[href^="https:"] { display: none; }
+}
 html { background: var(--panel); color: var(--ink); }
 body { margin: 0; font-family: var(--font-sans); font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-regular); }
 a { color: #0b5cd5; text-decoration: none; }
 a:hover { text-decoration: underline; }
 a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 
-/* the band across the top */
-.site-head { display: flex; align-items: center; gap: var(--space-6); height: 48px; padding: 0 var(--space-7); border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
-.site-head p { margin: 0; }
-#site-name { font-size: var(--text-lead); line-height: var(--lh-lead); font-weight: var(--weight-strong); color: var(--ink); }
-.site-head p:last-child { margin-left: auto; font-size: var(--text-body); line-height: var(--lh-body); }
+.site-jump p { margin: 0; }
+/* a narrow window's way to the navigation, which is under the page there */
+.site-jump { margin: 0; padding: var(--space-5) var(--space-6) 0; font-size: var(--text-body); line-height: var(--lh-body); }
 
 /* three columns: every page, the page, the page's sections */
 .site { display: grid; grid-template-columns: 272px minmax(0, 1fr) 224px; align-items: start; max-width: 1480px; }
-.site-nav, .page-toc { position: sticky; top: 49px; max-height: calc(100vh - 49px); overflow-y: auto; box-sizing: border-box; font-size: var(--text-body); line-height: var(--lh-body); }
+.site-nav, .page-toc { position: sticky; top: 48px; max-height: calc(100vh - 48px); overflow-y: auto; box-sizing: border-box; font-size: var(--text-body); line-height: var(--lh-body); }
 .site-nav { padding: var(--space-6) var(--space-6) var(--space-7) var(--space-7); border-right: 1px solid var(--line); }
 .page-toc { padding: var(--space-7) var(--space-7) var(--space-8) var(--space-6); }
 .docs { min-width: 0; max-width: 60rem; padding: var(--space-7) var(--space-8) var(--space-8); }
@@ -134,7 +154,7 @@ col.w90 { width: 90%; }
   .page-toc { display: none; }
 }
 @media (min-width: 900px) {
-  #site-jump { display: none; }
+  .site-jump { display: none; }
 }
 @media (max-width: 899px) {
   .site { display: flex; flex-direction: column; align-items: stretch; }

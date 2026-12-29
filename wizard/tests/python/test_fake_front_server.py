@@ -94,7 +94,7 @@ def test_a_report_about_the_page_is_answered_204_with_no_body(server):
 
 
 def test_the_page_and_its_assets_are_marked_as_the_contract_says(server):
-    status, headers, body = ask(server, "GET", "/")
+    status, headers, body = ask(server, "GET", "/app")
     assert headers["Cache-Control"] == "private, no-cache"
     assert "frame-ancestors 'self'" in headers["Content-Security-Policy"]
     assert server.version.encode() in body
@@ -152,4 +152,4 @@ def test_a_withheld_cookie_refuses_every_request_of_the_page_and_still_serves_th
     server.withhold_cookie = True
     status, _, body = ask(server, "GET", "/api/me")
     assert (status, body["code"]) == (401, "front.not_signed_in")
-    assert ask(server, "GET", "/")[0] == 200
+    assert ask(server, "GET", "/app")[0] == 200

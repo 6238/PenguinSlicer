@@ -51,7 +51,7 @@ export function createConnectorForm({ api, store, connectorId, printersList = nu
         if (report && report.code === 'delivery.connector_unknown') { gone = true; return { ok: false, lines: [], gone: true }; }
         if (report && NAME_CODES.has(report.code)) nameRefusal = { text: sentenceOf(report), name };
         else if (report) formError = sentenceOf(report);
-        return { ok: false, lines: [] };
+        return { ok: false, lines: [], report };
       }
       const kept = isObject(answer.body) && typeof answer.body.name === 'string' ? answer.body.name : name;
       const lines = kept !== baseName ? [P.RENAMED_CONNECTOR(baseName, kept)] : [];

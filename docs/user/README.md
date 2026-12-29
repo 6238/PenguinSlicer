@@ -51,6 +51,18 @@ When a change touches a screen of the wizard that a picture shows, or the header
 holds it), it retakes those pictures in the same change
 ([The pictures](#the-pictures)).
 
+## Changing the landing page or the site's bar
+
+The landing page, `https://penguinslicer.popcornpenguins.com/`, is one HTML file and one style sheet:
+`landing/landing.html` and `landing/landing.css`. Change the words there, run `make -C docs/user
+render`, and commit the sources with what the render wrote; a deploy of the front server ships it.
+A picture is one of the documentation's, written `src="picture:<name>"`, so it is retaken with them.
+The documentation check does not read this page: it speaks to a visitor, not to a user.
+
+The bar across the landing page, the documentation and the app in a browser tab is made once: its
+links are the `nav.site-bar` of `wizard/src/index.html` and its style is
+`wizard/src/css/site-bar.css`. After a change to either, render.
+
 ## The environment
 
 The renderer uses markdown-it-py with mdit-py-plugins' anchors plugin, which is the only
@@ -70,6 +82,7 @@ path helpers need nothing but the standard library.
 |---|---|
 | `front/src/penguin_front/docs_pages/<page>.html` | `pages/<page>.md` |
 | `front/src/penguin_front/docs_pages/assets/docs.css` | the type scale (the `:root` rule of `wizard/src/css/type.css`, whole), the colours of the `#wizard` rule of `wizard/src/css/panel.css`, and the site's own rules in `render.py` |
+| `front/src/penguin_front/landing.html`, `front/src/penguin_front/docs_pages/assets/landing.css` | `landing/`, the site's bar, the type scale and the colours |
 | `wizard/src/help/screen-help-texts.js` | `help/*.md` |
 | new addresses in `published.json` | the help texts' links, and every `'/docs…'` string literal of `wizard/src/docs-links.js` |
 
@@ -77,8 +90,8 @@ path helpers need nothing but the standard library.
 page's with its number; `<title>` adds " · PenguinSlicer documentation", but for the contents
 page), one stylesheet `<link>`, no script, no inline style. Its body, in order:
 
-- **The band** `<header class="site-head">`: the site's name, a link to `/docs`, and "All pages",
-  a link to the navigation that only a narrow window shows.
+- **The site's bar** `<nav class="site-bar">`: the landing page, Docs, GitHub and Open app; under it,
+  in a narrow window only, "All pages", a link to the navigation.
 - **The navigation** `<nav class="site-nav" id="all-pages">`, the same on every page: the how-to
   pages numbered in their order under "How-to", then the reference pages under "Reference" by
   the groups of `order.json`. The page being read carries `aria-current="page"`. A page's label

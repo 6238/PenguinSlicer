@@ -95,7 +95,7 @@ def test_the_check_of_a_local_front_server(tmp_path, clock, monkeypatch, standin
     assert report[0].startswith("WARNING  reduced: the buckets are on the container's own disk")
     report = report[1:]
     assert [line.split(":")[0] for line in report[:-1]] == [
-        "ok    health", "ok    page", "ok    file", "ok    file", "ok    onshape",
+        "ok    health", "ok    page", "ok    landing", "ok    file", "ok    file", "ok    onshape",
         "ok    onshape", "ok    mark",
         "ok    signed-out", "ok    docs", "ok    joints"]
     # The local front server's own contents page and its stylesheet, as rendered.
@@ -132,6 +132,9 @@ def joints(**overrides):
     return report
 
 
+LANDING_PAGE = '<nav class="site-bar"></nav><a class="button primary" href="/app">Log in</a>'
+
+
 def answers(report=None, **overrides):
     """A client whose answers are those of a healthy front server of VERSION, but for the
     paths given: `path: (status, json or text, headers)`; the report of the joints is
@@ -158,7 +161,9 @@ def answers(report=None, **overrides):
         elif path == "/health":
             status, body, headers = 200, {"version": VERSION}, {}
         elif path == "/":
-            status, body, headers = 302, "", {"Location": "/signin?return=%2F"}
+            status, body, headers = 200, LANDING_PAGE, {}
+        elif path == "/app":
+            status, body, headers = 302, "", {"Location": "/signin?return=%2Fapp"}
         elif path == "/connector.py":
             status, body, headers = 200, f'ADDRESS = "{request.url.scheme}://{request.url.host}"', {}
         elif path == "/api/parts":
@@ -192,13 +197,13 @@ def test_every_request_carries_the_checks_own_user_agent(clock):
         return httpx.Response(503)
 
     check(args(), clock=clock, client=CLIENT(transport=httpx.MockTransport(handle)))
-    assert len(agents) == 12 and set(agents) == {"penguinslicer-check-deploy/1"}
+    assert len(agents) == 13 and set(agents) == {"penguinslicer-check-deploy/1"}
 
 
 def test_a_healthy_service_is_status_0_with_every_step_ok(clock):
     status, report, _err = check(args(), clock=clock, client=answers())
     assert status == 0 and all(line.startswith("ok") for line in report[:-1])
-    assert len(report) == 11 and report[-1] == (
+    assert len(report) == 12 and report[-1] == (
         "The hosted service at https://penguinslicer.example is healthy.")
     assert "not yet due" not in report[-2] and "started 30 s ago" in report[-2]
     assert report[-3] == (f"ok    docs: GET /docs answered 200 under the page policy; "
@@ -223,8 +228,10 @@ def test_a_whole_version_may_be_expected(clock):
     ({"/health": (200, {"version": "20261127T221405Z-9999999"}, {})}, "health"),
     ({"/health": (503, "not yet", {})}, "health"),
     ({"/health": (200, {"version": VERSION}, {"X-PenguinSlicer-Version": "x"})}, "health"),
-    ({"/": (200, "<html>", {})}, "page"),
-    ({"/": (302, "", {"Location": "https://cad.onshape.com/oauth"})}, "page"),
+    ({"/app": (200, "<html>", {})}, "page"),
+    ({"/": (302, "", {"Location": "/signin?return=%2F"})}, "landing"),
+    ({"/": (200, "<html>", {})}, "landing"),
+    ({"/app": (302, "", {"Location": "https://cad.onshape.com/oauth"})}, "page"),
     ({"/assets/panel.js": (200, "code", {})}, "file"),
     ({"/connector.py": (200, 'ADDRESS = "http://127.0.0.1:8600"', {})}, "file"),
     ({"/connector.py": (404, {"code": "front.no_such_request"}, {})}, "file"),
@@ -264,7 +271,7 @@ def test_a_service_that_does_not_answer_fails_each_step_it_asks(clock):
     status, report, _err = check(args(), clock=clock, client=client)
     assert status == 1
     assert sum(line.startswith("FAIL") and "had no answer: ConnectError" in line
-               for line in report) == 11
+               for line in report) == 12
 
 
 @pytest.mark.parametrize("overrides, said", [

@@ -124,8 +124,8 @@ def test_the_authorization_asks_three_permissions_and_none_to_write(client):
 
 
 @pytest.mark.parametrize("given", ["//other.example/", "https://other.example/", "x"])
-def test_a_return_that_is_not_a_path_of_this_site_comes_back_as_slash(client, onshape, given):
-    assert trip(client, onshape, given).headers["Location"] == "/"
+def test_a_return_that_is_not_a_path_of_this_site_comes_back_to_the_app(client, onshape, given):
+    assert trip(client, onshape, given).headers["Location"] == "/app"
 
 
 def test_the_hosted_trip_cookie_is_secure_and_of_the_embedded_kind(tmp_path, clock, log,
@@ -151,7 +151,7 @@ def test_a_hosted_sign_in_sets_the_host_only_cookie_and_reads_no_other(tmp_path,
         back = http.get(approval[len(onshape.url):]).headers["Location"]
     assert back.startswith(HOSTED + "/signin/callback?")
     answer = client.get("/signin/callback", query_string=query_of(back))
-    assert answer.status_code == 302 and answer.headers["Location"] == "/?plate=2"
+    assert answer.status_code == 302 and answer.headers["Location"] == "/app?plate=2"
     parts = [p.strip() for p in set_cookie(answer, HOSTED_COOKIE).split(";")]
     assert {"Secure", "HttpOnly", "Path=/", "SameSite=None"} <= set(parts)
     assert not any(p.lower().startswith("domain=") for p in parts)
@@ -188,7 +188,7 @@ def test_a_trip_cookie_without_the_prefix_ends_no_hosted_callback(tmp_path, cloc
 def test_a_sign_in_makes_two_calls_sets_the_cookie_and_goes_back_to_return(
         tmp_path, client, onshape, log, clock):
     answer = trip(client, onshape, "/?plate=2")
-    assert answer.status_code == 302 and answer.headers["Location"] == "/?plate=2"
+    assert answer.status_code == 302 and answer.headers["Location"] == "/app?plate=2"
     assert set_cookie(answer, COOKIE_NAME) is not None
     removed = set_cookie(answer, TRIP_COOKIE)
     assert "Path=/signin" in removed and ("Max-Age=0" in removed or "Expires=Thu, 01 Jan 1970"
@@ -284,7 +284,7 @@ def test_a_value_other_than_the_one_sent_out_is_refused(client, onshape, log):
     answer = callback(client, {**query, "state": query["state"][:-1] + "x"})
     assert answer.status_code == 401 and answer.mimetype == "text/html"
     text = report_on(answer, "front.sign_in_failed")
-    assert 'href="/signin?return=%2F%3Fplate%3D2"' in text
+    assert 'href="/signin?return=%2Fapp%3Fplate%3D2"' in text
     [line] = log.events("error")
     assert line["code"] == "front.sign_in_failed" and line["status"] == 401
     assert line["path"] == "/signin/callback" and "not the one sent out" in line["detail"]

@@ -37,6 +37,14 @@
 //                                section's first; {done: true} when the screen leaves by itself, its
 //                                work done or its item gone
 //   tell({kind, text})           a message in the screen's own place (green after a save)
+//   refused({kind?, what, todo, gone?})
+//                                what a save, an addition or a removal the screen made with its own
+//                                request was refused with, beside what the screen itself draws: the
+//                                area says it where the user is when they have left the screen, and
+//                                keeps the screen as it was left (gone: its item is gone, so nothing
+//                                is kept). Never a value the user typed as a secret
+//   during(work)                 the screen left while work() is being answered is kept until then
+//                                (the form's save() and a confirmation's onYes() need no such call)
 //   groups({label, items, current, choose} | null)
 //                                (unit 3A, for a profile's advanced settings, the one screen whose
 //                                own groups stand in the list's place: rule 3's exception) while
@@ -62,7 +70,8 @@
 //                                next save of any section is based on it; resolves to the read's
 //                                answer ({ok, read} or {ok: false, report}, saving.js)
 //   configuration.hold(work)     makes a screen's own save (History's), work() resolving to whether
-//                                the screen still has something to show: a screen left meanwhile is
+//                                the screen still has something to show, or to its refusal, {kind,
+//                                what, todo}, told as refused() is: a screen left meanwhile is
 //                                kept until it is answered, as after configuration.save
 
 //
@@ -94,7 +103,7 @@ export const filamentSectionId = (filamentId) => `${FILAMENT_PREFIX}${filamentId
 export const filamentIdOf = (sectionId) => (typeof sectionId === 'string' && sectionId.startsWith(FILAMENT_PREFIX) ? sectionId.slice(FILAMENT_PREFIX.length) : null);
 
 const ID_RE = /^[a-z][a-z0-9_]*$/;
-const HOST_METHODS = ['body', 'title', 'back', 'form', 'changed', 'confirm', 'open', 'tell', 'groups'];
+const HOST_METHODS = ['body', 'title', 'back', 'form', 'changed', 'confirm', 'open', 'tell', 'refused', 'during', 'groups'];
 export { HOST_METHODS };
 
 // Whether a section has the shape above; throws naming what is wrong.

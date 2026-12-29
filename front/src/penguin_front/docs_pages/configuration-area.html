@@ -3,15 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="bdf866bd13b7fb612d073122500289bd3b91bdfe5be83153b15f53f7f0a5fd6a">
+<meta name="penguin-docs-inputs" content="db0393962ed0e72fe147ce9a80367e9b5b912ccc4e516504c20d598f5704fbd8">
 <title>The configuration area and the History · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.950e2f6ef252.css">
+<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
 </head>
 <body>
-<header class="site-head">
-<p class="docs-nav"><a id="site-name" href="/docs">PenguinSlicer documentation</a></p>
-<p class="docs-nav"><a id="site-jump" href="/docs/configuration-area#all-pages">All pages</a></p>
-</header>
+<nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
+<a class="site-bar-home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
+<a class="site-bar-link" href="/docs" aria-current="page">Docs</a>
+<a class="site-bar-link" href="https://github.com/6238/PenguinSlicer">GitHub</a>
+<a class="site-bar-app" href="/app">Open app</a>
+</nav>
+<div class="site-jump"><p class="docs-nav"><a id="site-jump" href="/docs/configuration-area#all-pages">All pages</a></p></div>
 <div class="site">
 <nav class="site-nav" id="all-pages" aria-label="All pages">
 <p class="nav-label">How-to</p>
@@ -135,7 +138,15 @@ saved twice.</p>
 <p>If PenguinSlicer's server is slow or cannot be reached while you save, Save keeps reading
 <strong>Saving…</strong> while the page tries again by itself. After 5 minutes with no answer, the line under the
 step tabs says &quot;The server could not be reached.&quot; with <strong>Try again</strong>. Your change stays on the
-screen until it is saved or you leave.</p>
+screen until it is saved.</p>
+<p>You do not have to wait for the answer. Go to another section, or press <strong>Close</strong>, and
+PenguinSlicer finishes the save by itself. If it is refused, PenguinSlicer tells you where you are:
+at the top of the section you went to or, with the configuration area closed, at the top of the step,
+with a button such as <strong>Back to Shop H2S</strong>. That button, or opening the configuration area again,
+shows the screen as you left it, with what you typed. This also holds for adding, changing and
+removing printers and <a href="/docs/glossary#printer-connector">printer connectors</a>.</p>
+<p>What you typed is kept only while the page is open. If you change to another Onshape group before
+such a change is saved, PenguinSlicer names it and asks first.</p>
 <h2 id="when-another-user-saved-first">When another user saved first</h2>
 <p><img src="/docs/assets/config-conflict.9bf13afc34c5.png" alt="Another user saved first: the amber message, Save again and Revert" width="480" height="640"></p>
 <p>Two people can open the same screen and both make changes. PenguinSlicer does not let the second

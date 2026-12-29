@@ -211,14 +211,15 @@ test('Add a printer: the sentence on the two modes and its links, the four field
   typeInto(address, '192.0.2.77');
   typeInto(code, '87654321');
   assert.equal(host.formSpec.valid(), true);
-  await host.pressSave();
+  const saving = host.pressSave();
   await settle();
   assert.ok(texts(host.element).includes(' Shop is connecting to the printer.'));
-  assert.deepEqual([host.formSpec.button, host.formSpec.valid()], ['Adding…', false]);
+  assert.deepEqual([host.formSpec.saving, host.formSpec.valid()], ['Adding…', false]);
   const id = JSON.parse(server.made('POST', '/api/printer/printers')[0].body).addition;
   const printerId = printersExample('printer-add-accepted.json').printer;
   store.set({ printers: { ...LIST, additions: [{ id, printer: printerId, connector: shop.id, name: 'Bench H2S', state: 'added', result: 'applied', existing: null, by: { name: 'Alex Chen', you: true }, asked_at: '2026-12-17T20:00:00Z' }], answeredAt: clock.now() } });
   assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['Bench H2S is added. Everyone in 6238 (Popcorn Penguins) can now send to it.'] } });
+  assert.equal(await saving, false);
 });
 
 test('Add a printer for a printer connector no longer listed goes back to the list', () => {

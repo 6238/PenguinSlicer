@@ -30,7 +30,7 @@ SIGNED_OUT = "You are signed out of PenguinSlicer."
 
 def signin_link(return_to=None):
     """The address of a new trip, coming back to `return_to` (a path of this site)."""
-    if return_to in (None, "", "/"):
+    if return_to in (None, "", "/", "/app"):
         return "/signin"
     return "/signin?return=" + quote(return_to, safe="")
 

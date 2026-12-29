@@ -31,7 +31,7 @@ CONNECT = (
     '<p id="connect-message" hidden></p>\n'
     '<p id="connect-remedy" hidden></p>\n'
     '<p><button id="connect" type="button">Connect</button></p>\n'
-    '<p><a id="connect-tab" href="/" target="_blank" rel="noopener" hidden>'
+    '<p><a id="connect-tab" href="/app" target="_blank" rel="noopener" hidden>'
     'Open PenguinSlicer in its own tab</a></p>\n'
     "</main>\n"
     '<script type="module" src="/open/connect.js"></script>\n'
@@ -89,7 +89,7 @@ def test_signed_in_the_wizards_page_carries_the_page_id_just_after_the_version(c
 
 def test_the_wizards_page_in_a_tab_has_no_page_id_and_writes_no_line(client, log):
     sign_in(client)
-    assert page_id_of(client.get("/").get_data(as_text=True)) is None
+    assert page_id_of(client.get("/app").get_data(as_text=True)) is None
     assert log.events("panel_page") == []
 
 
