@@ -2052,6 +2052,7 @@ look-configuration` (`tests_browser/look_configuration.py`, with each unit's lis
 `src/config/printers/` (`section.js`, `printers-model.js`, `printer-form.js`, `connector-form.js`,
 `pair-task.js`, `add-printer-task.js`, `ids.js`, `dom.js`), from
 [the Printers section](../docs/specs/2026-12-15-several-printers-design-details.md#the-printers-section).
+What a Prusa changes is under [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to), "As built, a Prusa".
 Five screens drawn in the area's host: `list`, `printer`, `connector`, `pair` and `add`. It reads
 the printers list from the store ([The printers list](#the-printers-list)) and writes through the
 printer routes, never through the configuration's save; after each write it asks the list again
@@ -6028,6 +6029,27 @@ Against a front server of now:
   `test_browser_printer_unreachable.py` makes its change on that screen.
 - The case lines, the Send step's four lines and the followed notice read the chosen printer, since
   the printer's status follows the printers list for the plate's target.
+
+**As built, a Prusa** (Tue 2026-12-29, [the contract's "Prusa printers"](../contracts/wizard-front-server.md),
+against the fakes only). `src/printer-kind.js` holds what differs by kind: `kindOf(printer)` (no
+`kind` is `bambu`), `VALUE_KEYS`, `asSent` (a password is not trimmed), `addsPrusa(connector)` (the
+word of `adds`, an unknown one `not_known`, null from a front server of before) and
+`lacksPrusa(texts, connector, word)`, the sentence with its link for each word but `yes`, from
+`CANNOT_ADD_PRUSA` or `CANNOT_USE_PRUSA`.
+
+- **Add a printer** (`add-printer-task.js`): `setKind`, `setConnector`, and the model's `kinds`,
+  `keys` and `lacks`. The task reads the printers list as it changes, so a printer connector that
+  can add one brings the fields. `kind` is sent for a Prusa only.
+- **The printer's screen** (`printer-form.js`): `KEYS` by kind; `409 delivery.connector_lacks_kind`
+  from the three values is the state `lacks_kind`, and the values are asked for again once the list
+  says `yes`. PrusaLink refuses the username and the password together: the line is shown once.
+- **The cases** (`outage-model.js`, `prusaView`, sentences in `src/outage-prusa-sentences.js`):
+  `connector_lacks_kind` comes with `offline` and `prusalink_without_printer` with `unreachable`.
+  `printer.js` puts the word of `adds` on each Prusa of the list as `connector_adds`, from which
+  the first is told. A Prusa has no troubleshooting details.
+- **Download** asks `file?as=printer` for every printer; when the summary's `printer_file` is
+  `gcode` the name loses `.3mf` and the notification gives no size.
+- Tests: `tests/printer-prusa.test.js`, `tests_browser/test_prusa_printer.py`.
 
 ### Pairing a printer
 
