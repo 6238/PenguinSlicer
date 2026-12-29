@@ -267,7 +267,7 @@ at hand.
   without printing it (its length, its character set, whether two values are equal). The
   first R2 credential stored was the variable's own name in both values.
 - **The landing page** is `docs/user/landing/landing.html` (its words and its drawing) and
-  `landing.css`; change them, run `make -C docs/user render` and commit both sources and outputs. The
+  `landing.css`, in the colours of www.popcornpenguins.com (the app and the documentation keep the app's); change them, run `make -C docs/user render` and commit both sources and outputs. The
   words of the documentation check do not apply to it: it may say "team". The bar across the landing
   page, the documentation and the app in a tab is one: its markup is the `nav.site-bar` of
   `wizard/src/index.html` and its style `wizard/src/css/site-bar.css`, and the renderer takes both.
