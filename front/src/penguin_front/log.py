@@ -34,13 +34,14 @@ whose record is kept in full, reduced for every other and for none known. It is 
 once, before a line is printed, kept or handed to Sentry.
 
 A request that holds values no line may carry (a printer's serial number, IP address and
-access code, typed for an addition or a connection change, or fetched for a printer's
-screen) holds them in its thread (`withholding`): while it does, every line that thread
+access code, or a Prusa's address, username and password, typed for an addition or a connection
+change, or fetched for a printer's screen) holds them in its thread (`withholding`): while it
+does, every line that thread
 writes through `write_as` has each of them, wherever it stands in any text of the line (a
 field's name or value, a trace), written as `WITHHELD` before the line is printed, kept or
-handed to Sentry. A value shorter than `SHORTEST_WITHHELD` characters (4, the relay's shortest
-access code) is not looked for: it would match by chance and garble the line, and the relay
-refuses each such value anyway.
+handed to Sentry. A value shorter than `SHORTEST_WITHHELD` characters (3, the relay's shortest
+username) is not looked for: it would match by chance and garble the line. The relay refuses
+each such value but a password.
 """
 
 import json
@@ -73,10 +74,10 @@ PRINTER_STATE = "printer_state"
 #: (`relaying.relay_log`).
 WITHHELD = "<withheld by the front server>"
 #: The shortest value a thread's `withholding` looks for. The values it holds are a printer's
-#: serial number (8 to 32 characters), IP address (7 at least) and access code, which the
-#: relay takes from 4 characters (`connection_change.ACCESS_CODE_RE`, the design's 4 to 32;
-#: a real printer's is 8), so every value it may hold is looked for.
-SHORTEST_WITHHELD = 4
+#: serial number (8 to 32 characters), IP address (7 at least), access code (from 4 characters,
+#: `connection_change.ACCESS_CODE_RE`), username (from 3, `MIN_USERNAME_CHARS`) and password, so
+#: every value it may hold is looked for but a password of one or two characters.
+SHORTEST_WITHHELD = 3
 
 #: The values each thread holds (`withholding`): a list of callables, each giving values.
 _HELD = threading.local()

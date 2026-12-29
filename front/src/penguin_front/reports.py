@@ -114,13 +114,15 @@ ENDING_LINES = ("last_ending_badge_shown", "last_ending_seen")
 ENDING_ID = re.compile(r"j[0-9a-f]{8}|e[0-9a-f]{16}")
 NEWS_ENDED = ("done", "failed", "stopped")
 #: The page's line when it first shows a case's text (contracts/wizard-front-server.md, "The
-#: page's line when it shows a case"), and the nine cases it may name.
+#: page's line when it shows a case"), and the cases it may name.
 CASE_SHOWN = "printer_case_shown"
 PRINTER_CASES = ("connector_offline", "access_code_rejected", "connected_no_status",
                  "connector_computer_moved", "other_device", "blocked_on_computer",
                  "printer_not_accepting", "no_answer", "not_known",
                  # the tenth, of several printers: a connector of before the release
-                 "connector_needs_restart")
+                 "connector_needs_restart",
+                 # a Prusa's two
+                 "connector_lacks_kind", "prusalink_without_printer")
 #: Each `what`'s kind, for Sentry (docs/specs/2026-12-15-sentry-design-details.md, the table
 #: of the page's `what`): a failure the user can act on (a line), the service's (an error),
 #: the loop guard's own row, or a note (nothing).

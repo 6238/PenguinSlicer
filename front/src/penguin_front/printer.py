@@ -359,13 +359,27 @@ def warning_answer():
     return answered(call("answer_warning", who, body["print"], body["warning"], body["answer"]))
 
 
-#: The connection values a change may hold, and the longest of each the front server reads.
-CONNECTION_VALUES = ("access_code", "address")
+#: The connection values a change may hold, by the printer's kind, and the longest of each the
+#: front server reads: of a username and a password more than the relay takes, so that the relay
+#: says which of the two is too long.
+CONNECTION_VALUES = {"bambu": ("access_code", "address"),
+                     "prusa": ("address", "username", "password")}
 CONNECTION_VALUE_CHARS = 256
+LOGIN_CHARS = 1024
 #: A connection change's id, and the most seconds since the user pressed Save a change sent
 #: again may name.
 _CHANGE_ID = re.compile(r"c[0-9a-f]{16}")
 ENTERED_AGE_MAX_S = 600
+
+
+def _short_values(values):
+    """`400` for one of the typed `values` that is no string or is too long, by its name only."""
+    for name, value in values.items():
+        most = LOGIN_CHARS if name in ("username", "password") else CONNECTION_VALUE_CHARS
+        if not (isinstance(value, str) and len(value) <= most):
+            raise FrontError("front.bad_request",
+                             f"the body's value {name!r} is not a string of at most {most} "
+                             "characters")
 
 
 def _connection_change_body():
@@ -379,16 +393,11 @@ def _connection_change_body():
         raise FrontError("front.bad_request", "the body's 'printer' is missing or not a string")
     values = body.get("values")
     if not isinstance(values, dict) or not values or \
-            not set(values) <= set(CONNECTION_VALUES):
+            not any(set(values) <= set(names) for names in CONNECTION_VALUES.values()):
         raise FrontError("front.bad_request",
-                         "the body's 'values' is not an object holding 'access_code', "
-                         "'address' or both, and nothing else")
-    for name in CONNECTION_VALUES:
-        if name in values and not (isinstance(values[name], str)
-                                   and len(values[name]) <= CONNECTION_VALUE_CHARS):
-            raise FrontError("front.bad_request",
-                             f"the body's value {name!r} is not a string of at most "
-                             f"{CONNECTION_VALUE_CHARS} characters")
+                         "the body's 'values' is not an object holding one or more of the "
+                         "connection values of one kind of printer, and nothing else")
+    _short_values(values)
     change, age = body.get("id"), body.get("entered_age_s")
     if "id" in body:
         if not (isinstance(change, str) and _CHANGE_ID.fullmatch(change)):
@@ -406,14 +415,22 @@ def _connection_change_body():
 
 @acts_for_group
 def connection_change():
-    """`POST /api/printer/connection-change`: a new access code, IP address or both for the
-    group's paired printer, to the relay's `connection_change`, which any user of the group
-    may ask. A body of another shape is `400` and never reaches the relay; no line the front
-    server writes holds any part of `values`."""
+    """`POST /api/printer/connection-change`: one or more new connection values for a printer
+    of the group, to the relay's `connection_change`, which any user of the group may ask. A
+    body of another shape is `400` and never reaches the relay, and so is a value that the
+    printer's kind does not have, which only the relay can tell; no line the front server
+    writes holds any part of `values`."""
     who = asker()
     printer, values, change, age = _connection_change_body()
     _hold(lambda: values.values())
-    return answered(call("connection_change", who, printer, values, change, age))
+    try:
+        return answered(call("connection_change", who, printer, values, change, age))
+    except ValueError:
+        kind = context()["relay"].kind_of((who.group, printer))
+        if set(values) <= set(CONNECTION_VALUES[kind]):
+            raise
+        raise FrontError("front.bad_request", "the body's 'values' holds a connection value "
+                         f"that a printer of the kind {kind} does not have") from None
 
 
 @acts_for_group
@@ -547,8 +564,9 @@ CONNECTOR_ID = re.compile(r"d[0-9a-f]{16}")
 PRINTER_ID = re.compile(r"p[0-9a-f]{16}")
 ADDITION_ID = re.compile(r"c[0-9a-f]{16}")
 SAVE_ID = re.compile(r"[a-z0-9]{20}")
-#: An addition's three values, each a string of at most `CONNECTION_VALUE_CHARS` characters.
-ADDITION_VALUES = ("serial", "address", "access_code")
+#: An addition's three values, by the printer's kind.
+ADDITION_VALUES = {"bambu": ("serial", "address", "access_code"),
+                   "prusa": ("address", "username", "password")}
 #: The most nozzles each list of a printer's form holds.
 NOZZLES_MAX = 8
 #: The most characters of a removal's `pairing` (a time, `paired.at`) the front server reads.
@@ -662,26 +680,25 @@ def connector_remove(connector):
 
 @acts_for_group
 def printer_add():
-    """`POST /api/printer/printers`: `{"connector", "name", "values": {"serial", "address",
-    "access_code"}, "addition"}`. The three values are held for the rest of the request
-    (`_hold`), so that no line and nothing sent to Sentry carries them."""
+    """`POST /api/printer/printers`: `{"connector", "name", "kind"?, "values", "addition"}`,
+    `values` the three of the kind (`ADDITION_VALUES`), which is `bambu` when left out. The
+    three values are held for the rest of the request (`_hold`), so that no line and nothing
+    sent to Sentry carries them."""
     who = asker()
-    body = _fields(json_body(), ("connector", "name", "values", "addition"))
-    values = body["values"]
-    if not (isinstance(values, dict) and values.keys() == set(ADDITION_VALUES)):
+    body = _fields(json_body(), ("connector", "name", "values", "addition"), ("kind",))
+    kind = body.get("kind", "bambu")
+    if not (isinstance(kind, str) and kind in ADDITION_VALUES):
+        raise FrontError("front.bad_request", "the body's 'kind' is no kind of printer")
+    values, names = body["values"], ADDITION_VALUES[kind]
+    if not (isinstance(values, dict) and values.keys() == set(names)):
         raise FrontError("front.bad_request",
-                         "the body's 'values' is not an object of exactly 'serial', "
-                         "'address' and 'access_code'")
+                         f"the body's 'values' is not an object of exactly {', '.join(names)}")
     _hold(lambda: [v for v in values.values() if isinstance(v, str)])
-    for name in ADDITION_VALUES:
-        if not (isinstance(values[name], str) and len(values[name]) <= CONNECTION_VALUE_CHARS):
-            raise FrontError("front.bad_request",
-                             f"the body's value {name!r} is not a string of at most "
-                             f"{CONNECTION_VALUE_CHARS} characters")
+    _short_values(values)
     connector = _id(body["connector"], CONNECTOR_ID, "body's 'connector'")
     addition = _id(body["addition"], ADDITION_ID, "body's 'addition'")
     return answered(call("add_printer", who, connector, _text(body, "name"), dict(values),
-                         addition))
+                         addition, kind=kind))
 
 
 @acts_for_group
@@ -709,15 +726,16 @@ def printer_remove(printer):
 
 @acts_for_group
 def printer_values(printer):
-    """`GET /api/printer/printers/<id>/values`: the printer's serial number, IP address and
-    access code for its screen, from the relay, never retried. Held from the relay's answer
+    """`GET /api/printer/printers/<id>/values`: the three values of the printer's kind for its
+    screen, from the relay, never retried. Held from the relay's answer
     to the request's end (`_hold`), so that no line and nothing sent to Sentry carries them;
     the answer carries `Cache-Control: no-store`, as every answer of the front server does."""
     who = asker()
     _id(printer, PRINTER_ID, "printer's id")
     answer = call("printer_values", who, printer)
     if answer.status < 300 and isinstance(answer.body, dict):
-        _hold(lambda: [answer.body.get(name) for name in ADDITION_VALUES])
+        _hold(lambda: [answer.body.get(name) for names in ADDITION_VALUES.values()
+                       for name in names])
     return answered(answer)
 
 

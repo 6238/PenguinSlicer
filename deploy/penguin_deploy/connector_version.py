@@ -46,6 +46,7 @@ VERSION_HEADER = "X-PenguinSlicer-Version"
 COMMAND_S = 600
 CODE = re.compile(r"[0-9a-f]{12}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+ABILITY = re.compile(r"[a-z][a-z0-9_]{0,63}")
 #: Each download address and the file of the connector version it serves.
 ADDRESSES = {"mac": "mac", "mac.zip": "mac.zip", "windows": "windows.exe", "linux": "linux",
              "names.json": "names.json"}
@@ -168,6 +169,13 @@ class Shipping:
 
 def _report(folder):
     return json.loads((folder / github_module.REPORT).read_bytes())
+
+
+def _abilities(names):
+    """The report's `abilities`, or nothing when they are not known."""
+    known = isinstance(names, list) and all(isinstance(name, str) and ABILITY.fullmatch(name)
+                                            for name in names)
+    return {"abilities": names} if known else {}
 
 
 def _mac_of(held):
@@ -363,7 +371,8 @@ class ConnectorVersions:
                              "it names")
             files[name] = data
         mac = current.get("earlier", {}).get("mac")
-        return self._reported(files, current["code"], current["built"], mac)
+        return self._reported(files, current["code"], current["built"], mac,
+                              **_abilities(current.get("abilities")))
 
     def _reported(self, files, code, built, mac=None, **more):
         """The folder of `files` with a report made here; `mac`, the `code` and `built` of a Mac
@@ -439,7 +448,8 @@ class ConnectorVersions:
                 raise NotHad(str(exc)) from None
             mac, programs = self._mac_until_now(current)
             files |= {**programs, "names.json": self._git.connector_names(full)}
-            folder = self._reported(files, code, built, mac, commit=self._git.connector_commit(full))
+            folder = self._reported(files, code, built, mac, commit=self._git.connector_commit(full),
+                                    **_abilities(self._git.connector_abilities(full)))
         self._say(f"connector version {code}: GitHub had no Mac free, so the Mac's program is of the "
                   f"earlier code {_mac_of(_report(folder))}")
         return folder

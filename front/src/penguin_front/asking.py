@@ -31,6 +31,8 @@ that does not answer, when the state bucket holds no record that answers, `503`
 """
 
 import re
+import tempfile
+import zipfile
 from dataclasses import dataclass
 
 from flask import Response, request
@@ -192,15 +194,53 @@ def summary(slice):  # noqa: A002
     return {"sliced_file": reckoned.report["sliced_file"]}
 
 
+#: The G-code in a sliced file, and the pieces it is read in.
+_GCODE = "Metadata/plate_1.gcode"
+_GCODE_CHUNK_BYTES = 1_048_576
+
+
+class _Gcode:
+    """The G-code of the sliced file `stored`, read as `stored` is: `size`, `chunks` and `close`.
+    The archive is held on disk past `_GCODE_CHUNK_BYTES`, since its list of files is at its end."""
+
+    def __init__(self, stored):
+        self._archive = tempfile.SpooledTemporaryFile(max_size=_GCODE_CHUNK_BYTES)  # noqa: SIM115
+        try:
+            try:
+                for piece in stored.chunks():
+                    self._archive.write(piece)
+            finally:
+                stored.close()
+            files = zipfile.ZipFile(self._archive)
+            self.size = files.getinfo(_GCODE).file_size
+            self._gcode = files.open(_GCODE)
+        except BaseException:
+            self._archive.close()
+            raise
+
+    def chunks(self):
+        while piece := self._gcode.read(_GCODE_CHUNK_BYTES):
+            yield piece
+
+    def close(self):
+        self._gcode.close()
+        self._archive.close()
+
+
 @acts_for_group
 def file(slice):  # noqa: A002
-    """`GET /api/slices/<slice>/file`: the state bucket's copy, passed through in pieces."""
+    """`GET /api/slices/<slice>/file`: the state bucket's copy, passed through in pieces; with
+    `?as=printer`, the file the printer takes, which for some is the G-code alone."""
     ctx = context()
     reckoned = reckon(slice)
     record = _stored_or_refused(reckoned)
     name = sliced.file_name(reckoned.user_key, reckoned.job)
+    gcode = request.args.get("as") == "printer" and \
+        record["summary"].get("printer_file") == "gcode"
     try:
         stored = ctx["state_bucket"].open(name)
+        if gcode:
+            stored = _Gcode(stored)
     except NotFound:
         _expire(ctx, reckoned.user_key, record, ctx["clock"].now(), "gone", reckoned.use)
         raise FrontError("front.sliced_file_expired",
@@ -209,6 +249,8 @@ def file(slice):  # noqa: A002
         raise FrontError("front.state_bucket_unreachable", str(exc)) from None
     offered = record["file"] if _SAFE_NAME.fullmatch(record.get("file") or "") \
         else f"{reckoned.job}.gcode.3mf"
+    if gcode:
+        offered = offered.removesuffix(".3mf")
     sent = [0]
 
     def pieces():
@@ -222,7 +264,8 @@ def file(slice):  # noqa: A002
                          group=reckoned.group, slice=reckoned.job, size_bytes=stored.size,
                          sent_bytes=sent[0], whole=sent[0] == stored.size)
 
-    response = Response(pieces(), 200, content_type="application/octet-stream",
+    response = Response(pieces(), 200,
+                        content_type="text/x.gcode" if gcode else "application/octet-stream",
                         headers={"Content-Length": str(stored.size),
                                  "Content-Disposition": f'attachment; filename="{offered}"'})
     response.call_on_close(done)

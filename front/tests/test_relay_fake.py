@@ -115,6 +115,8 @@ def test_the_stand_in_offers_every_name_the_contract_imports():
 def test_every_call_of_the_contract_is_offered_with_its_arguments():
     stand_in = relay()
     several = contract_calls_of_several_printers()
+    if "kind" not in several["add_printer"]:        # still in the contract's "To be built"
+        several["add_printer"] = [*several["add_printer"], "kind"]
     for name, (arguments, _requests, _statuses) in contract_calls().items():
         offered = list(inspect.signature(getattr(stand_in, name)).parameters)
         assert offered == several.get(name, arguments), name
