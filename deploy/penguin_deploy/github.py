@@ -1,6 +1,6 @@
-"""The builds of the Rust connector at GitHub: the few calls the deploy command makes, and the rule
+"""GitHub, for the deploy command and the release command: the Rust connector's builds, with the rule
 of which build is accepted (docs/specs/2026-12-22-rust-connector-design.md, "Which build is
-accepted").
+accepted"), and a pull request, the checks of a commit, asking for a job again and the merge.
 
 Anyone may open a pull request, and its results can carry any name. So a build is found from the
 commit asked for and never by the name of its results, and every condition is checked here on
@@ -36,6 +36,12 @@ BUILT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 MAX_FILE = 32 << 20
 MAX_RESULTS = 128 << 20
 MAX_JSON = 8 << 20
+#: GitHub's own words on a job it gave up on before any computer took it (SEEN Tue 2026-12-29).
+#: Such a job ends `cancelled`, as one a person cancelled does; only the words tell them apart.
+NO_COMPUTER = "was not acquired by Runner"
+PAGE = 100
+#: The most pages of a list read: GitHub lists at most 3,000 files of a pull request.
+PAGES = 30
 
 
 class GitHubError(Exception):
@@ -58,7 +64,7 @@ class GitHub:
         if not self._token:
             raise GitHubError(f"{TOKEN_VARIABLE} is not given")
         try:
-            return self._fetch(method, f"{API}/repos/{REPOSITORY}/actions/{path}", body=body,
+            return self._fetch(method, f"{API}/repos/{REPOSITORY}/{path}", body=body,
                                limit=limit, headers={
                                    "Authorization": f"Bearer {self._token}",
                                    "Accept": "application/vnd.github+json",
@@ -76,29 +82,122 @@ class GitHub:
             raise GitHubError(f"GitHub answered {status} when asked for {key}")
         return found
 
+    def _pages(self, path, key=None):
+        """Every entry of a list GitHub gives a page at a time, under `key` or bare."""
+        found = []
+        for page in range(1, PAGES + 1):
+            status, _, data = self._ask("GET", f"{path}?per_page={PAGE}&page={page}")
+            try:
+                entries = json.loads(data) if status == 200 else None
+                entries = entries[key] if key and entries is not None else entries
+            except (ValueError, KeyError, TypeError):
+                entries = None
+            if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+                raise GitHubError(f"GitHub answered {status} when asked for {path}")
+            found += entries
+            if len(entries) < PAGE:
+                return found
+        raise GitHubError(f"GitHub lists more than {PAGE * PAGES} entries of {path}")
+
+    # A pull request and its checks (release.py, checks.py).
+
+    def pull(self, number):
+        status, _, data = self._ask("GET", f"pulls/{number}")
+        if status == 404:
+            raise GitHubError(f"GitHub has no pull request {number}")
+        try:
+            pull = json.loads(data) if status == 200 else None
+            right = isinstance(pull["head"]["sha"], str) and isinstance(pull["base"]["ref"], str) \
+                and type(pull["merged"]) is bool
+        except (ValueError, KeyError, TypeError):
+            right = False
+        if not right:
+            raise GitHubError(f"GitHub answered {status} when asked for pull request {number}")
+        return pull
+
+    def pull_paths(self, number):
+        """The paths a pull request changes, a moved file under both of its paths."""
+        return {path for file in self._pages(f"pulls/{number}/files")
+                for path in (file.get("filename"), file.get("previous_filename")) if path}
+
+    def checks(self, commit):
+        """The newest check of each name on a commit, as GitHub gives them."""
+        newest = {}
+        for check in self._pages(f"commits/{commit}/check-runs", "check_runs"):
+            app = check.get("app")
+            name = ((app.get("slug") if isinstance(app, dict) else None), str(check.get("name")))
+            if type(check.get("id")) is not int:
+                raise GitHubError(f"GitHub gave a check of {commit[:12]} without its number")
+            if name not in newest or check["id"] > newest[name]["id"]:
+                newest[name] = check
+        return newest
+
+    def no_computer(self, job):
+        """Whether GitHub gave a job up because no computer took it. `job` is the job's id, which
+        is also its check's (SEEN)."""
+        return any(NO_COMPUTER in str(note.get("message"))
+                   for note in self._pages(f"check-runs/{job}/annotations"))
+
+    def run_of(self, job):
+        """The id of the run a job belongs to."""
+        status, _, data = self._ask("GET", f"actions/jobs/{job}")
+        try:
+            run = json.loads(data)["run_id"] if status == 200 else None
+        except (ValueError, KeyError, TypeError):
+            run = None
+        if type(run) is not int:
+            raise GitHubError(f"GitHub answered {status} when asked for the job {job}")
+        return run
+
+    def without_a_computer(self, run):
+        """The names of the jobs of an ended run that no computer took, when they alone kept it from
+        succeeding; else none."""
+        names = []
+        for job in self._pages(f"actions/runs/{run}/jobs", "jobs"):
+            if job.get("conclusion") == "cancelled" and self.no_computer(job.get("id")):
+                names.append(str(job.get("name")))
+            elif job.get("conclusion") not in ("success", "skipped"):
+                return []
+        return names
+
+    def run_again(self, run):
+        """Ask for the jobs of an ended run that did not succeed, and those that need them."""
+        status, _, _ = self._ask("POST", f"actions/runs/{run}/rerun-failed-jobs")
+        if status != 201:
+            raise GitHubError(f"GitHub answered {status} when asked to run {run} again")
+
+    def merge(self, number, head):
+        """Merge a pull request if its head is still `head`. What GitHub answers is said and not
+        believed: the caller reads the pull request again."""
+        status, _, _ = self._ask("PUT", f"pulls/{number}/merge",
+                                 body={"sha": head, "merge_method": "merge"})
+        return status
+
+    # The Rust connector's builds.
+
     def runs(self, commit):
         """The workflow's runs that say they are of `commit`, a push's and those asked for by
         hand: not yet held to the rule (`refusal`)."""
-        runs = f"workflows/{WORKFLOW}/runs?per_page=100&branch={BRANCH}"
+        runs = f"actions/workflows/{WORKFLOW}/runs?per_page=100&branch={BRANCH}"
         return [*self._list(f"{runs}&event=push&head_sha={commit}", "workflow_runs"),
                 *self._list(f"{runs}&event=workflow_dispatch", "workflow_runs")]
 
     def ask_for_build(self, commit):
-        status, _, _ = self._ask("POST", f"workflows/{WORKFLOW}/dispatches",
+        status, _, _ = self._ask("POST", f"actions/workflows/{WORKFLOW}/dispatches",
                                  body={"ref": BRANCH, "inputs": {"commit": commit}})
         if status not in (200, 204):
             raise GitHubError(f"GitHub answered {status} when asked to build {commit[:12]}")
 
     def results(self, run):
         """The zip of the run's own results, held to the digest GitHub gives; `Gone`."""
-        kept = [each for each in self._list(f"runs/{run['id']}/artifacts?per_page=100",
+        kept = [each for each in self._list(f"actions/runs/{run['id']}/artifacts?per_page=100",
                                             "artifacts")
                 if each.get("name") == RESULTS and each.get("expired") is False
                 and type(each.get("id")) is int]
         if not kept:
             raise Gone
         newest = max(kept, key=lambda each: str(each.get("created_at")))
-        status, headers, _ = self._ask("GET", f"artifacts/{newest['id']}/zip")
+        status, headers, _ = self._ask("GET", f"actions/artifacts/{newest['id']}/zip")
         if status == 410:
             raise Gone
         # The address it sends on to is another host's: it is given no token.

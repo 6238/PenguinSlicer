@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="5f4c5bd98bf5f49f1f46316c340bbe2275162b2c17e7f6615649834ecede3aac">
+<meta name="penguin-docs-inputs" content="f904614b2dd91d91b922d73098750e88088b491d3f5990a80d6d65205f25047f">
 <title>What PenguinSlicer keeps about you · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -129,8 +129,7 @@ the rest:</p>
 </tbody>
 </table>
 </div>
-<p>There are no accounts or passwords. Your sign-in is a cookie in your browser, encrypted so that only
-PenguinSlicer can read it. It holds your name, your Onshape groups and the permission Onshape gave,
+<p>There are no accounts or passwords. Your sign-in is an encrypted cookie in your browser. It holds your name, your Onshape groups and the permission Onshape gave,
 and it ends 30 days after you last used PenguinSlicer.</p>
 <h3 id="the-record-of-what-happened">The record of what happened</h3>
 <p>PenguinSlicer writes down what it does, so that when you report a problem, the time and the message
@@ -155,11 +154,17 @@ and is dropped within 2 minutes. It is not saved.</li>
 </ul>
 <h2 id="who-can-see-it">Who can see it</h2>
 <ul>
-<li>People in your Onshape group see its configuration, who changed it, its printers, what they are
-printing and who sent it. They can also take a picture with a printer's camera.</li>
-<li>People in other Onshape groups see nothing of yours.</li>
+<li>People in your Onshape group see its configuration, who changed it, what its printers are printing
+and who sent it. They also see each printer's serial number, IP address and access code, while its
+printer connector is online, and can take a picture with its camera.</li>
+<li>Someone who leaves your Onshape group may keep all of that access until they sign in to
+PenguinSlicer again. Their sign-in lasts for as long as they use PenguinSlicer at least once every
+30 days.</li>
+<li>People who were never in your Onshape group see nothing of yours in PenguinSlicer.</li>
 <li>The people who run PenguinSlicer can read everything the server keeps. They do so to find faults
 and to answer you, and they use AI coding assistants for that work, which read the same records.</li>
+<li>PenguinSlicer runs in a hosting project shared with a few other websites. The people who manage that
+project can reach the same records.</li>
 <li>Three companies store it for PenguinSlicer: Railway runs the server, Cloudflare stores the files and
 the record, and Sentry stores the reports of faults.</li>
 </ul>

@@ -40,7 +40,7 @@ The renderer only ever adds to `published.json` (an address linked for the first
    documentation check; the wizard's suite fails while the help texts' module's recorded source
    hash differs from its sources, and while a screen shows another screen's help text.
 4. The pages ship with the front server and the help texts with the wizard's build: a deploy of
-   the front server (`make -C deploy deploy COMMIT=<commit of main>`) puts them live, and its
+   the front server (`make -C deploy release PR=<number>`) puts them live, and its
    deploy check reads `/docs` and one of its assets.
 
 A page id, or an anchor that the wizard or a help text has linked to, is never renamed or removed

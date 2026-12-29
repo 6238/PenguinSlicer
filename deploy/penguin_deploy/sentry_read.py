@@ -194,6 +194,18 @@ class Reader:
                      f"{pacific(issue['lastSeen'])}{mark}")
         return 0
 
+    def new_since(self, since, now):
+        """The issues first seen, or come back, with an error at or after the moment `since`, as
+        words; one marked resolved has been looked at and is left out, and so are the deploy
+        command's own, which say that a deploy failed and nothing of what runs."""
+        def late(when):
+            return moment(when).timestamp() >= since
+
+        return [f"{i['shortId']} (issue {i['id']}) {i['title']}"
+                for i in self.issues("!component:deploy", int((now - since) // 60) + 2)
+                if i["status"] != "resolved" and late(i["lastSeen"])
+                and (late(i["firstSeen"]) or i.get("substatus") == "regressed")]
+
     # sentry-logs
 
     def log_lines(self, minutes, query):

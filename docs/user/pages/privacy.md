@@ -34,8 +34,7 @@ the rest:
 | The record of what happened, described below | 90 days |
 | Reports of faults, which can hold your name, your Onshape group's name and a printer's name | 30 days |
 
-There are no accounts or passwords. Your sign-in is a cookie in your browser, encrypted so that only
-PenguinSlicer can read it. It holds your name, your Onshape groups and the permission Onshape gave,
+There are no accounts or passwords. Your sign-in is an encrypted cookie in your browser. It holds your name, your Onshape groups and the permission Onshape gave,
 and it ends 30 days after you last used PenguinSlicer.
 
 ### The record of what happened
@@ -62,11 +61,17 @@ are enough to find it. The record holds:
 
 ## Who can see it
 
-- People in your Onshape group see its configuration, who changed it, its printers, what they are
-  printing and who sent it. They can also take a picture with a printer's camera.
-- People in other Onshape groups see nothing of yours.
+- People in your Onshape group see its configuration, who changed it, what its printers are printing
+  and who sent it. They also see each printer's serial number, IP address and access code, while its
+  printer connector is online, and can take a picture with its camera.
+- Someone who leaves your Onshape group may keep all of that access until they sign in to
+  PenguinSlicer again. Their sign-in lasts for as long as they use PenguinSlicer at least once every
+  30 days.
+- People who were never in your Onshape group see nothing of yours in PenguinSlicer.
 - The people who run PenguinSlicer can read everything the server keeps. They do so to find faults
   and to answer you, and they use AI coding assistants for that work, which read the same records.
+- PenguinSlicer runs in a hosting project shared with a few other websites. The people who manage that
+  project can reach the same records.
 - Three companies store it for PenguinSlicer: Railway runs the server, Cloudflare stores the files and
   the record, and Sentry stores the reports of faults.
 

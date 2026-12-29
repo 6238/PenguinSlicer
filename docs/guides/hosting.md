@@ -92,6 +92,7 @@ and stops, naming what is missing, before it changes anything.
 
 ```
 cd deploy
+python3 -m penguin_deploy release --pr <number>   # release a pull request
 python3 -m penguin_deploy setup              # bring Railway and Cloudflare to the settings file
 python3 -m penguin_deploy deploy --commit <commit of main>
 python3 -m penguin_deploy check              # the deploy check alone
@@ -119,7 +120,7 @@ run them:
 | `RAILWAY_API_TOKEN` | A Railway account token of someone who is a member of the Railway project | setup, deploy, check, the walk (it reads the cookie key with it) |
 | `POPCORNPENGUINS_CLOUDFLARE_API_TOKEN` | The agents' Cloudflare token, with "Workers R2 Storage: Edit" on the account and "DNS: Edit" on the zone | setup, the R2 calibration run, reading the log; deploy, for the printer connector's programs |
 | `POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account's id (on the account's R2 page, "Account Details") | setup, the credential check, the R2 calibration run, reading the log; deploy, for the printer connector's programs |
-| `GH_TOKEN` | The agents' GitHub token: it reads the printer connector's builds and can start one | deploy, for the printer connector's programs |
+| `GH_TOKEN` | The agents' GitHub token: it reads the printer connector's builds and can start one, and for a release it reads the pull request and its checks and merges it | release; deploy, for the printer connector's programs |
 | `PENGUINSLICER_ONSHAPE_CLIENT_SECRET` | The PenguinSlicer Onshape app's secret | setup |
 | `PENGUINSLICER_R2_ACCESS_KEY_ID`, `PENGUINSLICER_R2_SECRET_ACCESS_KEY` | The R2 credential that reads and writes the two buckets, the front server's | setup, the credential check |
 | `SENTRY_AUTH_TOKEN` | The agents' Sentry token, which the owner made for the organisation: it creates the project, reads its DSN, reads errors and lines and resolves issues. No service holds it | every Sentry command; setup, to read the DSN; deploy, to send its own lines and print the month's use |
@@ -273,6 +274,21 @@ Then make the first real sign-in (below).
 
 ## Deploying
 
+A change is released by one command, given its pull request:
+
+```
+make -C deploy release PR=<number>
+```
+
+It reads the checks at GitHub, merges, deploys and verifies what then runs, and ends in one line that
+says `release: ok`, or where it stopped, whether the change is merged and deployed, and what to do.
+After a stop, run the same command again: it goes on from where the release is. With
+`ARGS=--dry-run` it looks at everything and changes nothing. Its steps are in
+[the deploy command's README](../../deploy/README.md#the-release-command).
+
+The rest of this section is the deploy command, which the release command runs for you. By itself
+it is for putting an earlier release back and for the cases this guide names:
+
 ```
 python3 -m penguin_deploy deploy --commit <commit of main>
 ```
@@ -325,7 +341,7 @@ Nothing is rolled back by itself.
 
 **What starts a deploy** is the owner's choice, still open
 ([the design](../specs/2026-12-05-phase-3-hosting-design.md#the-owners-choice-what-starts-a-deploy)).
-Until it is made, the owner or an agent runs the deploy command after each merge.
+Until it is made, the owner or an agent runs the release command for each pull request.
 
 ### The printer connector's programs
 
@@ -342,7 +358,8 @@ says why, and ends with status 4 when everything else passed. Deploy again once 
 A line beginning `WARNING` says that no programs could be had at all: nobody can then download
 one until a later deploy ships them.
 
-**A deploy meant to ship a change to them** is given one more option:
+The release command waits for them by itself when their code changed.
+**A deploy by hand meant to ship a change to them** is given one more option:
 
 ```
 python3 -m penguin_deploy deploy --commit <commit of main> --require-connector
