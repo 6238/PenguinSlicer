@@ -1151,7 +1151,9 @@ class Sender:
                 self.exception_line("unexpected_exit", exc.with_traceback(tb) if exc is not None else exc_type())
                 self.write_record(force=True)
                 flush(SENTRY_FLUSH_S)
-            except Exception:      # noqa: BLE001 - Python's own hook still runs
+                if self.log is not None:
+                    return         # said once, in the log's own form (reduced_log.py), never again whole
+            except Exception:      # noqa: BLE001 - then Python's own hook says it
                 pass
             previous(exc_type, exc, tb)
         return hook
@@ -1164,6 +1166,8 @@ class Sender:
                     self.exception_line("thread_failed", args.exc_value, thread=name)
                     self.write_record(force=True)
                     flush(SENTRY_FLUSH_S)
+                    if self.log is not None:
+                        return
             except Exception:      # noqa: BLE001
                 pass
             previous(args)

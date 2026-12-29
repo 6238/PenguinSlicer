@@ -371,6 +371,13 @@ class Parts:
         return read_plate_configuration(data, self.find(user_key), environ=environ)
 
 
+def in_full(client):
+    """The Flask test client `client`, each of its requests saying, as the front server does for
+    a group kept in full, that its lines are kept whole."""
+    client.environ_base["HTTP_X_PENGUIN_LOG"] = "full"
+    return client
+
+
 def upload(client, data, units="mm", user_key=USER_KEY):
     """POST /parts of `data` through a Flask test client: the answer."""
     query = "" if units is None else f"?units={units}"

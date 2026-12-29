@@ -67,7 +67,7 @@ from pathlib import Path
 from flask import Flask, Response, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
-from . import catalog_routes, limits, part_store, profile_routes, start_slice
+from . import catalog_routes, limits, part_store, profile_routes, reduced_log, start_slice
 from . import sentry as sentry_sender
 from .errors import error_report, frames_of, of_the_service, report_for_code
 from .jobs import FINAL, KEEP_ALIVE, JobPool, QueueFull, RepeatedSubmission, SafeLog, Stopping, exception_text
@@ -239,7 +239,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
         """A line about the request being answered (the routes' only log; the pool and the
         process write through `every_line`): noted, so that `no_store` writes no second."""
         g.penguin_line_written = True
-        every_line(entry)
+        every_line(entry, full=full_log(), names=g.get("penguin_part_names"))
 
     @app.after_request
     def no_store(answer):
@@ -257,6 +257,10 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
              "job": (request.view_args or {}).get("job_id", "")[:40] or None,
              "user_key": _logged(asked_key()), "http_status": answer.status_code,
              "error_code": body.get("code"), "error_detail": body.get("detail")})
+
+    def full_log():
+        """Whether the front server said that the record of this request is kept in full."""
+        return request.headers.get(reduced_log.LOG_HEADER) == reduced_log.FULL
 
     def submitting():
         return request.method == "POST" and request.path == "/slices"
@@ -430,6 +434,8 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
     def _repeat(data, user_key):
         """Before any check: the answer to a submission the pool remembers under this user
         key, or None (contracts/plate-configuration.md, "The plate and the submission")."""
+        # The names of the plate's parts, which a line about this request may meet in a text.
+        g.penguin_part_names = reduced_log.names_of(data.get("parts")) if isinstance(data, dict) else None
         submission_id = data.get("submission_id") if isinstance(data, dict) else None
         if not isinstance(submission_id, str):
             return None
@@ -469,7 +475,7 @@ def create_app(work_dir=None, pool=None, *, log=None, start_sweeper=True, enviro
             describe = {"user_key": _logged(user_key), **configuration.describe(), "plate_bytes": plate_bytes}
             job_id = pool.submit(configuration, describe=describe, expected_s=configuration.expected_s,
                                  user_key=user_key, plate_id=configuration.plate_id,
-                                 submission_id=configuration.submission_id)
+                                 submission_id=configuration.submission_id, full_log=full_log())
         except RepeatedSubmission as exc:          # the same submission, accepted while this one was checked
             shutil.rmtree(job_dir, ignore_errors=True)
             return _answer_repeat(exc.job_id, user_key) or _queue(data, user_key, plate_bytes)

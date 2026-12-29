@@ -1,0 +1,22 @@
+{
+  "about": "What the reduced record keeps of a text (contracts/slice-http-interface.md, \"The record of a group\"): each text as written, the names in hand with what each is written as, and the text as the record keeps it. The names in hand go first, then what stands in quotation marks, then every address, then every serial number but its last four characters. The suites of front/ and slice/ each run every case through their own code, and run each result again: a reduced text stays as it is.",
+  "cases": [
+    {"text": "Bracket left has an empty layer between 1.2 and 1.78", "names": {"Bracket left": "part 1"}, "kept": "part 1 has an empty layer between 1.2 and 1.78"},
+    {"text": "missing Bracket_left #2 on the plate", "names": {"Bracket left": "part 1", "Bracket_left": "part 1"}, "kept": "missing part 1 #2 on the plate"},
+    {"text": "Bracket_left_plus1-20261229-0810.gcode.3mf", "names": {"Bracket left": "part 1", "Bracket_left": "part 1"}, "kept": "part 1_plus1-20261229-0810.gcode.3mf"},
+    {"text": "Arm and Arm long and Armature", "names": {"Arm": "part 1", "Arm long": "part 2"}, "kept": "part 1 and part 2 and Armature"},
+    {"text": "part 'k1' (Gear (v2)) is too large", "names": {"Gear (v2)": "part 1"}, "kept": "part '…' (part 1) is too large"},
+    {"text": "part 1 and part 2", "names": {"part": "part 1", "part 2": "part 2"}, "kept": "part 1 and part 2"},
+    {"text": "missing ['Bracket #1', \"Dana's gear #2\"]", "names": {}, "kept": "missing ['…', \"…\"]"},
+    {"text": "the first bytes are b'solid Dana\\'s gear\\n'", "names": {}, "kept": "the first bytes are b'…'"},
+    {"text": "the printer's own log and the user's part", "names": {}, "kept": "the printer's own log and the user's part"},
+    {"text": "File \"/app/src/penguin_slice/jobs.py\", line 12, in _run_next", "names": {}, "kept": "File \"/app/src/penguin_slice/jobs.py\", line 12, in _run_next"},
+    {"text": "the name “Dana’s gear” was not found", "names": {}, "kept": "the name “…” was not found"},
+    {"text": "a name that was cut 'Dana's long ge", "names": {}, "kept": "a name that was cut '…"},
+    {"text": "connected to 192.0.2.77:8883 and 2001:db8::77", "names": {}, "kept": "connected to [address]:8883 and [address]"},
+    {"text": "device 00:1a:2b:3c:4d:5e answered", "names": {}, "kept": "device [address] answered"},
+    {"text": "write to dana@example.org", "names": {}, "kept": "write to [address]"},
+    {"text": "serial 09X00A123456789 at the printer", "names": {}, "kept": "serial …6789 at the printer"},
+    {"text": "part 5f0c1d2e3a4b5c6d7e8f9a0b in 1766995200000 ms at 2026-12-29T08:10:00.250Z", "names": {}, "kept": "part 5f0c1d2e3a4b5c6d7e8f9a0b in 1766995200000 ms at 2026-12-29T08:10:00.250Z"}
+  ]
+}

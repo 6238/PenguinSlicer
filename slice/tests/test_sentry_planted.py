@@ -14,7 +14,7 @@ import threading
 
 import pytest
 
-from helpers import USER_KEY, box_stl, part_entry, submit, upload
+from helpers import USER_KEY, box_stl, in_full, part_entry, submit, upload
 from penguin_slice import limits, sentry
 from penguin_slice.web import create_app
 from sentry_helpers import ACCESS_CODE, CONTENTS, COOKIE, IPV4, IPV6, PART, PLANTED_KEY, SERIAL, TOKEN, Clock
@@ -83,8 +83,9 @@ def watch_memory():
     raise RuntimeError(f"the watchdog of {PART} met {IPV4} and {IPV6} with {PLANTED_KEY}")
 
 
-def run_every_path(tmp_path, monkeypatch, fake_sender, replace=True, drop_never=True, contract_only=True):
-    """Every path, with the sender's switches as given: (errors, lines) sent."""
+def run_every_path(tmp_path, monkeypatch, fake_sender, replace=True, drop_never=True, contract_only=True, full=True):
+    """Every path, with the sender's switches as given, of a group kept in full or not:
+    (errors, lines) sent."""
     monkeypatch.setattr(threading, "excepthook", lambda args: None)
     monkeypatch.setattr(sentry, "flush", lambda seconds: None)
     clock = Clock()
@@ -94,9 +95,9 @@ def run_every_path(tmp_path, monkeypatch, fake_sender, replace=True, drop_never=
     app = create_app(tmp_path / "work", start_sweeper=False, sentry=sender)
     log = app.extensions["penguin_slice_log"]
     for line in every_routed_line():
-        log(line)
+        log(line, full=full)
         clock.advance(86_400)                    # each a new day: the share holds nothing back
-    client = app.test_client()
+    client = in_full(app.test_client()) if full else app.test_client()
     planted_headers = {"Cookie": COOKIE, "Authorization": f"Bearer {TOKEN}", "X-Real-IP": IPV4}
     client.post(f"/parts?units=mm&token={TOKEN}&code={ACCESS_CODE}", data=CONTENTS.encode(),
                 headers={"X-Penguin-User-Key": USER_KEY, **planted_headers}, content_type="application/octet-stream")

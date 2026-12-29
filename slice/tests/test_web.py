@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import (CONTRACTS, PLATE_ID, SUBMISSION_ID, USER_KEY, ManualTicks, box_stl, ends_once_read, install_fake_orca,
+from helpers import (CONTRACTS, PLATE_ID, SUBMISSION_ID, USER_KEY, ManualTicks, box_stl, ends_once_read, in_full, install_fake_orca,
                      kill_fake, part_entry, sha256, submit, upload)
 from penguin_slice import limits
 from penguin_slice.errors import error_report
@@ -72,7 +72,7 @@ def app_with(work, executor=None, store=None, upload_box=True, environ=None, **k
     pool = JobPool(slice_worker, executor=executor or ImmediateExecutor(), error_report=error_report,
                    cleanup=remove_job_files, log=logs.append, **kwargs)
     app = create_app(work, pool, start_sweeper=False, log=logs.append, store=store, environ=environ)
-    client = app.test_client()
+    client = in_full(app.test_client())
     if upload_box:
         assert upload(client, BOX).status_code == 201
         logs.clear()
@@ -1444,7 +1444,7 @@ class TestEveryAnswerIsAnErrorReport:
     def test_a_path_or_method_not_offered_leaves_a_line(self, work, method, path, status):
         client, _pool, logs = app_with(work)
         getattr(client, method)(path, headers=HEADERS)
-        stamps = ("n", "time", "component")            # the log buffer's own
+        stamps = ("n", "time", "component", "in_full")            # the log's own
         assert [{k: v for k, v in e.items() if k not in stamps} for e in logs] == [{"event": "slice_http_refused", "method": method.upper(), "path": path, "job": None,
                          "user_key": USER_KEY, "http_status": status, "error_code": "slice.bad_request",
                          "error_detail": f"The slicer does not offer {method.upper()} {path}.\nHTTP {status} " +

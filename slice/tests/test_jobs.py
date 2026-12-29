@@ -1113,7 +1113,7 @@ class TestSweeperAndShutdown:
         pool, logs = make_pool(clock=clock)
         job_id = pool.submit()
         expired = threading.Event()
-        pool._log = lambda entry: entry.get("state") == "expired" and expired.set()
+        pool._log = lambda entry, **_record: entry.get("state") == "expired" and expired.set()
         thread = pool.start_sweeper(wait=ticks)
         clock.now += jobs.RECORD_TTL_S
         ticks.tick()
