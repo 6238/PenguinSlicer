@@ -131,8 +131,8 @@ def heard(lines, since, until):
 
 
 class Release:
-    """`deploy(full, every_service, require)` is the deploy command's own work: `(its status, the
-    connector's `Shipping`)`. `versions(require)` makes a `ConnectorVersions`, `reader()` a
+    """`deploy(full, every_service, versions)` is the deploy command's own work: `(its status, the
+    connector's `Shipping`)`. `versions(require)` makes the `ConnectorVersions` it is given, `reader()` a
     `sentry_read.Reader`, `setup()` runs the setup command."""
 
     def __init__(self, settings, environ, railway, git, github, *, outside, versions, deploy,
@@ -186,7 +186,7 @@ class Release:
                      f"{pacific(self.now() + checks.WAIT_S)}")
             seen = checks.wait(self.github, self.head, self.wanted, say=self.say,
                                clock=self.clock, sleep=self.sleep)
-            self.say(f"checks: all {len(seen.passed)} passed")
+            self.say(f"checks: {seen.words()}")
         if not self.merged:
             self._merge(number)
             self._forward()
@@ -195,8 +195,11 @@ class Release:
         self._install()
         running = self._running()
         every = self._settings(running, main)
-        require, went_on = self._programs(running, main)
-        shipping = self._deploy(main, every, require)
+        versions, went_on = self._programs(running, main)
+        try:
+            shipping = self._deploy(main, every, versions)
+        finally:
+            versions.close()
         return self._verify(number, main, shipping, went_on)
 
     # Before anything changes.
@@ -225,12 +228,14 @@ class Release:
             raise Stop(stop.why + more, stop.do)
         if dry_run:
             self.step = "plan"
-            names, programs = self._pending(self.main)
+            names, programs, mac = self._pending(self.main)
             if not self.merged:
                 names = [s for s in (SLICE, FRONT) if s in names
                          or any(s in self.settings.service_of(path) for path in self.paths)]
             self.say("plan: would deploy " + (" and ".join(names) or "neither service")
-                     + (", the connector's programs waited for" if programs else ""))
+                     + (", the connector's programs waited for" if programs else "")
+                     + (f"; the Mac program served is of the earlier code {mac}, and GitHub would be "
+                        "asked for the new one" if mac else ""))
 
     def _ships_along(self, number):
         """The other changes on main that this release deploys, by pull request: those neither
@@ -295,6 +300,8 @@ class Release:
         if why is None:
             return f"all {len(seen.passed)} passed on {self.head[:12]}"
         checks.refuse(seen)
+        if self.merged and seen.lacks_only_macs():
+            return f"{seen.words()}, on {self.head[:12]}"  # It is main's build that ships.
         if dry_run:
             raise Stop(why, "a release that is no dry run waits for them, and asks again for "
                             "those no computer took")
@@ -354,13 +361,13 @@ class Release:
             config.DEPLOYED_VARIABLE) for name in config.SERVICES}
 
     def _pending(self, main):
-        """`(services, programs)`: the services still to be deployed for `main`, and whether the
-        connector's programs still are."""
+        """`(services, programs, mac)`: the services still to be deployed for `main`, whether the
+        connector's programs still are, and the earlier code the Mac's is of, if it is."""
         running = self._running()
-        _, _, changes = self.versions(False).compared(main, running[FRONT])
+        _, _, changes, mac = self.versions(False).compared(main, running[FRONT])
         due = (*changed_services(self.settings, self.git, running, main),
                *self._new_settings(running, main))
-        return [name for name in (SLICE, FRONT) if name in due], changes != []
+        return [name for name in (SLICE, FRONT) if name in due], changes != [], mac
 
     def _new_settings(self, running, main):
         """The services whose container was made with other settings than main's file gives it."""
@@ -384,7 +391,7 @@ class Release:
             return "not merged, not deployed"
         try:
             main = self.git.main_tip()
-            names, programs = self._pending(main)
+            names, programs, _ = self._pending(main)
             done = [name for name, commit in self._running().items()
                     if commit == main and name not in names]
         except (Exception, KeyboardInterrupt):  # noqa: BLE001 - the last line is always said
@@ -465,40 +472,43 @@ class Release:
         return bool(due)
 
     def _programs(self, running, main):
-        """`(require, went_on)`: whether the deploy must ship the commit's own programs, and the
-        words for the last line when it need not."""
+        """`(versions, went_on)`: the `ConnectorVersions` to deploy with, which must ship the
+        commit's own programs when they were waited for, and the words for the last line when they
+        need not be the commit's own."""
         self.step = "connector programs"
         versions = self.versions(True)
+        wanted, served, changes, mac = versions.compared(main, running[FRONT])
+        if wanted == served and not mac:
+            self.say(f"connector programs: {wanted or 'none'} served already")
+            return self.versions(False), None
+        if wanted != served and changes == []:
+            self.say(f"connector programs: {wanted} differs from {served}, served now, in no "
+                     "file of its code: not waited for")
+            return self.versions(False), "no file of their code changed"
+        what = f"{changes[0]} and {len(changes) - 1} more files" if changes else \
+            "what is served is not known here"
+        self.say((f"connector programs: the Mac's is of the earlier code {mac}, and that of {wanted} "
+                  "is looked for" if wanted == served else
+                  f"connector programs: the code of {wanted} is new ({what})")
+                 + f"; waited for at most until {pacific(self.now() + PROGRAMS_WAIT_S)}")
         try:
-            wanted, served, changes = versions.compared(main, running[FRONT])
-            if wanted == served:
-                self.say(f"connector programs: {wanted or 'none'} served already")
-                return False, None
-            if changes == []:
-                self.say(f"connector programs: {wanted} differs from {served}, served now, in no "
-                         "file of its code: not waited for")
-                return False, "no file of their code changed"
-            what = f"{changes[0]} and {len(changes) - 1} more files" if changes else \
-                "what is served is not known here"
-            self.say(f"connector programs: the code of {wanted} is new ({what}); waited for at "
-                     f"most until {pacific(self.now() + PROGRAMS_WAIT_S)}")
-            try:
-                versions.make_ready(main)
-            except NotHad as exc:
-                raise Stop(f"the programs {wanted} cannot be had: {exc}",
-                           f"read the run of Connector at GitHub, mend it or run it again, then "
-                           f"{AGAIN}") from None
-            self.say(f"connector programs: {wanted} is ready")
-            return True, None
-        finally:
+            mac = versions.make_ready(main)
+        except NotHad as exc:
             versions.close()
+            raise Stop(f"the programs {wanted} cannot be had: {exc}",
+                       f"read the run of Connector at GitHub, mend it or run it again, then "
+                       f"{AGAIN}") from None
+        self.say(f"connector programs: {wanted} is ready"
+                 + (f" for Windows and Linux; the Mac's stays of the earlier code {mac}" if mac
+                    else ""))
+        return versions, None
 
-    def _deploy(self, main, every, require):
+    def _deploy(self, main, every, versions):
         # Asked again here: the waits before may have been long.
         self.step = "quiet"
         self._quiet()
         self.step = "deploy"
-        status, shipping = self.deploy(main, every, require)
+        status, shipping = self.deploy(main, every, versions)
         if status == 3:
             self.step = "walk"
             raise Stop("the slicer was busy, so the walk did not finish")
@@ -521,6 +531,10 @@ class Release:
         if shipping.code != wanted:
             programs += (f" and not {wanted}, gone on without: {went_on}"
                          + (f"; {shipping.short}" if shipping.short else ""))
+        if shipping.mac:
+            programs += (f" for Windows and Linux only, the Mac's being of the earlier code "
+                         f"{shipping.mac} since GitHub had no Mac free (run the same command again "
+                         "later to bring out the new one)")
         self.say(f"downloads: {programs}")
         self.step = "printer connectors"
         connectors = self._heard_again(joints) if running[FRONT] == main else \

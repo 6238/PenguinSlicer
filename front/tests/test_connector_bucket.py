@@ -79,6 +79,9 @@ def test_a_folder_not_holding_the_whole_version_asked_for_is_never_stored(r2, tm
     assert run(r2, "put", "f" * 12, given)[0] == 1
     (given / "mac").write_bytes(b"changed")
     assert run(r2, "put", CODE, given)[0] == 1
+    # One with the Mac's program of an earlier code would keep the whole one out for good.
+    make_version(given, earlier={"mac": {"code": "f" * 12, "built": "2026-12-20T16:00:00Z"}})
+    assert run(r2, "put", CODE, given)[0] == 1
     assert puts(r2) == []
 
 

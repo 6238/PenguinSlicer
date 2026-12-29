@@ -264,7 +264,8 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
         check = check or (lambda commits: deploy_module.run_check(
             settings, commits, environ,
             whole=setup_module.owner_values_complete(settings, environ),
-            connector=connector.shipping.expected if connector else None))
+            connector=connector.shipping.expected if connector else None,
+            mac=connector.shipping.mac if connector else None))
         try_credentials = try_credentials or (
             lambda: deploy_module.run_credentials_check(settings, environ))
         walk = walk or (lambda client: walk_module.walk(settings, client, environ, say=say))
@@ -411,14 +412,13 @@ def _release(args, settings, environ, railway, cloudflare, git, walk, say, redac
             github, require=require, say=say, clock=clock, sleep=sleep, fetch=outside.fetch,
             wait_s=release_module.PROGRAMS_WAIT_S)
 
-    def deploy(full, every_service, require):
-        connector = versions(require)
+    def deploy(full, every_service, connector):
         status = _deploy(
             argparse.Namespace(commit=full, allow_unmerged=False, every_service=every_service),
             settings, environ, railway, git,
             lambda commits: deploy_module.run_check(settings, commits, environ, whole=True,
                                                     connector=connector.shipping.expected,
-                                                    run=quietly),
+                                                    mac=connector.shipping.mac, run=quietly),
             walk or (lambda client: walk_module.walk(settings, client, environ, say=say)),
             say, redactor, opener=opener, now=now, clock=clock, sleep=sleep, connector=connector)
         return status, connector.shipping
