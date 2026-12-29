@@ -55,7 +55,7 @@ feedback built ([its guide](../phase-2-feedback-review-guide.md)):** the wizard,
   pages and seventeen reference pages with pictures of the wizard taken by a command, a help icon
   and help overlay on every screen of the wizard, the old guide pages' addresses redirected,
   and the documentation check holding the pages to the product. **Built for
-  [Prusa printers](../specs/2026-12-29-prusa-printers-design.md) on Tue 2026-12-29, not yet shipped:** a
+  [Prusa printers](../specs/2026-12-29-prusa-printers-design.md) on Tue 2026-12-29, shipped that day:** a
   Prusa MK3S+ that runs PrusaLink, added, sliced for in PETG, sent to, followed and stopped as a Bambu
   Lab printer is, joined against a simulated PrusaLink; no real Prusa met. The wizard's mockup,
   version 8, which the owner accepted as the last version on Thu 2026-11-26, is kept as the

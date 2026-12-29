@@ -216,3 +216,7 @@
 #wizard .cfg-sec.edit:focus-within { outline: none; border-color: #2f7df6; box-shadow: 0 0 0 1px #2f7df6; }
 #wizard .cfg-sec .cfg-inlk { flex: none; font-size: var(--text-body); line-height: var(--lh-body); }
 #wizard input.cfg-sec-input[type="text"], #wizard .cfg-sec-input { width: auto; flex: 1; min-width: 0; border: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; outline: none; font: inherit; color: #1f2328; }
+
+/* a link to a page of the documentation, in the page's own link colour */
+#wizard a.cfg-txtlk { color: var(--accent); text-decoration: none; }
+#wizard a.cfg-txtlk:hover { text-decoration: underline; }
