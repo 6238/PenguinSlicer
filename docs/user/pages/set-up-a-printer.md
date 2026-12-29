@@ -82,21 +82,21 @@ family.
 
 ## Run the printer connector the first time
 
-You do this part on the computer that will run the printer connector. You copy one line, paste it
-into a window and press Enter. The line downloads the printer connector and starts it. There is
+You do this part on the computer that will run the printer connector. You copy a few lines, paste
+them into a window and press Enter. They download the printer connector and start it. There is
 nothing else to install.
 
 ### On Windows
 
 1. Press the Windows key, type `PowerShell` and press Enter. A window opens in which you can type.
-2. Copy this whole line. It is long, so make sure you have all of it, from the `&` at the start to
-   the `}` at the end:
+2. Copy these two lines. The first downloads the printer connector, and the second starts it:
 
    ```
-   & { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
+   irm https://penguinslicer.popcornpenguins.com/connector/windows -OutFile penguinslicer-connector.exe
+   .\penguinslicer-connector.exe
    ```
 
-3. Click in the PowerShell window, press Ctrl-V to paste the line, and press Enter.
+3. Click in the PowerShell window, press Ctrl-V to paste them, and press Enter.
 4. Wait for the pairing code. The download usually takes less than a minute.
 
 Windows may ask whether the program may be reached from the network. You can press **Cancel**: the
@@ -107,14 +107,16 @@ printer connector works without it. If Windows shows another warning, see
 
 1. Press Command and the space bar together, type `Terminal` and press Return. A window opens in
    which you can type.
-2. Copy this whole line. It is long, so make sure you have all of it, from `mkdir` at the start to
-   `penguinslicer-connector` at the end:
+2. Copy these three lines. The first downloads the printer connector, the second lets your Mac run
+   it, and the third starts it:
 
    ```
-   mkdir -p ~/penguinslicer && cd ~/penguinslicer && curl -fLo download https://penguinslicer.popcornpenguins.com/connector/mac && chmod +x download && mv -f download penguinslicer-connector && ./penguinslicer-connector
+   curl -o penguinslicer-connector https://penguinslicer.popcornpenguins.com/connector/mac
+   chmod +x penguinslicer-connector
+   ./penguinslicer-connector
    ```
 
-3. Click in the Terminal window, press Command-V to paste the line, and press Return.
+3. Click in the Terminal window, press Command-V to paste them, and press Return.
 4. Wait for the pairing code. The download usually takes less than a minute.
 
 macOS may ask whether Terminal may find devices on your local network. Press Allow: without
@@ -124,8 +126,8 @@ macOS 15 or later (an older macOS has no such setting):
 
 1. Open System Settings, then Privacy & Security, then Local Network.
 2. Turn on the switch for Terminal.
-3. Quit Terminal, open it again, and paste the line from step 2 above again. That starts the
-   printer connector, and it keeps what you have set up.
+3. Quit Terminal, open it again, type `./penguinslicer-connector` and press Return. That starts
+   the printer connector, and it keeps what you have set up.
 
 ### The pairing code
 
@@ -140,11 +142,12 @@ Leave this window open. You can make it small, but closing it stops the printer 
 the 15 minutes run out, it shows a new pairing code by itself.
 
 If the window shows an error instead of a pairing code, check that the computer is connected to the
-internet, then paste the line again. Pasting it twice does no harm.
+internet, then paste the lines again.
 
-The printer connector is now in a folder named `penguinslicer` in your home folder, the folder with
-your name that also holds Documents and Downloads. Page 5 says how to open it. Its settings are there too, and they hold the
-printers' access codes, so leave that folder where it is.
+The printer connector is now in your home folder, the folder with your name that also holds
+Documents and Downloads. Beside it is a folder named `printer-connector`, which holds its settings
+and the printers' access codes, so leave that folder where it is. To start the printer connector
+another time, open the same window and use only the last of the lines above.
 
 ## Add the printer connector
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="8052cac97fc29197ab79a5d9da8b6b28690014abb882e95ceba32b2a82c3be81">
+<meta name="penguin-docs-inputs" content="bc390df52725849f15e460137b746634a1ca60a0cc89154c399cb0f2bf5468d4">
 <title>5. Keep the printer connector running · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
 </head>
@@ -77,15 +77,14 @@ do not need to be the person who set it up.</p>
 <p>If the printer connector has never been set up, follow <a href="/docs/set-up-a-printer">Set up a printer</a>
 instead.</p>
 <h2 id="before-you-start-where-the-printer-connector-is">Before you start: where the printer connector is</h2>
-<p>It is one program, <code>penguinslicer-connector</code>, in a folder named <code>penguinslicer</code>. That folder is in
-the home folder of the person who set it up: the folder with their name, which also holds
-Documents and Downloads. Windows may show the program's name as <code>penguinslicer-connector.exe</code>. To open that
-folder on Windows, press the Windows key and R together, type <code>%USERPROFILE%\penguinslicer</code> and
-press Enter. On a Mac, click the desktop, choose Go at the top of the screen, then Go to Folder,
-type <code>~/penguinslicer</code> and press Return. If it is not there, search the computer for
-<code>penguinslicer-connector</code>. In PenguinSlicer, the
-printer connector's screen in the <a href="/docs/glossary#configuration-area">configuration area</a>, under
-<strong>Printers</strong>, says which kind of computer it runs on, when PenguinSlicer knows.</p>
+<p>It is one program, <code>penguinslicer-connector</code>, in the home folder of the person who set it up: the
+folder with their name, which also holds Documents and Downloads. Windows may show its name as
+<code>penguinslicer-connector.exe</code>. To open that folder on Windows, press the Windows key and R
+together, type <code>%USERPROFILE%</code> and press Enter. On a Mac, click the desktop, choose Go at the top
+of the screen, then Home. If the program is not there, search the computer for
+<code>penguinslicer-connector</code>. In PenguinSlicer, the printer connector's screen in the
+<a href="/docs/glossary#configuration-area">configuration area</a>, under <strong>Printers</strong>, says which kind of
+computer it runs on, when PenguinSlicer knows.</p>
 <p>Beside the program is a folder named <code>printer-connector</code>, which holds its settings and its log.
 The settings hold the pairing and the printers' <a href="/docs/glossary#access-code">access codes</a>. Leave
 the folder where it is and do not delete it. Without it, the printer connector would have to be
@@ -108,24 +107,25 @@ Windows, Terminal on a Mac. It has no icon. Closing that window stops it.</p>
 <tbody>
 <tr>
 <td class="cell-short">Start it</td>
-<td class="cell-mid"><code>cd ~\penguinslicer; .\penguinslicer-connector.exe</code></td>
-<td class="cell-mid"><code>cd ~/penguinslicer &amp;&amp; ./penguinslicer-connector</code></td>
+<td class="cell-mid"><code>.\penguinslicer-connector.exe</code></td>
+<td class="cell-mid"><code>./penguinslicer-connector</code></td>
 </tr>
 <tr>
 <td class="cell-short">Check it</td>
-<td class="cell-mid"><code>cd ~\penguinslicer; .\penguinslicer-connector.exe status</code></td>
-<td class="cell-mid"><code>cd ~/penguinslicer &amp;&amp; ./penguinslicer-connector status</code></td>
+<td class="cell-mid"><code>.\penguinslicer-connector.exe status</code></td>
+<td class="cell-mid"><code>./penguinslicer-connector status</code></td>
 </tr>
 <tr>
 <td class="cell-short">Pair it again</td>
-<td class="cell-mid"><code>cd ~\penguinslicer; .\penguinslicer-connector.exe pair</code></td>
-<td class="cell-mid"><code>cd ~/penguinslicer &amp;&amp; ./penguinslicer-connector pair</code></td>
+<td class="cell-mid"><code>.\penguinslicer-connector.exe pair</code></td>
+<td class="cell-mid"><code>./penguinslicer-connector pair</code></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The first part of each line, up to the <code>;</code> or the <code>&amp;&amp;</code>, goes to the folder. If the program is in
-another folder on your computer, put that folder there instead.</p>
+<p>A new window starts in your home folder, where the program is. If the program is in another folder
+on your computer, go there first: type <code>cd</code> and a space, drag that folder from File Explorer or
+Finder into the window, and press Enter.</p>
 <h2 id="check-that-it-is-running">Check that it is running</h2>
 <p>Do this first, even when you think the printer connector has stopped. If it is still running,
 starting a second copy does not help: two copies would both talk to the printer and to
@@ -142,10 +142,10 @@ Terminal on a Mac.</p>
 </li>
 <li>
 <p>Paste the line for your computer and press Enter. On Windows:</p>
-<pre><code>cd ~\penguinslicer; .\penguinslicer-connector.exe status
+<pre><code>.\penguinslicer-connector.exe status
 </code></pre>
 <p>On a Mac or Linux:</p>
-<pre><code>cd ~/penguinslicer &amp;&amp; ./penguinslicer-connector status
+<pre><code>./penguinslicer-connector status
 </code></pre>
 </li>
 </ol>
@@ -203,17 +203,17 @@ said it is not running.</p>
 </li>
 <li>
 <p>Paste the line for your computer and press Enter. On Windows:</p>
-<pre><code>cd ~\penguinslicer; .\penguinslicer-connector.exe
+<pre><code>.\penguinslicer-connector.exe
 </code></pre>
 <p>On a Mac or Linux:</p>
-<pre><code>cd ~/penguinslicer &amp;&amp; ./penguinslicer-connector
+<pre><code>./penguinslicer-connector
 </code></pre>
 </li>
 <li>
 <p>Leave the window open. You can make it small, but closing it stops the printer connector.</p>
 </li>
 </ol>
-<p>If you would rather not paste a line, open the folder <code>penguinslicer</code>, as
+<p>If you would rather not paste a line, open your home folder, as
 <a href="/docs/run-the-printer-connector#before-you-start-where-the-printer-connector-is">Before you start</a>
 says, and double-click <code>penguinslicer-connector</code>. A window opens and the printer connector starts in it.</p>
 <p>The window shows one line when it starts, beginning with the date and the time and naming its
@@ -321,8 +321,8 @@ someone still has to sign in as you.</p>
 <ol>
 <li>Press the Windows key and R together. A small window named Run opens.</li>
 <li>Type <code>shell:startup</code> and press Enter. A folder named Startup opens. Leave it open.</li>
-<li>Press the Windows key and R again, type <code>%USERPROFILE%\penguinslicer</code> and press Enter. The
-printer connector's folder opens.</li>
+<li>Press the Windows key and R again, type <code>%USERPROFILE%</code> and press Enter. Your home folder
+opens.</li>
 <li>With the right mouse button, drag <code>penguinslicer-connector</code> from that folder into the Startup
 folder. In the menu that appears, choose Create shortcuts here. Do not move or copy the
 program itself: its settings must stay beside it.</li>
@@ -332,7 +332,7 @@ program itself: its settings must stay beside it.</li>
 <li>Open System Settings, then General, then Login Items &amp; Extensions. On an older macOS it is
 called Login Items.</li>
 <li>Under Open at Login, press the plus button.</li>
-<li>Press Command, Shift and G together, type <code>~/penguinslicer</code> and press Return.</li>
+<li>Press Command, Shift and H together to go to your home folder.</li>
 <li>Choose <code>penguinslicer-connector</code> and press Open.</li>
 </ol>
 <p>To see that it works, stop the printer connector, sign out of the computer and sign in again. A
@@ -354,7 +354,7 @@ served.</p>
 <a href="/docs/run-the-printer-connector#restart-it">Restart it</a> say. If the computer starts it by itself,
 also delete the shortcut from the Startup folder on Windows, or the entry under Open at Login on
 a Mac.</li>
-<li>Open the folder <code>penguinslicer</code>. Copy the folder <code>printer-connector</code> that is
+<li>Open the home folder. Copy the folder <code>printer-connector</code> that is
 in it to a USB stick, or to a shared folder the new computer can open. You do not need to copy
 the program.</li>
 </ol>
@@ -366,16 +366,16 @@ the program.</li>
 on page 2. When its window shows a pairing code, do not use that one: press Ctrl-C to stop it.</p>
 </li>
 <li>
-<p>Open the folder <code>penguinslicer</code>. Delete the folder <code>printer-connector</code> there,
+<p>Open the home folder. Delete the folder <code>printer-connector</code> there,
 which is new and holds nothing yet, and put the one you copied in its place.</p>
 </li>
 <li>
 <p>In the PowerShell or Terminal window, paste the line for your computer and press Enter. It
 gives the printer connector a new pairing code and keeps the printers. On Windows:</p>
-<pre><code>cd ~\penguinslicer; .\penguinslicer-connector.exe pair
+<pre><code>.\penguinslicer-connector.exe pair
 </code></pre>
 <p>On a Mac or Linux:</p>
-<pre><code>cd ~/penguinslicer &amp;&amp; ./penguinslicer-connector pair
+<pre><code>./penguinslicer-connector pair
 </code></pre>
 </li>
 <li>
@@ -392,8 +392,8 @@ connector the same name it had, and press <strong>Pair</strong>.</p>
 <p>If the new computer is to start it by itself, set that up there, as
 <a href="/docs/run-the-printer-connector#a-computer-that-starts-it-by-itself">A computer that starts it by itself</a>
 says.</p>
-<p>Then delete the folder <code>penguinslicer</code> on the old computer, and the copy on the USB stick or in
-the shared folder. They still hold the printers' access codes. Once the printer connector is paired again on
+<p>Then, on the old computer, delete <code>penguinslicer-connector</code> and the folder <code>printer-connector</code>.
+Delete the copy of that folder on the USB stick or in the shared folder too. These folders still hold the printers' access codes. Once the printer connector is paired again on
 the new computer, PenguinSlicer no longer accepts the old copy, so it can do nothing, but the
 access codes should not stay where nobody uses them.</p>
 <h2 id="if-a-command-does-not-work">If a command does not work</h2>
@@ -402,12 +402,12 @@ access codes should not stay where nobody uses them.</p>
 that there is no such file. The program is in another folder, or belongs to another person who
 signs in to this computer. Search the computer for <code>penguinslicer-connector</code>. Then, in the
 window, type <code>cd</code> and a space, drag the folder that holds it from File Explorer or Finder into the
-window, and press Enter. Now paste the second part of the line, after the <code>;</code> or the <code>&amp;&amp;</code>, and
-press Enter.</li>
+window, and press Enter. Now paste the line again.</li>
 <li>The program is gone and only the folder <code>printer-connector</code> is left. A virus scanner may have
-removed it. Paste the line from
+removed it. Paste the lines from
 <a href="/docs/set-up-a-printer#run-the-printer-connector-the-first-time">Run the printer connector the first time</a>
-again. It downloads the program into the same folder and keeps the pairing and the printers.</li>
+again. They download the program into the home folder, where that folder is, and it keeps the
+pairing and the printers.</li>
 <li>The computer warns about the program, or refuses to start it. See
 <a href="/docs/printer-connector#what-your-computer-may-say">What your computer may say</a>.</li>
 <li>It shows a pairing code although it was paired before. Either this is another folder than the one

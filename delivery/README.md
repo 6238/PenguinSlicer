@@ -158,11 +158,11 @@ page to add the printer. Where each is on each family's screen is in the documen
 
 **At the connector's computer.** The administrator:
 
-1. copies one line from the documentation page
+1. copies two or three lines from the documentation page
    [Set up a printer](../docs/user/pages/set-up-a-printer.md#run-the-printer-connector-the-first-time)
-   and pastes it into PowerShell or Terminal. It downloads the printer connector, one program that
-   needs nothing else, into the folder `penguinslicer` in the home folder (the settings
-   kept beside the program hold the printer's access code) and starts it. Nobody signs in to download it,
+   and pastes them into PowerShell or Terminal. They download the printer connector, one program that
+   needs nothing else, into the home folder (the settings
+   kept beside the program hold the printer's access code) and start it. Nobody signs in to download it,
    and the program knows PenguinSlicer's address, so no address is ever typed;
 2. leaves the window open. The connector asks
    nothing: with no pairing yet it shows a **pairing code**, to type into PenguinSlicer
