@@ -12,6 +12,10 @@ from . import config
 
 #: The Rust connector's folder: a connector version's code id is git's own hash of it.
 CONNECTOR_FOLDER = "delivery/connector-rust"
+#: What of that folder is not the connector's code: files no program is made of. Everything else
+#: is code, so a file nobody thought of counts as a change. A release waits for new programs only
+#: when code changed; the code id is still of the whole folder.
+NOT_CODE = re.compile(r".*\.md|tests/.*|Makefile|\.gitignore|rustfmt\.toml")
 _FULL = re.compile(r"[0-9a-f]{40}")
 
 
@@ -50,11 +54,19 @@ class Git:
         if not _FULL.fullmatch(old or "") or \
                 self._git("cat-file", "-e", f"{old}^{{commit}}", check=False).returncode != 0:
             return None
+        return self.changed_between(old, new)
+
+    def changed_between(self, old, new):
         # NUL-separated, so no path is quoted or cut at a space; renames off, so a file moved
         # out of an image's folder is listed under both its paths (the deploys review's
         # finding 3).
         out = self._git("diff", "--name-only", "--no-renames", "-z", old, new).stdout
         return [path for path in out.decode("utf-8", "surrogateescape").split("\0") if path]
+
+    def file(self, full, path):
+        """A file's text at a commit, or None."""
+        done = self._git("show", f"{full}:{path}", check=False)
+        return done.stdout.decode() if done.returncode == 0 else None
 
     def connector_code(self, full):
         """The code id of the Rust connector at a commit: the first twelve digits of git's hash
@@ -65,11 +77,43 @@ class Git:
                           check=False).stdout.decode().strip()
         return found[:12] if _FULL.fullmatch(found) else None
 
+    def connector_code_changes(self, code, full):
+        """The files of the connector's code that differ between the connector version `code` and
+        the commit's. A code id is the start of git's name of the folder, which git still knows.
+        None when it does not."""
+        old = self._git("rev-parse", "--verify", "--quiet", f"{code}^{{tree}}", check=False)
+        if old.returncode != 0:
+            return None
+        paths = self.changed_between(old.stdout.decode().strip(), f"{full}:{CONNECTOR_FOLDER}")
+        return [path for path in paths if not NOT_CODE.fullmatch(path)]
+
     def connector_commit(self, full):
         """The commit that last changed the Rust connector's folder, following merges only: on
         `main`, the merge GitHub built and never the branch's own commit."""
         return self._git("log", "-1", "--first-parent", "--format=%H", full, "--",
                          CONNECTOR_FOLDER).stdout.decode().strip()
+
+    # The checkout the commands run from (release.py).
+
+    def main_tip(self):
+        """origin's `main`, fetched first."""
+        self._git("fetch", "--quiet", "origin", "main")
+        return self.resolve("origin/main")
+
+    def checkout_problem(self, main):
+        """Why this checkout cannot be brought to `main` by moving it forward, or None."""
+        branch = self._git("rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
+        if branch != "main":
+            return f"the checkout is on {branch}, not on main"
+        if self._git("status", "--porcelain").stdout:
+            return "the checkout holds changes that are not committed (git status)"
+        if self._git("merge-base", "--is-ancestor", "HEAD", main, check=False).returncode != 0:
+            return "the checkout's main holds commits that GitHub's main does not"
+        return None
+
+    def forward(self, main):
+        """Bring the checkout to `main`, only ever forward."""
+        self._git("merge", "--ff-only", "--quiet", main)
 
     def export(self, full):
         """The commit's files in a new folder: exactly what the commit holds, nothing of the

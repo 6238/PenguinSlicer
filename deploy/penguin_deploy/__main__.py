@@ -1,6 +1,7 @@
 """PenguinSlicer's hosting commands, for the one hosted environment (the Railway project's
 production).
 
+    python -m penguin_deploy release --pr <number> [--dry-run]
     python -m penguin_deploy setup
     python -m penguin_deploy deploy --commit <commit> [--every-service] [--allow-unmerged]
         [--require-connector]
@@ -35,7 +36,7 @@ Status: 0 done; 1 failed (a deploy, a check or the walk failed, something is mis
 Railway, Cloudflare or Sentry refused or was asked too often); 2 refused (an argument, a name or
 a state the commands will not act on); 3 the walk not finished because the slicer was busy
 with a user's slice, which is not a failure of the release; 4 all of it passed, and the front
-server does not serve the commit's own connector version, which could not be had. Guide: docs/guides/hosting.md.
+server does not serve the commit's own connector version, which could not be had. The release command (release.py) ends with one line, `release: ok ...` (0) or `release: STOPPED at ...` (1). Guide: docs/guides/hosting.md.
 """
 
 import argparse
@@ -47,7 +48,7 @@ import sys
 import time
 
 from . import config, connector_debug, connector_version, deploy as deploy_module
-from . import r2_calibration, setup as setup_module
+from . import r2_calibration, release as release_module, setup as setup_module
 from . import sentry as sentry_module, sentry_calibration, sentry_hosted, sentry_read
 from . import sentry_send, sentry_setup
 from . import walk as walk_module, web
@@ -59,6 +60,7 @@ from .railway import RAILWAY_CLI, Railway, RailwayError, RateLimited
 TOKENS = {"railway": "RAILWAY_API_TOKEN", "cloudflare": "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN",
           "sentry": sentry_module.TOKEN_VARIABLE}
 ACCOUNT = setup_module.ACCOUNT_VARIABLE
+UV = "uv"
 #: The commands that read Sentry's interface with SENTRY_AUTH_TOKEN alone.
 SENTRY_COMMANDS = ("sentry-setup", "sentry-usage", "sentry-recent", "sentry-logs",
                    "sentry-repeating", "runs", "requests", "failures", "sentry-resolve",
@@ -73,6 +75,10 @@ HOSTED_COMMANDS = ("sentry-hosted-test", "sentry-workfolder-check")
 #: Cloudflare's, and goes on without any of them.
 NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
          "deploy": (TOKENS["railway"],),
+         # The whole of it, so that nothing is found missing half way; the owner's values too
+         # (`missing_for`), with which the deploy check fails a front server that runs reduced.
+         "release": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT, TOKENS["sentry"],
+                     GITHUB_TOKEN),
          "check": (TOKENS["railway"],),
          "check-credentials": (ACCOUNT,),
          "r2-calibration": (TOKENS["cloudflare"], ACCOUNT),
@@ -85,12 +91,15 @@ NEEDS = {"setup": (TOKENS["railway"], TOKENS["cloudflare"], ACCOUNT),
          # Railway's tool reads RAILWAY_API_TOKEN itself.
          **{command: (TOKENS["railway"],) for command in HOSTED_COMMANDS}}
 #: The tools each command runs (the walk has the front server's code make its cookie).
-TOOLS = {"setup": ("front",), "deploy": ("railway", "front"), "check": ("front",),
+TOOLS = {"setup": ("front",), "deploy": ("railway", "front"),
+         "release": ("railway", "front", "make", UV), "check": ("front",),
          "check-credentials": ("front",), "r2-calibration": ("front",), "walk": ("front",),
          "connector-debug": ("front",), "camera-calibration": ("front",),
          **{command: () for command in SENTRY_COMMANDS + ("sentry-revoke-key",)},
          **{command: ("railway",) for command in HOSTED_COMMANDS}}
 TOOL_WORDS = {
+    "make": "make (not found on this machine)",
+    UV: f"{UV} (not found on this machine: it brings the front server's environment up to date)",
     "railway": f"{RAILWAY_CLI} (Railway's command-line tool, not found on this machine: see "
                "docs/guides/hosting.md, \"What you need\")",
     "front": "front/.venv (the front server's environment, which the checks run in: "
@@ -101,6 +110,11 @@ def parse(argv):
     parser = argparse.ArgumentParser(prog="python -m penguin_deploy",
                                      description="PenguinSlicer's hosting commands")
     commands = parser.add_subparsers(dest="command", required=True)
+    release = commands.add_parser("release", help="release one pull request: its checks, the "
+                                                  "merge, the deploy and what then runs")
+    release.add_argument("--pr", required=True, type=int)
+    release.add_argument("--dry-run", action="store_true",
+                         help="look at everything the release needs and change nothing")
     commands.add_parser("setup", help="bring the hosting to the settings file (a value the "
                                       "owner makes that is absent is said, and the front "
                                       "server runs reduced)")
@@ -168,8 +182,8 @@ def parse(argv):
 
 
 def _found(tool):
-    if tool == "railway":
-        return shutil.which(RAILWAY_CLI) is not None
+    if tool != "front":
+        return shutil.which(RAILWAY_CLI if tool == "railway" else tool) is not None
     return (config.REPOSITORY / "front" / ".venv" / "bin" / "python").exists()
 
 
@@ -181,8 +195,10 @@ def missing_for(command, settings, environ, found=_found):
     if command == "check-credentials":
         missing += [source for source in settings.owner_secrets("penguinslicer-front").values()
                     if source.startswith("PENGUINSLICER_R2_") and not environ.get(source)]
+    if command == "release":
+        missing += setup_module.owner_secrets_missing(settings, environ)
     missing += [TOOL_WORDS[tool] for tool in TOOLS[command] if not found(tool)]
-    if command in SENTRY_COMMANDS + ("sentry-revoke-key",):
+    if command in SENTRY_COMMANDS + ("sentry-revoke-key", "release"):
         missing += settings.sentry.missing()
     return missing
 
@@ -190,15 +206,21 @@ def missing_for(command, settings, environ, found=_found):
 def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=None,
          try_credentials=None, calibrate=None, found=_found, walk=None, clock=time.monotonic,
          sleep=time.sleep, settings=None, sentry_opener=None, now=time.time,
-         ssh_run=subprocess.run, shapes=None, connector=None):
+         ssh_run=subprocess.run, shapes=None, connector=None, outside=None):
     """The command; its status. `clients`, `git`, `check`, `try_credentials`, `calibrate`,
     `found` and `walk` (`walk(railway)`, the walk's status) are replaced in tests;
     `sentry_opener` (FakeSentry), `now` (Sentry's clock), `ssh_run` (a stand-in for the
     `railway` program) and `shapes` (the calibration's folder) too, and `connector`
-    (the deploy's `ConnectorVersions`)."""
+    (the deploy's `ConnectorVersions`), and `outside` (`release.Outside`)."""
     environ = dict(os.environ) if environ is None else environ
     out = out or sys.stdout
     redactor = sentry_module.Redactor()
+    releasing = (sys.argv[1:] if argv is None else argv)[:1] == ["release"]
+
+    def stopped(kind, why):
+        # The release ends in its one line wherever it stops, and with its one status.
+        say(f"release: STOPPED at the start: {why}; whether it is merged or deployed was "
+            "not looked at; mend it, then run the same command again" if releasing else f"{kind}: {why}")
 
     def say(text):
         print(redactor.text(text), file=out, flush=True)
@@ -227,6 +249,10 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
                                                   redactor=redactor, sleep=sleep)
         railway, cloudflare = clients or _clients(args.command, environ)
         git = git or Git()
+        if args.command == "release":
+            return _release(args, settings, environ, railway, cloudflare, git, walk, say, redactor,
+                            outside=outside or release_module.Outside(), opener=sentry_opener,
+                            now=now, clock=clock, sleep=sleep)
         if args.command == "deploy":
             connector = connector or connector_version.ConnectorVersions(
                 settings, git, connector_version.Bucket(settings, environ, cloudflare,
@@ -278,13 +304,13 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             say("the deploy check passed")
         return 0
     except (config.Refused, setup_module.Unsafe) as exc:
-        say(f"refused: {exc}")
-        return 2
+        stopped("refused", exc)
+        return 1 if releasing else 2
     except sentry_module.OrganisationUnknown as exc:
-        say(f"stopped before anything was changed: {exc}.")
+        stopped("stopped before anything was changed", f"{exc}.")
         return 1
     except config.MissingSecret as exc:
-        say("stopped before anything was changed: still to be given: " + ", ".join(exc.names)
+        stopped("stopped before anything was changed", "still to be given: " + ", ".join(exc.names)
             + ". A secret is stored by the owner and reaches the shell as that variable; a "
             "setting is filled in deploy/settings.toml; a tool is installed "
             "(docs/guides/hosting.md, \"What you need\" and \"The owner's secrets\").")
@@ -306,7 +332,8 @@ def _resolved_sentry(command, sentry_settings, environ, opener):
     which goes on without its Sentry lines, as Sentry not answering never changes its
     outcome."""
     token = environ.get(TOKENS["sentry"])
-    if not token or command not in SENTRY_COMMANDS + ("sentry-revoke-key", "setup", "deploy"):
+    if not token or command not in SENTRY_COMMANDS + ("sentry-revoke-key", "setup", "deploy",
+                                                    "release"):
         return sentry_settings.resolved(environ)
     try:
         return sentry_settings.resolved(
@@ -352,7 +379,7 @@ def _clients(command, environ):
         if TOKENS["railway"] in NEEDS[command] else None
     cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT]) \
         if command in ("setup", "r2-calibration") else None
-    if command == "deploy" and environ.get(TOKENS["cloudflare"]) and environ.get(ACCOUNT):
+    if command in ("deploy", "release") and environ.get(TOKENS["cloudflare"]) and environ.get(ACCOUNT):
         # For the connector bucket alone; a silence never holds a deploy long.
         cloudflare = Cloudflare(environ[TOKENS["cloudflare"]], environ[ACCOUNT],
                                 timeout=web.FETCH_TIMEOUT_S)
@@ -362,6 +389,53 @@ def _clients(command, environ):
 def _api(settings, environ, opener):
     return sentry_module.SentryApi(settings.sentry.host, environ[TOKENS["sentry"]],
                                    opener=opener)
+
+
+def _release(args, settings, environ, railway, cloudflare, git, walk, say, redactor, *, outside,
+             opener, now, clock, sleep):
+    """The release command, made of the other commands' parts."""
+    github = GitHub(environ[GITHUB_TOKEN], fetch=outside.fetch)
+
+    def quietly(argv, *, env, stdout, stderr):
+        """A check run as a process: its report is said only when it fails."""
+        done = outside.run(argv, env=env, capture_output=True, text=True)
+        if done.returncode != 0:
+            for line in (done.stdout + done.stderr).splitlines():
+                say(f"  {line}")
+        return done
+
+    def versions(require):
+        return connector_version.ConnectorVersions(
+            settings, git, connector_version.Bucket(settings, environ, cloudflare,
+                                                    run=outside.run, hide=redactor.add),
+            github, require=require, say=say, clock=clock, sleep=sleep, fetch=outside.fetch,
+            wait_s=release_module.PROGRAMS_WAIT_S)
+
+    def deploy(full, every_service, require):
+        connector = versions(require)
+        status = _deploy(
+            argparse.Namespace(commit=full, allow_unmerged=False, every_service=every_service),
+            settings, environ, railway, git,
+            lambda commits: deploy_module.run_check(settings, commits, environ, whole=True,
+                                                    connector=connector.shipping.expected,
+                                                    run=quietly),
+            walk or (lambda client: walk_module.walk(settings, client, environ, say=say)),
+            say, redactor, opener=opener, now=now, clock=clock, sleep=sleep, connector=connector)
+        return status, connector.shipping
+
+    def setup():
+        setup_module.setup(
+            settings, railway, cloudflare, environ, say=say,
+            try_credentials=lambda: deploy_module.run_credentials_check(settings, environ,
+                                                                        run=quietly),
+            read_dsn=lambda: _read_dsn(settings, environ, opener, redactor))
+
+    argv = ["release", "--pr", str(args.pr)]
+    return release_module.Release(
+        settings, environ, railway, git, github, outside=outside, versions=versions, deploy=deploy,
+        setup=setup, reader=lambda: sentry_read.Reader(_api(settings, environ, opener),
+                                                       settings.sentry, say),
+        say=say, clock=clock, sleep=sleep, now=now).run(args.pr, argv, dry_run=args.dry_run)
 
 
 def _read_dsn(settings, environ, opener, redactor):

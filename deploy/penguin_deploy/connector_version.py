@@ -26,6 +26,8 @@ from .github import Gone, GitHubError, NotAccepted, accepted_files, refusal, siz
 #: Proposed figures (the plan, B3).
 WAIT_S = 30 * 60
 POLL_S = 30
+#: How often a build that no computer at GitHub took is asked for again.
+AGAIN = 3
 KEPT = 50
 #: The waits before the front server is asked again for what it serves: one lost answer is no
 #: reason to ship another connector version.
@@ -156,7 +158,8 @@ class Shipping:
 
 class ConnectorVersions:
     def __init__(self, settings, git, bucket, github, *, require, say, clock, sleep,
-                 fetch=web.fetch):
+                 fetch=web.fetch, wait_s=WAIT_S):
+        self._wait_s = wait_s
         self._address = settings.environment.address
         self._git, self._bucket, self._github = git, bucket, github
         self._require, self._say, self._clock, self._sleep = require, say, clock, sleep
@@ -203,6 +206,21 @@ class ConnectorVersions:
             raise DeployFailed(f"the connector version {wanted} of {full[:12]} cannot be had: "
                                f"{short}. Neither service was touched (--require-connector)")
         return self._keep(wanted, served, current, front_changed, short)
+
+    def compared(self, full, front_commit):
+        """`(wanted, served, changes)`: the commit's connector version, the one served now (that of
+        the commit the front server runs, when it does not say), and the files of its code that
+        differ between them, None when that cannot be told."""
+        wanted, current = self._git.connector_code(full), self._current()
+        served = self._git.connector_code(front_commit) if current is None else current["code"]
+        if wanted is None or wanted == served:
+            return wanted, served, []
+        return wanted, served, served and self._git.connector_code_changes(served, full)
+
+    def make_ready(self, full):
+        """Have the commit's connector version in the connector bucket, its build waited for.
+        `NotHad` when it cannot be."""
+        self._find(self._git.connector_code(full), full)
 
     def _keep(self, wanted, served, current, front_changed, short):
         """Go on with the connector version served now. One that cannot be read or had is never
@@ -356,10 +374,10 @@ class ConnectorVersions:
             state, found = self._look(code, commit)
         except (GitHubError, config.Refused) as exc:
             raise NotHad(str(exc)) from None
-        end, asked, said = self._clock() + WAIT_S, False, False
+        end, asked, said, again = self._clock() + self._wait_s, False, False, set()
         while state != "accepted":
             if state == "failed" or not self._require:
-                raise NotHad(found)
+                raise NotHad(found[1] if state == "no_computer" else found)
             if state == "gone" and not asked:
                 try:
                     self._github.ask_for_build(commit)
@@ -367,8 +385,22 @@ class ConnectorVersions:
                     raise NotHad(str(exc)) from None
                 asked = True
                 self._say(f"connector version {code}: asked GitHub to build {commit[:12]}")
+            if state == "no_computer":
+                run, why = found
+                # Its number and its attempt: one asked for again is a moment in being seen so.
+                attempt = (run["id"], run.get("run_attempt"))
+                if attempt not in again:
+                    if len(again) == AGAIN:
+                        raise NotHad(f"{why}, asked for again {AGAIN} times")
+                    try:
+                        self._github.run_again(run["id"])
+                    except GitHubError as exc:
+                        raise NotHad(str(exc)) from None
+                    again.add(attempt)
+                    self._say(f"connector version {code}: {why}; asked for again "
+                              f"({len(again)} of {AGAIN})")
             if self._clock() >= end:
-                raise NotHad(f"no build of it finished in {WAIT_S // 60} minutes of waiting")
+                raise NotHad(f"no build of it finished in {self._wait_s // 60} minutes of waiting")
             if not said:
                 self._say(f"connector version {code}: waiting for GitHub's build of {commit[:12]}")
             said = True
@@ -382,8 +414,9 @@ class ConnectorVersions:
 
     def _look(self, code, commit):
         """`("accepted", files)`, or a state and its reason: "building"; "failed", the newest
-        build failed or gave results refused; "gone", no build has results GitHub still keeps.
-        """
+        build failed or gave results refused; "gone", no build has results GitHub still keeps;
+        and "no_computer" with the run and its reason: GitHub had no computer free for a job of
+        the newest build, and nothing else failed."""
         on_main = {commit: True}
 
         def is_on_main(head):
@@ -399,6 +432,10 @@ class ConnectorVersions:
             name = f"GitHub's build {run.get('id')} of {commit[:12]}"
             if run.get("status") != "completed":
                 states.append(("building", f"{name} has not finished"))
+            elif run.get("conclusion") != "success" and (
+                    jobs := self._github.without_a_computer(run["id"])):
+                states.append(("no_computer", (run, f"GitHub had no computer free for "
+                                               f"{', '.join(jobs)} of {name}")))
             elif run.get("conclusion") != "success":
                 states.append(("failed", f"{name} did not succeed ({run.get('conclusion')})"))
             else:

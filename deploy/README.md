@@ -1,8 +1,9 @@
 # deploy: PenguinSlicer's hosting commands
 
 The settings of the hosted service that are not secret, in [settings.toml](settings.toml),
-and the commands that bring Railway and Cloudflare to them, deploy a release, check it and
-walk it, run from this folder: `python -m penguin_deploy setup`, `deploy --commit <commit>`,
+and the commands that bring Railway and Cloudflare to them, release a pull request
+([the release command](#the-release-command)), deploy a commit, check it and
+walk it, run from this folder: `python -m penguin_deploy release --pr <number>`, `setup`, `deploy --commit <commit>`,
 `check`, `check-credentials` (the owner's R2 credential tried on the two buckets, which
 `setup` also does before it gives Railway anything), `r2-calibration` (an agent's calibration
 run of the fake of R2, on a throwaway bucket of its own) and `walk`, and the Sentry commands
@@ -24,8 +25,8 @@ one of its assets, so a deploy that lost the documentation fails there.
 **A change to `settings.toml` reaches the running containers only with a deploy of every
 service.** The setup command sets variables without a deploy, and the deploy command builds
 only the services whose folders changed, which `deploy/` is not one of. After a merged change
-to the settings file: `python -m penguin_deploy setup`, then
-`python -m penguin_deploy deploy --commit <the commit that runs> --every-service`.
+to the settings file the release command does both. By hand it is `python -m penguin_deploy setup`,
+then `python -m penguin_deploy deploy --commit <the commit that runs> --every-service`.
 
 The DNS zone, the hosted address and its two records are constants of the code
 (`config.ZONE`, `config.HOST`, `config.DNS_NAMES`), which the settings file may only repeat.
@@ -37,6 +38,56 @@ The commands use Python's standard library only. Their fast suite, `make -C depl
 (`tests/fakes.py`) and for the hosted front server as the walk meets it
 (`tests/front_standin.py`), each behaviour of a stand-in marked as seen at the real service,
 with where, or believed.
+
+## The release command
+
+`make -C deploy release PR=<number>` takes one open pull request to a verified running release. **It
+is the only way to release.** `ARGS=--dry-run` looks at everything and changes nothing.
+
+It ends in one line, with status 0 or 1 (`make` turns any failure into its own 2):
+
+- `release: ok ...`
+- `release: STOPPED at <step>: <why>; <merged or not, deployed or not>; <what to do>`
+
+Run the same command again after any stop. It keeps no file of its own: each run reads from GitHub,
+Railway and the hosted address where the release is, and goes on from there.
+
+1. **Everything it needs, before anything changes:** the tools and credentials, by name; the pull
+   request open, into `main` and mergeable; its checks; a clean checkout of `main` with nothing
+   GitHub's lacks; no deploy under way; nobody slicing, sending or printing; Sentry answering. All
+   that is not ready is said, and the last line names the first.
+   - Who slices, sends or prints is read from the last ten minutes of the log, where the slice
+     service and each printer say their state once a minute. The log runs a minute or two behind. It
+     is read again just before the deploy.
+2. **The checks** (`penguin_deploy/checks.py`), waited for at most 90 minutes. The end of the wait is
+   a stop.
+   - Only GitHub's conclusion `success` on the head commit is a pass. Every check on it must pass, and
+     those the changed paths call for must be there.
+   - Jobs skipped by design are named in `SKIPPED_BY_DESIGN` there: none today.
+   - A job GitHub gave up on because no computer was free is asked for again, at most three times. A
+     job a person cancelled is not.
+3. **The merge,** of the head whose checks passed and no other.
+4. **The checkout moved forward to `main`,** and the command started again from the code it then holds,
+   so a release is deployed and checked by its own code. `make -C front install` follows.
+5. **The setup command,** when the pull request changed `settings.toml` or a service runs with
+   other settings than the file gives it. In the second case both services are deployed.
+6. **The connector's programs,** waited for at most 90 minutes when their code changed since the ones
+   served now, their build asked for again as in step 2. When it did not change, the release goes on
+   without them, and the last line says so and why. `NOT_CODE` in `penguin_deploy/git.py` lists what
+   is no code: Markdown files, `tests/`, `Makefile`, `.gitignore` and `rustfmt.toml`. Anything else in
+   the folder is code. The code id is still of the whole folder.
+7. **The deploy,** by the deploy command's own code, of `main`'s newest commit, with the deploy check and
+   the walk. When `main` holds other merges not deployed yet, they go with it; their checks are not
+   looked at.
+8. **What runs:** both services answer as the commit recorded for each; the programs served were
+   each fetched and held to their SHA-256 by the deploy check; each paired printer connector heard in the ten
+   minutes before the front server's start is heard again within ten; no issue at Sentry is
+   new or came back since the deploy. An issue marked resolved, and the deploy command's own errors,
+   do not count.
+
+Its tests (`tests/test_release.py`) run the whole command against the stand-ins, each stop among them.
+As of Tue 2026-12-29 its reading steps have met the real services; the merge, asking for a job again, and
+the deploy as part of this command have not.
 
 ## The connector version
 
@@ -73,8 +124,9 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
   the connector changed, the front server is not deployed.
 - **`--require-connector`** stops with status 1, before either service is touched, unless the
   commit's own can be had. It waits at most 30 minutes for a build that is running, asking every
-  30 seconds, and asks GitHub for a build once when there is none or its results are gone.
-  A failed build is not asked for again: run it again at GitHub, then deploy again.
+  30 seconds, and asks GitHub for a build once when there is none or its results are gone. A build
+  that failed only because GitHub had no computer free for a job is asked for again, at most three
+  times. Any other failed build is not asked for again: run it again at GitHub, then deploy again.
 - **Clearing up.** After a deploy that shipped one, all but the newest 50 and the one shipped are
   deleted from the bucket. A failure there is said and stops nothing.
 
