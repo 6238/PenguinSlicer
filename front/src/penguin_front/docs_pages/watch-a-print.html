@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="460bd3a4ea22a9ef90aa0a499bca6a527adb57dfe9022547525b7fed3094940f">
+<meta name="penguin-docs-inputs" content="2e2f921f91b1bcc540e762711536d3f19f6c33d0e10335152e25cf3ec54bfdaf">
 <title>4. Watch a print and stop it · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -92,11 +92,15 @@ stage's name, such as Preparing: Homing.</li>
 the expected finish, and when it was sent. A figure the printer has not given yet is left out
 rather than shown as a blank. Until the printer gives its own time left, the card estimates one
 from the slice and marks it as an estimate, such as about 1 h 40 min.</p>
+<p>A Prusa MK3S+ reports less. Its card goes from Starting to Printing, with no Preparing between them, and
+gives the percentage and the time left but no layer.</p>
 <p>If the printer stops to wait for someone, for example because its build plate is missing, the
 card's head reads Waiting for a person. An amber message quotes the printer's own words, with
 the printer's error code. Do what the printer's touchscreen asks, and the print goes on. It is a
 pause, not an end. If the message is about the printer's camera or its build plate, you may be able to answer it from
 here: see <a href="/docs/watch-a-print#answer-a-warning">Answer a warning</a>.</p>
+<p>On a Prusa the card cannot say what the printer waits for. It says &quot;Look at the printer's screen.&quot;
+Someone at the printer reads it there and answers with the knob.</p>
 <p>If you are in another room, press <strong>Take a picture</strong> on the card. It is there whenever the printer waits for someone,
 whatever the message says, on a printer whose camera PenguinSlicer can read. The picture stays on the card, with the time
 it was taken, until you press <strong>Close the camera</strong> or take a new one.</p>
@@ -145,7 +149,9 @@ touchscreen, and the icon reads Free.</p>
 so in amber, such as &quot;The print could not be stopped from here.&quot; with &quot;Stop it on the printer's
 screen.&quot; That means the printer's touchscreen: stop it there. You also pause a print, and resume one you
 paused, on the touchscreen; PenguinSlicer does not offer them.</p>
-<p>If a stop does not seem to take, stop the print on the printer's touchscreen.</p>
+<p>While a Prusa waits for someone, it does not take a stop from PenguinSlicer. The card then says &quot;The
+printer refused to stop the print.&quot; Stop it on the printer's own screen.</p>
+<p>If a stop does not seem to take, stop the print at the printer.</p>
 <h2 id="answer-a-warning">Answer a warning</h2>
 <p>Before and during a print, the printer checks its cameras, its build plate and the print itself, and it pauses
 when something looks wrong. Sometimes the check is mistaken. For many of these warnings the print card

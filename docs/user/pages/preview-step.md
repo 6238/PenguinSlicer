@@ -8,7 +8,8 @@ with Orca Slicer. When the slice is done, the step shows the print time, the fil
 3D view of the toolpaths you can go through layer by layer before you send anything to a printer.
 
 The result is a [sliced file](glossary.md#sliced-file), a .gcode.3mf file as Orca Slicer exports
-it. PenguinSlicer's server makes it and keeps it; your browser does not hold it.
+it. PenguinSlicer's server makes it and keeps it; your browser does not hold it. A Prusa MK3S+ prints
+from the plain G-code inside that file. PenguinSlicer takes the G-code out when you send or download.
 
 ## Submitting and the slicing card
 

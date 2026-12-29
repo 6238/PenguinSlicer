@@ -10,7 +10,8 @@ Two screens are easy to mix up. The printer's touchscreen is the screen on the p
 where you read its [serial number](glossary.md#serial-number), IP address and
 [access code](glossary.md#access-code). The printer's screen in the configuration area is
 PenguinSlicer's page for that printer, described below. Where one of PenguinSlicer's messages says
-the printer's screen, it means the touchscreen.
+the printer's screen, it means the touchscreen. A Prusa MK3S+ has a screen with a knob instead, and
+there you read only its IP address.
 
 <!-- covers: screens config:printers/list config:printers/printer config:printers/connector config:printers/pair config:printers/add config:printers/add_download -->
 
@@ -44,8 +45,8 @@ A printer's row can carry a line in amber:
   example: "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S
   under For download." [Printer models on these screens](printers-section.md#printer-models-on-these-screens)
   lists the other reasons.
-- For the X1, P1 and A1 families: "Watch the printer's own screen during the first prints." Here the
-  printer's own screen means its touchscreen. See
+- For the X1, P1 and A1 families and the Prusa MK3S+: "Watch the printer's own screen during the first
+  prints." Here the printer's own screen is the one on the printer itself. See
   [First prints on a new model](printer-models.md#first-prints-on-a-new-model).
 - Two printers of the same model on two printer connectors, whose serial numbers end the same way:
   "Shop H2S and Lab H2S are both Bambu Lab H2S printers with serial numbers ending 4F2A. If they
@@ -68,8 +69,8 @@ the printer's name. The line under it names the printer connector, such as Print
 that printer connector's status when it is not online, then the model and, until the values below
 are shown, the last 4 characters of the serial number.
 
-The screen holds the printer's name, its three values and its list of nozzles, with one **Save** for
-all of them.
+The screen holds the printer's name, the values PenguinSlicer connects to it with, and its list of
+nozzles, with one **Save** for all of them.
 
 ### The name
 
@@ -84,23 +85,41 @@ group. Under the field, a name that breaks a rule is refused with one of:
 
 ### The serial number, IP address and access code
 
-PenguinSlicer's server does not keep a printer's access code. Only the printer connector does, in its
-files on its computer, so nothing the server stores holds the code that opens your printer. That is why these three values are shown only on this screen, and only by asking the
-printer connector each time the screen opens:
+A Bambu Lab printer has these three values. A Prusa has its **IP address** and the **Username** and
+**Password** of its [PrusaLink](glossary.md#prusalink) instead, and everything here holds for them too.
+
+PenguinSlicer's server does not keep a printer's access code or password. Only the printer connector
+does, in its files on its computer, so nothing the server stores opens your printer. That is why the
+values are shown only on this screen, and only by asking the printer connector each time the screen
+opens:
 
 - While it asks, the screen shows Asking Shop… where the values go.
-- Then it shows the **Serial number**, **IP address** and **Access code**.
+- Then it shows the values.
 - When the printer connector is offline: "These cannot be shown while Shop is not connected."
 - When it does not answer within 15 seconds: "Shop did not answer." with **Try again**.
 - When the printer connector needs a restart to take an update of PenguinSlicer: "Shop needs a
   restart to take PenguinSlicer's update. Restart it on its computer, then try again."
 
 PenguinSlicer holds the values only while the screen is open and never saves them in your browser.
-Under the access code, a note says "Only Shop keeps it."
+Under the access code or the password, a note says "Only Shop keeps it."
+
+### Changing a Prusa's IP address, username or password
+
+Change them here when the printer has a new IP address, or when someone set a new password in
+PrusaLink. PenguinSlicer does not look for a Prusa whose IP address changed, so this is the way to
+bring it back.
+
+1. Read the new IP address on the printer's own screen. It shows there when the printer has been idle
+   for half a minute.
+2. Press **Change** beside the value that is no longer right, and type the new one. The username and
+   the password are the ones that open the PrusaLink page of the printer in a browser.
+3. Press **Save**.
+
+A line under the field then says how it went, as in the list below for a Bambu Lab printer.
 
 ### Changing the access code or the IP address
 
-This is the one place to change a printer's access code or IP address. You need it when someone
+These steps are for a Bambu Lab printer. This is the one place to change a printer's access code or IP address. You need it when someone
 asked the printer for a new access code on its touchscreen, or when the printer moved to an IP
 address the printer connector did not find by itself. The printer's touchscreen shows both under
 Settings, then LAN Only on an H2S; [Turning the two modes on](printer-models.md#turning-the-two-modes-on)
@@ -142,7 +161,7 @@ printer's listed nozzles, and PenguinSlicer slices for the one you choose there.
 
 - **Add a nozzle** adds a row. A printer lists at most 8 nozzles.
 - The sizes are 0.2, 0.4, 0.6 and 0.8 mm, each standard or [High Flow](glossary.md#high-flow),
-  except 0.2 mm, which is standard only.
+  except 0.2 mm, which is standard only. A Prusa MK3S+ has one, 0.4 mm standard.
 - **Remove** takes a row away. It is off on the last row: "A printer has at least one nozzle."
 - PenguinSlicer refuses the same size and flow twice, as in "Shop H2S already has a 0.4 mm standard
   nozzle."
@@ -178,7 +197,7 @@ Shop H2S." or "Renamed the printer Shop H2S to Garage H2S."
 Makers can send to it until it is added again." When a print is going on it, the question adds, for
 example, "Sam Rivera's print on it keeps printing, but PenguinSlicer stops following it." Removing a
 printer never stops a print. After the removal the list says "Removed the printer Shop H2S." and the
-printer connector forgets the printer's access code.
+printer connector forgets the printer's access code, or its username and password.
 
 If another user removes the printer while you have its screen open, the screen says "This printer
 is no longer in this Onshape group."
@@ -204,14 +223,14 @@ Makers · Online. Below that:
 
 **Remove this printer connector** asks first, naming its printers: "Remove the printer connector
 Shop and its 2 printers? If it will not run again, delete it from that computer. Its files hold
-their access codes." With no printers the question is "Remove the printer connector Shop? If it will
+their access codes." It says passwords for a Prusa. With no printers the question is "Remove the printer connector Shop? If it will
 not run again, delete it from that computer." A print going on one of its printers keeps printing,
 and the question says so, as in "Sam Rivera's print on Shop H2S keeps printing, but PenguinSlicer
 stops following it."
 
 Removing a printer connector removes its printers from the Onshape group. The program stays on its
 computer until someone deletes it there, and PenguinSlicer no longer accepts it. Delete it if it
-will not run again, because its files still hold the printers' access codes.
+will not run again, because its files still hold the printers' access codes and passwords.
 
 ## Add a printer connector
 
@@ -246,6 +265,11 @@ What can go wrong:
 has its own button for it, naming the printer connector, and the screen's line says, for example,
 "A new printer on Shop".
 
+The first field, **Kind of printer**, is Bambu Lab or Prusa MK3S+. Bambu Lab is chosen when the screen
+opens. The other fields follow from it.
+
+### A Bambu Lab printer's fields
+
 Before the fields, the screen says "PenguinSlicer reaches a printer only when LAN Only Mode and
 Developer Mode are both on." These are two switches on the printer's touchscreen:
 [LAN Only Mode](glossary.md#lan-only-mode) keeps the printer on its own network, and
@@ -260,6 +284,41 @@ The fields, each read from the printer's touchscreen but the name:
 - **IP address**: the printer's address on its network.
 - **Access code**.
 
+### A Prusa's fields
+
+- **Name**: the printer's name in the Onshape group, 1 to 40 characters.
+- **IP address**: the one the printer's own screen shows. If you reach PrusaLink by a name, such as
+  `prusalink.local`, you can type that name instead.
+- **Username** and **Password**: the ones that open the PrusaLink page of the printer in a browser.
+  [Get the printer ready](set-up-a-printer.md#a-prusa-mk3s) says where to find them.
+
+There is no serial number to type: the printer connector reads it from PrusaLink.
+
+### When the printer connector cannot add a Prusa
+
+If the printer connector was started before PenguinSlicer could send to a Prusa, choosing Prusa MK3S+
+shows a message in place of the fields. It says whether a restart helps:
+
+- "Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to
+  date." See [Restart it](run-the-printer-connector.md#restart-it).
+- "Shop cannot add a Prusa printer yet. The printer connector for a Mac that can add one is not out
+  yet, so a restart does not help. Look here again later." The same can be said of a Windows computer
+  or a Linux computer. There is nothing to do but wait.
+- "Shop cannot add a Prusa printer. Download the printer connector again and run it in place of this
+  one." See
+  [Run the printer connector the first time](set-up-a-printer.md#run-the-printer-connector-the-first-time).
+  Stop the old one first with Ctrl-C in its window, and download the new one into the same folder. It
+  then keeps the pairing and the printers.
+- "Shop cannot add a Prusa printer yet. Restart it on its computer. If this line is still here after
+  that, the printer connector that can add one is not out yet for that computer."
+
+When another printer connector of your Onshape group can add a Prusa, a line names it, such as
+`"Workshop can add it."`, with a button that takes you there. Use it only if that printer connector is
+on the same network as the Prusa. The fields appear by themselves once the printer connector can add
+one. Its Bambu Lab printers go on working all the while.
+
+### Adding it
+
 Press **Add printer**. What you typed goes to the printer connector, which connects to the printer
 to check it; PenguinSlicer keeps none of it. That can take a while: the screen says, for example,
 "Shop is connecting to the printer." and keeps following the addition for up to 10 minutes, sending
@@ -270,8 +329,8 @@ back with what you typed.
 You then see "Bench H2S is added. Everyone in Quillmont Makers can now send to it." A printer that
 reports its nozzle adds, for example, "It reports a 0.6 mm High Flow nozzle, now in its list of
 nozzles. Add its other nozzles on its screen." Its screen there is the printer's screen in the
-configuration area. A printer of a model PenguinSlicer cannot send to, or of the X1, P1 or
-A1 family, is still added, and the message gives that model's line after the name (see
+configuration area. A Bambu Lab printer of a model PenguinSlicer cannot send to, and a
+printer of the X1, P1 or A1 family or a Prusa MK3S+, is added too, and the message gives that model's line after the name (see
 [Printer models on these screens](printers-section.md#printer-models-on-these-screens)).
 
 If the printer could not be added, the screen says what the printer connector found and what to do.
@@ -298,6 +357,23 @@ In these messages, the printer's screen is its touchscreen:
 - "That is not an access code." or "That is not an IP address." for a value of the wrong form, each
   with a step that says where the printer's touchscreen shows it.
 - A name or a serial number that breaks its rule, with the rule's sentence.
+
+For a Prusa, some of the answers are its own:
+
+- "PrusaLink rejected the username or the password." with "Type the ones that open the PrusaLink page
+  of the printer, then press Add printer again."
+- "Nothing answered at that IP address within 15 seconds." with "Check the IP address on the printer's
+  screen, and that the printer and its Raspberry Pi are on."
+- "What answered at that IP address is not PrusaLink." with "Check the IP address on the printer's
+  screen." Another device has that IP address.
+- "The printer at that IP address is not a Prusa MK3S+." with "PenguinSlicer cannot send to another
+  Prusa yet." The printer is not added.
+- "PrusaLink answered, but it has not reached its printer." with "Check that the printer is on and that
+  its cable to the Raspberry Pi is in place, then press Add printer again."
+- "This PrusaLink is too old for PenguinSlicer." with "Update PrusaLink to version 0.7 or later, then
+  press Add printer again."
+- "That is not a username PrusaLink can have." or "That is not a password PrusaLink can have." for a
+  value PrusaLink itself would refuse. Look for a character too many or too few.
 
 ## For download
 
@@ -340,7 +416,7 @@ Every removal asks first, where the buttons were or in the row, and names what g
 
 | What | The question | What else happens |
 |---|---|---|
-| A printer | "Remove Shop H2S? Nobody in Quillmont Makers can send to it until it is added again." | A print going on it keeps printing; PenguinSlicer stops following it. The printer connector forgets its access code. |
+| A printer | "Remove Shop H2S? Nobody in Quillmont Makers can send to it until it is added again." | A print going on it keeps printing; PenguinSlicer stops following it. The printer connector forgets its access code, or its username and password. |
 | A printer connector | "Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer. Its files hold their access codes." | Its printers go with it. Prints on them keep printing. |
 | A printer type for download | "Remove Bambu Lab X1 Carbon from For download?" | The Settings step no longer offers it. |
 | A nozzle | No question: the row goes, and Save writes it. | Off on the last nozzle. |
@@ -360,7 +436,7 @@ model it does not simply send to shows one of these lines:
 | "PenguinSlicer does not slice for a Bambu Lab X1 Carbon yet." | PenguinSlicer slices for the model, but has no profile for any nozzle listed for this printer. |
 | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." | A Bambu Lab H2D, H2D Pro or X2D. |
 | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." | PenguinSlicer slices for the model but does not send to it yet. |
-| "Watch the printer's own screen during the first prints." | PenguinSlicer sends to the model. Watch the printer's touchscreen during the first prints. |
+| "Watch the printer's own screen during the first prints." | PenguinSlicer sends to the model. Watch the screen on the printer itself during the first prints. |
 
 [Which models PenguinSlicer sends to](printer-models.md#which-models-penguinslicer-sends-to) lists
 every model.

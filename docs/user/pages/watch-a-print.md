@@ -28,11 +28,17 @@ the expected finish, and when it was sent. A figure the printer has not given ye
 rather than shown as a blank. Until the printer gives its own time left, the card estimates one
 from the slice and marks it as an estimate, such as about 1 h 40 min.
 
+A Prusa MK3S+ reports less. Its card goes from Starting to Printing, with no Preparing between them, and
+gives the percentage and the time left but no layer.
+
 If the printer stops to wait for someone, for example because its build plate is missing, the
 card's head reads Waiting for a person. An amber message quotes the printer's own words, with
 the printer's error code. Do what the printer's touchscreen asks, and the print goes on. It is a
 pause, not an end. If the message is about the printer's camera or its build plate, you may be able to answer it from
 here: see [Answer a warning](watch-a-print.md#answer-a-warning).
+
+On a Prusa the card cannot say what the printer waits for. It says "Look at the printer's screen."
+Someone at the printer reads it there and answers with the knob.
 
 If you are in another room, press **Take a picture** on the card. It is there whenever the printer waits for someone,
 whatever the message says, on a printer whose camera PenguinSlicer can read. The picture stays on the card, with the time
@@ -91,7 +97,10 @@ so in amber, such as "The print could not be stopped from here." with "Stop it o
 screen." That means the printer's touchscreen: stop it there. You also pause a print, and resume one you
 paused, on the touchscreen; PenguinSlicer does not offer them.
 
-If a stop does not seem to take, stop the print on the printer's touchscreen.
+While a Prusa waits for someone, it does not take a stop from PenguinSlicer. The card then says "The
+printer refused to stop the print." Stop it on the printer's own screen.
+
+If a stop does not seem to take, stop the print at the printer.
 
 ## Answer a warning
 

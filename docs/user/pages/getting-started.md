@@ -20,8 +20,8 @@ You work in five steps, in order:
    turn them, or lay one on another face.
 4. Preview: PenguinSlicer slices the parts and shows the result layer by layer, with the print
    time and the filament it will use.
-5. Send: you send the print to a Bambu Lab printer, or download the file and print it another
-   way.
+5. Send: you send the print to a Bambu Lab printer or a Prusa MK3S+, or download the file and
+   print it another way.
 
 Each step is one screen of the [panel](glossary.md#panel), the narrow column that is
 PenguinSlicer on your screen. The tabs at its top take you back to any step you have already
