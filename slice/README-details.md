@@ -1724,7 +1724,8 @@ agent who builds a catalog: `make -C slice catalog-calibration [OUT=<record>]`
 (`scripts/catalog_calibration.py`), under the real-Orca lock and the limits of
 `make test-orca-locked` ([Tests](#tests)). For each printer type and nozzle it slices the
 sample part through the HTTP interface with the printer profile's `default_process` and the
-filament profile of `Generic PLA High Speed` that fits it, and records the verdict: done with
+filament profile of `Generic PLA High Speed` that fits it, or of `Generic PETG` where none does (the
+Prusa MK3S+), and records the verdict: done with
 the summary's nozzle diameter and flow (a summary naming another nozzle is a failure), or the
 failure's code and sentence. It then slices `Generic PLA` on `Bambu Lab P1S 0.4 nozzle` High
 Flow, a filament with no form for that nozzle, and records whether Orca sliced with its

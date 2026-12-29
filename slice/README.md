@@ -512,7 +512,8 @@ builds the catalog. On Thu 2026-12-17 all 57 sliced, each sliced file naming its
 nozzle, flow and printer type
 ([the record](../docs/orchestration/catalog/records/2026-12-17-one-off-slice.md)), so the
 offered list names none. The Prusa MK3S+ came after that run and is sliced by the real-Orca suite
-instead, with each PETG profile of the built-in default. It shows that Orca accepts each printer type and nozzle, not that
+instead, with each PETG profile of the built-in default. The one-off slice shows that Orca accepts each
+printer type and nozzle, not that
 the prints are good.
 
 **The table of layers.** A profile of an Onshape group's configuration names its layer
