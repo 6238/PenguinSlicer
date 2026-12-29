@@ -38,6 +38,15 @@ export const NOT_ANSWERED = (name) => ({
     : 'Onshape did not answer about the part you clicked, so it was not added.',
   remedy: 'Click the part again later.',
 });
+// Onshape asked PenguinSlicer to wait: counted down within a minute, else with the moment ("at 3:45
+// pm", "on Sat 3:45 pm").
+export const ONSHAPE_WAIT = (seconds) => (seconds > 0
+  ? `Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in ${seconds} s.`
+  : 'Onshape asked PenguinSlicer to wait. PenguinSlicer asks again now.');
+export const ONSHAPE_WAIT_UNTIL = (at) => `Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself ${at}.`;
+// The same at a sign-in, and for a pick given up after three tries: `time` as "3:45 pm" or "Sat 3:45 pm".
+export const SIGN_IN_AFTER = (time) => `Sign in again after ${time}.`;
+export const CLICK_AFTER = (time) => `Click the part again after ${time}.`;
 // The Connect button, inside Onshape's panel, and the button of a failed trip, outside it.
 export const CONNECT = 'Connect';
 export const SIGN_IN_WITH_ONSHAPE = 'Sign in with Onshape';

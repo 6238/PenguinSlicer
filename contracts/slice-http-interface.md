@@ -38,6 +38,7 @@ and both components' tests in one commit ([the contracts' rules](README.md#rules
 - [The sliced file](#the-sliced-file)
 - [The table of settings](#the-table-of-settings)
 - [The log](#the-log)
+- [The record of a group](#the-record-of-a-group)
 - [The health route](#the-health-route)
 - [Error codes](#error-codes)
 - [Examples](#examples)
@@ -410,6 +411,27 @@ that it stopped, at least) reach only its standard error, which Railway keeps in
 view for seven days, and not the log bucket. Until it exits, `GET /log` answers as above, with
 `stopping` true, to a front server whose connection still reaches it; a receipt changes
 nothing.
+
+## The record of a group
+
+The front server's setting names the Onshape groups whose record is kept in full
+([its details](../front/README-details.md#the-record-of-a-group)); the slice service does not know
+an Onshape group. So every request the front server makes for one of those Onshape groups carries the
+header `X-Penguin-Log: full`. The lines of that request, and all lines of a slice job it submitted, are
+written whole and carry `in_full` `true`, which the front server takes off as it gathers them.
+
+A line of any other request, of a request without the header or with another value of it, and of the
+slice service itself is reduced before it reaches the buffer, standard error or Sentry:
+
+- numbers, yes or no, and ids stay;
+- a text stays only in a field the slice service names for it (`reduced_log.KEPT`), and any other
+  field is left out;
+- in a text that stays, each part's name, also in the form Orca is given, is "part 1", "part 2", in
+  the order of the plate configuration's parts; what stands in quotation marks is `…`; an address is
+  `[address]`; and of a serial number the last four characters stay.
+
+[examples/reduced-texts.json](examples/reduced-texts.json) holds texts with what is left of each. The
+suites of `slice/` and `front/` each run every case through their own code.
 
 ## The health route
 

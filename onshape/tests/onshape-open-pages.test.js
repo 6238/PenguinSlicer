@@ -8,6 +8,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 import { WATCH_MS } from '../src/open/connect-trip.js';
 import { addressAfter, startConnectPage } from '../src/open/connect-page.js';
+import { showAgainAt } from '../src/open/again-at-page.js';
+import { createOpenApi } from '../src/open/open-request.js';
 import { CLOSE_MS, endWindow } from '../src/open/window-end-page.js';
 import { GRANTED_KEY, RELOADED_KEY, RELOADED_S } from '../src/open/connect-access.js';
 import { ACCESS_REFUSED, ASK_FOR_ACCESS, NOT_SIGNED_IN_HERE, WINDOW_BLOCKED } from '../src/open/open-sentences.js';
@@ -329,6 +331,40 @@ test('a failed ending carries the report the page holds, its < written escaped',
   const report = { code: 'front.sign_in_failed', message: 'a <b>', remedy: 'r', retryable: false, detail: 'd' };
   const end = windowEnd('sign_in_failed', JSON.stringify(report).replaceAll('<', '\\u003c'));
   assert.deepEqual(end.sent, [[{ penguinslicer: 'sign_in_failed', report }, OWN]]);
+});
+
+test('a sign-in Onshape asked to wait with names the time from which it works again', async () => {
+  const now = new Date(2026, 11, 29, 14, 30).getTime();
+  const line = (waitS) => ({ getAttribute: (name) => (name === 'data-wait-s' ? waitS : null), textContent: 'Sign in again in 75 minutes.' });
+  const shown = (waitS) => showAgainAt({ doc: { getElementById: (id) => (id === 'again-at' ? line(waitS) : null) }, now });
+  assert.equal(shown('4470'), 'Sign in again after 3:45 pm.');
+  assert.equal(shown('86400'), 'Sign in again after Wed 2:30 pm.');
+  assert.equal(shown('864000'), 'Sign in again after Jan 8, 2:30 pm.');
+  assert.equal(showAgainAt({ doc: { getElementById: () => null }, now }), null);
+
+  const report = { code: 'onshape.asked_too_often', message: 'm', remedy: 'r', retryable: true, detail: 'd' };
+  for (const opened of [true, false]) {
+    const sent = [];
+    let closed = false;
+    const clock = new FakeClock();
+    const doc = {
+      body: { getAttribute: () => 'sign_in_failed' },
+      getElementById: (id) => (id === 'window-end-report' ? { textContent: JSON.stringify(report) } : id === 'again-at' ? line('600') : null),
+    };
+    endWindow({ doc, win: { location: { origin: OWN }, opener: opened ? { postMessage: (m) => sent.push(m) } : null, close: () => { closed = true; } }, clock });
+    await clock.advance(CLOSE_MS);
+    // cut off from the panel, the window stays: it is the only page that says how long to wait
+    assert.equal(closed, opened);
+    if (opened) assert.match(sent[0].report.remedy, /^Sign in again after /);
+  }
+});
+
+test('asked who is signed in while Onshape has asked to wait, the front server\'s answer carries the time', async () => {
+  const body = { code: 'onshape.asked_too_often', message: 'Onshape asked PenguinSlicer to wait.', remedy: 'Wait a moment, then try again.' };
+  const api = createOpenApi({ version: 'v', pageId: 'p', fetch: async () => ({ ok: false, status: 429, headers: { get: () => '600' }, json: async () => body }) });
+  const answer = await api.whoIsSignedIn();
+  assert.equal(answer.outcome, 'no_answer');
+  assert.match(answer.report.remedy, /^Sign in again after /);
 });
 
 test('a window with no opener sends nothing and still closes', async () => {

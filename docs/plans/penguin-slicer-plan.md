@@ -322,7 +322,7 @@ another request's answer in a request's life; at most three tries of a request t
 a call to Onshape, but five of the bill of materials of an assembly whose definition Onshape
 cannot give, each waiting 60 seconds, within the 300 seconds a request to an outside service
 has; and, on the page, Try now and Stop while a wait is longer than 15
-seconds. The figures live in one place in each language. Below the policy, a loop guard
+seconds. A wait Onshape asks for is kept whole, whatever its length, and ends by its time alone. The figures live in one place in each language. Below the policy, a loop guard
 stops at the lowest layer any kind of call the page or the front server repeats past a ceiling
 far above honest use (the page's requests, its messages to Onshape's page and its lines; the
 front server's calls to Onshape), records the trip once and shows it: the page says it
@@ -383,6 +383,12 @@ As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05, ph
 Sun 2026-12-06, the plan before other Onshape groups to Sun 2026-12-20 and the user
 documentation to Mon 2026-12-21:
 
+- **For the public beta** (built Tue 2026-12-29): the log's record is kept in full for FRC Team
+  6238's Onshape group alone and reduced for every other
+  ([the front server's guide](../../front/README.md#where-it-goes-and-who-reads-it)); PenguinSlicer
+  waits as long as Onshape asks it to, at sign-in too, and says until when
+  ([the contract](../../contracts/onshape-front-server.md#onshape-asking-to-wait)); the license
+  agreement and the page on what PenguinSlicer keeps are in the user documentation.
 - **[The user documentation](../specs/2026-12-21-documentation-design.md) is built
   (Mon 2026-12-21, [its build plan](2026-12-21-documentation-plan.md)), shipped that day:** the
   documentation site at `/docs`, a contents page, seven how-to pages read in order and
@@ -1196,7 +1202,6 @@ Not part of the phases, and in no order.
 | **A keep-alive for the panel's sign-in** | Onshape's access token lasts an hour and the front server renews it when a call needs it. If the log of real use shows sign-ins lost to a renewal token that ran out, a periodic renewal while the panel is open would keep it; nothing is built until the log shows the need. |
 | **Reading a Part Studio's configuration when the address gives none** | If Onshape leaves the panel's configuration unfilled, a configured Part Studio is exported in its default configuration, and the pick's line says the configuration was unfilled. Reading the element's configuration costs one more call; it is built if the log shows Onshape leaves it unfilled. |
 | **Keeping fewer printer messages** | Asked by the owner on Tue 2026-12-15. A paired printer connector passes on every message of its printer, whole, into the log bucket, up to 1 GB a day for one printer connector, because that record is what a calibration run reads while a printer's behaviour is still being learned. As each model's readings move from believed to seen, less of it is needed, and what is kept is cut back to what a problem reported from real use could still be understood from. It needs: a rule for what is kept of a model whose readings are seen (which messages, which fields, how long), with the whole record kept for a model not yet seen; and the change made in the relay's table of what the printer connector leaves out, so that it is data and not code. |
-| **Cutting back what the log keeps of Onshape's answers** | Phase 4 keeps every answer of Onshape's to a pick, but an STL's bytes, up to 64 kB each, names of parts, documents and companies included, so that the first uses can be understood from the log. It is cut back when volume or privacy gives a reason, at the latest when the Onshape app is made public. |
 | **An asynchronous server for the held wait** | The front server spends one thread on each idle connector, which limits how many connectors it serves; one route moves to a small asynchronous server when the number of connectors calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
 | **A pool of slice service processes, sized by how busy slicing is** | Asked by the owner on Sun 2026-12-06. The figures exist since Mon 2026-12-07: the log's report of slicing says how many slice jobs ran, how many waited behind another, the longest wait and the longest slice, and [the regular look for errors](../error-looks.md) reads it. If slice jobs wait often, more than one slice service process, and possibly a pool that grows when slice jobs wait and shrinks when none do, sized for the least cost that keeps the wait short. It needs design: a slice job lives in the memory of the slice service process that accepted it, so the front server must keep sending a slice job's requests to its own process; what starts and stops a process at the host and how fast; and what a user is told while a process starts. The entry below is the same change seen from the design. |
 | **More than one slice container** | The design has one. |

@@ -36,7 +36,7 @@ import {
   MAX_PLATE_CONFIGURATION_BYTES, PART_MISSING_TRIES, RECONNECTED_LINE_S, RETRY_TOTAL_S, SLICED_FILE_KEEP_S,
 } from './page-constants.js';
 import { bodyBytes, fingerprint, laidOut, plateConfiguration } from './plate-configuration.js';
-import { retryWaitS } from './retry.js';
+import { retryWaitS, serverLost } from './retry.js';
 import { badAnswer } from './sentences.js';
 import * as T from './slicing-sentences.js';
 
@@ -310,7 +310,7 @@ export function createSlicing({
   function newCard({ since, restarted }) {
     card = {
       phase: 'queued', report: null, since, arrivedAt: since, fraction: null, lastKnown: 0, unknown: false,
-      restarted, lost: api.board.state().kind !== 'none', lastNewsS: 0, reportSinceLost: false, reconnected: null,
+      restarted, lost: serverLost(api.board.state()), lastNewsS: 0, reportSinceLost: false, reconnected: null,
     };
     lastSequence = -Infinity;
   }
@@ -336,7 +336,7 @@ export function createSlicing({
   // progress stream counts as failed: the panel line shows. The first report after says so.
   api.board.subscribe((state) => {
     if (!card) return;
-    if (state.kind !== 'none') {
+    if (serverLost(state)) {
       if (!card.lost) { card.lost = true; card.reportSinceLost = false; card.reconnected = null; tell(); }
     } else if (card.lost && card.reportSinceLost) {
       reconnect();
@@ -360,7 +360,7 @@ export function createSlicing({
     card.lastNewsS = elapsedS(now);
     if (card.lost) {
       card.reportSinceLost = true;
-      if (api.board.state().kind === 'none') reconnect();
+      if (!serverLost(api.board.state())) reconnect();
     }
   }
 

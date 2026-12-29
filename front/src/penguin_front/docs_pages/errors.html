@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="0857899d4e1b00b12e18e00f3ca391146f94710902fee4af1677b08125fc0315">
+<meta name="penguin-docs-inputs" content="a60d16388b517188227b574fdef437c2fa6a80dc4d0983ad8d27c528f355e4dc">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -256,8 +256,8 @@ its name.</p>
 <td class="cell-text">PenguinSlicer asked Onshape three times without an answer, and the row went. Click the part again later.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait before it exports more parts.&quot; with &quot;The part is asked for again by itself in a moment.&quot;</td>
-<td class="cell-text">Onshape limits how fast parts are exported. Nothing is needed from you.</td>
+<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait.&quot; with &quot;Click the part again after 3:45 pm.&quot; or &quot;Wait a moment, then try again.&quot;</td>
+<td class="cell-text">Onshape limits how fast PenguinSlicer may ask it. PenguinSlicer waited as long as Onshape said and asked three times, and Onshape asked it to wait again. Click the part again after the time shown.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Onshape took too long to export Bracket, so it was not added.&quot; with &quot;Click the part again.&quot;</td>
@@ -1589,6 +1589,10 @@ sentences, your CAD program means Onshape.</p>
 <td class="cell-mid">Onshape was slow or down.</td>
 </tr>
 <tr>
+<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait.&quot; with &quot;Sign in again after 3:45 pm.&quot;</td>
+<td class="cell-mid">Onshape limits how fast PenguinSlicer may ask it. Signing in works again from the time shown, in your time zone.</td>
+</tr>
+<tr>
 <td class="cell-text">&quot;Your sign-in is being renewed.&quot; with &quot;It is tried again by itself in a moment.&quot;</td>
 <td class="cell-mid">Nothing is needed from you.</td>
 </tr>
@@ -1795,6 +1799,10 @@ messages are these:</p>
 <tr>
 <td class="cell-text">&quot;The server is being slow. Your browser is retrying in 8 s.&quot; in amber, with <strong>Try now</strong> and <strong>Stop</strong> when the wait is longer than 15 seconds</td>
 <td class="cell-text">PenguinSlicer's server has not answered for 20 seconds. Nothing is needed from you: the page tries again by itself, waiting from 1 second up to a minute between tries.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in 12 s.&quot;, or &quot;PenguinSlicer asks again by itself at 3:45 pm.&quot;, in amber</td>
+<td class="cell-text">Onshape said how long to wait. Nothing is needed from you: PenguinSlicer asks again then.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The server could not be reached.&quot; in red, with <strong>Try again</strong></td>

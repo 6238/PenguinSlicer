@@ -551,6 +551,7 @@ sequenceDiagram
 | `302` | Hosted | To Onshape's approval page, with a random value of the front server's own making, which it also keeps in a short-lived cookie of its own for the callback to compare |
 | `302` | Phase 2, the development identity on | The cookie of the development identity is set and the browser goes straight to `return`, with no call to Onshape ([The development identity](../front/README.md#the-development-identity)) |
 | `200` | The development identity on, in the small window (`window=1`, phase 4) | The cookie is set and the answer is [the small window's last page](onshape-front-server.md#the-small-windows-last-page), signed in |
+| `429` | Onshape [asked PenguinSlicer to wait](onshape-front-server.md#onshape-asking-to-wait), at a sign-in of this browser or in a call for its user, and the wait lasts | The failed sign-in page, as [the callback](#get-signincallback--onshapes-return) answers it; no trip begins |
 
 **Signed in:** not needed; a signed-in browser makes the trip as well, which is how a
 different person is signed in. **Group:** none. **Mark:** none: it is a navigation of the
@@ -575,6 +576,7 @@ Onshape.
 | `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | The failed sign-in page, with `front.sign_in_limited` and `Retry-After` |
 | `503` | Signing in is not set up on this front server (its reduced form: the Onshape app's identifier or secret not given), to `/signin` as to its callback; Onshape is not asked | The failed sign-in page, with `front.sign_in_unavailable` |
 | `503` | Onshape did not answer | The failed sign-in page, with `front.onshape_unreachable` |
+| `429` | Onshape [asked PenguinSlicer to wait](onshape-front-server.md#onshape-asking-to-wait) | The failed sign-in page, with `onshape.asked_too_often`, `Retry-After`, the remedy "Sign in again in 20 minutes.", in whose place the page's script writes "Sign in again after 3:45 pm." in the browser's time zone, and a cookie holding when the wait ends |
 
 The **failed sign-in page** is a plain page served by the front server, since the wizard's
 code cannot run without a sign-in: the header's first line, the error report's `message` and
@@ -693,7 +695,7 @@ the renewal token it used. So:
   (remembered for 600 seconds) is answered `401` `front.not_signed_in` instead, and the
   page shows Connect.
 - Onshape not answering a renewal is `front.onshape_unreachable` on `/api/me` and
-  `onshape.unreachable` on a pick.
+  `onshape.unreachable` on a pick; asking PenguinSlicer to wait, `onshape.asked_too_often` on both.
 
 Each case writes the line `onshape_renewal`
 ([the log lines](onshape-front-server.md#the-log-lines)). The development identity has no
@@ -777,8 +779,9 @@ server reads the user's groups again from Onshape, once, before it answers
 the fresh list, and sets the cookie. It is the one request that calls Onshape for the
 groups after a sign-in. A header in any other form, or without
 `X-PenguinSlicer-In: onshape`, is ignored. Then the answer may also be `503`
-`front.onshape_unreachable` (Onshape did not answer; a quiet retry) or `503`
-`front.sign_in_renewing` ([Renewing Onshape's tokens](#renewing-onshapes-tokens)). Any
+`front.onshape_unreachable` (Onshape did not answer; a quiet retry), `429`
+`onshape.asked_too_often` ([Onshape asking to wait](onshape-front-server.md#onshape-asking-to-wait))
+or `503` `front.sign_in_renewing` ([Renewing Onshape's tokens](#renewing-onshapes-tokens)). Any
 other refusal of Onshape's to that call leaves the answer as the cookie has it, with the
 line `groups_read_again` saying so. The front server bounds these reads itself, whatever
 the page remembers: a company Onshape did not list for the user is not read again for a
@@ -2397,7 +2400,7 @@ wrong only in its `detail`. "Quiet retry" is defined under
 | `front.delivery_unknown` | `404` | No such delivery job for this user: not known, sent by another user, or of another group, the three alike | false | Asks `GET /api/printer/mine` ([The codes of the printer requests](#the-codes-of-the-printer-requests)) |
 | `front.slice_unreachable` | `503` | The slice service did not answer, also at a save's check, at the conversion of a read and at every pass-through | true | Quiet retry |
 | `front.state_bucket_unreachable` | `503` | Reading or writing the state bucket failed | true | Quiet retry |
-| `front.too_many_requests` | `429` | The user uploads parts, submits plate configurations or saves the configuration (past 20 saves a minute) faster than the front server allows | true | Quiet retry, after `Retry-After` |
+| `front.too_many_requests` | `429` | The user uploads parts, submits plate configurations or saves the configuration (past 20 saves a minute) faster than the front server allows, or the front server's loop guard stopped the calls to Onshape | true | Quiet retry, after `Retry-After` |
 | `front.too_many_streams` | `429` | The user already holds four progress streams | true | Open |
 | `front.too_many_reports` | `429` | The page sends reports about itself faster than allowed | false | Drops the report |
 | `front.bad_request` | `400` | A request of the wrong form: no `Content-Length` on a part, a body that is not JSON where JSON is required | false | A fault of the page; shown |

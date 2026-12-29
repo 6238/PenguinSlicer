@@ -1,6 +1,6 @@
 """The loop guard on the calls to Onshape (retrying.LoopGuard at onshape.Onshape.ask;
 README-details.md, "The loop guard"): a runaway caller is refused at the ceiling, unmade, as
-`onshape.asked_too_often`, with one `loop_guard_tripped` line a trip; honest use never trips;
+`front.too_many_requests`, with one `loop_guard_tripped` line a trip; honest use never trips;
 and the reports `errors` and `panel` show a trip prominently."""
 
 import pytest
@@ -72,7 +72,7 @@ def test_a_call_past_the_guard_is_refused_unmade_with_one_line_a_trip(clock):
     for _ in range(3):
         with pytest.raises(FrontError) as refused:
             client._guarded("bom", "u", "p")
-    assert refused.value.code == "onshape.asked_too_often"
+    assert refused.value.code == "front.too_many_requests"
     assert "the loop guard" in refused.value.report["detail"]
     [line] = log.events("loop_guard_tripped")
     assert (line["scope"], line["step"], line["user_key"], line["count"]) == ("user", "bom", "u", 3)

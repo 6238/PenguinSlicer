@@ -193,7 +193,11 @@ A function `log(component: str, event: str, fields: dict) -> None`. The relay ca
 each of its own lines, `component` `"relay"`, and for each connector telemetry report it accepts,
 `component` `"connector"` ([The log](#the-log)). The front server adds `time` (UTC, RFC 3339, to
 the millisecond, from its clock), `component` and `event` first, writes the line to its
-standard output and keeps it for the minute's file in the log bucket, as for its own lines. It
+standard output and keeps it for the minute's file in the log bucket, as for its own lines, whole
+or reduced by the Onshape group the line names
+([The record of a group](../front/README-details.md#the-record-of-a-group)): in the reduced record a
+`printer_message` is not kept, and a line `printer_state` is written when what the printer does
+changed. The relay does the same for every Onshape group. The function
 never raises, never blocks for long and never calls the relay.
 
 ## The calls for a page's requests

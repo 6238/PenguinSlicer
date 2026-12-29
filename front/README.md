@@ -571,6 +571,10 @@ decides. Every id is checked for Onshape's form before it reaches an address.
   server makes that request once and tells the page Onshape did not answer; the page
   decides whether to try again, at most three times in all. A click that fails in the front
   server never multiplies its own calls to Onshape.
+- **Onshape may ask PenguinSlicer to wait.** The front server then calls Onshape for that user no
+  sooner than Onshape said, however long that is, and answers at once how long is left. That holds
+  for a click, for renewing the sign-in and for a new sign-in. The page asks again by itself when
+  the wait is over.
 - **Units.** A document whose length is in inches gives a part in inches, exported in
   inches; every other answer, and a failure of that call, gives millimetres, with the
   reason in the log. The export always names its units, since Onshape's own default is
@@ -1945,10 +1949,10 @@ size, and who is using it.
 
 Every line about a slice or a send carries the user key and the current group. No line
 holds a secret, a token, a pairing code, the cookie, the signed address of an export's
-redirect or a part's shape. Lines do hold users' names and parts' names, and from phase 4
-the names of documents and companies in Onshape's answers, which is why the log bucket is
-private; what is kept of Onshape's answers is revisited when the Onshape app is made
-public. From phase 5 the
+redirect or a part's shape. In the record kept in full, lines do hold users' names, parts' names
+and the names of documents and companies in Onshape's answers, which is why the log bucket is
+private; every other Onshape group's record is
+[reduced](#where-it-goes-and-who-reads-it). From phase 5 the
 relay's lines and the connectors' reports are written the same way. Keeping secrets out of
 those lines is the relay's duty. The front server adds a narrow guard behind it: it
 withholds a field that only a secret or a printer's whole serial number could fill, a
@@ -2043,7 +2047,7 @@ log lines and mails the owner when a new error arrives. PenguinSlicer's services
 Sentry project of its own, in a Sentry organisation it shares with the statbotics mirror, the
 owner's other hosted project. A service sends there with the project's address, a secret
 each sending service holds ([Secrets](#secrets)). Sentry tells; the log bucket still
-remembers, every line whole.
+remembers.
 
 **What the front server sends.** It sends for itself, for the relay that runs in its
 process, for the page and for the printer connector. The page and the connector never talk to
@@ -2180,6 +2184,19 @@ lines of a gathering reach the log only once that position has been written, and
 position is written only if no other front server moved it meanwhile; a front server whose
 write is refused throws its copy of those lines away, since the other has them. A slice
 service that does not answer is said once in the log, not at every gathering.
+
+**The record is kept in full for one Onshape group and reduced for every other.** A setting names
+the Onshape groups kept in full, and it names that of FRC Team 6238, who run PenguinSlicer. The line
+of any other Onshape group, and a line whose Onshape group is not known, is reduced before it goes
+anywhere: to the log bucket, to Railway's log view or to Sentry. It keeps ids, figures, times,
+settings, codes and what kind of computer and browser was used. It keeps no name of a person, an
+Onshape group, a printer or a profile. A part is "part 1" or "part 2", with its size and a
+fingerprint, in Orca's sentences too. Of an answer of Onshape's the status, the size and the number of
+parts stay; of a click its kind and ids; of a serial number the last four characters; of a network
+address only that it changed. A printer's messages are not kept: one line says what the printer does
+when that changes, and every five minutes while it is connected. A piece of a line that nobody
+has said is safe is left out, so something added later cannot carry a name by oversight. The ids
+still join the lines, so every report of the log works on both.
 
 **Every line carries the component that wrote it.** Picking out one component's lines
 is the reader's job, not the store's.
@@ -2517,6 +2534,7 @@ These are the front server's own.
 | The cookie is missing, unreadable or thirty days past its last use | Nothing, if they are signed in to Onshape: the page makes the trip to Onshape by itself and returns to the same step. The first time in a browser, Onshape's approval page; inside the panel, the Connect button | Nothing, or approve, or press Connect |
 | Onshape refused the sign-in, the user refused Onshape's request, or the returned value was not the one sent | In place of the step: that PenguinSlicer could not sign them in with Onshape, what is specific, and that their work is kept in the browser, with the button Sign in with Onshape | Try again |
 | Onshape did not answer during a sign-in | The same, saying that Onshape did not answer | Try again |
+| Onshape asked PenguinSlicer to wait during a sign-in | The same, saying so, with the time, in the user's own time zone, from which signing in works again | Sign in again then |
 | The browser keeps the cookie from Onshape's panel and refuses to give it | In the panel: "Your browser does not let PenguinSlicer sign in inside Onshape.", with a link that opens PenguinSlicer in its own tab | Use the tab, or allow cookies from other sites for Onshape |
 | The request names no Onshape group, or one the user is not in even after their groups were read again | "You are not in that Onshape group." and "Choose one of your own Onshape groups and try again." The page then takes the first of the user's Onshape groups by itself and says so | Outside Onshape, choose another Onshape group in the header |
 | A changing request without the wizard's mark | Nothing, in honest use; this is the refusal of another site's attempt | Nothing |

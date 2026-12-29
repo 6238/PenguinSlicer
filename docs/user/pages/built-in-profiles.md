@@ -20,7 +20,7 @@ Two things to keep in mind before reading any figure here:
 
 The For column is each profile's purpose. PenguinSlicer shows it as the tooltip of the profile's entry in the Profile menu. Structural is first in the menu and Draft is last. A new set of parts starts on PETG with Structural.
 
-PenguinSlicer's developers have no record of a test print with any of these four profiles since they were chosen. Your first print with one may show a problem this page does not describe, so check the Preview step before you send it.
+Check the Preview step before you send, and look closely at your first print with each profile.
 
 ### What Layers means
 

@@ -123,6 +123,10 @@ times, and the row says "Taking longer than usual; still trying…". After the t
 and a notification says "Onshape did not answer about the part you clicked, so it was not added." (or
 names the part) with "Click the part again later."
 
+Onshape can also ask PenguinSlicer to wait. The line under the step tabs then says "Onshape asked
+PenguinSlicer to wait. PenguinSlicer asks again in 12 s.", or names the time when the wait is longer
+than a minute, and the part arrives by itself after it. You can go on working meanwhile.
+
 ## Remove all parts
 
 While the list holds parts, a **Remove all parts** button sits under it. It empties the list: the

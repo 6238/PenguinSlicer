@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="046e7b57b08d66138e22586f8b2a096417ad96d42ce1ac7093fcf254964391a3">
+<meta name="penguin-docs-inputs" content="a2c9c6404046f4b4dca511a306ea79e3c8620448d0a7b305d433002ea44f9f96">
 <title>What PenguinSlicer keeps about you · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -93,37 +93,37 @@ the rest:</p>
 <colgroup><col class="w60"><col class="w40"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">What</th>
+<th class="cell-mid">What</th>
 <th class="cell-mid">How long</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">The shapes of the parts you slice</td>
+<td class="cell-mid">The shapes of the parts you slice</td>
 <td class="cell-mid">Until 2 hours after they were last used</td>
 </tr>
 <tr>
-<td class="cell-text">The <a href="/docs/glossary#sliced-file">sliced file</a></td>
+<td class="cell-mid">The <a href="/docs/glossary#sliced-file">sliced file</a></td>
 <td class="cell-mid">2 hours after the slice, or after its last print</td>
 </tr>
 <tr>
-<td class="cell-text">A print you sent: your name, the parts' names and how it went</td>
+<td class="cell-mid">A print you sent: your name, the parts' names and how it went</td>
 <td class="cell-mid">Until a day after the print ends</td>
 </tr>
 <tr>
-<td class="cell-text">Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration, and its last 100 saved changes with the name of who made each</td>
+<td class="cell-mid">Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration, and its last 100 saved changes with the name of who made each</td>
 <td class="cell-mid">As long as the Onshape group uses PenguinSlicer</td>
 </tr>
 <tr>
-<td class="cell-text">Each <a href="/docs/glossary#printer-connector">printer connector</a> and printer: its name, the last four characters of the <a href="/docs/glossary#serial-number">serial number</a>, and who set it up</td>
+<td class="cell-mid">Each <a href="/docs/glossary#printer-connector">printer connector</a> and printer: its name, the last four characters of the <a href="/docs/glossary#serial-number">serial number</a>, and who set it up</td>
 <td class="cell-mid">Until someone removes it</td>
 </tr>
 <tr>
-<td class="cell-text">The record of what happened, described below</td>
+<td class="cell-mid">The record of what happened, described below</td>
 <td class="cell-mid">90 days</td>
 </tr>
 <tr>
-<td class="cell-text">Reports of faults, which can hold your name, your Onshape group's name and a printer's name</td>
+<td class="cell-mid">Reports of faults, which hold ids in place of names</td>
 <td class="cell-mid">30 days</td>
 </tr>
 </tbody>
@@ -135,14 +135,17 @@ and it ends 30 days after you last used PenguinSlicer.</p>
 <p>PenguinSlicer writes down what it does, so that when you report a problem, the time and the message
 are enough to find it. The record holds:</p>
 <ul>
-<li>your name, your Onshape user id and your Onshape groups;</li>
-<li>the names, sizes and number of the parts you slice, and the settings you chose;</li>
-<li>what Onshape answered when you clicked a part, which includes the names of the other parts in that
-Part Studio or Assembly;</li>
-<li>the kind of browser and computer you use;</li>
-<li>what your printer reports while the printer connector runs: its state, its filaments, the names of
-the files it prints, its serial number and its address on your network.</li>
+<li>your Onshape user id and the ids of your Onshape groups, without their names or yours;</li>
+<li>the sizes and number of the parts you slice and the settings you chose. A part is written
+as a number, not by its name;</li>
+<li>the ids of the documents and parts you clicked, and how many parts Onshape listed;</li>
+<li>the kind and version of the browser and computer you use;</li>
+<li>what your printer is doing while the printer connector runs: its state, how far the print is, its
+fault codes, its nozzle and its filament types, with the last four characters of its serial number.</li>
 </ul>
+<p>For the Onshape group of the Popcorn Penguins, who run PenguinSlicer, the record and the reports of faults are
+kept in full. They also hold the names of people, parts and printers, what Onshape answered, and all
+that the printer reports, with its serial number and its address on the network.</p>
 <h3 id="what-it-never-keeps">What it never keeps</h3>
 <ul>
 <li>A printer's <a href="/docs/glossary#access-code">access code</a> is kept only by the printer

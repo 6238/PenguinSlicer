@@ -38,8 +38,9 @@ What went wrong is one of these:
 | "Your sign-in could not be finished." | You came back from Onshape without a sign-in PenguinSlicer could use. | "Sign in again." |
 | "Your CAD program did not answer when PenguinSlicer asked who you are." | Onshape did not answer in time. | "Wait a moment, then sign in again." |
 | "Too many sign-ins failed in the last minute." | After many failed sign-ins in one minute, from your network or from everyone at once, PenguinSlicer stops asking Onshape until the minute is over. | "Wait a minute, then sign in again." |
+| "Onshape asked PenguinSlicer to wait." | Onshape limits how fast PenguinSlicer may ask it, and said how long to wait. | The page names the time, as in "Sign in again after 3:45 pm." |
 
-These messages say "your CAD program" rather than Onshape because PenguinSlicer's server writes
+Two of these messages say "your CAD program" rather than Onshape because PenguinSlicer's server writes
 them, and the server cannot tell whether you are in Onshape's right panel or a tab.
 
 A fault inside PenguinSlicer shows "Something went wrong inside PenguinSlicer." with "Tell
