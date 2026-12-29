@@ -32,7 +32,7 @@ the rest:
 | Your [Onshape group](glossary.md#onshape-group)'s configuration, and its last 100 saved changes with the name of who made each | As long as the Onshape group uses PenguinSlicer |
 | Each [printer connector](glossary.md#printer-connector) and printer: its name, the last four characters of the [serial number](glossary.md#serial-number), and who set it up | Until someone removes it |
 | The record of what happened, described below | 90 days |
-| Reports of faults, which can hold your name, your Onshape group's name and a printer's name | 30 days |
+| Reports of faults, which hold ids in place of names | 30 days |
 
 There are no accounts or passwords. Your sign-in is an encrypted cookie in your browser. It holds your name, your Onshape groups and the permission Onshape gave,
 and it ends 30 days after you last used PenguinSlicer.
@@ -42,13 +42,17 @@ and it ends 30 days after you last used PenguinSlicer.
 PenguinSlicer writes down what it does, so that when you report a problem, the time and the message
 are enough to find it. The record holds:
 
-- your name, your Onshape user id and your Onshape groups;
-- the names, sizes and number of the parts you slice, and the settings you chose;
-- what Onshape answered when you clicked a part, which includes the names of the other parts in that
-  Part Studio or Assembly;
-- the kind of browser and computer you use;
-- what your printer reports while the printer connector runs: its state, its filaments, the names of
-  the files it prints, its serial number and its address on your network.
+- your Onshape user id and the ids of your Onshape groups, without their names or yours;
+- the sizes and number of the parts you slice and the settings you chose. A part is written
+  as a number, not by its name;
+- the ids of the documents and parts you clicked, and how many parts Onshape listed;
+- the kind and version of the browser and computer you use;
+- what your printer is doing while the printer connector runs: its state, how far the print is, its
+  fault codes, its nozzle and its filament types, with the last four characters of its serial number.
+
+For the Onshape group of the Popcorn Penguins, who run PenguinSlicer, the record and the reports of faults are
+kept in full. They also hold the names of people, parts and printers, what Onshape answered, and all
+that the printer reports, with its serial number and its address on the network.
 
 ### What it never keeps
 

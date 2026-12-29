@@ -2245,7 +2245,10 @@ connector, its group, the run of the connector and a count that rises with each 
 that run, so that a reader can tell that none is missing and which came first. The purpose
 is that what a real printer says is known from the server: the invented sequences of the
 simulated printer are replaced from these lines, and a print that went wrong is read
-message by message afterwards, with nothing saved by hand on the connector's computer.
+message by message afterwards, with nothing saved by hand on the connector's computer. The
+front server keeps them for an Onshape group whose record is kept in full; for any other it keeps only
+what the printer does, when that changes
+([its guide](../front/README.md#where-it-goes-and-who-reads-it)).
 
 What decides whether they are sent is the relay, not the connector: at every sync the relay
 says yes or no, from one setting of the front server's, on unless it is turned off, and a

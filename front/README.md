@@ -1949,10 +1949,10 @@ size, and who is using it.
 
 Every line about a slice or a send carries the user key and the current group. No line
 holds a secret, a token, a pairing code, the cookie, the signed address of an export's
-redirect or a part's shape. Lines do hold users' names and parts' names, and from phase 4
-the names of documents and companies in Onshape's answers, which is why the log bucket is
-private; what is kept of Onshape's answers is revisited when the Onshape app is made
-public. From phase 5 the
+redirect or a part's shape. In the record kept in full, lines do hold users' names, parts' names
+and the names of documents and companies in Onshape's answers, which is why the log bucket is
+private; every other Onshape group's record is
+[reduced](#where-it-goes-and-who-reads-it). From phase 5 the
 relay's lines and the connectors' reports are written the same way. Keeping secrets out of
 those lines is the relay's duty. The front server adds a narrow guard behind it: it
 withholds a field that only a secret or a printer's whole serial number could fill, a
@@ -2047,7 +2047,7 @@ log lines and mails the owner when a new error arrives. PenguinSlicer's services
 Sentry project of its own, in a Sentry organisation it shares with the statbotics mirror, the
 owner's other hosted project. A service sends there with the project's address, a secret
 each sending service holds ([Secrets](#secrets)). Sentry tells; the log bucket still
-remembers, every line whole.
+remembers.
 
 **What the front server sends.** It sends for itself, for the relay that runs in its
 process, for the page and for the printer connector. The page and the connector never talk to
@@ -2184,6 +2184,19 @@ lines of a gathering reach the log only once that position has been written, and
 position is written only if no other front server moved it meanwhile; a front server whose
 write is refused throws its copy of those lines away, since the other has them. A slice
 service that does not answer is said once in the log, not at every gathering.
+
+**The record is kept in full for one Onshape group and reduced for every other.** A setting names
+the Onshape groups kept in full, and it names that of FRC Team 6238, who run PenguinSlicer. The line
+of any other Onshape group, and a line whose Onshape group is not known, is reduced before it goes
+anywhere: to the log bucket, to Railway's log view or to Sentry. It keeps ids, figures, times,
+settings, codes and what kind of computer and browser was used. It keeps no name of a person, an
+Onshape group, a printer or a profile. A part is "part 1" or "part 2", with its size and a
+fingerprint, in Orca's sentences too. Of an answer of Onshape's the status, the size and the number of
+parts stay; of a click its kind and ids; of a serial number the last four characters; of a network
+address only that it changed. A printer's messages are not kept: one line says what the printer does
+when that changes, and every five minutes while it is connected. A piece of a line that nobody
+has said is safe is left out, so something added later cannot carry a name by oversight. The ids
+still join the lines, so every report of the log works on both.
 
 **Every line carries the component that wrote it.** Picking out one component's lines
 is the reader's job, not the store's.

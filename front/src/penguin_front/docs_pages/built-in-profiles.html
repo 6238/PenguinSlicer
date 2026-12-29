@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="556c9171fd4941975c5452e292efd04c8d22dafb96e8bb560558c00c4253107a">
+<meta name="penguin-docs-inputs" content="5dac5d3d15de3da11cf219d4ef1f7fbcd6603386bc1c866431783f802544c749">
 <title>The built-in profiles, and why each setting is what it is · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -117,7 +117,7 @@
 </table>
 </div>
 <p>The For column is each profile's purpose. PenguinSlicer shows it as the tooltip of the profile's entry in the Profile menu. Structural is first in the menu and Draft is last. A new set of parts starts on PETG with Structural.</p>
-<p>PenguinSlicer's developers have no record of a test print with any of these four profiles since they were chosen. Your first print with one may show a problem this page does not describe, so check the Preview step before you send it.</p>
+<p>Check the Preview step before you send, and look closely at your first print with each profile.</p>
 <h3 id="what-layers-means">What Layers means</h3>
 <p>A profile does not name Orca Slicer's print settings directly. It names Layers, and PenguinSlicer looks up which of Orca Slicer's print settings that Layers means for the printer and nozzle the parts are sliced for. On the Bambu Lab H2S with its 0.6 mm nozzle, Thin is 0.18mm Balanced Quality, Medium is 0.24mm Balanced Quality and Thick is 0.30mm Standard. Bambu Lab made these print settings for that printer and nozzle, and Orca Slicer ships them unchanged. The rest of the page calls them the stock print settings.</p>
 <p>Choose Thin when the outline must be as true as possible, such as gear teeth, and accept a longer print. Choose Thick for a quick check of shape. In PETG, Thick barely prints faster than Medium, because the flow limit holds the speed down (see <a href="/docs/built-in-profiles#the-flow-limit">The flow limit</a>).</p>

@@ -3443,8 +3443,9 @@ page's version it concerns; the form of a line is the architecture's
 - each start, with the version that started; each use of the previous cookie key.
 
 Every line about a slice or a send carries the user key and the current group. No line holds
-a secret, a token, a pairing code, the cookie or a part's shape. Lines do hold users' names
-and parts' names, which is why the log bucket is private.
+a secret, a token, a pairing code, the cookie or a part's shape. In the record kept in full, lines do
+hold users' names and parts' names, which is why the log bucket is private; every other Onshape
+group's is reduced ([The record of a group](#the-record-of-a-group)).
 
 **Gathering.** The front server is the only thing that can write to the log bucket, so it
 gathers for the others: the slice service's lines, fetched over the private network
@@ -3543,6 +3544,42 @@ reader's job. Every line of the front server's own also goes to standard output 
 which Railway's log view shows and keeps seven days; the log bucket keeps the files ninety
 days (an R2 lifecycle rule, set in phase 3). In phase 2 the files go into the folder that
 stands for the log bucket.
+
+### The record of a group
+
+`PENGUIN_LOG_IN_FULL` holds the ids of the Onshape groups whose record is kept in full, separated by
+commas. `reduced_log.Record.kept` is the one place every line passes: `log.Log` hands it each line it
+writes or gathers before the line is printed, kept for the log bucket or given to Sentry.
+
+**Whose line it is:** the `group` the line names; else, for the front server's own lines and the
+page's, the Onshape group in use in the request (`group_in_use`); else none. A `sign_in` line, which
+names every Onshape group of the user, is whole only when each of them is kept in full. The slice
+service's lines come reduced already or marked `in_full`
+([the contract](../contracts/slice-http-interface.md#the-record-of-a-group)); the front server
+asks for that with `X-Penguin-Log`. A line of no known Onshape group is reduced, Onshape's answers during a
+sign-in among them.
+
+**The reduced line** has `reduced` `true` when something was taken from it. Numbers, yes or no and
+nulls stay. A text stays only where a set of `reduced_log.py` names its field (`IDS`, `WORDS`,
+`MOMENTS`, `KINDS`, `CODE`, `CATALOG`, `FREE`), and only in the form that set allows; a field no set
+names is left out, so a new field is added to a set in the change that first writes it. What replaces
+the rest:
+
+| Of | The reduced line has |
+|---|---|
+| A part's name in a text | "part 1", "part 2"; its size, triangles and fingerprint are fields of their own |
+| A person, an Onshape group, a printer, a printer connector or a profile of the Onshape group | Its id |
+| Another quoted text, an address, a serial number, in a text | `…`, `[address]`, the last four characters |
+| An answer of Onshape's | Status, size, time and `parts_listed` |
+| A message between the page and Onshape's | Its name, status and ids |
+| A text from the page or from a printer connector's computer | The classes of failure, the places in the code and the codes it names |
+| A printer's address that changed | `address_changed` |
+| A printer's message | Nothing. A line `printer_state` is written when the main state, stage, percent, error, fault codes, nozzle or filament types changed, and else every 300 s while messages come (`_Printers.AGAIN_S`), from which the release command sees who prints |
+
+A line that cannot be reduced leaves its time, component and event alone. The records of a print and
+the History are the product's own, not the log. The log's reports read both forms. Tests:
+`tests/test_reduced_log.py`, which writes every kind of line with made-up names, a serial number and
+an address in it.
 
 ### The log folder's ninety days and size
 
@@ -6338,6 +6375,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_SLICE_URL` | `http://127.0.0.1:8640` | the slice container's private address |
 | `PENGUIN_STATE_DIR` | `/var/tmp/penguin-front/state` | unset: the state bucket at R2 |
 | `PENGUIN_LOG_DIR` | `/var/tmp/penguin-front/log` | unset: the log bucket at R2 |
+| `PENGUIN_LOG_IN_FULL` ([The record of a group](#the-record-of-a-group)) | unset: every line whole | the id of FRC Team 6238's Onshape group; unset or empty: every line reduced |
 | `PENGUIN_WIZARD_DIST` | `wizard/dist/` of the checkout | the built folder in the image |
 | `PENGUIN_VERSION` | unset: the start moment in UTC, then `-0000000` | set by the release build |
 | `PENGUIN_BASE_URL` | `http://127.0.0.1:8600` | `https://penguinslicer.popcornpenguins.com` |

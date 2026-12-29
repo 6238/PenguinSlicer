@@ -1718,6 +1718,12 @@ ceiling and beside the estimate, the estimated and actual time with Orca's proce
 the sizes of the parts and of the sliced file in bytes, and the number of parts and of
 instances.
 
+The record is kept in full only for the Onshape groups the front server says so of, with each
+request. Every other line is reduced as it is written, before the process's output, the front
+server or Sentry has it: it keeps ids, figures, settings and Orca's sentences, in which each part
+is "part 1", "part 2" and so on, and no name, address or whole serial number
+([the contract](../contracts/slice-http-interface.md#the-record-of-a-group)).
+
 Three more kinds of line. A warning for a near miss, a slice that passes 80 percent of the
 memory ceiling or of the time limit without reaching it: near misses are what says a limit
 is about to start refusing real plates. One line a minute with the memory the slice service
