@@ -3,7 +3,8 @@
 
 The layer preview's fast tests and its tests in Chromium read real sliced files, small enough
 to commit: one hex spacer with supports off (a few layers), and an Elevator Block Top with an
-Elevator Block Carriage beside it, supports on (every one of the four groups). Their plate
+Elevator Block Carriage beside it, supports on (every one of the four groups), and the spacer
+for a Prusa. Their plate
 configurations are written into this folder as `<name>.json` (`--write-plates`); a slice service
 started by hand on the same machine, as wizard/trials/preview/README.md says for the trial's
 plates, slices each through its HTTP interface with the trial's own client
@@ -21,6 +22,11 @@ sys.path.insert(0, str(HERE.parent.parent / "trials"))
 
 import make_sliced_files as trial  # noqa: E402  (the trial's client, by path)
 
+# The same spacer for a Prusa, whose G-code Orca writes with comments of other names.
+PRUSA = {"printer": "Prusa MK3S+ 0.4 nozzle", "nozzle_flow": "standard", "filament": "Generic PETG @Prusa MK3S+ 0.4 nozzle",
+         "process": "0.20mm Speed @MK3S 0.4"}
+PRUSA_CENTRE = (125.0, 105.0)
+
 
 def plate_configurations():
     """{plate name: plate configuration}, for the layer preview's tests."""
@@ -29,7 +35,8 @@ def plate_configurations():
     pair = [trial.instance("elevator-block-top", centre_x - 60, centre_y),
             trial.instance("elevator-block-carriage", centre_x + 60, centre_y)]
     return {"spacer-1": trial.configuration("spacer-1", spacer, False),
-            "pair-supports": trial.configuration("pair-supports", pair, True)}
+            "pair-supports": trial.configuration("pair-supports", pair, True),
+            "spacer-1-prusa": {**trial.configuration("spacer-1-prusa", [trial.instance("hex-spacer", *PRUSA_CENTRE)], False), **PRUSA}}
 
 
 def write_plates(folder=HERE):
