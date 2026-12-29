@@ -369,9 +369,9 @@ def test_planted_values_never_kept(capfd, monkeypatch):
     seen_in_call = []
     real_refusal = bench.relay._values_refusal
 
-    def watched(values):
+    def watched(values, kind):
         seen_in_call.append(bench.relay.values_in_hand())
-        return real_refusal(values)
+        return real_refusal(values, kind)
 
     monkeypatch.setattr(bench.relay, '_values_refusal', watched)
     addition = bench.relay.add_printer(ALEX, CONNECTOR, 'Garage H2S', dict(added),
@@ -391,7 +391,7 @@ def test_planted_values_never_kept(capfd, monkeypatch):
     broken = made_up_values()
     planted += broken.values()
 
-    def raising(values):
+    def raising(values, kind):
         raise ValueError(f'a fault with {values["serial"]} at {values["address"]}')
 
     monkeypatch.setattr(bench.relay, '_values_refusal', raising)

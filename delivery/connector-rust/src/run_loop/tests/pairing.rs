@@ -107,7 +107,7 @@ fn a_connector_that_someone_removed_forgets_that_pairings_printers_once() {
     assert!(!world.home().join(format!("start-{P1}.json")).exists());
     let sent = crate::relay_client::SentToken("TOKEN-ONE".into());
     world.run_loop.on_removed(&RelayError::Removed { what: "sync", pairing: PAIRED_AT.into(), sent });
-    assert_eq!(world.said(CONNECTOR_REMOVED), 1);
+    assert_eq!(world.said("It no longer keeps the access codes of the printers it served there."), 1);
     world.tick(1.0);
     assert_eq!(world.sent("pair").len(), 1);
 }

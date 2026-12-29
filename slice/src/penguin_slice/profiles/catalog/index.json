@@ -2004,9 +2004,51 @@
     ]
    ],
    "usable_height": 250
+  },
+  {
+   "default_process": "0.20mm Speed @MK3S 0.4",
+   "file": "printer/Prusa_MK3S_.json",
+   "model": "Prusa MK3S+",
+   "name": "Prusa MK3S+ 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
   }
  ],
  "processes": [
+  {
+   "file": "process/0.05mm_UltraDetail__MK3S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.05,
+   "name": "0.05mm UltraDetail @MK3S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
   {
    "file": "process/0.06mm_Fine__BBL_A1_0.2_nozzle.json",
    "fits": [
@@ -2125,6 +2167,18 @@
    ],
    "layer_height": 0.06,
    "name": "0.06mm Standard @BBL X1C 0.2 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.07mm_UltraDetail__MK3S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.07,
+   "name": "0.07mm UltraDetail @MK3S 0.4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -2461,6 +2515,18 @@
    ],
    "layer_height": 0.08,
    "name": "0.08mm Standard @BBL X1C 0.2 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.10mm_Detail__MK3S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.1,
+   "name": "0.10mm Detail @MK3S 0.4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -2944,6 +3010,18 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.15mm_Quality__MK3S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Quality @MK3S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.16mm_High_Quality__BBL_A1.json",
    "fits": [
     {
@@ -3312,6 +3390,18 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.20mm_Speed__MK3S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Speed @MK3S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.20mm_Standard__BBL_A1.json",
    "fits": [
     {
@@ -3421,6 +3511,30 @@
    ],
    "layer_height": 0.2,
    "name": "0.20mm Standard @BBL X1C",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Standard__MK3S.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Standard @MK3S",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Standard__MK3S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Standard @MK3S 0.4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -3917,6 +4031,18 @@
    ],
    "layer_height": 0.28,
    "name": "0.28mm Extra Draft @BBL X1C",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_Draft__MK3S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm Draft @MK3S 0.4",
    "standard_speeds_on_high_flow": false
   },
   {

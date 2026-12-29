@@ -1,0 +1,7 @@
+{
+  "code": "delivery.connector_lacks_kind",
+  "message": "The printer connector Shop cannot add a Prusa printer yet.",
+  "remedy": "Restart it on its computer, then add the printer again.",
+  "retryable": false,
+  "detail": "restart: connector d3f8a61c09b27e450 lists no prusa_link"
+}

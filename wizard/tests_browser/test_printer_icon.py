@@ -260,6 +260,9 @@ def test_the_badge_goes_once_seen(page, printer_server):
     bodies = printer_server.until_body(reported)
     lines = [json.loads(body) for method, path, body in bodies if method == "POST" and path == "/api/reports/failure"]
     assert [line["what"] for line in lines if line["what"].startswith("last_ending")] == ["last_ending_badge_shown", "last_ending_seen"]
+    # the report leaves before the ending is written to the browser's storage: a reload in between
+    # loses it, so the record is waited for (each look is a read of the storage, no time)
+    w.run("while (!(await wizard.storage.seenEndings())?.entries.some((e) => e.seen_ms !== null)) { /* read again */ }")
     # a reload of the page: the browser's storage keeps the ending seen; the badge, drawn before the
     # record is read, goes once it is
     w.page.reload()

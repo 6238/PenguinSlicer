@@ -2,7 +2,7 @@
 
 PenguinSlicer comes with a [built-in default](glossary.md#built-in-default): a short list of filaments, each with a few named [profiles](glossary.md#profile). A profile is a starting point for a kind of part. It names a set of Orca Slicer's print settings through its [Layers](glossary.md#layers) (Thin, Medium or Thick) and changes a handful of settings on top of them. You pick a profile on the Settings step, and you can still change any setting for the parts in front of you in [advanced settings](glossary.md#advanced-settings).
 
-The built-in default offers four profiles for PETG: Structural, Pulley, Mount and Draft. PETG comes first because it is a common choice for functional parts on Bambu Lab printers.
+The built-in default offers four profiles for PETG: Structural, Pulley, Mount and Draft. PETG comes first because it is a common choice for functional parts.
 
 Two things to keep in mind before reading any figure here:
 
@@ -30,6 +30,20 @@ Choose Thin when the outline must be as true as possible, such as gear teeth, an
 
 On [printer types](glossary.md#printer-type) other than the H2S, PenguinSlicer picks the print settings for each Layers by a rule. On a small nozzle Thin can take the same print settings as Medium, because Orca Slicer ships too few to fill all three. The profile's own changes are the same on every printer. Everything below about wall thickness and speed assumes the H2S's 0.6 mm nozzle and its 0.62 mm lines. On another nozzle the same counts of walls and layers give different thicknesses.
 
+### On a Prusa MK3S+
+
+The four PETG profiles and G-Flex PETG also slice for the Prusa MK3S+ with its 0.4 mm nozzle, with the same changes. What they start from is different:
+
+| Layers | Profiles | Orca Slicer's print settings on the MK3S+ |
+|---|---|---|
+| Thin | Pulley | 0.15mm Quality |
+| Medium | Structural, Mount, and G-Flex PETG's Standard | 0.20mm Speed |
+| Thick | Draft | 0.30mm Draft |
+
+- Walls are thinner, because a profile sets a number of walls and a 0.4 mm nozzle draws a narrower line. Structural's six walls are about 2.7 mm thick here, against about 3.7 mm on the H2S's 0.6 mm nozzle. If a part needs the thickness, raise the number of walls on the Settings step.
+- Pulley prints its outer wall at 60 mm/s, as on every printer. That is slow for an H2S but faster than the 25 mm/s Orca Slicer's own settings use on this printer at these layers. If the teeth do not come out true, lower Outer wall, under Speed, in advanced settings.
+- PETG prints at 240 °C, and at 230 °C for the first layer. G-Flex PETG prints at 230 °C throughout. The build plate is at 85 °C.
+
 ### The other built-in filaments
 
 The built-in default also holds PLA, whose one profile, Standard, takes Medium and turns supports on, and G-Flex PETG, whose one profile, Standard, takes Medium with Structural's changes and the filament maker's lower temperature and fan. A profile an [Onshape group](glossary.md#onshape-group) adds in the [configuration area](glossary.md#configuration-area) is checked against what Orca Slicer accepts, and nobody has printed it either; see [Filaments and profiles in the configuration area](filaments-section.md).
@@ -40,7 +54,7 @@ Three things are the same in all four PETG profiles.
 
 ### The filament is Generic PETG
 
-All four slice with Orca Slicer's Generic PETG filament profile for the H2S. It prints at 255 °C, runs the part-cooling fan between 40 and 90 percent, and sets Max volumetric speed, the flow limit, to 12 mm³/s. These are Bambu Lab's values as Orca Slicer ships them, and they are the same for a standard and a [High Flow](glossary.md#high-flow) nozzle. No PETG profile changes any filament setting.
+All four slice with the Generic PETG filament profile that Orca Slicer has for your printer. On the H2S it prints at 255 °C, runs the part-cooling fan between 40 and 90 percent, and sets Max volumetric speed, the flow limit, to 12 mm³/s. On the Prusa MK3S+ it is another profile, with 240 °C and a flow limit of 8 mm³/s ([On a Prusa MK3S+](built-in-profiles.md#on-a-prusa-mk3s)). The H2S's values are Bambu Lab's values as Orca Slicer ships them, and they are the same for a standard and a [High Flow](glossary.md#high-flow) nozzle. No PETG profile changes any filament setting.
 
 ### Supports are on
 

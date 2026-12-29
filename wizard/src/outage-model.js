@@ -10,7 +10,10 @@
 // not_known's first sentence and its own steps. An age (`*_age_s`) is counted from the moment the
 // answer arrived; a time (`lost_at`, `paired.at`, `asked_at`) is the front server's.
 import { DOCS_LINKS } from './docs-links.js';
+import * as U from './outage-prusa-sentences.js';
 import * as O from './outage-sentences.js';
+import { kindOf, lacksPrusa } from './printer-kind.js';
+import * as P from './sentences/printers-sentences.js';
 import { timeOfDay } from './time-words.js';
 
 // The nine cases (the design's table), in its order.
@@ -22,6 +25,11 @@ export const CASES = [
 // `several_printers` (a printer connector started before PenguinSlicer's update). The relay sends
 // it with the state offline while the printer connector itself is online.
 export const NEEDS_RESTART = 'connector_needs_restart';
+// The two of a Prusa (contracts/wizard-front-server.md): its printer connector was put back to a
+// program that cannot use one (sent with offline while the printer connector itself is online), and
+// PrusaLink answers while its printer does not.
+export const LACKS_KIND = 'connector_lacks_kind';
+export const WITHOUT_PRINTER = 'prusalink_without_printer';
 // The cases in which the connector searches: the search's line is shown only in these.
 const SEARCHING = new Set(['no_answer', 'other_device', 'printer_not_accepting', 'connector_computer_moved']);
 // The cases that send the user to the computer running the printer connector.
@@ -87,9 +95,9 @@ export function headingLine(printer) {
 export function outageOf(printer) {
   if (!isObject(printer) || (printer.state !== 'offline' && printer.state !== 'unreachable')) return null;
   const o = isObject(printer.outage) ? printer.outage : {};
-  if (o.case === NEEDS_RESTART) return { ...o, case: NEEDS_RESTART };
+  if (o.case === NEEDS_RESTART || o.case === LACKS_KIND) return { ...o };
   let kind = printer.state === 'offline' ? 'connector_offline' : o.case;
-  if (printer.state === 'unreachable' && (!CASES.includes(kind) || kind === 'connector_offline')) kind = 'not_known';
+  if (printer.state === 'unreachable' && kind !== WITHOUT_PRINTER && (!CASES.includes(kind) || kind === 'connector_offline')) kind = 'not_known';
   return { ...o, case: kind };
 }
 
@@ -119,12 +127,59 @@ export function computerLine(printer, offsetMin) {
 
 const step = (text, link = null) => ({ text, link });
 
+// The cases a Prusa's own sentences tell (outage-prusa-sentences.js); the others are told in the
+// words every printer has. Nothing of a Prusa goes in the troubleshooting details, whose lines are
+// a Bambu Lab printer's ports and access code.
+function prusaView(view, printer, o, last) {
+  const name = printer.name;
+  const address = step(U.PRUSA_ADDRESS_STEP(name));
+  const network = step(U.PRUSA_NETWORK_STEP);
+  const say = (first, steps, more = []) => {
+    view.first = first;
+    view.paragraphs = [[first, ...more, ...last].join(' ')];
+    view.steps = steps;
+    view.works = O.WITHIN_2_MINUTES;
+  };
+  switch (o.case) {
+    case LACKS_KIND: {
+      const connector = { name: printer.printer_connector?.name ?? '', connector_os: printer.connector_os };
+      const { text, link } = lacksPrusa(P.CANNOT_USE_PRUSA, connector, printer.connector_adds);
+      view.first = text.slice(0, text.indexOf('. ', connector.name.length) + 1);
+      view.paragraphs = [text];
+      view.link = link;
+      view.steps = [];
+      view.works = null;
+      break;
+    }
+    case WITHOUT_PRINTER: say(U.PRUSA_WITHOUT_PRINTER_FIRST, [step(U.PRUSA_WITHOUT_PRINTER_STEP)]); break;
+    case 'connected_no_status': say(U.PRUSA_NO_STATUS_FIRST, [step(U.PRUSA_WITHOUT_PRINTER_STEP)]); break;
+    case 'access_code_rejected': say(U.PRUSA_REJECTED_FIRST, U.PRUSA_REJECTED_STEPS(name).map((s) => step(s))); break;
+    case 'printer_not_accepting':
+      // The port is open and its answer was no PrusaLink's; otherwise nothing answered there.
+      if (o.ports?.status_port === 'open' && o.last_reason === 'other') say(U.PRUSA_NOT_PRUSALINK_FIRST(name), [address, network]);
+      else say(U.PRUSALINK_SILENT_FIRST(name), [step(U.PRUSA_ON_STEP), address, network]);
+      break;
+    case 'other_device':
+      // Told by the serial number PrusaLink gives, or by the hardware address alone.
+      say(o.device === 'other' ? U.PRUSA_OTHER_HARDWARE_FIRST(name) : U.PRUSA_OTHER_PRINTER_FIRST(name), [address, step(U.PRUSA_REPLACED_STEP(name))], isText(o.other_serial_end) ? [O.OTHER_PRINTER_SERIAL(o.other_serial_end)] : []);
+      break;
+    case 'connector_computer_moved': view.steps = [...O.MOVED_STEPS.slice(0, 2).map((s) => step(s)), address]; break;
+    case 'connector_offline':
+    case NEEDS_RESTART:
+    case 'blocked_on_computer': break;
+    default: say(O.CANNOT_CONNECT(O.namesOf(printer)), [step(U.PRUSA_ON_STEP), address, network]);
+  }
+  view.trouble = [];
+  view.open = null;
+}
+
 // caseView(printer, {now, answeredAt, offsetMin}): what the printer details show for the case,
 // {case, first, paragraphs, computer, steps, works, open, trouble}, or null when the printer is not
 // offline or unreachable. `first` is the case's first sentence (the icon's and the Send step's);
 // `paragraphs` are the text under the heading (the first sentence and the last-connected sentence,
 // then what follows them); `steps` are "What to do", each {text, link}; `works` how the user knows
-// it worked; `open` the field open from the start ('access_code' or null); `trouble` the lines of
+// it worked (null with no steps); `link` a link after the paragraphs, or null; `open` the field open
+// from the start ('access_code' or null); `trouble` the lines of
 // "Troubleshooting details", each shown only when its value exists.
 export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
   const o = outageOf(printer);
@@ -136,7 +191,7 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
   const address = addressText(printer.address);
   const serialEnd = isText(printer.serial_end) ? printer.serial_end : null;
   const lc = last ? [last.sentence] : [];
-  const view = { case: o.case, first: null, paragraphs: [], computer: null, steps: [], works: O.WITHIN_2_MINUTES, open: null, trouble: [] };
+  const view = { case: o.case, first: null, paragraphs: [], computer: null, steps: [], works: O.WITHIN_2_MINUTES, link: null, open: null, trouble: [] };
   const unknownFirst = () => { view.first = O.CANNOT_CONNECT(names); view.paragraphs.push([O.CANNOT_CONNECT(names), ...lc].join(' ')); };
   // A step compares the printer's screen with the IP address in use: never with "a public IP
   // address", whose steps take the form without an IP address.
@@ -235,6 +290,7 @@ export function caseView(printer, { now, answeredAt = now, offsetMin } = {}) {
   if (TO_THE_COMPUTER.has(o.case)) view.computer = computerLine(printer, offsetMin);
   view.trouble = troubleLines(printer, o, { last, when, ago, address });
   if (isObject(printer.printer_connector)) listed(view, names);
+  if (kindOf(printer) === 'prusa') prusaView(view, printer, o, lc);
   return view;
 }
 

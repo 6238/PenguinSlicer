@@ -57,6 +57,8 @@ def _as_kept(message, home):
     def kept(value, key=None):
         if key in SAID_OF_ITSELF:
             return SAID_OF_ITSELF[key]
+        if key == 'X-PenguinSlicer-Abilities':
+            return value.replace('prusa_link,', '')     # the Rust connector's alone
         if isinstance(value, dict):
             return {name: kept(inner, name) for name, inner in value.items()}
         if isinstance(value, list):

@@ -1,0 +1,10 @@
+{
+  "description": "Someone pauses the print at the printer and lets it go on.",
+  "marked": "read",
+  "print": [
+    {"state": "printing", "progress": 12.0},
+    {"state": "paused"},
+    {"state": "printing", "progress": 13.0},
+    {"state": "finished"}
+  ]
+}

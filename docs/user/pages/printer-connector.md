@@ -1,7 +1,7 @@
 # The printer connector
 
 The [printer connector](glossary.md#printer-connector) is the small program that links
-PenguinSlicer to your Bambu Lab printers. It runs on a computer on the same network as the
+PenguinSlicer to your printers, Bambu Lab and Prusa alike. It runs on a computer on the same network as the
 printers, passes each print from PenguinSlicer to the right printer, and reports back what each
 printer is doing. To start, stop or restart it, follow
 [Keep the printer connector running](run-the-printer-connector.md); to set one up for the first
@@ -9,9 +9,10 @@ time, [Set up a printer](set-up-a-printer.md).
 
 ## What it is and why it exists
 
-PenguinSlicer runs on a server on the internet. Your printer sits on your own network, and with
-[LAN Only Mode](glossary.md#lan-only-mode) on it does not talk to Bambu Lab's cloud at all: it takes
-commands only from programs on its own network. So PenguinSlicer's server cannot reach the printer directly. The printer connector
+PenguinSlicer runs on a server on the internet. Your printer sits on your own network. A Bambu Lab
+printer with [LAN Only Mode](glossary.md#lan-only-mode) on does not talk to Bambu Lab's cloud at all: it
+takes commands only from programs on its own network. A Prusa takes them from its
+[PrusaLink](glossary.md#prusalink), which answers on that network too. So PenguinSlicer's server cannot reach the printer directly. The printer connector
 closes that gap. It runs on a computer on the printer's network and makes only outgoing
 connections: to the printer over the local network, and to PenguinSlicer over the internet. Nothing
 on your network has to be opened to the internet for it.
@@ -44,9 +45,13 @@ access code from every message it passes on. So nothing PenguinSlicer's server s
 holds the code that opens your printer. The cost is that the access code is shown in
 PenguinSlicer only by asking the printer connector, and only while it is online.
 
+The username and password of a Prusa's PrusaLink are treated the same way: PenguinSlicer passes them
+to the printer connector, which alone keeps them. When the printer connector signs in to PrusaLink, it
+sends proof that it knows the password, never the password itself.
+
 ### One or several printers
 
-One printer connector can serve up to 10 printers on its network. An
+One printer connector can serve up to 10 printers on its network, Bambu Lab and Prusa together. An
 [Onshape group](glossary.md#onshape-group) can pair up to 20 printer connectors, for example one per room or per site. Each
 printer belongs to exactly one printer connector.
 
@@ -64,11 +69,11 @@ does not need the printer connector to finish a print.
   not work. A computer that is on all the time, or set not to sleep while plugged in, works best.
 - Windows 10 or 11, or a Mac with macOS 11 or later, with either kind of processor. On Linux, a
   64-bit Intel or AMD processor. There is no version for a Raspberry Pi or another Linux computer
-  with an Arm processor.
+  with an Arm processor. The Raspberry Pi that runs PrusaLink therefore cannot run it.
 - A window that shows text: PowerShell or a window of its own on Windows, Terminal on macOS, a
   terminal on Linux. The printer connector has no icon: it is the text in that window.
 - A place for its settings that is not synced to a cloud service, since they hold the printers' access
-  codes. The home folder, where the steps on page 2 put it, is normally such a place.
+  codes and passwords. The home folder, where the steps on page 2 put it, is normally such a place.
 
 Nothing starts the printer connector by itself when the computer starts, unless someone sets the
 computer up to do that. See
@@ -137,8 +142,9 @@ the printer.
 ### It brings itself up to date at each start
 
 Each time it starts, the printer connector asks PenguinSlicer whether there is a newer version. If
-there is, it downloads it, puts it in its own place and carries on. So to update it, stop it and
-start it again. There is no installer.
+there is one for that kind of computer, it downloads it, puts it in its own place and carries on. So to
+update it, stop it and start it again. There is no installer. A new version does not always come out for
+Windows, Mac and Linux at the same time.
 
 When that does not work, it says why in one line that begins
 `Could not update the printer connector`, and runs the version on the computer. So a printer
@@ -201,7 +207,11 @@ of line it shows while it runs.
 - `The printer's IP address changed from 192.0.2.40 to 192.0.2.41 at 2:15 pm. PenguinSlicer found
   the printer by its serial number and reconnected.` The printer connector looks for a printer that
   stops answering on its own network, and follows it to a new address when the
-  [serial number](glossary.md#serial-number) matches.
+  [serial number](glossary.md#serial-number) matches. It does not look for a Prusa.
+
+For a Prusa, the lines about a printer removed or not known say `its username and password` where these
+say `its access code`. When a printer connector that served a Prusa is removed, the line says
+`usernames and passwords` too.
 
 ### Silences
 
@@ -236,7 +246,7 @@ with what to do; see [Errors and warnings](errors.md#the-send-step-and-a-print).
 
 ## The connection check
 
-`status` runs the connection check for each printer: six steps that find the first thing keeping
+`status` runs the connection check for each Bambu Lab printer: six steps that find the first thing keeping
 this computer from the printer, and say that one thing. It stops at the first step
 that fails and marks the rest not reached. `status` shows each step's outcome, then one line that
 begins `printer:`. When every step passed, that line reads
@@ -265,6 +275,19 @@ show them. When a printer cannot be connected to while the printer connector run
 details in PenguinSlicer give the same diagnosis with steps: see
 [Errors and warnings](errors.md#not-connected).
 
+### What status says of a Prusa
+
+For a Prusa there are no six steps. The printer connector asks PrusaLink once, and says what came back
+in one line:
+
+| The line | What to do |
+|---|---|
+| `printer: answering; PrusaLink took the username and password` | Nothing. |
+| `printer: PrusaLink did not accept the username and password` | In PenguinSlicer, [change them](printers-section.md#changing-a-prusas-ip-address-username-or-password) to the ones that open the PrusaLink page of the printer. |
+| `printer: what answers at its IP address is not PrusaLink` | Read the IP address on the printer's own screen, and change it in PenguinSlicer. |
+| `printer: PrusaLink at its IP address is another printer's` | The same. |
+| `printer: PrusaLink did not answer (…)` | Check that the printer and its Raspberry Pi are on, and that the Raspberry Pi and this computer are on the same network. Then compare the IP address. |
+
 ### What status also says
 
 Before the check it lists the printer connector's code id, PenguinSlicer's
@@ -292,7 +315,9 @@ Everything the printer connector keeps is in one folder named `printer-connector
 the program. It holds:
 
 - `config.toml`, its settings: PenguinSlicer's address, the printer connector's id and its pairing,
-  and for each printer its id, IP address, serial number, access code, name and model;
+  and for each Bambu Lab printer its id, IP address, serial number, access code, name and model;
+- `prusa-printers.toml`, once you add a Prusa: for each one its id, IP address, serial number, username,
+  password, name and model;
 - the pairing code being offered, until someone types it;
 - a lock file while the printer connector is running, so that a second copy in the same folder refuses to start;
 - the last connection to each printer, so it knows where to look when a printer stops answering;
@@ -302,7 +327,7 @@ the program. It holds:
 
 ### Why its files hold access codes, and what that means for you
 
-The access codes have to live
+The access codes, and the passwords of Prusa printers, have to live
 somewhere the printer connector can read them, and keeping them on the computer on the printers'
 network is what keeps them off PenguinSlicer's server. They are plain files: this version of the
 printer connector does not use the operating system's protection for secrets. So:
@@ -339,6 +364,6 @@ any error. The log is at most five files of 2 MB each; the oldest is removed as 
 `pair` and `status` write no log file.
 
 You do not usually need the log. The printer connector also sends what it reports to PenguinSlicer,
-along with the printer's own messages with the access code removed, so PenguinSlicer developers can
+along with the printer's own messages with the access code or the password removed, so PenguinSlicer developers can
 usually see what went wrong without asking you for the file. To report a problem, see
 [Reporting a problem](when-something-goes-wrong.md#reporting-a-problem).

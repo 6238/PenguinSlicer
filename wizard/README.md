@@ -1124,7 +1124,26 @@ update.
 - **A printer connector's screen** renames it, links to "Moving this printer connector to
   another computer", and removes it with its printers: "Remove the printer connector Shop and
   its 2 printers? If it will not run again, delete it from that computer. Its files hold their
-  access codes."
+  access codes." For Prusas it says "passwords", and for both kinds "access codes and passwords".
+
+**A Prusa** (built Tue 2026-12-29 from [its design](../docs/specs/2026-12-29-prusa-printers-design.md),
+joined with the real relay and printer connector
+against a simulated PrusaLink). Add a printer first asks the kind of printer, Bambu Lab or Prusa
+MK3S+. For a Prusa it asks for the name, the IP address, and the username and password of the
+printer's PrusaLink page; nothing about LAN Only Mode is said. A password is sent exactly as typed.
+When the printer connector cannot add a Prusa, one sentence stands in place of the fields and says
+what to do: restart it, wait for one that can and is not out yet for that kind of computer, or
+download it again. When another printer connector of the Onshape group can, a button moves the form
+to it. The fields come by themselves, with what was typed kept, as soon as the printer connector can
+add one. A Prusa's screen shows its IP address, username and password, each with Change, and no Add
+a nozzle, since PenguinSlicer slices for one nozzle of that printer type. When the printer connector
+was put back to a program that cannot use a Prusa, the same sentence stands there, in the printer
+details and at the Send step. With a front server of before, which says nothing of kinds, Add a
+printer is as it was.
+
+A plate for a Prusa is sent, followed and stopped as any other. The print card's track has no
+Preparing and the card no layer number, since a Prusa reports neither, and no camera is offered. Download gives a Prusa's plate as plain
+G-code, the kind of file the printer itself reads.
 
 ### Filaments and their profiles
 
@@ -2875,7 +2894,9 @@ running the printer connector changed networks; a different device at the printe
 address; macOS blocking the printer connector; something answering at the IP address that
 PenguinSlicer still cannot connect to; nothing answering at all; and not known, for a printer
 connector or a front server too old to say. The printer connector decides the case (the
-front server only passes it on), and the wizard shows the case's text.
+front server only passes it on), and the wizard shows the case's text. A Prusa has two more
+(PrusaLink answers and its printer does not; the printer connector cannot use a Prusa), and texts of
+its own wherever a case names something only a Bambu Lab printer has.
 
 **What the details show, in order.** The heading with its second line; the case's first
 sentence and the sentence of when the printer was last connected ("The printer was last

@@ -56,9 +56,10 @@ that the printer reports, with its serial number and its address on the network.
 
 ### What it never keeps
 
-- A printer's [access code](glossary.md#access-code) is kept only by the printer
-  connector, on its own computer. It passes through the server when you type it or look at it, and
-  is not stored there.
+- A Bambu Lab printer's [access code](glossary.md#access-code), and the username and password of a
+  Prusa's [PrusaLink](glossary.md#prusalink), are kept only by the printer connector, on its own
+  computer. They pass through the server when you type them or look at them, and are not stored
+  there.
 - Camera pictures: a picture you ask for passes through the server's memory on its way to your page,
   and is dropped within 2 minutes. It is not saved.
 - Your Onshape password: you type it only on Onshape's own page.
@@ -66,8 +67,9 @@ that the printer reports, with its serial number and its address on the network.
 ## Who can see it
 
 - People in your Onshape group see its configuration, who changed it, what its printers are printing
-  and who sent it. They also see each printer's serial number, IP address and access code, while its
-  printer connector is online, and can take a picture with its camera.
+  and who sent it. While a printer's printer connector is online, they also see the printer's IP address
+  and what opens it: the serial number and access code of a Bambu Lab printer, or the PrusaLink username
+  and password of a Prusa. On a printer whose camera PenguinSlicer can read, they can take a picture.
 - Someone who leaves your Onshape group may keep all of that access until they sign in to
   PenguinSlicer again. Their sign-in lasts for as long as they use PenguinSlicer at least once every
   30 days.

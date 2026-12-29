@@ -10,7 +10,8 @@ phase 5 list). Without a package no relay is made, and no path under `/printer/`
 `make_relay` makes the one relay of an application with what the front server supplies: the
 store over the state bucket (`RelayStore`), the sliced files, the front server's clock, a
 `log` function, the relay's secret keys and `RelaySettings(printer_messages=...)`, from the
-setting `PENGUIN_PRINTER_MESSAGES`, with `held_wait_s` and `stale_after_s`
+setting `PENGUIN_PRINTER_MESSAGES`, with `program_abilities` when a connector version is
+served, and with `held_wait_s` and `stale_after_s`
 (`relay_intervals`) and the counts a minute (`relay_rate_limits`) only when the settings
 give them, and no other field set. With the development identity on and no key
 given, the current key is made here, 32 random bytes kept in memory only: a restart then
@@ -55,22 +56,28 @@ RELAY_COMPONENTS = ("relay", "connector")
 #: code or a whole serial number (several printers' details, "The front server's log"). A
 #: field of one of these names, at any depth, is written as `WITHHELD`.
 WITHHELD_NAMES = frozenset({"token", "access_code", "pairing_code", "secret_key", "download",
-                            "authorization", "cookie", "password", "serial"})
-#: The name of an addition's or a fetch's three values (`{"serial", "address",
-#: "access_code"}`): a field of this name holding an object, at any depth, is written as
+                            "authorization", "cookie", "username", "password", "serial"})
+#: The name of an addition's or a fetch's three values (`{"serial", "address", "access_code"}`,
+#: a Prusa's `{"address", "username", "password"}`): a field of this name holding an object, at
+#: any depth, is written as
 #: `WITHHELD` whole, since `address` is withheld by no name of its own. A list under the name
 #: (the relay's `connection_change` line names which values changed, `["access_code"]`) is
 #: written as it is.
 VALUES_NAME = "values"
 #: The words a connection change's or an addition's result is (contracts/relay-caller.md, "The
 #: log"; several printers' details, "The front server's log"): the relay's `connection_change`
-#: lines name each value by its name, `{"access_code": "rejected"}`, so a value under the name
-#: `access_code` that is one of these words is the result, never the access code, and is
-#: written as it is. Any other value under that name is withheld as before.
+#: lines name each value by its name, `{"access_code": "rejected"}`, so a value under one of
+#: `RESULT_NAMES` that is one of these words is the result, never the access code, the username
+#: or the password, and is written as it is. Any other value under those names is withheld as
+#: before.
 RESULT_WORDS = frozenset({"applied", "rejected", "pending", "address_silent",
                           "address_other_serial", "not_this_printer", "taken",
                           # an addition's results, from several printers
-                          "already_added", "not_accepting", "not_added", "removed"})
+                          "already_added", "not_accepting", "not_added", "removed",
+                          # a Prusa's
+                          "not_prusalink", "other_model", "printer_not_told",
+                          "prusalink_too_old"})
+RESULT_NAMES = frozenset({"access_code", "username", "password"})
 #: The connector's line of one printer message (PR-3): kept for the file and not printed.
 PRINTER_MESSAGE = "printer_message"
 #: The connector's telemetry events whose lines are printed as well as kept (several printers'
@@ -231,7 +238,7 @@ def _withhold(value, forms, where, withheld, names=WITHHELD_NAMES):
         if name != key:
             withheld.append(path)
         # A connection change's result word, under `results` only.
-        result = (names is WITHHELD_NAMES and name.lower() == "access_code"
+        result = (names is WITHHELD_NAMES and name.lower() in RESULT_NAMES
                   and where.rsplit(".", 1)[-1] == "results"
                   and (item is None or (isinstance(item, str) and item in RESULT_WORDS)))
         three_values = names is WITHHELD_NAMES and name.lower() == VALUES_NAME and \
@@ -384,9 +391,10 @@ def history_writer(bucket, log):
     return history
 
 
-def make_relay(relay_package, *, settings, bucket, clock, log):
+def make_relay(relay_package, *, settings, bucket, clock, log, version=None):
     """(the relay, whether its current key was made at start). The relay is given the history
-    writer (`history_writer`) as its `history`."""
+    writer (`history_writer`) as its `history`, and what a restart would give a printer connector
+    from `version`, the connector version served (None: none is)."""
     keys, made = secret_keys(relay_package, settings)
     relay = relay_package.Relay(
         store=RelayStore(bucket, relay_package),
@@ -395,9 +403,10 @@ def make_relay(relay_package, *, settings, bucket, clock, log):
         log=relay_log(log, keys=(keys.current, keys.previous)),
         history=history_writer(bucket, log),
         secret_keys=keys,
-        settings=relay_package.RelaySettings(printer_messages=settings.printer_messages,
-                                             **relay_intervals(settings),
-                                             **relay_rate_limits(relay_package, settings)),
+        settings=relay_package.RelaySettings(
+            printer_messages=settings.printer_messages,
+            **({} if version is None else {"program_abilities": version.abilities_on}),
+            **relay_intervals(settings), **relay_rate_limits(relay_package, settings)),
     )
     return relay, made
 

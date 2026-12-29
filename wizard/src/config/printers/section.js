@@ -21,7 +21,7 @@ import { CANCEL, TRY_AGAIN } from '../../sentences.js';
 import * as P from '../../sentences/printers-sentences.js';
 import { createAddPrinterTask } from './add-printer-task.js';
 import { createConnectorForm } from './connector-form.js';
-import { el, field, heading, input, message, note, openRow, pageLink, quiet, select } from './dom.js';
+import { button, el, field, heading, input, message, note, openRow, pageLink, quiet, select } from './dom.js';
 import { createPairTask } from './pair-task.js';
 import { createPrinterForm, KEYS } from './printer-form.js';
 import { catalogPrintersOf, connectorAboutLine, connectorRows, connectorTitleLine, removeConnectorQuestion, removePrinterQuestion } from './printers-model.js';
@@ -38,8 +38,8 @@ export const LINKS = {
   whatChanges: DOCS_LINKS.modesChange,
   whereToFind: DOCS_LINKS.modesWhere,
 };
-const LABELS = { access_code: P.ACCESS_CODE_LABEL, address: P.IP_ADDRESS_LABEL };
-const NEW_LABELS = { access_code: P.NEW_ACCESS_CODE, address: P.NEW_IP_ADDRESS };
+const LABELS = { access_code: P.ACCESS_CODE_LABEL, address: P.IP_ADDRESS_LABEL, username: P.USERNAME_LABEL, password: P.PASSWORD_LABEL };
+const NEW_LABELS = { access_code: P.NEW_ACCESS_CODE, address: P.NEW_IP_ADDRESS, username: P.NEW_USERNAME, password: P.NEW_PASSWORD };
 
 export function createPrintersSection({ api, store, clock, printersList = null, offsetMin, fill } = {}) {
   const now = () => clock.now();
@@ -100,7 +100,8 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     const asking = el('div', 'cfg-asking');
     const serialBox = el('div', 'cfg-in ro cfg-whole');
     const secret = {};
-    for (const key of KEYS) secret[key] = { box: el('div', 'cfg-in cfg-sec'), note: el('div', 'cfg-note'), open: null };
+    const keys = KEYS[start.kind];
+    for (const key of keys) secret[key] = { box: el('div', 'cfg-in cfg-sec'), note: el('div', 'cfg-note'), open: null };
     const nozzles = el('div', 'cfg-nozzles');
     let nozzleSign = null;
     const said = el('div', 'cfg-said');
@@ -109,8 +110,9 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       notes,
       field(P.PRINTERS_NAME, nameInput, nameBad),
       asking,
-      field(P.SERIAL_NUMBER, serialBox),
-      ...KEYS.map((key) => field(LABELS[key], secret[key].box, secret[key].note)),
+      // (a Prusa's serial number is not among its values: the title's line ends with its end)
+      ...(start.kind === 'bambu' ? [field(P.SERIAL_NUMBER, serialBox)] : []),
+      ...keys.map((key) => field(LABELS[key], secret[key].box, secret[key].note)),
       nozzles,
       said,
     );
@@ -177,10 +179,11 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       if (v.state === 'asking') asking.replaceChildren(note(P.ASKING(m.connectorName), 'cfg-asking'));
       else if (v.state === 'not_connected') asking.replaceChildren(note(P.VALUES_NOT_CONNECTED(m.connectorName), 'cfg-asking amber'));
       else if (v.state === 'needs_restart') asking.replaceChildren(note(P.VALUES_NEEDS_RESTART(m.connectorName), 'cfg-asking amber'), quiet(TRY_AGAIN, 'cfg-inlk', () => form.tryAgain()));
+      else if (v.state === 'lacks_kind') asking.replaceChildren(note(v.lacks.text, 'cfg-asking amber'), ...(v.lacks.link ? [pageLink(v.lacks.link.text, v.lacks.link.href)] : []));
       else if (v.state === 'no_answer') asking.replaceChildren(note(P.VALUES_NO_ANSWER(m.connectorName), 'cfg-asking amber'), quiet(TRY_AGAIN, 'cfg-inlk', () => form.tryAgain()));
       else asking.replaceChildren();
       serialBox.textContent = v.serial ?? '';
-      for (const key of KEYS) drawSecret(key, m.fields[key], v);
+      for (const key of keys) drawSecret(key, m.fields[key], v);
       drawNozzles(m);
       said.replaceChildren(...(m.formError ? [message('error', [m.formError])] : []));
       host.changed();
@@ -350,20 +353,54 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     back(host);
     if (start.gone) { task.close(); toList(host, [P.GONE_CONNECTOR]); return null; }
     const body = host.body();
-    host.title(P.ADD_PRINTER, P.ADD_PRINTER_LINE(start.connector.name), { names: [start.connector.name] });
+    const kind = select(Object.entries(P.KIND_NAMES), start.kind, (v) => task.setKind(v));
+    const kindField = field(P.KIND_OF_PRINTER, kind);
     const lan = el('p', 'cfg-note', `${P.LAN_ONLY} `);
     lan.append(pageLink(P.WHAT_THIS_CHANGES, LINKS.whatChanges));
     const where = el('p', 'cfg-note');
     where.append(pageLink(P.WHERE_TO_FIND, LINKS.whereToFind));
-    const bad = { name: el('div', 'cfg-bad'), serial: el('div', 'cfg-bad'), address: el('div', 'cfg-bad'), access_code: el('div', 'cfg-bad') };
+    // every field of both kinds, made once, so that what was typed stays; those of the kind chosen are drawn
+    const labels = {
+      name: P.PRINTERS_NAME, serial: P.SERIAL_NUMBER, address: P.IP_ADDRESS_LABEL, access_code: P.ACCESS_CODE_LABEL,
+      username: P.USERNAME_LABEL, password: P.PASSWORD_LABEL,
+    };
+    const max = { name: 40, serial: 32 };
+    const bad = {};
+    const fields = {};
+    for (const key of Object.keys(labels)) {
+      bad[key] = el('div', 'cfg-bad');
+      fields[key] = field(labels[key], input('', (v) => task.set(key, v), { max: max[key] ?? 256 }), bad[key]);
+    }
+    // why no Prusa can be added through this printer connector, in place of the fields
+    const lacks = el('div', 'cfg-lacks');
+    lacks.setAttribute('aria-live', 'polite');
+    let titled = null;
+    let lacksKey = null;
+    function drawLacks(m) {
+      const key = JSON.stringify(m);
+      if (key === lacksKey) return;
+      lacksKey = key;
+      if (!m) { lacks.replaceChildren(); return; }
+      const box = message('warn', [m.text]);
+      if (m.link) box.append(pageLink(m.link.text, m.link.href));
+      const parts = [box];
+      for (const other of m.others) {
+        const line = el('p', 'cfg-other', `${P.CAN_ADD_IT(other.name)} `);
+        line.append(button(P.ADD_IT_TO(other.name), 'cfg-b', () => task.setConnector(other.id)));
+        parts.push(line);
+      }
+      lacks.replaceChildren(...parts);
+    }
     const said = el('div', 'cfg-said');
-    const labels = { name: P.PRINTERS_NAME, serial: P.SERIAL_NUMBER, address: P.IP_ADDRESS_LABEL, access_code: P.ACCESS_CODE_LABEL };
-    const max = { name: 40, serial: 32, address: 256, access_code: 256 };
-    body.replaceChildren(
-      lan, where,
-      ...Object.keys(labels).map((key) => field(labels[key], input('', (v) => task.set(key, v), { max: max[key] }), bad[key])),
-      said,
-    );
+    const asked = el('div', 'cfg-asked');
+    let askedKey = null;
+    function drawAsked(m) {
+      const key = m.lacks ? '' : m.kind;
+      if (key === askedKey) return;
+      askedKey = key;
+      asked.replaceChildren(...(m.kind === 'bambu' ? [lan, where] : []), ...(m.lacks ? [] : m.keys.map((k) => fields[k])));
+    }
+    body.replaceChildren(kindField, asked, lacks, said);
     let closed = false;
     let unsubscribe = () => {};
     const leave = (told) => { if (closed) return; closed = true; unsubscribe(); task.close(); toList(host, told); };
@@ -371,7 +408,15 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       if (closed) return;
       const m = task.model();
       if (m.gone) { leave([P.GONE_CONNECTOR]); return; }
+      if (titled !== m.connector.name) {
+        titled = m.connector.name;
+        host.title(P.ADD_PRINTER, P.ADD_PRINTER_LINE(titled), { names: [titled] });
+      }
+      kindField.hidden = !m.kinds;
+      kind.disabled = m.busy || m.waiting;
       for (const key of Object.keys(bad)) bad[key].textContent = m.problems[key] ?? '';
+      drawAsked(m);
+      drawLacks(m.lacks);
       if (m.waiting) {
         const line = el('div', 'msg info');
         line.append(el('span', 'spin'), document.createTextNode(` ${P.CONNECTING(m.connector.name)}`));

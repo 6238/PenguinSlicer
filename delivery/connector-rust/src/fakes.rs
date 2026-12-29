@@ -351,6 +351,12 @@ impl CheckPrinter for FakeCheck {
         held(&self.checked).push(place.clone());
         *held(&self.finds)
     }
+
+    /// The serial number is that of the fixture's Prusa.
+    fn check_prusa(&self, place: &Place) -> (Checked, String) {
+        let found = self.check(place);
+        (found, if found == Checked::Applied { "CZPX4720X004XC34242".into() } else { String::new() })
+    }
 }
 
 // -- work -------------------------------------------------------------------------------------
@@ -651,7 +657,7 @@ mod tests {
     fn a_printer_is_heard_while_connected_and_keeps_what_it_is_sent() {
         let (port, heard) = (FakePort::new(), Arc::new(Mutex::new(Vec::new())));
         let (host, serial, access_code) = ("here".into(), "SERIAL".into(), "CODE".into());
-        let place = Place { host, ports: Ports::default(), serial, access_code };
+        let place = Place { host, serial, access_code, ..Place::default() };
         let stop = Command::Stop { sequence: 1 };
         port.reports(&json!({"early": 1}));
         assert_eq!(port.send(&stop), Sent::No);
@@ -705,7 +711,7 @@ mod tests {
     fn a_check_finds_what_the_test_says() {
         let check = FakeCheck::new(Checked::Rejected);
         let (host, serial, access_code) = ("here".into(), "SERIAL".into(), "CODE".into());
-        let place = Place { host, ports: Ports::default(), serial, access_code };
+        let place = Place { host, serial, access_code, ..Place::default() };
         assert_eq!(check.check(&place), Checked::Rejected);
         *check.finds.lock().unwrap() = Checked::Applied;
         assert_eq!((check.check(&place), check.checked.lock().unwrap().len()), (Checked::Applied, 2));

@@ -320,10 +320,20 @@ test('Download asks the details first, then saves the file by a plain link namin
   const outcome = await page.result.download();
   assert.equal(outcome.ok, true);
   assert.equal(page.server.made('GET', SUMMARY)[0].headers['x-penguinslicer-group'], page.store.get().group);
-  assert.deepEqual(page.saved, [{ href: `${FILE}?group=${encodeURIComponent(page.store.get().group)}`, name: 'Bracket_plus1-20261009-1432.gcode.3mf' }]);
+  assert.deepEqual(page.saved, [{ href: `${FILE}?as=printer&group=${encodeURIComponent(page.store.get().group)}`, name: 'Bracket_plus1-20261009-1432.gcode.3mf' }]);
   assert.equal(page.notices.length, 1);
   assert.equal(page.notices[0].what, R.DOWNLOADED(3, '3.8 MB'));
   assert.equal(page.notices[0].what, 'Downloaded the sliced file of 3 instances (3.8 MB).');
+});
+
+test('Download of a plate for a printer that takes the G-code: its name without .3mf, and no size, which the details do not give', async () => {
+  const page = await sliced();
+  await page.leave('send');
+
+  page.server.script('GET', SUMMARY, steps.answer(200, { sliced_file: details({ file: 'Bracket.gcode.3mf', summary: example('sliced-file-prusa.json') }) }));
+  assert.equal((await page.result.download()).ok, true);
+  assert.deepEqual(page.saved.map((s) => s.name), ['Bracket.gcode']);
+  assert.equal(page.notices[0].what, 'Downloaded the sliced file of 3 instances.');
 });
 
 test('Download refused as expired: the expired message in place of Send with the front server\'s sentence, and nothing saved', async () => {

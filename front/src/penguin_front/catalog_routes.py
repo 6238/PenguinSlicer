@@ -34,7 +34,7 @@ from .identity import acts_for_group, current_group, signed_in
 from .settings_table import pass_through
 
 #: The most bytes of a page's `POST /api/catalog/entries` (*proposed*): far above the slice
-#: service's own bounds for the route (57 printer types and nozzles, 100 aliases of at most 120
+#: service's own bounds for the route (58 printer types and nozzles, 100 aliases of at most 120
 #: characters, about 16 kB), so that only a request no page makes meets it.
 MAX_ENTRIES_REQUEST_BYTES = 65_536
 #: The field of the entries request that is the front server's own, never the page's.

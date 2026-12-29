@@ -2,7 +2,7 @@
 
 PenguinSlicer prints parts from Onshape on a 3D printer. You pick the parts, lay them out,
 and PenguinSlicer slices them on its own server with Orca Slicer, then sends them to a Bambu
-Lab printer or gives you the file to download.
+Lab printer or a Prusa MK3S+, or gives you the file to download.
 
 These pages are for someone who has 3D printed before and knows Onshape, and who wants to
 learn how PenguinSlicer works and how it handles problems. The how-to pages tell one story,
@@ -17,8 +17,8 @@ PenguinSlicer's own terms.
 
 1. [Getting started](getting-started.md): what PenguinSlicer does, where it runs, signing
    in, and how to find your way around the panel.
-2. [Set up a printer](set-up-a-printer.md): get a Bambu Lab printer ready, run the program
-   that links it to PenguinSlicer, and add the printer. Done once for everyone who prints.
+2. [Set up a printer](set-up-a-printer.md): get a Bambu Lab printer or a Prusa MK3S+
+   ready, run the program that links it to PenguinSlicer, and add the printer. Done once for everyone who prints.
 3. [Print parts from Onshape](print-parts.md): one print from start to end, through the five
    steps.
 4. [Watch a print and stop it](watch-a-print.md): follow a print, stop it, and see how it
@@ -64,8 +64,8 @@ PenguinSlicer's own terms.
 
 - [The printer connector](printer-connector.md): what it is, what it needs, what its
   window shows, and its connection check.
-- [Printer models and nozzles](printer-models.md): which Bambu Lab printers PenguinSlicer
-  sends to, the two modes each needs, and nozzle sizes.
+- [Printer models and nozzles](printer-models.md): which printers PenguinSlicer sends to, what
+  each needs, what a Prusa does not offer, and nozzle sizes.
 - [The built-in profiles, and why each setting is what it is](built-in-profiles.md): the PETG
   profiles PenguinSlicer ships, and the reasons behind them.
 

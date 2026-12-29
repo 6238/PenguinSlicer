@@ -111,7 +111,7 @@ fn started(
             key,
             timing: around.timing.clone(),
             home: around.home.clone(),
-            listen: looks.listen.map(|listen| listen()),
+            listen: looks.listen.filter(|_| !printer.is_prusa()).map(|listen| listen()),
             searcher: searcher.clone(),
         })
     });
@@ -146,6 +146,12 @@ impl Hears for All {
     fn status(&self) {
         if let Some(hearing) = &self.hearing {
             hearing.status();
+        }
+    }
+
+    fn without_printer(&self) {
+        if let Some(hearing) = &self.hearing {
+            hearing.without_printer();
         }
     }
 }

@@ -28,6 +28,7 @@ fn main() {
         ports: Ports::default(),
         serial: "MADEUPSERIAL001".into(),
         access_code: "12345678".into(),
+        username: None,
     };
     let link = PrinterLink::new(around, place, None, None);
     for line in std::io::stdin().lines() {

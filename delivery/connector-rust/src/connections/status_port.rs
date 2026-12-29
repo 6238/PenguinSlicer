@@ -580,6 +580,7 @@ mod tests {
                 ports: Default::default(),
                 serial: "S".into(),
                 access_code: "x".into(),
+                username: None,
             },
             waits: Waits { reconnect_second_s: 0.0, ..Waits::default() },
             heard: Arc::new(heard),

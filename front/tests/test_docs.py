@@ -456,7 +456,7 @@ def test_the_list_of_models_is_the_relays_family_table():
     listed = {}
     for line in _section(MODELS_PAGE.read_text(encoding="utf-8"),
                          "Which models PenguinSlicer sends to"):
-        found = re.match(r"^- (Bambu Lab [^:]+): (.+)$", line)
+        found = re.match(r"^- ((?:Bambu Lab|Prusa) [^:]+): (.+)$", line)
         if found:
             listed[found.group(1)] = found.group(2)
     table = {model_families.one_form(model): STANDING_WORDS[fact.value]

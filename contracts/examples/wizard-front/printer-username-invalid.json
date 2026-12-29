@@ -1,0 +1,7 @@
+{
+  "code": "delivery.username_invalid",
+  "message": "That is not a username PrusaLink can have.",
+  "remedy": "Type the username that opens the PrusaLink page of the printer.",
+  "retryable": false,
+  "detail": "too_short"
+}

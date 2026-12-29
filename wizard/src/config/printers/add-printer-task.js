@@ -1,7 +1,11 @@
 // The task Add a printer, apart from its drawing (several printers' details, "The Printers
-// section": the addition's fields, its id, its results). The four fields (name, serial number, IP
-// address, access code) live in this module's memory only, never in the browser's storage, until
-// the result `applied` or the tab closes.
+// section": the addition's fields, its id, its results). The fields (a name, and the
+// values of the kind of printer chosen: ../../printer-kind.js) live in this module's memory only,
+// never in the browser's storage, until the result `applied` or the tab closes.
+//
+// The kind of printer is chosen only where the front server says of the printer connector whether it
+// can add a Prusa. While Prusa is chosen and it cannot, `lacks` says why in place of the fields, with
+// the Onshape group's printer connectors that can; the fields come once this one can.
 //
 // At the press the page makes the addition id and sends it with the first request and every
 // repeat, so a lost answer, a lost request or a repeat reaches the same addition. A result other
@@ -12,8 +16,11 @@
 // module that makes every request. The result reaches the page in the printers list's `additions`.
 //
 // createAddPrinterTask({api, store, clock, connectorId, printersList, fill, random}):
-//   model()   {gone, connector, fields, busy, waiting, problems: {name, serial}, message, canAdd}
+//   model()   {gone, connector, kinds, kind, keys, lacks, fields, busy, waiting, problems, message,
+//             canAdd}: `kinds` whether the kind is chosen here, `keys` the fields of the kind,
+//             `lacks` null or {text, link, others: [{id, name}]}, `problems` a sentence for each field
 //   set(key, text), typed()
+//   setKind(kind), setConnector(id)   another kind, another printer connector, what was typed kept
 //   add()     resolves when the request is answered; the result comes later (onDone)
 //   onDone(listener)  told {lines} once the printer is added
 //   ended()   resolves once the last addition has its result: to null when it is added or dropped,
@@ -22,55 +29,79 @@
 import { sentenceOf } from '../../pairing.js';
 import { retryWaitS } from '../../retry.js';
 import { supported } from '../../printer-choice.js';
+import { nozzlesOf } from '../../printer-type.js';
+import { VALUE_KEYS, addsPrusa, asSent, lacksPrusa } from '../../printer-kind.js';
 import { groupName } from '../../pairing.js';
 import * as P from '../../sentences/printers-sentences.js';
 import { additionId } from './ids.js';
-import { catalogPrintersOf, firstPrintsLine, nameProblem, nozzleWords, printerNamesTaken, twoConnectorLines, unsupportedLine } from './printers-model.js';
+import { byName, catalogPrintersOf, firstPrintsLine, nameProblem, nozzleWords, printerNamesTaken, twoConnectorLines, unsupportedLine } from './printers-model.js';
 
 export const ADDITION_RESEND_FOR_S = 600;
-export const FIELDS = ['name', 'serial', 'address', 'access_code'];
+export const FIELDS = ['name', 'serial', 'address', 'access_code', 'username', 'password'];
 export const SERIAL_RE = /^[A-Za-z0-9]{8,32}$/;
 const PATH = '/api/printer/printers';
 const FIELD_CODES = {
   'delivery.printer_name_taken': 'name', 'delivery.name_invalid': 'name', 'delivery.serial_invalid': 'serial',
   'delivery.address_invalid': 'address', 'delivery.access_code_invalid': 'access_code',
+  'delivery.username_invalid': 'username', 'delivery.password_invalid': 'password',
 };
 const RESULT_LINES = {
-  rejected: P.ADD_REJECTED, address_silent: P.ADD_ADDRESS_SILENT,
-  address_other_serial: P.ADD_OTHER_SERIAL, not_accepting: P.ADD_NOT_ACCEPTING,
+  bambu: {
+    rejected: P.ADD_REJECTED, address_silent: P.ADD_ADDRESS_SILENT,
+    address_other_serial: P.ADD_OTHER_SERIAL, not_accepting: P.ADD_NOT_ACCEPTING,
+  },
+  prusa: {
+    rejected: P.ADD_PRUSA_REJECTED, address_silent: P.ADD_PRUSA_SILENT, not_prusalink: P.ADD_NOT_PRUSALINK,
+    other_model: P.ADD_OTHER_MODEL, printer_not_told: P.ADD_PRINTER_NOT_TOLD, prusalink_too_old: P.ADD_PRUSALINK_TOO_OLD,
+  },
 };
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-export function createAddPrinterTask({ api, store, clock, connectorId, printersList = null, fill, random = Math.random }) {
+export function createAddPrinterTask({ api, store, clock, connectorId: openedOn, printersList = null, fill, random = Math.random }) {
   const listeners = new Set();
   const doneListeners = new Set();
   const tell = () => { for (const listener of [...listeners]) listener(); };
   const listNow = () => store.get().printers;
+  let connectorId = openedOn;
+  let kind = 'bambu';
   const connectorNow = () => (listNow()?.connectors ?? []).find((c) => c.id === connectorId) ?? null;
 
-  const fields = { name: '', serial: '', address: '', access_code: '' };
-  const fieldRefusals = { name: null, serial: null, address: null, access_code: null };
+  const fields = Object.fromEntries(FIELDS.map((k) => [k, '']));
+  const fieldRefusals = Object.fromEntries(FIELDS.map((k) => [k, null]));
   let busy = false;              // the request under way
-  let addition = null;           // {id, printer, name, values, pressedAt, missing, resends, nextAt}
+  let addition = null;           // {id, printer, kind, name, values, pressedAt, missing, resends, nextAt}
   let message = null;            // {lines: [..], kind}
   let ended = Promise.resolve(null);
   let end = () => {};            // resolves `ended`
   let gone = !connectorNow();
 
-  const trimmed = (key) => fields[key].trim();
+  const trimmed = (key) => asSent(key, fields[key]);
+  const keysNow = () => ['name', ...VALUE_KEYS[kind]];
+  function lacks() {
+    const connector = connectorNow();
+    const word = kind === 'prusa' && connector ? addsPrusa(connector) ?? 'not_known' : 'yes';
+    if (word === 'yes') return null;
+    const others = (listNow()?.connectors ?? []).filter((c) => c.id !== connectorId && addsPrusa(c) === 'yes').sort(byName);
+    return { ...lacksPrusa(P.CANNOT_ADD_PRUSA, connector, word), others: others.map((c) => ({ id: c.id, name: c.name })) };
+  }
   function problems() {
     const name = fieldRefusals.name && fieldRefusals.name.value === trimmed('name') ? fieldRefusals.name.text
       : (trimmed('name') ? nameProblem(fields.name, printerNamesTaken(listNow()), P.PRINTER_NAME_TAKEN) : null);
-    const serial = fieldRefusals.serial && fieldRefusals.serial.value === trimmed('serial') ? fieldRefusals.serial.text
-      : (trimmed('serial') && !SERIAL_RE.test(trimmed('serial')) ? P.SERIAL_RULE : null);
-    const out = { name, serial };
-    for (const key of ['address', 'access_code']) out[key] = fieldRefusals[key] && fieldRefusals[key].value === trimmed(key) ? fieldRefusals[key].text : null;
+    const out = { name };
+    for (const key of VALUE_KEYS[kind]) {
+      out[key] = fieldRefusals[key] && fieldRefusals[key].value === trimmed(key) ? fieldRefusals[key].text : null;
+      if (key === 'serial' && !out.serial && trimmed('serial') && !SERIAL_RE.test(trimmed('serial'))) out.serial = P.SERIAL_RULE;
+    }
     return out;
   }
-  const canAdd = () => !gone && !busy && !addition && FIELDS.every((k) => trimmed(k))
+  const canAdd = () => !gone && !busy && !addition && !lacks() && keysNow().every((k) => trimmed(k))
     && Object.values(problems()).every((p) => !p);
 
-  const body = () => ({ connector: connectorId, name: addition.name, values: { ...addition.values }, addition: addition.id });
+  // (a Bambu Lab printer's addition names no kind, as a front server of before knows it)
+  const body = () => ({
+    connector: connectorId, name: addition.name, ...(addition.kind === 'bambu' ? {} : { kind: addition.kind }),
+    values: { ...addition.values }, addition: addition.id,
+  });
 
   async function send() {
     busy = true;
@@ -84,8 +115,8 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
 
   async function add() {
     if (!canAdd()) return;
-    const values = { serial: trimmed('serial'), address: trimmed('address'), access_code: trimmed('access_code') };
-    addition = { id: additionId(fill), printer: null, name: trimmed('name'), values, pressedAt: clock.now(), missing: 0, resends: 0, nextAt: 0 };
+    const values = Object.fromEntries(VALUE_KEYS[kind].map((k) => [k, trimmed(k)]));
+    addition = { id: additionId(fill), printer: null, kind, name: trimmed('name'), values, pressedAt: clock.now(), missing: 0, resends: 0, nextAt: 0 };
     message = null;
     ended = new Promise((resolve) => { end = resolve; });
     for (const key of FIELDS) fieldRefusals[key] = null;
@@ -122,7 +153,9 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
       if (printer) {
         const first = firstPrintsLine(printer);
         if (first) lines.push(first);
-        if (supported(printer, catalogPrintersOf(store.get())) && isObject(printer.nozzle) && Number.isFinite(printer.nozzle.diameter_mm)) {
+        // (a printer type with one nozzle has no other to add)
+        if (supported(printer, catalogPrintersOf(store.get())) && nozzlesOf(catalogPrintersOf(store.get()), printer.model).length > 1
+          && isObject(printer.nozzle) && Number.isFinite(printer.nozzle.diameter_mm)) {
           lines.push(P.REPORTS_NOZZLE(nozzleWords(printer.nozzle)));
         }
         lines.push(...twoConnectorLines(printer, list.printers));
@@ -141,8 +174,8 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
       const removal = (listNow()?.removed ?? []).find((r) => r.printer === done.printer);
       const who = removal && isObject(removal.by) && typeof removal.by.name === 'string' ? removal.by.name : null;
       message = { kind: 'error', lines: who ? [P.ADD_REMOVED(who, done.name), P.ADD_IT_AGAIN] : [P.ADD_IT_AGAIN] };
-    } else if (RESULT_LINES[result]) {
-      message = { kind: 'error', lines: [...RESULT_LINES[result]] };
+    } else if (RESULT_LINES[done.kind][result]) {
+      message = { kind: 'error', lines: [...RESULT_LINES[done.kind][result]] };
     } else {
       message = null;
     }
@@ -195,11 +228,18 @@ export function createAddPrinterTask({ api, store, clock, connectorId, printersL
     model() {
       const connector = connectorNow();
       return {
-        gone: gone || !connector, connector, fields: { ...fields }, busy, waiting: Boolean(addition),
+        gone: gone || !connector, connector, kinds: addsPrusa(connector) !== null || kind === 'prusa', kind, keys: keysNow(), lacks: lacks(), fields: { ...fields }, busy, waiting: Boolean(addition),
         problems: problems(), message, canAdd: canAdd(),
       };
     },
     set(key, text) { if (FIELDS.includes(key)) { fields[key] = String(text ?? ''); tell(); } },
+    setKind(next) {
+      if (addition || busy || next === kind || !Object.hasOwn(VALUE_KEYS, next)) return;
+      kind = next;
+      message = null;
+      tell();
+    },
+    setConnector(id) { if (!addition && !busy) { connectorId = id; message = null; tell(); } },
     typed: () => FIELDS.some((k) => trimmed(k)),
     add,
     ended: () => ended,

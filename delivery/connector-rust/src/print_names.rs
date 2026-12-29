@@ -84,6 +84,18 @@ pub fn safe_file_name(name: &str) -> String {
     own
 }
 
+/// The name as the G-code of a Prusa's print has it, before the job's id: `part.gcode.3mf` as `part.gcode`.
+/// READ: PrusaLink refuses a name with one of these letters, and its computer one of more than 255 bytes.
+pub fn prusa_name(name: &str) -> String {
+    const FORBIDDEN: [char; 8] = ['\\', '?', '"', '%', '\u{af}', '\u{b0}', '#', '\u{2c7}'];
+    const MOST_BYTES: usize = 220;
+    let mut stem = split(name).0.replace(FORBIDDEN, "_");
+    while stem.len() > MOST_BYTES {
+        stem.pop();
+    }
+    format!("{stem}.gcode")
+}
+
 fn is_a_windows_device(stem: &str) -> bool {
     let stem = stem.to_ascii_uppercase();
     matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")

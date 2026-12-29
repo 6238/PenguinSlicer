@@ -99,7 +99,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you add a printer type that PenguinSlicer slices for without sending to it. A printer type is a Bambu Lab model as PenguinSlicer slices for it, listed with one of its nozzles. Use this for a printer PenguinSlicer cannot send to yet, such as a P2S, or one with no printer connector."
+            "text": "Here you add a printer type that PenguinSlicer slices for without sending to it. A printer type is a printer model as PenguinSlicer slices for it, listed with one of its nozzles. Use this for a printer PenguinSlicer cannot send to yet, such as a P2S, or one with no printer connector."
           }
         ]
       },
@@ -158,7 +158,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#for-download"
     },
-    "source": "743732daf980200c7d87f479a0b9c9a498462b078ab0c834f84cb1fd861ddfb6"
+    "source": "1cebca52f76ac2e5958a072b79003fc8bd7ebdf42e1d1db4cee6d5e8462b89a8"
   },
   "config-add-filament": {
     "title": "Add a filament",
@@ -245,7 +245,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you add a printer to a printer connector, so that everyone in your Onshape group can send to it."
+            "text": "Here you add a printer, so that everyone in your Onshape group can send to it."
           }
         ]
       },
@@ -253,18 +253,24 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "On the printer's touchscreen, turn on LAN Only Mode and Developer Mode. PenguinSlicer reaches a printer only when both are on."
-            }
-          ],
-          [
+              "text": "Under "
+            },
             {
-              "text": "Type a "
+              "bold": "Kind of printer"
+            },
+            {
+              "text": ", choose Bambu Lab or Prusa MK3S+, then type a "
             },
             {
               "bold": "Name"
             },
             {
-              "text": ", then the printer's "
+              "text": "."
+            }
+          ],
+          [
+            {
+              "text": "Bambu Lab: turn on LAN Only Mode and Developer Mode on the printer's touchscreen, then type the "
             },
             {
               "bold": "Serial number"
@@ -282,13 +288,30 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Access code"
             },
             {
-              "text": ". The link "
+              "text": " it shows."
+            }
+          ],
+          [
+            {
+              "text": "Prusa MK3S+: type the "
             },
             {
-              "bold": "Where to find these on the printer's screen"
+              "bold": "IP address"
             },
             {
-              "text": " shows where each one is on the printer's touchscreen."
+              "text": " its screen shows, and the "
+            },
+            {
+              "bold": "Username"
+            },
+            {
+              "text": " and "
+            },
+            {
+              "bold": "Password"
+            },
+            {
+              "text": " that open its PrusaLink page in a browser."
             }
           ],
           [
@@ -307,7 +330,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The printer connector then connects to the printer, which can take a while. A green line says when the printer is added. If it is not, the line says what went wrong, such as an access code the printer rejected, and what to check. A P2S can be added, but PenguinSlicer cannot send to one yet."
+            "text": "The printer connector then connects to the printer, which can take a while. A line says when the printer is added, or what went wrong and what to check. A printer connector that has run for weeks may need a restart before it can add a Prusa. PenguinSlicer cannot send to a P2S yet."
           }
         ]
       }
@@ -316,7 +339,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Set up a printer",
       "href": "/docs/set-up-a-printer#add-the-printer"
     },
-    "source": "b36276238147b1eaae8612464c1edca1231ca96023322887d1adfc8db601beca"
+    "source": "544ef6dacd05efab4ba32544209e6f30c4a86b397afd104227233017345043e0"
   },
   "config-add-profile": {
     "title": "Add a profile",
@@ -446,7 +469,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Offline means PenguinSlicer has not heard from it. Check that the computer running the printer connector is on, and start the printer connector if it is not running. You add printers in Printers, not here. After a removal, delete the printer connector from that computer if it will not run again, because its files hold the printers' access codes."
+            "text": "Offline means PenguinSlicer has not heard from it. Check that the computer running the printer connector is on, and start the printer connector if it is not running. You add printers in Printers, not here. After a removal, delete the printer connector from that computer if it will not run again, because its files hold the printers' access codes and passwords."
           }
         ]
       }
@@ -455,7 +478,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#a-printer-connectors-screen"
     },
-    "source": "acd978a217fabcb9096c09f1ef9c25ee19b2b4daa0b5166f110ea6f6ed48b48a"
+    "source": "53b85ca50bd5ce3c6dd8fab96a3bd9ea2c148806ac936d8c08a26a9534b1f443"
   },
   "config-filament": {
     "title": "A filament",
@@ -699,7 +722,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you change one printer's name, its serial number, IP address and access code, and its nozzles. PenguinSlicer asks the printer connector for those three values when you open this screen, since only the printer connector keeps the access code."
+            "text": "Here you change one printer's name, what PenguinSlicer connects to it with, and its nozzles. For a Bambu Lab printer that is the IP address and access code, for a Prusa the IP address, username and password. Only the printer connector keeps these, so PenguinSlicer asks it for them each time."
           }
         ]
       },
@@ -712,13 +735,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "When the printer's access code or IP address has changed, press "
+              "text": "When one of the values has changed, press "
             },
             {
               "bold": "Change"
             },
             {
-              "text": " after that value and type the new one."
+              "text": " after it and type the new one."
             }
           ],
           [
@@ -729,7 +752,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Nozzles for this printer"
             },
             {
-              "text": ", list every nozzle you fit on this printer, by size and flow. Press "
+              "text": ", list every nozzle you fit on this printer. Press "
             },
             {
               "bold": "Add a nozzle"
@@ -754,7 +777,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "While the printer connector is not connected, the three values cannot be shown. The Nozzle menu of the Settings step offers the nozzles listed here and the one fitted now, so add each nozzle you own. "
+            "text": "While the printer connector is offline, they cannot be shown. The Nozzle menu of the Settings step offers the nozzles listed here and the one fitted now, so add each nozzle you own. "
           },
           {
             "bold": "Remove this printer"
@@ -769,7 +792,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section#a-printers-screen"
     },
-    "source": "93520c29eb8621a157e687334bfc61db00c837d33273cff7c63d0e5cf05e873b"
+    "source": "df1969679ffd3b855a452e9266d79add007790aa108d55fb9a8b04282169ee57"
   },
   "config-printers": {
     "title": "Printers",

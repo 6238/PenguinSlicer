@@ -140,3 +140,27 @@ for the relay's check of a send to another model, which does not read it yet. `n
 configuration's `nozzle_flow` chose, since the slice service writes `nozzle_volume_type`
 with that flow for every extruder when it assembles the printer profile. Its example is
 [examples/sliced-file.json](examples/sliced-file.json), `"Bambu Lab H2S"`.
+
+## A plate for a Prusa
+
+The sliced file of a plate for a Prusa is Orca's archive as for every printer. The summary
+gains one field:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `printer_file` | string | What the printer itself takes: `"gcode"`, the plain text of `Metadata/plate_1.gcode`. Left out: the sliced file as it is |
+
+The printer connector and the front server's download take that text out of the archive; nothing stores it.
+The slice service reads the word from the printer type's entry in its catalog. Example:
+[sliced-file-prusa.json](examples/sliced-file-prusa.json).
+
+**The comments of the G-code** come in two forms, and a reader takes both. Orca writes the first for a Bambu Lab
+printer and the second for every other:
+
+| What it marks | Bambu Lab | Every other |
+|---|---|---|
+| A new layer | `; CHANGE_LAYER` | `;LAYER_CHANGE` |
+| The layer's height above the plate | `; Z_HEIGHT: 0.2` | `;Z:0.2` |
+| The layer's thickness | `; LAYER_HEIGHT: 0.2` | `;HEIGHT:0.2` |
+| What a line is part of | `; FEATURE: Outer wall` | `;TYPE:Outer wall` |
+| The width of a line | `; LINE_WIDTH: 0.45` | `;WIDTH:0.45` |

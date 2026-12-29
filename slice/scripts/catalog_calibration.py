@@ -32,6 +32,7 @@ REPO_ROOT = SLICE_ROOT.parent
 RECORDS = REPO_ROOT / "docs" / "orchestration" / "catalog" / "records"
 USER_KEY = "catalog-calibration"
 FILAMENT = "Generic PLA High Speed"
+OTHER_FILAMENT = "Generic PETG"         # for a printer it does not fit (the Prusa MK3S+)
 NO_FORM = ("Generic PLA", "Bambu Lab P1S 0.4 nozzle")
 # The filament settings held for each variant that the check of standard values compares.
 STANDARD_VALUES = ("nozzle_temperature", "nozzle_temperature_initial_layer", "filament_flow_ratio",
@@ -93,8 +94,8 @@ def slice_once(work, printer, flow, filament, process, area):
 
 
 def _fitting(catalog, alias, printer, flow):
-    data = catalog.alias(alias)
-    return next(name for name in sorted(data["profiles"]) if catalog.fits(name, printer, flow))
+    names = [name for each in (alias, OTHER_FILAMENT) for name in sorted(catalog.alias(each)["profiles"])]
+    return next(name for name in names if catalog.fits(name, printer, flow))
 
 
 def _sentence(report):
@@ -149,7 +150,8 @@ def record(rows, no_form, orca_version, day):
              "A calibration run of the catalog against the real Orca "
              f"{orca_version} (`make -C slice catalog-calibration`, the wider profile catalog's details, "
              "\"The one-off slice per printer type and nozzle\"). Each printer type and nozzle sliced the sample part "
-             f"with its default Orca print settings and the filament profile of {FILAMENT} that fits it.", "",
+             f"with its default Orca print settings and the filament profile of {FILAMENT} that fits it, or of "
+             f"{OTHER_FILAMENT} where none does.", "",
              "| Printer type and nozzle | Flow | Verdict | Sentence |", "|---|---|---|---|"]
     lines += [f"| {printer} | {WORDS[flow]} | {verdict} | {sentence} |" for printer, flow, verdict, sentence in rows]
     failing = [row for row in rows if row[2] != "slices"]

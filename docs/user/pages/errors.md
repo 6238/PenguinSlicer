@@ -248,7 +248,7 @@ Slicer refused. Set the **Supports** menu on the Settings step to Off, and slice
 
 ## The Send step and a print
 
-<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
+<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.connector_lacks_kind delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
 
 These show on the Send step: in its lines before you press Send, when you press Send, and on the
 print card while a print goes. A print that ended shows how it ended on the last-print card, with
@@ -302,6 +302,7 @@ Nothing was sent. Your sliced file stays ready, and Download still works.
 | "Lab P1S reports a problem with its storage card." with "Check the card in the printer, then send again." | Check the card in the printer, or put in another one. |
 | "Sam Rivera removed Garage H2S." with "Choose another printer, then send." | Another user removed the printer from the Onshape group. |
 | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." with "Restart the printer connector on its computer, then send again." | See [After the update](run-the-printer-connector.md#after-the-update-getting-your-printer-back). |
+| "The printer connector Shop cannot use a Prusa printer yet." or "The print did not start, because the printer connector Shop cannot use a Prusa printer yet." | The second sentence says what to do. "Restart it on its computer, then send again." means that a restart brings the version that can. "The printer connector for a Mac that can is not out yet. Choose another printer until it is." means that a restart does not help: wait, or download the file. "Download the printer connector again and run it in place of this one." means that this copy cannot update itself to one that can. "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." means that PenguinSlicer cannot tell which of these it is. See [Restart it](run-the-printer-connector.md#restart-it). |
 | "PenguinSlicer has no record of this print." with "Look at the printer's status at the top of the panel." | The print card asked about a print the server no longer knows. |
 
 ### While the print is being sent and started
@@ -323,10 +324,10 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "The printer showed an error when the print was sent." with "Ask someone at the printer to clear the error on its screen, then send the print again." | Clear the error on the printer's touchscreen. |
 | "The slot chosen to print from held no spool when the print was about to start, so the print was not started." with "Load a spool into that slot or choose another filament source, then send the print again." | The spool ran out or was taken out after you pressed Send. |
 | "The printer connector could not download the sliced file." or "The sliced file was damaged when the printer connector downloaded it." with "Send the print again. If it fails twice, check that the computer running the printer connector is online." | The download from PenguinSlicer to the printer connector's computer failed. |
-| "The printer connector could not send the file to the printer. The printer's storage may be full." with "Check that the printer is on and connected to the same network as the computer running the printer connector, that its storage has room, and that LAN Only Mode and Developer Mode are on, then send the print again." | The upload to the printer failed. [LAN Only Mode](glossary.md#lan-only-mode) and [Developer Mode](glossary.md#developer-mode) must both be on. |
+| "The printer connector could not send the file to the printer. The printer's storage may be full." with "Check that the printer is on and connected to the same network as the computer running the printer connector, that its storage has room, and that LAN Only Mode and Developer Mode are on, then send the print again." | The upload to the printer failed. [LAN Only Mode](glossary.md#lan-only-mode) and [Developer Mode](glossary.md#developer-mode) must both be on. For a Prusa, the message names neither, and asks you to check that the printer and its Raspberry Pi are on, on the same network as the computer running the printer connector, and have room. |
 | "The printer refused to start the print." with "Check the printer screen for a message, then send the print again." | The printer's touchscreen usually says why. |
 | "Shop H2S refused to start the print. It answered that it could not verify where the command came from." with "Check that LAN Only Mode and Developer Mode are on, then send again." | See [If a print does not start](printer-models.md#if-a-print-does-not-start). |
-| "The printer did not show the print as started within 60 seconds." with "Look at the printer before sending again, because the part may be printing already. If it is not, check that LAN Only Mode and Developer Mode are on." | The part may be printing already, so look before you send again. |
+| "The printer did not show the print as started within 60 seconds." with "Look at the printer before sending again, because the part may be printing already. If it is not, check that LAN Only Mode and Developer Mode are on." | The part may be printing already, so look before you send again. For a Prusa, the message leaves the two modes out. |
 | "The printer started a different file instead of this print." with "Look at the printer: stop the other print if nobody meant to start it, then send this one again." | Another file started on the printer instead of this one. |
 | "The printer connector could not send the print to the printer." with "Send the print again. If it fails twice, check the computer running the printer connector." | The printer connector failed for a reason it did not name. |
 | "This printer connector is out of date. PenguinSlicer did not let it start the print." with "Restart the printer connector to update it, then send the print again." | The printer connector takes PenguinSlicer's update when it restarts. |
@@ -349,7 +350,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "This printer connector is out of date and cannot stop a print from PenguinSlicer." with "Stop the print on the printer's screen. Restart the printer connector to update it, so that later prints can be stopped from PenguinSlicer." | Stop it on the printer's touchscreen this time. |
 | "The print could not be stopped from here." with "Stop it on the printer's screen." | The printer connector did not pass the stop on within a minute. |
 | "The printer did not stop." with "Stop the print on the printer's screen." | Stop it on the printer's touchscreen. |
-| "The printer refused to stop the print." with "The print can be stopped on the printer's screen." | Stop it on the printer's touchscreen. |
+| "The printer refused to stop the print." with "The print can be stopped on the printer's screen." | Stop it at the printer. A Prusa refuses while it waits for a person, such as for a change of filament. |
 | "Alex Chen removed Shop H2S before the stop reached it." with "Stop the print on the printer's screen." | Another user removed the printer. |
 | "The printer is no longer waiting on this warning." with "Look at what the printer shows now." | Someone answered the warning first, or the printer moved on. Your answer was not sent. |
 | "The answer did not reach the printer." with "Answer again, or answer the warning on the printer's screen." | The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent. |
@@ -387,6 +388,7 @@ Where the text here says to try again, the print card says "Take a new picture."
 | "The print failed." with "Look at the printer and clear its screen, then send the print again." | The printer's own words follow, such as The printer says: "No print plate detected. Please make sure it is placed correctly." (0500-8061). On an X1, P1 or A1 printer only the error code shows, as in "The printer reports 0500-8061 and gives no description of it.", and with no reason at all, "The printer gave no reason." |
 | "The print ended while the printer was waiting for someone." with "Look at the printer and clear its screen, then send the print again." | The printer had paused for a fault, and the print was then ended. |
 | "Fix the error showing on the printer's screen, then resume the print from the printer's screen." | Shown while a print waits for a person. For a warning about the camera or the build plate, it adds "If the same warning comes back and nothing is wrong, ignore it on the printer's screen." When **Stop print** is offered, it adds "To stop the print instead, press Stop print." |
+| "Look at the printer's screen." while a Prusa's print waits for a person | PrusaLink does not say what the printer waits for: a pause, a change of filament or something else. Read it on the printer's own screen and answer it there. |
 | "No news from Shop H2S since 11:02 am. The print may still be running; these figures are from then." | The printer connector or the printer has gone quiet. The card keeps its last figures. |
 | "The printer stopped reporting this print without saying it finished." with "Look at the printer to see whether the part is complete." | Look at the part on the printer. |
 | "Contact with the printer was lost after this print was handed over to be started, so PenguinSlicer cannot tell whether it is printing, has finished or never started." with "Check the printer to see whether the part printed, and send it again only if it did not." | Look at the printer before you send again. |
@@ -445,9 +447,26 @@ PenguinSlicer tells these cases apart from what the printer connector can test o
 | "PenguinSlicer cannot connect to Shop H2S." alone | PenguinSlicer cannot tell the cause. Follow the same steps. |
 
 The sentences name your own printer and printer connector where the table shows Shop H2S and Shop.
+
+A Prusa has these of its own. The other cases read as in the table above, but their steps name the
+Raspberry Pi in place of a touchscreen. In the examples the printer is named Bench MK3S. Its IP address, username and password are
+changed on [its screen in the configuration area](printers-section.md#changing-a-prusas-ip-address-username-or-password).
+
+| First sentence in the printer details | The case, and what to do |
+|---|---|
+| "PrusaLink answers, but the printer does not." | The Raspberry Pi is on and the printer does not answer it. "Check that the printer is on and that its cable to the Raspberry Pi is in place." |
+| "PrusaLink answers, but it is not reporting what the printer is doing." | Check the same two things. |
+| "PrusaLink rejected the username or the password." | Someone changed them in PrusaLink. Find the ones that open the PrusaLink page of the printer in a browser, and change them in PenguinSlicer. |
+| "What answers at the IP address of Bench MK3S is not PrusaLink." | Another device has that IP address now. Read the IP address on the printer's own screen and change it in PenguinSlicer. |
+| "PrusaLink did not answer at the IP address of Bench MK3S." | Something is at that IP address, and PrusaLink does not answer there. Check that the printer and its Raspberry Pi are on. Then compare the IP address on the printer's own screen with the one in PenguinSlicer. |
+| "The device at the IP address of Bench MK3S has a different hardware address than before." | Another device may have that IP address now, or the Raspberry Pi was replaced. Compare the IP address on the printer's own screen with the one in PenguinSlicer. |
+| "A different printer is at the IP address of Bench MK3S." | Another printer with PrusaLink has that IP address now. Change it the same way. If the printer is gone, or its main board was replaced, remove the printer and add the one you have. |
+| "PenguinSlicer cannot connect to Shop H2S.", with your printer's name | Check that the printer and its Raspberry Pi are on. Then compare the IP address on the printer's own screen with the one in PenguinSlicer: the printer connector does not look for a Prusa at a new one. |
+| "Shop cannot use a Prusa printer yet. Restart it on its computer: it then brings itself up to date." | The printer connector runs, but this version of it cannot use a Prusa. The text says whether a restart helps, or whether the version for that kind of computer is not out yet. Bambu Lab printers on it go on working. |
+
 Under
 **Troubleshooting details**, the printer details list what the printer connector tried, such as
-each port it tested. A full walk through is in
+each port it tested. A Prusa has no Troubleshooting details. A full walk through is in
 [When something goes wrong](when-something-goes-wrong.md#troubleshooting-the-printer-connector).
 
 Two more lines of the printer details concern the printer connector itself. "The printer connector
@@ -457,7 +476,7 @@ until a newly paired printer connector reports for the first time.
 
 ## The configuration area
 
-<!-- covers: codes front.configuration_changed front.configuration_save_unknown front.configuration_file_invalid delivery.connector_name_taken delivery.printer_name_taken delivery.name_invalid delivery.serial_invalid delivery.connector_unknown delivery.connector_offline delivery.nozzles_invalid delivery.values_no_answer delivery.too_many_printers delivery.too_many_connectors delivery.pairing_code_unknown delivery.printer_unknown delivery.connection_change_unavailable delivery.access_code_invalid delivery.address_invalid -->
+<!-- covers: codes front.configuration_changed front.configuration_save_unknown front.configuration_file_invalid delivery.connector_name_taken delivery.printer_name_taken delivery.name_invalid delivery.serial_invalid delivery.connector_unknown delivery.connector_offline delivery.nozzles_invalid delivery.values_no_answer delivery.too_many_printers delivery.too_many_connectors delivery.pairing_code_unknown delivery.printer_unknown delivery.connection_change_unavailable delivery.access_code_invalid delivery.address_invalid delivery.username_invalid delivery.password_invalid -->
 
 ### Saving and the History
 
@@ -513,6 +532,12 @@ the field reports the result:
 | "The printer at 192.0.2.99 has a different serial number, ending in 7C1D." | Another printer is at that address. Read the IP address on the touchscreen of the right printer. |
 | "This printer connector is too old to take changes from this page. Restart it on its computer, then enter the change again." | Restart the printer connector so that it takes PenguinSlicer's update. |
 | "Alex Chen entered a new access code at 4:32 pm, after yours. Yours was not sent." | Another user's change replaced yours. |
+| "That is not a username PrusaLink can have." with "Type the username that opens the PrusaLink page of the printer." | Look for a character too many or too few. PrusaLink's usernames have at least 3 characters. |
+| "That is not a password PrusaLink can have." with "Type the password that opens the PrusaLink page of the printer." | The same, for the password. |
+| "PrusaLink rejected the username or the password. Type the ones that open the PrusaLink page of the printer." | PrusaLink refused what you typed, or it refused the old ones at the new IP address. |
+| "What answered at 192.0.2.99 is not PrusaLink." | Another device has the IP address you typed. |
+
+For a Prusa, the other lines read the same with username or password in place of access code.
 
 ### Add a printer
 
@@ -527,6 +552,18 @@ the field reports the result:
 | "The printer connector Shop already has this printer, as Shop H2S." | The printer is in the list already. |
 | "The printer connector Shop did not finish adding Bench H2S within 10 minutes." with "Press Add printer again." | The printer connector did not report a result in time. Check that it is running, then try again. |
 | "Alex Chen removed Bench H2S before it was added." with "Add it again to send to it." | Another user removed the printer while it was being added. |
+
+And for a Prusa:
+
+| What you see | What it means and what to do |
+|---|---|
+| "PrusaLink rejected the username or the password." with "Type the ones that open the PrusaLink page of the printer, then press Add printer again." | See [where to find them](set-up-a-printer.md#a-prusa-mk3s). |
+| "Nothing answered at that IP address within 15 seconds." with "Check the IP address on the printer's screen, and that the printer and its Raspberry Pi are on." | The Raspberry Pi is off, or the address is wrong. |
+| "What answered at that IP address is not PrusaLink." with "Check the IP address on the printer's screen." | Another device has that IP address. |
+| "The printer at that IP address is not a Prusa MK3S+." with "PenguinSlicer cannot send to another Prusa yet." | PenguinSlicer does not add other Prusa models. |
+| "PrusaLink answered, but it has not reached its printer." with "Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again." | The Raspberry Pi is on and the printer does not answer it. |
+| "This PrusaLink is too old for PenguinSlicer." with "Update PrusaLink to version 0.7 or later, then press Add printer again." | Prusa's instructions for PrusaLink say how to update it. |
+| "The printer connector Shop cannot add a Prusa printer yet." with "Restart it on its computer, then add the printer again.", or a line in place of the fields such as "Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date." | The printer connector is a version that cannot use a Prusa. [When the printer connector cannot add a Prusa](printers-section.md#when-the-printer-connector-cannot-add-a-prusa) gives every form of the message. |
 
 See [Add a printer](printers-section.md#add-a-printer) for the whole task.
 
@@ -630,7 +667,7 @@ it:
 | What you see | Models | Can PenguinSlicer send to it? |
 |---|---|---|
 | Nothing extra | The H2S | Yes |
-| "Watch the printer's own screen during the first prints." | The X1, P1 and A1 families | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
+| "Watch the printer's own screen during the first prints." | The X1, P1 and A1 families, and the Prusa MK3S+ | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
 | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." | The P2S | No. Slice for it under For download and download the file. |
 | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." | The H2D, H2D Pro and X2D | No |
 | "PenguinSlicer cannot slice for a Bambu Lab H2C." or "PenguinSlicer does not slice for a Bambu Lab H2C yet." | The H2C, the A2L and newer models | No |

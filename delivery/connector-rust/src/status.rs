@@ -8,6 +8,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use crate::connection_check::{self, Step};
+use crate::connections::{Failure, prusalink};
 use crate::joined::{boot, homes, named};
 use crate::pairing::{self, shown};
 use crate::paths::Home;
@@ -62,6 +63,12 @@ pub fn status(home: &Path, typed: &Typed, show: &dyn Fn(&str)) -> u8 {
     }
     for printer in held {
         let unknown = if printer.unknown { " (PenguinSlicer has no record of it)" } else { "" };
+        if printer.is_prusa() {
+            show(&format!("printer IP: {}", printer.prusa_address()));
+            show(&format!("printer: {}{unknown}", named(printer)));
+            show(&format!("printer: {}", prusa(prusalink::log_in(&printer.place()))));
+            continue;
+        }
         show(&format!("printer IP: {}", printer.printer_ip));
         show(&format!("serial: {}", printer.printer_serial));
         show(&format!("printer: {}{unknown}", named(printer)));
@@ -93,6 +100,17 @@ pub fn status(home: &Path, typed: &Typed, show: &dyn Fn(&str)) -> u8 {
         reports.flush();
     }
     0
+}
+
+/// What a Prusa's PrusaLink answered, in words.
+fn prusa(answer: Result<(), Failure>) -> String {
+    match answer {
+        Ok(()) => "answering; PrusaLink took the username and password".into(),
+        Err(Failure::AccessCode(_)) => "PrusaLink did not accept the username and password".into(),
+        Err(Failure::NotPrusaLink(_)) => "what answers at its IP address is not PrusaLink".into(),
+        Err(Failure::OtherPrusa(_)) => "PrusaLink at its IP address is another printer's".into(),
+        Err(why) => format!("PrusaLink did not answer ({why})"),
+    }
 }
 
 /// One step as its report.

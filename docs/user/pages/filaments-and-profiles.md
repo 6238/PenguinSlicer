@@ -11,8 +11,9 @@ The configuration your Onshape group shares holds filaments, and each filament h
 
 - A filament is a material. Each one is made from a filament in PenguinSlicer's catalog. The
   catalog holds the filament profiles Orca Slicer ships for Bambu Lab printers, such as Generic
-  PETG and Bambu PLA Basic. The filament sets the temperatures, the cooling and how fast the
-  filament can be pushed.
+  PETG and Bambu PLA Basic, and one for the Prusa MK3S+, Generic PETG. The filament sets the
+  temperatures, the cooling and how fast the filament can be pushed. On a Prusa MK3S+ you print
+  with PETG and G-Flex PETG, or with a filament you add from Generic PETG.
 - A profile is how to print with that filament for one kind of part: its layers, and any
   settings it changes from Orca Slicer's own, such as more walls or more infill. Those settings
   are the profile's [advanced settings](glossary.md#advanced-settings), the same full list of

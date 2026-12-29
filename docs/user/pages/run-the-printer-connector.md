@@ -27,7 +27,8 @@ of the screen, then Home. If the program is not there, search the computer for
 computer it runs on, when PenguinSlicer knows.
 
 Beside the program is a folder named `printer-connector`, which holds its settings and its log.
-The settings hold the pairing and the printers' [access codes](glossary.md#access-code). Leave
+The settings hold the pairing, the [access codes](glossary.md#access-code) of Bambu Lab printers and
+the passwords of Prusa printers. Leave
 the folder where it is and do not delete it. Without it, the printer connector would have to be
 paired again and every printer added again.
 
@@ -103,7 +104,7 @@ The last line begins with `PenguinSlicer:` and answers the question:
 - A line that says it is `waiting for the pairing code` means the pairing code it shows has not
   been typed into PenguinSlicer yet. Type it under **Add a printer connector**, as above.
 
-For each printer, the line that begins with `printer:` after the six steps says whether this
+For each Bambu Lab printer, the line that begins with `printer:` after the six steps says whether this
 computer can connect to that printer. It reads
 `printer: answering; all six steps of the connection check passed` when it can. When it cannot,
 it says what is in the way in one sentence, and what to do. That is about the printer and the
@@ -115,6 +116,12 @@ When the printer refused the access code, the line says "The printer refused the
 Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's
 screen in the configuration area, press Change beside Access code and type it there." On an H2S
 the access code is under Settings, then LAN Only. Press **Save** once it is typed.
+
+A Prusa has no six steps, only its `printer:` line. When all is well it reads
+`printer: answering; PrusaLink took the username and password`. When it says
+`PrusaLink did not accept the username and password`, change them in PenguinSlicer:
+[Changing a Prusa's IP address, username or password](printers-section.md#changing-a-prusas-ip-address-username-or-password)
+has the steps.
 
 ## Start it
 
@@ -162,8 +169,12 @@ offline and show the printer's state, and the printer-status icon shows a word s
 PenguinSlicer asks you to restart the printer connector when it needs to start afresh: after you
 change a setting on the computer, such as the Mac's Local Network permission that page 2
 describes, or when this copy is too old for something PenguinSlicer asks of it. A restart
-fetches the latest version of the program, as every start does, and keeps the pairing, so you do
-not need a new pairing code.
+fetches the latest version of the program for that computer, as every start does, and keeps the
+pairing, so you do not need a new pairing code.
+
+A new version does not always come out for Windows, Mac and Linux at the same time. While yours is
+not out, a restart brings nothing new and does no harm: the printer connector goes on as before.
+Where PenguinSlicer knows this, its message says that a restart does not help, and you wait.
 
 1. On the computer running the printer connector, find the window where it runs. Its lines begin
    with the date and the time.
@@ -214,8 +225,7 @@ update shows how it ended.
 
 If the printer is not listed after the restart, add it again: open the configuration area with
 the gear and choose **Printers**. If the printer connector itself is not listed, choose
-**Add a printer connector** and type the pairing code its window shows. Then add the printer
-with its name, serial number, IP address and access code, as
+**Add a printer connector** and type the pairing code its window shows. Then add the printer, as
 [Add the printer](set-up-a-printer.md#add-the-printer) on page 2 says. The **Printers** section
 then lists the printer under its printer connector.
 
@@ -227,10 +237,12 @@ into use and carries on. So when PenguinSlicer says the printer connector is out
 it needs a restart to take PenguinSlicer's update,
 [restart it](run-the-printer-connector.md#restart-it). It keeps its pairing and its printers.
 
-Two things need a printer connector started since they came to PenguinSlicer: a picture from
-[the printer's camera](printer-status.md#the-camera), and
-[answering a printer's warning](watch-a-print.md#answer-a-warning) from the print card. One restart gives you both. An older
-printer connector sends prints as before.
+Three things need a printer connector started since they came to PenguinSlicer: a picture from
+[the printer's camera](printer-status.md#the-camera),
+[answering a printer's warning](watch-a-print.md#answer-a-warning) from the print card, and
+[a Prusa MK3S+](set-up-a-printer.md#if-the-printer-connector-cannot-add-a-prusa-yet). One restart gives
+you all of them that are out for that computer. Until then, an older printer connector sends prints to
+Bambu Lab printers as before.
 
 When the new version cannot be downloaded, the printer connector says so in one line that begins
 `Could not update the printer connector`, and runs the version already on the computer. So a

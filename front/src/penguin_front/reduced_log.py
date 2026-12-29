@@ -42,7 +42,8 @@ _ID = re.compile(r"[A-Za-z0-9_-]{1,64}(?:=)?")
 _MOMENT = re.compile(r"(?:[A-Z][a-z]{2} \d\d-\d\d )?\d\d:\d\d|\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z?)?")
 _CODE = re.compile(r"[\w./<>:-]{1,200}|[A-Z]+ /[\w./<>:-]*")
 _SETTING = re.compile(r"[a-z][a-z0-9_]{0,63}")
-_CATALOG = re.compile(r"(?:Bambu|Generic|G-Flex|Overture|PolyLite|PolyTerra|SUNLU|eSUN|fiberon)\b.*|.*@BBL\b.*", re.I)
+_CATALOG = re.compile(r"(?:Bambu|Prusa|Generic|G-Flex|Overture|PolyLite|PolyTerra|SUNLU|eSUN|fiberon)\b.*"
+                      r"|.*@(?:BBL|MK3S)\b.*|MK3S\+", re.I)
 _FILAMENT_TYPE = re.compile(r"[A-Z][A-Z0-9 +-]{0,19}")
 _LAY = re.compile(r"[+-][xyz]")
 _PAGE_FILE = re.compile(r"[a-z0-9][a-z0-9.-]{0,80}\.(?:js|css|woff2|png|svg|ico|map)")
@@ -74,7 +75,7 @@ WORDS = _set("""
     cookie home storage target when after_word context_fields workspace_or_version wvm element_kind
     failed_step units units_why field to from view drawing help docs_page
     chooser nozzle_flow flow material filament_type format light unit limit stop signal token_key was save
-    named_kind sec_fetch_site sec_fetch_dest entity_type page_kind marked scope where event_name
+    on named_kind sec_fetch_site sec_fetch_dest entity_type page_kind marked scope where event_name
     kept left_out missing setting bucket model printer_model model_family limits process_word
     exception_class classes level_letters unmatched_letter types tls_version cipher key_type issuer_kind
     gcode_state nozzle_type hms place case_shown screen language last_ended family thread file_read failure volume_basis
@@ -103,8 +104,8 @@ KINDS = {
 }
 #: Names of the code: a function, a route's template, a record in the state bucket.
 CODE = _set("function record names oldest newest slice_route type_name")
-#: Names of the profile catalog's entries, which are Bambu Lab's and Orca's.
-CATALOG = _set("model printer printers filament process printer_profile filament_profile alias")
+#: Names of the profile catalog's entries, which are Bambu Lab's, Prusa's and Orca's.
+CATALOG = _set("model printer_model printer printers filament process printer_profile filament_profile alias")
 #: Texts this repository's code wrote, which may quote a name.
 FREE = _set("""
     detail why error error_detail exception_message trace traceback orca_reason orca_sentence memory_note
@@ -518,6 +519,7 @@ class _Printers:
     AGAIN_S = 300
     FIELDS = {"gcode_state": _WORD, "stg_cur": None, "mc_percent": None, "print_error": None,
               "nozzle_diameter": re.compile(r"[0-9.]{1,8}"), "nozzle_type": _WORD}
+    PRUSALINK_STATUS = "/api/v1/status"
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -526,20 +528,13 @@ class _Printers:
     def changed(self, line):
         """The line `printer_state` for a printer's message, or None when none is due."""
         message = line.get("message")
-        said = message.get("print") if isinstance(message, dict) else None
-        if not isinstance(said, dict):
+        message = message if isinstance(message, dict) else {}
+        if isinstance(message.get("print"), dict):
+            now = self._of_a_bambu(message["print"])
+        elif isinstance(message.get("prusalink"), dict) and message["prusalink"].get("path") == self.PRUSALINK_STATUS:
+            now = self._of_a_prusa(message["prusalink"])
+        else:
             return None
-        now = {}
-        for name, form in self.FIELDS.items():
-            value = said.get(name)
-            if isinstance(value, NUMBERS) or (isinstance(value, str) and form is not None and form.fullmatch(value)):
-                now[name] = value
-        if isinstance(said.get("hms"), list):
-            now["fault_codes"] = [{key: one[key] for key in ("attr", "code") if isinstance(one.get(key), int)}
-                                  for one in said["hms"][:20] if isinstance(one, dict)]
-        types = self._filament_types(said)
-        if types is not None:
-            now["filament_types"] = types
         key = (line.get("group"), line.get("connector"), line.get("printer"))
         with self._lock:
             written, before = self._last.pop(key, (None, {}))
@@ -555,6 +550,32 @@ class _Printers:
                 if isinstance(line.get(name), (int, str))}
         return {"time": line.get("time"), "component": "connector", "event": "printer_state",
                 **kept, **whole, "reduced": True}
+
+    def _of_a_bambu(self, said):
+        now = {}
+        for name, form in self.FIELDS.items():
+            value = said.get(name)
+            if isinstance(value, NUMBERS) or (isinstance(value, str) and form is not None and form.fullmatch(value)):
+                now[name] = value
+        if isinstance(said.get("hms"), list):
+            now["fault_codes"] = [{key: one[key] for key in ("attr", "code") if isinstance(one.get(key), int)}
+                                  for one in said["hms"][:20] if isinstance(one, dict)]
+        types = self._filament_types(said)
+        if types is not None:
+            now["filament_types"] = types
+        return now
+
+    @staticmethod
+    def _of_a_prusa(said):
+        """Of PrusaLink's answer about its printer: the HTTP status, the printer's state (null
+        when the answer names none), and whether there is a job and how far it is."""
+        body = said.get("body") if isinstance(said.get("body"), dict) else {}
+        printer, job = (body.get(name) if isinstance(body.get(name), dict) else {} for name in ("printer", "job"))
+        state, percent = printer.get("state"), job.get("progress")
+        return {"prusalink_status": said["status"] if isinstance(said.get("status"), int) else None,
+                "prusalink_state": state if isinstance(state, str) and _WORD.fullmatch(state) else None,
+                "prusalink_job": bool(job),
+                "percent": int(percent) if isinstance(percent, (int, float)) else None}
 
     @staticmethod
     def _filament_types(said):
