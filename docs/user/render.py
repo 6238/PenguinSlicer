@@ -54,6 +54,9 @@ FIGURE_RE = re.compile(r"^<!-- figure: [a-z0-9_.-]+ -->$")
 SCREEN_KEY_RE = re.compile(r"^(?:step:[a-z]+|advanced|config:[a-z][a-z0-9_]*/[a-z][a-z0-9_]*)$")
 DOCS_LINK_RE = re.compile(rf"""['"`](/docs(?:/{NAME})?(?:#[A-Za-z0-9_-]+)?)['"`]""")
 SITE = "PenguinSlicer documentation"
+# Cloudflare, in front of the hosted address, puts "[email protected]" and a script in place of every
+# address in a page, and the pages run no script. Between these comments it leaves them as they are.
+SHOWN_AS_WRITTEN = ("<!--email_off-->", "<!--/email_off-->")
 LINK_RULE = "a link is to another page (<page>.md#<anchor>) or https://"
 HELP_LINK_RULE = "the last line is [Read more: <page title>](<page>.md#<anchor>)"
 
@@ -693,6 +696,8 @@ def landing(root):
     text = re.sub(rf'src="picture:({NAME})"', picture, text)
     if faults:
         raise RenderFaults(faults)
+    text = text.replace("<body>", f"<body>{SHOWN_AS_WRITTEN[0]}")
+    text = text.replace("</body>", f"{SHOWN_AS_WRITTEN[1]}</body>")
     return {css_path: css, landing_path(root): text.encode("utf-8")}
 
 
@@ -784,13 +789,13 @@ def _page_html(md, root, entry, pages, order, css, css_address):
             f'<meta name="penguin-docs-inputs" content="{inputs}">\n'
             f"<title>{escapeHtml(head_title)}</title>\n"
             f'<link rel="stylesheet" href="{css_address}">\n'
-            "</head>\n<body>\n"
+            f"</head>\n<body>{SHOWN_AS_WRITTEN[0]}\n"
             f"{site_bar(root, '/docs')}"
             f'<div class="site-jump"><p class="docs-nav"><a id="site-jump" href="{address}#all-pages">All pages</a></p></div>\n'
             '<div class="site">\n'
             f"{_site_nav(entry, pages, order)}"
             f'<main class="docs">\n{_crumb(entry, order)}{body}{ending}</main>\n'
-            f"{toc}</div>\n</body>\n</html>\n").encode("utf-8")
+            f"{toc}</div>\n{SHOWN_AS_WRITTEN[1]}</body>\n</html>\n").encode("utf-8")
 
 
 # ---- help texts -------------------------------------------------------------------------------------

@@ -225,6 +225,14 @@ def test_the_landing_page_has_the_bar_its_style_and_its_pictures_at_their_addres
         render.render(root)
 
 
+def test_cloudflare_is_told_to_leave_the_addresses_in_every_page(tmp_path):
+    root = make_tree(tmp_path)
+    write(root / "docs" / "user" / "landing" / "landing.html", "<body>\n<p>a@example.com</p>\n</body>")
+    landing = render.render(root).outputs[render.landing_path(root)].decode("utf-8")
+    for html in (landing, rendered(root, "ref")):
+        assert re.search(r"<body><!--email_off-->.*<!--/email_off--></body>", html, re.S)
+
+
 def test_a_reference_page_has_no_number_and_no_next(tmp_path):
     html = rendered(make_tree(tmp_path), "ref")
     assert '<h1 id="a-reference">A reference</h1>' in html
