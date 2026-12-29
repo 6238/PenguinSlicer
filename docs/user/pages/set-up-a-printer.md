@@ -275,8 +275,8 @@ A printer connector that was started before PenguinSlicer could send to a Prusa 
 add one. When you choose Prusa MK3S+, the panel then shows no fields and says what to do instead:
 
 - To restart it on its computer, for example "Shop cannot add a Prusa printer yet. Restart it on its
-  computer: it then brings itself up to date." [Restart it](run-the-printer-connector.md#restart-it)
-  has the steps. The fields appear by themselves once it is back.
+  computer: it then brings itself up to date." Press Ctrl-C in its window, then start it again
+  with the last of the lines above. The fields appear by themselves once it is back.
 - To wait, for example "Shop cannot add a Prusa printer yet. The printer connector for a Mac that can
   add one is not out yet, so a restart does not help. Look here again later."
 
