@@ -690,7 +690,7 @@ Every request it sends, the fetch of a sliced file and telemetry included, lists
 abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `camera_picture`, `connection_change`,
 `connection_value_access_code`, `connection_value_address`, `fault_codes`,
 `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files` and
-`several_printers`, written by
+`several_printers`, the Rust connector's also `prusa_link`, written by
 `abilities.write`, alphabetical and joined by commas), and `RelayClient` reads the relay's
 list from every answer, whatever its status (`abilities.parse`: a name not in `abilities.OURS`
 dropped, 512 characters read, no header meaning none), into `RelayClient.relays_abilities`,
@@ -2168,6 +2168,32 @@ entry, or an emptied slot sends no `tray_type`, is for a calibration run at the 
 AMS slot emptied (the checklist's "a slot run out"); no test shows a defect. The connector
 reports the answer's model even when it and the serial's marks disagree, and no several-printers
 sync names the serial, so a disagreement reaches no page and no line.
+
+## A Prusa printer
+
+Built Tue 2026-12-29 from [its design's details](../docs/specs/2026-12-29-prusa-printers-design-details.md).
+Implements [A Prusa printer](README.md#a-prusa-printer). Contracts: "Prusa printers" in
+[the connector and the relay](../contracts/connector-relay.md) and in
+[the relay and its caller](../contracts/relay-caller.md). The Python connector has none of it.
+
+- **`relay/penguin_delivery_relay/kinds.py`**: the kind of a printer's record (`kind`, left out for a
+  Bambu Lab one), the ability `prusa_link`, the word of `adds` (`adds_word`) and the report
+  `delivery.connector_lacks_kind` (`lacks_kind`). What a restart would bring is asked of the caller
+  (`program_abilities`), which reads it from the connector version it serves.
+- **`relay/penguin_delivery_relay/prusalink_reading.py`**: PrusaLink's answers read by one table,
+  `STATES`, into the same `Reading` as a Bambu Lab printer's, each row with its mark. A calibration
+  run changes a row.
+- **The connector's half** is in [connector-rust/](connector-rust/README.md#a-prusa-printer).
+- **`tests/fixtures/prusalink-answers.json`** holds PrusaLink's answers once, for the relay's tests,
+  the connector's and the simulated PrusaLink.
+- **The simulated PrusaLink**: `python -m simulator.prusalink --scenario whole_print --port 18080`,
+  its behaviours and their marks at the top of `simulator/prusalink.py`.
+- **The connector as released** knows no Prusa: `tests/test_released_rust_connector.py` runs the one
+  of commit `3717e64c` against the relay of now, built once in a checkout by
+  `make -C delivery released-connector COMMIT=3717e64c`.
+
+*Tests:* `relay/tests/test_relay_prusa.py`, `simulator/tests/test_prusalink.py`,
+`tests/test_released_rust_connector.py`, and joined, `together/tests/test_browser_prusa.py`.
 
 ## Restarts and cleanup
 

@@ -30,7 +30,7 @@ printer. The **printer connector** is PenguinSlicer's program on a Mac or a PC o
 | **Layout** | The plate is 250 × 210 mm and 210 mm high. Parts that no longer fit are marked, with **Lay out again**, as between two Bambu Lab printers |
 | **Preview** | The same |
 | **Send** | No choice of filament spool: the printer has one. No storage card line, no LAN Only Mode line |
-| **The print card and the printer icon** | Preparing is not told apart from Printing, and there is no layer number. Percent and time left are there. A pause, a filament change or a printer that waits for a person reads "Waiting for a person", with "Look at the printer's screen." **Stop print** works while it prints and while it is paused |
+| **The print card and the printer icon** | Preparing is not told apart from Printing and is no step of the card, and there is no layer number. Percent and time left are there. A pause, a filament change or a printer that waits for a person reads "Waiting for a person", with "Look at the printer's screen." **Stop print** works while it prints and while it is paused |
 | **Download** | The file ends in `.gcode`, which the printer can also print from its own card |
 
 What a Prusa does not offer, and what stands there instead:
@@ -144,9 +144,9 @@ of the password to every device there.
 
 ## Differences from what is built
 
-- The contracts' shapes are under the headings "To be built: Prusa printers" in
+Built Tue 2026-12-29. No difference is left.
+
+- The contracts' shapes are under the headings "Prusa printers" in
   [the connector and the relay](../../contracts/connector-relay.md), [the page's contract](../../contracts/wizard-front-server.md),
   [the relay and its caller](../../contracts/relay-caller.md), [the sliced file](../../contracts/sliced-file.md)
   and [the slice service](../../contracts/slice-http-interface.md).
-- The catalog holds Bambu Lab printers only, and the relay's sentences and tables assume that maker.
-- The user documentation speaks of Bambu Lab printers only, and gains the Prusa where it does.

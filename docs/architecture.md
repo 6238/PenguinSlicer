@@ -409,6 +409,11 @@ send to a model PenguinSlicer does not send to, a sliced file for another printe
 nozzle other than the one fitted
 ([sending to other Bambu Lab models](specs/2026-12-15-other-bambu-models-design.md)).
 
+A Prusa MK3S+ is added the same way, with the username and password of its PrusaLink page in place of
+the serial number and the access code, under a printer connector that says it can serve one
+([Prusa printers](specs/2026-12-29-prusa-printers-design.md), built Tue 2026-12-29). Its sliced file is
+stored like any other; the printer connector takes the G-code out of it.
+
 A print whose printer connector has gone silent can be given up ("stop following")
 by any user of the group; otherwise the stale print holds the printer until the connector
 reports again or the relay gives the print up after a day without word. Any user of the
@@ -654,7 +659,7 @@ own computer is described under
 | Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the connector's next sync brings them back, within seconds |
 | A printer: its name, its printer connector, its model, the last four characters of its serial number, its list of nozzles, and the time of its last connection during an outage | The printer record, in the state bucket, at most 10 for a printer connector | The time until the printer is connected again; the rest until removed, then kept `ended` for 24 hours | Kept |
 | How the printer's last print ended (the last ending), and the time it was read | The printer record, in the state bucket | Until the next print ends, or removed | Kept |
-| A printer's whole serial number, IP address and access code | The printer connector's settings file on its own computer; on the server only in the relay's memory while an addition, a change or a printer's screen passes them on | Until the printer is removed | Gone from memory; the settings file is not on the server |
+| A printer's whole serial number, IP address and access code, or a Prusa's username and password | The printer connector's settings file on its own computer; on the server only in the relay's memory while an addition, a change or a printer's screen passes them on | Until the printer is removed | Gone from memory; the settings file is not on the server |
 | The last moment the relay heard a print still going, and how long a health report has stood on an idle printer (a printer notice) | The relay's memory | Until the print ends; until the report goes or a print starts | Gone; an ending read after the restart has a bound for its time, never news, and a notice's 30 seconds count again |
 | Which endings a user has seen | The browser's storage, per browser | The news window, 12 hours | Kept: nothing of it is on a server |
 | A connection change (a new access code or IP address entered on the page) | The relay's memory, and the memory of the tab that entered it | Until the connector collects it, 10 minutes at most; its result an hour more, without the value | Gone; the tab sends it again, unasked, within its 10 minutes |

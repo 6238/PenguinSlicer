@@ -2446,7 +2446,9 @@ moment.
   `Content-Length`, `Content-Disposition: attachment; filename="<file>"`, read from the state
   bucket and passed through in pieces (*proposed*), never held whole; the same refusals as
   `/summary`. The current group may come in the query (`?group=<id>`), so that a plain link
-  downloads the file. A fetch cut off is fetched again from the start.
+  downloads the file. A fetch cut off is fetched again from the start. With `?as=printer`, the file the
+  printer takes: when the summary's `printer_file` is `gcode`, `Metadata/plate_1.gcode` out of the
+  sliced file as `text/x.gcode`, its name without `.3mf` (`asking._Gcode`).
 
 The page fetches the file for the Preview step and for Download; from phase 5 the relay
 hands it to the connector ([Running the relay](#running-the-relay-from-phase-5)). Each serving
@@ -5736,6 +5738,20 @@ front server only reads them, and its image holds them because it holds `front/s
   the four routes to the contract's rows of phase "documentation" and the page files' marking;
   `tests/test_identity.py` the four paths without a sign-in; `tests/test_seams.py` the loop
   `docs_lines` and its stop among an application's loops and drain-end calls.
+
+### Prusa printers: the front server's half
+
+Built Tue 2026-12-29. Guide: [Prusa printers](README.md#prusa-printers). Contract:
+["Prusa printers"](../contracts/wizard-front-server.md) of the page's.
+
+- `POST /api/printer/printers` takes `kind`, `bambu` when left out, and the `values` of that kind;
+  `POST /api/printer/connection-change` takes `username` and `password`. `password` is withheld from
+  the log and Sentry as `access_code` is.
+- `connector_versions.py` reads `abilities` of the connector version it serves, and the relay asks it
+  what a restart would bring a printer connector (`abilities_on`); `GET /connector/current` tells them.
+- `reduced_log.py` keeps of PrusaLink's answers what its `_of_a_prusa` lists.
+
+*Tests:* `tests/test_prusa_printers.py`, `tests/test_connector_versions.py`.
 
 ### The printer connector's file and its code
 

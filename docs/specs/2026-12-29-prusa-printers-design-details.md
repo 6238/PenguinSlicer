@@ -1,7 +1,7 @@
 # A Prusa printer in PenguinSlicer: details for builders
 
 Written Tue 2026-12-29, beside [the design](2026-12-29-prusa-printers-design.md), whose terms it uses.
-The shapes are in the contracts, under the headings "To be built: Prusa printers". Each fact is marked
+The shapes are in the contracts, under the headings "Prusa printers". Each fact is marked
 **read** (in the named source) or **believed**. None was seen from a real printer.
 
 ## What PrusaLink does
