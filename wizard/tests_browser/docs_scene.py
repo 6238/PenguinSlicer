@@ -111,7 +111,7 @@ def printer_object(p, **fields):
         "connector_os": "Windows", "paired": {"by": person(OTHER_USER), "at": "2026-12-08T17:05:00Z"},
         "outage": None, "followed": None, "connection_change": None, "last_ending": None,
         "printer_notice": None, "printer_connector": {"id": CONNECTOR_ID, "name": CONNECTOR_NAME},
-        "model": p["model"], "nozzles": copy.deepcopy(p["nozzles"]), "revision": 3,
+        "model": p["model"], "kind": "bambu", "nozzles": copy.deepcopy(p["nozzles"]), "revision": 3,
         "model_standing": p["standing"], "printer_warnings": [],
         # the P1 family's camera is one PenguinSlicer cannot read
         "camera": {"can_ask": True, "why": None} if p is H2S else None,
@@ -122,7 +122,7 @@ def printer_object(p, **fields):
 
 def connector_object(**fields):
     body = {"id": CONNECTOR_ID, "name": CONNECTOR_NAME, "revision": 2, "state": "online", "silent_for_s": None,
-            "silent_at_least": None, "connector_os": "Windows",
+            "silent_at_least": None, "connector_os": "Windows", "adds": {"prusa": "yes"},
             "paired": {"by": person(OTHER_USER), "at": "2026-12-08T16:58:00Z"}, "connector": dict(CONNECTOR_CODE)}
     body.update(fields)
     return body
