@@ -18,6 +18,9 @@ use crate::{paths, python_json};
 impl Printer {
     pub fn ports(&self) -> Ports {
         let given = |port: u16| (port != 0).then_some(port);
+        if self.is_prusa() {
+            return Ports { mqtt: given(self.printer_mqtt_port).or(Some(80)), ftps: None };
+        }
         Ports { mqtt: given(self.printer_mqtt_port), ftps: given(self.printer_ftps_port) }
     }
 
@@ -28,13 +31,48 @@ impl Printer {
             ports: self.ports(),
             serial: self.printer_serial.clone(),
             access_code: self.access_code.clone(),
+            username: self.username.clone(),
         }
     }
 }
 
-/// Write the settings file of the settings folder `home`.
+/// Write the settings files of the settings folder `home`: the Prusa printers' first, so that a stop between
+/// the two never leaves a printer in neither. That file is there only while there is one.
 pub fn save(home: &Path, settings: &Settings) -> io::Result<()> {
+    let path = home.join(settings::PRUSA_FILE);
+    let text_of_prusas = prusa_text(settings);
+    if text_of_prusas.is_empty() {
+        paths::remove(&path)?;
+    } else if std::fs::read(&path).ok().as_deref() != Some(text_of_prusas.as_bytes()) {
+        paths::write_whole(&path, text_of_prusas.as_bytes())?;
+    }
     paths::write_whole(&home.join(settings::FILE), text(settings).as_bytes())
+}
+
+/// The text of the Prusa printers' file, empty when there is none.
+fn prusa_text(settings: &Settings) -> String {
+    let mut out = String::new();
+    for printer in &settings.printers {
+        let Some(username) = &printer.username else { continue };
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str("[[printers]]\n");
+        for (key, value) in [
+            ("printer", &printer.printer),
+            ("pairing", &printer.pairing),
+            ("name", &printer.name),
+            ("address", &printer.prusa_address()),
+            ("username", username),
+            ("password", &printer.access_code),
+            ("serial", &printer.printer_serial),
+            ("model", &printer.printer_model),
+        ] {
+            // Writing to memory does not fail.
+            let _ = writeln!(out, "{key} = {}", quoted(value));
+        }
+    }
+    out
 }
 
 /// Change the token alone, for a command that runs beside no `run`.
@@ -54,7 +92,8 @@ fn text(settings: &Settings) -> String {
     line("backend_url", quoted(settings::normalized(&settings.backend_url)));
     line("connector_id", quoted(&settings.connector_id));
     line("token", quoted(&settings.token));
-    if settings.printers.is_empty() {
+    let printers: Vec<_> = settings.printers.iter().filter(|printer| !printer.is_prusa()).collect();
+    if printers.is_empty() {
         line("printers", "[]".into());
     }
     if let Some(pairing) = &settings.pairing {
@@ -62,7 +101,7 @@ fn text(settings: &Settings) -> String {
         let _ = writeln!(out, "group = {}", quoted(&pairing.group));
         let _ = writeln!(out, "paired_at = {}", quoted(&pairing.paired_at));
     }
-    for printer in &settings.printers {
+    for printer in printers {
         out.push_str("\n[[printers]]\n");
         printer_lines(&mut out, printer);
     }
@@ -314,6 +353,16 @@ impl SettingsWriter {
         self.written(&held, Some(key))
     }
 
+    /// PenguinSlicer answered under this pairing, and gives nothing about a Prusa of an earlier one, which no
+    /// screen shows: they go.
+    pub fn drop_unknown_prusas(&self) -> Changed<()> {
+        let mut held = self.held();
+        if held.retain(|printer| !(printer.unknown && printer.is_prusa())).is_empty() {
+            return Changed::not(());
+        }
+        self.written(&held, ())
+    }
+
     /// PenguinSlicer says to forget the printer of that id. Whether one was held under it.
     pub fn forget(&self, id: &str) -> Changed<bool> {
         let mut held = self.held();
@@ -482,6 +531,49 @@ mod tests {
         save_token(&home, "").unwrap();
         assert_eq!(settings::read(&home), Ok(Settings { token: String::new(), ..settings }));
         assert!(save_token(&home.join("none"), "tok").is_err());
+    }
+
+    /// A printer connector of before reads and writes `config.toml` whole and knows of no other.
+    #[test]
+    fn the_prusas_have_a_file_of_their_own() {
+        let folder = Folder::new();
+        let home = folder.path();
+        let bambu =
+            Settings { pairing: pairing(NEW), printers: vec![printer(P1, "S1")], ..Settings::default() };
+        save(home, &bambu).unwrap();
+        let config = fs::read(home.join(settings::FILE)).unwrap();
+        assert!(!home.join(settings::PRUSA_FILE).exists());
+
+        let prusa = Printer {
+            pairing: NEW.into(),
+            name: "Bench \"MK3S+\"".into(),
+            printer_ip: "prusalink.local".into(),
+            printer_mqtt_port: 8080,
+            username: Some("maker".into()),
+            access_code: "a \\ password".into(),
+            printer_model: settings::PRUSA_MODEL.into(),
+            printer_found_by: "typed".into(),
+            ..printer(P2, "CZPX4720X004XC34242")
+        };
+        let both = Settings { printers: vec![printer(P1, "S1"), prusa.clone()], ..bambu.clone() };
+        save(home, &both).unwrap();
+        assert_eq!(settings::read(home), Ok(both.clone()));
+        assert_eq!(fs::read(home.join(settings::FILE)).unwrap(), config);
+
+        // One of before was paired anew in between: the Prusa is held, and served no more.
+        save(home, &Settings { pairing: pairing("2026-12-28T00:00:00Z"), ..both.clone() }).unwrap();
+        let read = settings::read(home).unwrap();
+        let of_before = Printer { unknown: true, ..prusa };
+        assert_eq!(read.printers, [printer(P1, "S1"), of_before]);
+        let writer = SettingsWriter::new(home, read);
+        writer.drop_unknown_prusas().saved.unwrap();
+        assert_eq!(ids(&writer), [P1]);
+        assert!(!home.join(settings::PRUSA_FILE).exists());
+
+        // What no person wrote is said to be of that file.
+        fs::write(home.join(settings::PRUSA_FILE), "[[printers]]\npassword = \"SECRET99").unwrap();
+        let said = settings::read(home).unwrap_err().to_string();
+        assert!(said.contains(settings::PRUSA_FILE) && !said.contains("SECRET99"), "{said}");
     }
 
     /// The files of `tests/fixtures/` that both connectors write alike. With `WRITE_ALIKE` set, a test

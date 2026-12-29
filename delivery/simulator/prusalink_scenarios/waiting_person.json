@@ -1,0 +1,10 @@
+{
+  "description": "A change of filament: the print waits for a person at the printer, then goes on and ends.",
+  "marked": "read",
+  "print": [
+    {"state": "printing", "progress": 40.0},
+    {"state": "attention_in_a_print"},
+    {"state": "printing", "progress": 41.0},
+    {"state": "finished"}
+  ]
+}

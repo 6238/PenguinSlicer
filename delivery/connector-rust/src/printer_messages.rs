@@ -99,11 +99,17 @@ fn remove_in(value: &mut Value, lists: usize, rest: &[(String, usize)]) {
     }
 }
 
-/// What makes two messages of one kind: their keys, each with its `command`.
+/// What makes two messages of one kind: their keys, each with its `command`, or with the `path` that
+/// PrusaLink was asked.
 fn kind(message: &Map<String, Value>) -> String {
-    let mut keys: Vec<_> = message.iter().map(|(key, value)| (key, value.get("command"))).collect();
+    let mut keys: Vec<_> =
+        message.iter().map(|(key, value)| (key, value.get("command").or(value.get("path")))).collect();
     keys.sort_by_key(|(key, _)| *key);
     format!("{keys:?}")
+}
+
+fn is_prusas(message: &Value) -> bool {
+    message.get("prusalink").is_some()
 }
 
 fn deeper_than(value: &Value, levels: usize) -> bool {
@@ -161,6 +167,8 @@ struct Entry {
 struct State {
     /// PenguinSlicer's word: None before the first sync answer.
     told: Option<bool>,
+    /// Whether PenguinSlicer reads a Prusa's messages.
+    prusas: bool,
     seq: u64,
     held: VecDeque<Entry>,
     held_bytes: usize,
@@ -235,7 +243,8 @@ impl PrinterMessages {
         });
         let now = self.clock.now();
         let mut state = self.state();
-        if state.told == Some(false) {
+        let unread = state.told.is_some() && !state.prusas && message.as_ref().is_some_and(is_prusas);
+        if state.told == Some(false) || unread {
             return;
         }
         // A filter that came meanwhile begins with the next message.
@@ -284,6 +293,17 @@ impl PrinterMessages {
             // The one a repeat is left out for may be the one that went.
             state.last.clear();
             state.count_dropped("memory", oldest.bytes);
+        }
+    }
+
+    /// Whether PenguinSlicer reads a Prusa's messages, by a sync answer. What came before that is dropped
+    /// when it does not.
+    pub fn take_prusas(&self, yes: bool) {
+        let mut state = self.state();
+        state.prusas = yes;
+        if !yes {
+            state.held.retain(|held| !held.entry.get("message").is_some_and(is_prusas));
+            state.held_bytes = state.held.iter().map(|held| held.size).sum();
         }
     }
 
@@ -450,6 +470,27 @@ mod tests {
             let sent: Value = serde_json::from_str(payload).unwrap();
             assert_eq!(kit.entry(payload.as_bytes())["message"], sent);
         }
+    }
+
+    #[test]
+    fn a_prusas_messages_go_only_to_a_penguinslicer_that_reads_them() {
+        let kit = kit_of(MAX_HELD_BYTES);
+        let status = br#"{"prusalink": {"path": "/api/v1/status", "status": 200, "body": {}}}"#;
+        kit.store.arrived(status, 0.0, "");
+        kit.store.arrived(b"{\"print\": {}}", 0.0, "");
+        // The first answer says that this one does not.
+        kit.store.take_prusas(false);
+        kit.store.told(true, None);
+        kit.store.arrived(status, 0.0, "");
+        assert_eq!(kit.store.waiting(10_000).len(), 1);
+        // One of each path is passed on, and then none that says the same.
+        kit.store.take_prusas(true);
+        kit.store.told(true, Some(&json!({"ignored_paths": ["prusalink.body.at"], "pass_on_every_s": 60})));
+        let job = br#"{"prusalink": {"path": "/api/v1/job", "status": 200, "body": {}}}"#;
+        for said in [&status[..], job, status, job] {
+            kit.store.arrived(said, 0.0, "");
+        }
+        assert_eq!(kit.store.waiting(10_000).len(), 3);
     }
 
     #[test]

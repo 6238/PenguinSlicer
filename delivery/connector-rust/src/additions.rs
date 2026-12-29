@@ -1,6 +1,6 @@
 //! Printers being added, from `additions.py`: a person typed a printer's serial number, address and
-//! access code on the page, and PenguinSlicer hands them to this connector in a sync's answer. The check
-//! at the printer is `connection_check::PrinterCheck`.
+//! access code on the page, or a Prusa's address, username and password, and PenguinSlicer hands them to
+//! this connector in a sync's answer. The check at the printer is `connection_check::PrinterCheck`.
 //!
 //! - The access code is a secret before anything else is done with it.
 //! - Each addition is checked once, one at a time, off the main loop's thread. One handed out again is
@@ -10,15 +10,16 @@
 //! - The printer is written only when it was not forgotten in this run and the token is still the one
 //!   the addition came under. Any change of the token drops every addition, with no result.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
+use crate::connections::prusalink::serial_end;
 use crate::ports::{CheckPrinter, Checked, Place, Ports, Runner, Tell};
 use crate::python_json;
-use crate::settings::{MAX_PRINTERS, Printer, is_id};
+use crate::settings::{self, MAX_PRINTERS, Printer, is_id};
 use crate::settings_writer::{Key, SettingsWriter};
 use crate::system::said;
 use crate::telemetry::fields;
@@ -36,6 +37,14 @@ struct Addition {
     place: Place,
     /// The token it came under.
     token: String,
+}
+
+impl Addition {
+    /// Whether this printer connector holds its printer already, by what PenguinSlicer gave.
+    fn is_held_as(&self, held: &Printer) -> bool {
+        // A Prusa's serial number comes with the check. Its own id is enough: only a check adds it.
+        self.place.is_prusa() || same_serial(&held.printer_serial, &self.place.serial)
+    }
 }
 
 fn within(text: &str, lengths: std::ops::RangeInclusive<usize>, is: impl Fn(u8) -> bool) -> bool {
@@ -59,6 +68,36 @@ fn read_address(address: &str) -> Option<(String, Ports)> {
         .then(|| (address.to_owned(), Ports::default()))
 }
 
+/// The host of a Prusa's address, and PrusaLink's port when the address names one.
+pub(crate) fn read_prusa_address(address: &str) -> Option<(String, Ports)> {
+    let (host, port) = address.split_once(':').map_or((address, None), |(host, port)| (host, Some(port)));
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-');
+    let port = match port {
+        None => 80,
+        Some(port) => within(port, 1..=5, |byte| byte.is_ascii_digit()).then(|| port.parse().ok())??,
+    };
+    (within(host, 1..=253, plain) && port > 0)
+        .then(|| (host.to_owned(), Ports { mqtt: Some(port), ftps: None }))
+}
+
+/// READ: PrusaLink takes no shorter username, and a signature cannot hold the two letters.
+pub(crate) fn is_username(text: &str) -> bool {
+    text.chars().count() >= 3
+        && text.len() <= 256
+        && !text.chars().any(|letter| letter.is_control() || matches!(letter, ':' | '"'))
+}
+
+pub(crate) fn is_password(text: &str) -> bool {
+    (1..=256).contains(&text.len()) && !text.chars().any(char::is_control)
+}
+
+fn read_prusa(values: &Value) -> Option<Place> {
+    let (host, ports) = read_prusa_address(values["address"].as_str()?)?;
+    let username = values["username"].as_str().filter(|text| is_username(text))?.to_owned();
+    let access_code = values["password"].as_str().filter(|text| is_password(text))?.to_owned();
+    Some(Place { host, ports, serial: String::new(), access_code, username: Some(username) })
+}
+
 /// An entry of a sync's `connection_changes` with `add` true. None when it is of another shape. The
 /// ports are taken only from a front server that is not hosted; from a hosted one the address names the
 /// host alone.
@@ -67,12 +106,20 @@ fn read(change: &Value, ports_allowed: bool) -> Option<Addition> {
     let values = &change["values"];
     let id = text(&change["id"]).filter(|id| is_id('c', id))?;
     let printer = text(&change["printer"]).filter(|id| is_id('p', id))?;
+    match change["kind"].as_str() {
+        Some("prusa") => {
+            return Some(Addition { id, printer, place: read_prusa(values)?, token: String::new() });
+        }
+        None if change["kind"].is_null() => {}
+        _ => return None,
+    }
     let serial = text(&values["serial"]).filter(|own| within(own, 8..=32, |b| b.is_ascii_alphanumeric()))?;
     let access_code =
         text(&values["access_code"]).filter(|own| within(own, 4..=32, |b| b.is_ascii_graphic()))?;
     let (host, ports) = read_address(values["address"].as_str()?)?;
     let ports = if ports_allowed { ports } else { Ports::default() };
-    Some(Addition { id, printer, place: Place { host, ports, serial, access_code }, token: String::new() })
+    let place = Place { host, ports, serial, access_code, username: None };
+    Some(Addition { id, printer, place, token: String::new() })
 }
 
 fn same_serial(one: &str, other: &str) -> bool {
@@ -107,6 +154,8 @@ struct State {
     /// The results no answered sync has carried yet, as the body gives them.
     results: Vec<Value>,
     finished: VecDeque<Value>,
+    /// The additions of a Prusa among the results: only a relay with `prusa_link` hears of them.
+    prusas: BTreeSet<String>,
     unread_said: String,
     version: u64,
 }
@@ -159,8 +208,11 @@ impl Additions {
         }
         let (id, printer) = (addition.id.clone(), addition.printer.clone());
         let held = self.around.writer.with_id(&printer);
-        if held.is_some_and(|(_, held)| same_serial(&held.printer_serial, &addition.place.serial)) {
-            return self.report(&id, &printer, Checked::Applied.word(), None);
+        if let Some((_, held)) = held.filter(|(_, held)| addition.is_held_as(held)) {
+            return self.applied(&addition, &held.printer_serial);
+        }
+        if addition.place.is_prusa() {
+            self.state().prusas.insert(id.clone());
         }
         addition.token = self.around.writer.settings().token;
         {
@@ -185,13 +237,17 @@ impl Additions {
     }
 
     /// The sync body's `checking`.
-    pub fn checking(&self) -> Vec<String> {
-        self.state().held().map(|addition| addition.printer.clone()).collect()
+    pub fn checking(&self, with_prusas: bool) -> Vec<String> {
+        let state = self.state();
+        let named = state.held().filter(|addition| with_prusas || !addition.place.is_prusa());
+        named.map(|addition| addition.printer.clone()).collect()
     }
 
     /// The results, as entries of the sync body's `connection_changes`.
-    pub fn reports(&self) -> Vec<Value> {
-        self.state().results.clone()
+    pub fn reports(&self, with_prusas: bool) -> Vec<Value> {
+        let state = self.state();
+        let is_prusas = |report: &Value| report["id"].as_str().is_some_and(|id| state.prusas.contains(id));
+        state.results.iter().filter(|report| with_prusas || !is_prusas(report)).cloned().collect()
     }
 
     /// A sync that carried these results was answered.
@@ -258,35 +314,59 @@ impl Additions {
         }
         let (id, printer) = (&addition.id, &addition.printer);
         let about = json!({"printer": printer, "addition": id});
+        let dropped =
+            || self.note("addition_abandoned", &format!("the addition {id} was abandoned"), about.clone());
+        let mut place = addition.place.clone();
+        let breaks = |panic: Box<dyn std::any::Any + Send>| {
+            let text = format!("the check of the addition {id} failed: {}", said(&*panic));
+            self.note("addition_check_failed", &text, about.clone());
+        };
+        // A Prusa's serial number is what PrusaLink tells, so it is asked before anything else.
+        if place.is_prusa() {
+            let asked = catch_unwind(AssertUnwindSafe(|| self.around.check.check_prusa(&place)));
+            let (found, serial) = asked.unwrap_or_else(|panic| {
+                breaks(panic);
+                (Checked::AddressSilent, String::new())
+            });
+            if self.is_gone(addition) {
+                return dropped();
+            }
+            if found != Checked::Applied {
+                return self.report(id, printer, found.word(), None);
+            }
+            place.serial = serial;
+        }
         let twin = self.around.writer.printers().into_iter().find(|(_, other)| {
-            other.printer != *printer
-                && !other.unknown
-                && same_serial(&other.printer_serial, &addition.place.serial)
+            other.printer != *printer && !other.unknown && same_serial(&other.printer_serial, &place.serial)
         });
         if let Some((_, other)) = twin {
             return self.report(id, printer, ALREADY_ADDED, Some(&other.printer));
         }
         // A check that breaks is a printer that does not take the connection.
-        let checked = catch_unwind(AssertUnwindSafe(|| self.around.check.check(&addition.place)));
-        let found = checked.unwrap_or_else(|panic| {
-            let text = format!("the check of the addition {id} failed: {}", said(&*panic));
-            self.note("addition_check_failed", &text, about.clone());
-            Checked::NotAccepting
-        });
-        let dropped =
-            || self.note("addition_abandoned", &format!("the addition {id} was abandoned"), about.clone());
+        let found = if place.is_prusa() {
+            Checked::Applied
+        } else {
+            let checked = catch_unwind(AssertUnwindSafe(|| self.around.check.check(&place)));
+            checked.unwrap_or_else(|panic| {
+                breaks(panic);
+                Checked::NotAccepting
+            })
+        };
         if self.is_gone(addition) {
             return dropped();
         }
         if found != Checked::Applied {
             return self.report(id, printer, found.word(), None);
         }
-        let Place { host, ports, serial, access_code } = addition.place.clone();
+        let model = if place.is_prusa() { settings::PRUSA_MODEL } else { "" };
+        let Place { host, ports, serial, access_code, username } = place;
         let entry = Printer {
             printer: printer.clone(),
             printer_ip: host,
             printer_serial: serial,
             access_code,
+            username,
+            printer_model: model.into(),
             printer_found_by: "typed".into(),
             printer_mqtt_port: ports.mqtt.unwrap_or(0),
             printer_ftps_port: ports.ftps.unwrap_or(0),
@@ -307,12 +387,33 @@ impl Additions {
             );
             return self.note("addition_not_written", &text, about);
         };
-        self.report(id, printer, Checked::Applied.word(), None);
+        let serial = self.around.writer.printer(key).unwrap_or_default().printer_serial;
+        self.applied(addition, &serial);
         (self.around.on_added)(key);
     }
 
+    fn applied(&self, addition: &Addition, serial: &str) {
+        let end = addition.place.is_prusa().then(|| serial_end(serial));
+        self.report_with(&addition.id, &addition.printer, Checked::Applied.word(), None, end);
+    }
+
     fn report(&self, id: &str, printer: &str, result: &str, existing: Option<&str>) {
-        let report = json!({"id": id, "printer": printer, "results": {"add": result}, "existing": existing});
+        self.report_with(id, printer, result, existing, None);
+    }
+
+    fn report_with(
+        &self,
+        id: &str,
+        printer: &str,
+        result: &str,
+        existing: Option<&str>,
+        serial_end: Option<String>,
+    ) {
+        let mut report =
+            json!({"id": id, "printer": printer, "results": {"add": result}, "existing": existing});
+        if let Some(end) = serial_end {
+            report["serial_end"] = end.into();
+        }
         {
             let mut state = self.state();
             state.finished.push_back(report.clone());
@@ -357,6 +458,11 @@ mod tests {
                 during();
             }
             self.finds
+        }
+
+        fn check_prusa(&self, place: &Place) -> (Checked, String) {
+            let found = self.check(place);
+            (found, if found == Checked::Applied { "czpx4720x004xc34242".into() } else { String::new() })
         }
     }
 
@@ -408,7 +514,7 @@ mod tests {
 
     impl Kit {
         fn results(&self) -> Vec<Value> {
-            self.additions.reports()
+            self.additions.reports(true)
         }
 
         fn checks(&self) -> usize {
@@ -456,7 +562,7 @@ mod tests {
         let news = kit.additions.news();
         kit.additions.given(&first());
         assert_eq!(kit.tell.told()[0], Told::Secret(CODE.into()));
-        assert_eq!(kit.additions.checking(), [P2]);
+        assert_eq!(kit.additions.checking(true), [P2]);
         assert_ne!(kit.additions.news(), news);
         kit.additions.work();
         let (key, entry) = kit.writer.with_id(P2).unwrap();
@@ -465,11 +571,12 @@ mod tests {
             ports: Ports::default(),
             serial: SERIAL.into(),
             access_code: CODE.into(),
+            username: None,
         };
         assert!(entry.place() == place && *kit.printers.checked.lock().unwrap() == [place]);
         assert_eq!((entry.pairing.as_str(), entry.printer_found_by.as_str()), ("then", "typed"));
         assert_eq!(*kit.added.lock().unwrap(), [key]);
-        assert!(kit.additions.checking().is_empty());
+        assert!(kit.additions.checking(true).is_empty());
         let sent = kit.results();
         assert_eq!(sent, [result(P2, "applied")]);
         kit.additions.synced(&sent);
@@ -479,6 +586,95 @@ mod tests {
         // Handed out again after that, its result is named again with no second check.
         kit.does(&first());
         assert_eq!((kit.results(), kit.checks()), (sent, 1));
+    }
+
+    fn a_prusa(address: &str, username: &str, password: &str) -> Value {
+        let values = json!({"address": address, "username": username, "password": password});
+        json!({"id": C1, "printer": P2, "add": true, "kind": "prusa", "values": values})
+    }
+
+    #[test]
+    fn a_prusa_is_added_by_what_its_prusalink_tells() {
+        let kit = Made::default().kit();
+        kit.does(&a_prusa("prusalink.local:8080", "maker", "a password"));
+        assert_eq!(kit.tell.told()[0], Told::Secret("a password".into()));
+        let mut applied = result(P2, "applied");
+        applied["serial_end"] = "4242".into();
+        assert_eq!(kit.results(), [applied.clone()]);
+        let (_, held) = kit.writer.with_id(P2).unwrap();
+        assert_eq!(
+            (held.prusa_address().as_str(), held.username.as_deref()),
+            ("prusalink.local:8080", Some("maker"))
+        );
+        assert_eq!(
+            (held.access_code.as_str(), held.printer_model.as_str()),
+            ("a password", settings::PRUSA_MODEL)
+        );
+        assert_eq!((held.pairing.as_str(), held.printer_serial.as_str()), ("then", "czpx4720x004xc34242"));
+        // A PenguinSlicer that does not know of Prusas hears of none.
+        assert!(kit.additions.reports(false).is_empty());
+        let notes = format!("{:?}", &kit.tell.told()[1..]);
+        assert!(!notes.contains("a password") && !notes.contains("czpx4720"), "{notes}");
+
+        // Handed out again to a run that holds it: there is nothing to check.
+        let kit = Made { held: vec![held], ..Made::default() }.kit();
+        kit.does(&a_prusa("prusalink.local:8080", "maker", "a password"));
+        assert_eq!((kit.results(), kit.checks()), (vec![applied], 0));
+
+        // The same Prusa under another id.
+        let kit = Made {
+            held: vec![Printer { username: Some("maker".into()), ..held_as_prusa() }],
+            ..Made::default()
+        }
+        .kit();
+        kit.does(&a_prusa("192.0.2.60", "maker", "a password"));
+        let mut twin = result(P2, "already_added");
+        twin["existing"] = P1.into();
+        assert_eq!(kit.results(), [twin]);
+
+        let kit = Made { at_once: false, ..Made::default() }.kit();
+        kit.additions.given(&a_prusa("192.0.2.60", "maker", "a password"));
+        assert_eq!((kit.additions.checking(false).len(), kit.additions.checking(true).len()), (0, 1));
+    }
+
+    fn held_as_prusa() -> Printer {
+        held(P1, "CZPX4720X004XC34242", false)
+    }
+
+    #[test]
+    fn a_prusa_that_fails_the_check_is_reported_with_no_serial_number() {
+        use Checked::*;
+        for finds in [Rejected, AddressSilent, NotPrusalink, OtherModel, PrinterNotTold, PrusalinkTooOld] {
+            let kit = Made { finds, ..Made::default() }.kit();
+            kit.does(&a_prusa("192.0.2.60", "maker", "a password"));
+            assert_eq!(kit.results(), [result(P2, finds.word())]);
+            assert!(kit.writer.printers().is_empty() && kit.added.lock().unwrap().is_empty());
+        }
+        let kit = Made::default().kit();
+        kit.during(|| panic!("the check broke"));
+        kit.does(&a_prusa("192.0.2.60", "maker", "a password"));
+        assert_eq!(kit.results(), [result(P2, "address_silent")]);
+    }
+
+    #[test]
+    fn a_prusas_values_have_a_form_too() {
+        for right in ["192.168.1.60", "prusalink.local", "192.168.1.60:8080"] {
+            assert!(read_prusa_address(right).is_some(), "{right}");
+        }
+        for wrong in ["", "http://prusalink.local", "a/b", "a:0", "a:99999", "a:", "a b", "a:80:90"] {
+            assert_eq!(read_prusa_address(wrong), None, "{wrong}");
+        }
+        assert!(is_username("mak") && is_password("p") && is_password("two words: \"é\""));
+        for wrong in ["ma", "a:bc", "a\"bc", "a\nbc"] {
+            assert!(!is_username(wrong), "{wrong}");
+        }
+        assert!(!is_password("") && !is_password("a\nb"));
+        // A kind of a later PenguinSlicer.
+        let mut later = first();
+        later["kind"] = "voron".into();
+        let kit = Made::default().kit();
+        kit.does(&later);
+        assert_eq!((kit.checks(), kit.writer.printers().len()), (0, 0));
     }
 
     #[test]
@@ -504,7 +700,7 @@ mod tests {
         kit.does(&first());
         kit.does(&first());
         kit.does(&addition(C2, P3, "STANDIN00003"));
-        assert_eq!(kit.additions.checking(), [P2, P3]);
+        assert_eq!(kit.additions.checking(true), [P2, P3]);
         assert!(kit.runner.release() && !kit.runner.release());
         kit.additions.work();
         assert!(kit.runner.release());
@@ -550,7 +746,7 @@ mod tests {
             kit.during(move || how(&additions, &writer));
             kit.does(&first());
             assert!(kit.writer.printers().is_empty() && kit.results().is_empty());
-            assert!(kit.additions.checking().is_empty());
+            assert!(kit.additions.checking(true).is_empty());
             assert_eq!(kit.tell.noted("addition_abandoned").len(), 1);
         }
         // One waiting behind another goes without its check.
@@ -558,7 +754,7 @@ mod tests {
         kit.does(&first());
         kit.does(&addition(C2, P3, "STANDIN00003"));
         kit.additions.forget(P3);
-        assert_eq!(kit.additions.checking(), [P2]);
+        assert_eq!(kit.additions.checking(true), [P2]);
         kit.runner.release();
         kit.additions.work();
         assert!(!kit.runner.release() && kit.results().len() == 1);
@@ -585,7 +781,7 @@ mod tests {
             json!({"id": C1, "printer": P2, "add": true}),
         ];
         bad.iter().for_each(|change| kit.does(change));
-        assert!(kit.additions.checking().is_empty() && kit.checks() == 0);
+        assert!(kit.additions.checking(true).is_empty() && kit.checks() == 0);
         assert!(!kit.tell.told().contains(&Told::Secret(CODE.into())));
         // Once for each shape.
         assert_eq!(kit.tell.noted("addition_unread").len(), 2);

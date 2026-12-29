@@ -20,6 +20,7 @@ use crate::printer_report::{self, Merged, Report, carries_main_state};
 use crate::printer_values::{
     FIRST_SEQUENCE, REPLIES_KEPT, REPLY_TEXT_LIMIT, message, model_answer, warning_command,
 };
+use crate::prusalink_report::{self, Reading};
 use crate::python_json::{self, whole_number, words};
 use crate::secrets::ACCESS_CODE_MARK;
 
@@ -103,6 +104,8 @@ pub struct Picture {
     pub printer_report_cut: bool,
     /// Whole seconds since the printer last sent a status.
     pub report_age_s: u64,
+    /// The number of a Prusa's ending that is told until a sync has carried it (`ending_told`).
+    pub ending: Option<u64>,
 }
 
 impl Picture {
@@ -330,7 +333,7 @@ impl Family {
                 StartAddress::Store
             },
             folder: folder(family["upload_folder"].as_str().unwrap_or_default()),
-            reports_whole: family["reports"] == "whole",
+            reports_whole: family["reports"] == "whole" || family["reports"] == "prusalink",
             every_s: family["whole_report_every_s"].as_f64().filter(|seconds| *seconds > 0.0),
         }
     }
@@ -432,6 +435,8 @@ pub trait Hears: Send + Sync {
     fn message(&self, _payload: &[u8], _at: f64) {}
     /// After each status, once the picture holds it.
     fn status(&self) {}
+    /// In place of `status`: a Prusa's PrusaLink answers, and has no printer.
+    fn without_printer(&self) {}
 }
 
 /// Nobody.
@@ -494,6 +499,8 @@ struct Inside {
     replies_heard: u64,
     /// The answer to the question for the model, until it is noted.
     model_answer: Option<String>,
+    /// A Prusa's own reading, in place of `merged` and `figures`.
+    prusa: Option<Reading>,
 }
 
 impl Inside {
@@ -609,6 +616,7 @@ impl PrinterLink {
     /// A link not yet connected. `model` and `name` are those of the settings, None when not known.
     pub fn new(around: Around, place: Place, model: Option<String>, name: Option<String>) -> Arc<Self> {
         let inside = Inside {
+            prusa: place.is_prusa().then(Reading::default),
             place,
             model,
             name,
@@ -688,6 +696,12 @@ impl PrinterLink {
         self.again();
     }
 
+    /// Use the printer with another address, port, username or password from now on.
+    pub fn use_place(&self, place: &Place) {
+        self.state().place = place.clone();
+        self.again();
+    }
+
     fn again(&self) {
         if self.state().open {
             self.disconnect();
@@ -708,6 +722,9 @@ impl PrinterLink {
                     state.connected = true;
                     state.merged = Merged::default();
                     state.whole = false;
+                    if let Some(prusa) = &mut state.prusa {
+                        prusa.begin();
+                    }
                 }
                 PrinterEvent::Attempting | PrinterEvent::Failed { .. } | PrinterEvent::Lost { .. } => {
                     state.connected = false;
@@ -728,6 +745,9 @@ impl PrinterLink {
     fn hear_message(&self, payload: &[u8]) {
         let (now, wall) = (self.around.clock.now(), self.around.clock.wall());
         let document = python_json::read(payload).unwrap_or_default();
+        if self.state().prusa.is_some() {
+            return self.hear_prusa(payload, &document, wall);
+        }
         let mut notes = Vec::new();
         let (asks, status) = {
             let mut state = self.state();
@@ -762,6 +782,32 @@ impl PrinterLink {
         self.around.hears.message(payload, wall);
         if status {
             self.around.hears.status();
+        }
+    }
+
+    fn hear_prusa(&self, payload: &[u8], document: &Value, wall: f64) {
+        let (status, without) = {
+            let mut state = self.state();
+            let Some(prusa) = &mut state.prusa else { return };
+            let status = prusa.hear(document) == prusalink_report::Heard::Status;
+            let without = prusa.is_without_printer();
+            if status {
+                state.status_at = Some(self.around.clock.moment());
+            }
+            (status, without)
+        };
+        self.around.hears.message(payload, wall);
+        if status && without {
+            self.around.hears.without_printer();
+        } else if status {
+            self.around.hears.status();
+        }
+    }
+
+    /// A sync that carried this ending of a Prusa's print was answered.
+    pub fn ending_told(&self, ending: u64) {
+        if let Some(prusa) = &mut self.state().prusa {
+            prusa.told(ending);
         }
     }
 
@@ -831,7 +877,9 @@ impl PrinterLink {
         let mut state = self.state();
         let first_look_at = *state.first_look_at.get_or_insert_with(|| clock.moment());
         let mut picture = Picture::default();
-        if state.connected && !state.figures.is_empty() {
+        if let Some(prusa) = &state.prusa {
+            picture = prusa.picture().filter(|_| state.connected).unwrap_or_default();
+        } else if state.connected && !state.figures.is_empty() {
             let merged = state.merged.report().clone();
             let (report, cut) = printer_report::bounded(&merged, printer_report::LIMIT);
             picture = picture_of(&state.figures);
@@ -863,7 +911,9 @@ impl PrinterLink {
     /// The whole report as merged, or an empty one while the printer is unreachable.
     pub fn current_report(&self) -> Arc<Report> {
         let state = self.state();
-        if state.connected && !state.figures.is_empty() {
+        if let Some(prusa) = &state.prusa {
+            prusa.report()
+        } else if state.connected && !state.figures.is_empty() {
             state.merged.report().clone()
         } else {
             Arc::default()
@@ -924,8 +974,14 @@ impl PrinterLink {
         };
         let sent = self.around.port.send(&command);
         let note = {
-            let state = self.state();
-            (sent.handed_over() && state.believed()).then(|| {
+            let mut state = self.state();
+            if let Sent::Answered { status, text, .. } = &sent {
+                let answer = json!({
+                    "command": "prusalink_start", "result": status.to_string(), "reason": cut(text),
+                });
+                state.start_answer = answer.as_object().cloned();
+            }
+            (sent.handed_over() && state.believed() && state.prusa.is_none()).then(|| {
                 let message = message(&command);
                 let text = python_json::text(&message);
                 let fields = json!({"message": text, "url": message["print"]["url"]});
@@ -938,7 +994,20 @@ impl PrinterLink {
 
     /// Stop the print. Which print, and whether, is for the run loop to say.
     pub fn stop(&self) -> Sent {
-        self.send_for_reply(|state| &mut state.stop, |sequence| Command::Stop { sequence })
+        let sent = self.send_for_reply(|state| &mut state.stop, |sequence| Command::Stop { sequence });
+        if let Sent::Answered { ok, status, text } = &sent {
+            // The answer to the request itself, where a Bambu Lab printer sends a message of its own.
+            let result = if *ok { "SUCCESS" } else { "FAIL" };
+            let reason = cut(format!("{status} {text}").trim());
+            let reply = Fields::from_iter([
+                ("result".to_owned(), result.into()),
+                ("reason".to_owned(), reason.into()),
+            ]);
+            let mut state = self.state();
+            state.stop = Replies { sequence: None, kept: vec![reply] };
+            state.replies_heard += 1;
+        }
+        sent
     }
 
     /// Answer the warning a print paused on, with the `print_error` and `job_id` of the report the
@@ -1081,6 +1150,7 @@ mod tests {
             ports: Ports::default(),
             serial: "MADEUPSERIAL001".into(),
             access_code: CODE.into(),
+            ..Place::default()
         };
         let link = PrinterLink::new(around, place, None, None);
         Kit { clock, port, tell, heard, stop, link }

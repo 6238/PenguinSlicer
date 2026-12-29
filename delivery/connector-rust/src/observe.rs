@@ -281,6 +281,8 @@ pub enum PortSeen {
     Refused,
     Silent,
     NoRoute,
+    /// The printer has no such port: a Prusa has no file port.
+    HasNone,
     NotRead,
 }
 
@@ -291,7 +293,7 @@ impl PortSeen {
             Self::Refused => "refused",
             Self::Silent => "silent",
             Self::NoRoute => "no_route",
-            Self::NotRead => NOT_READ,
+            Self::HasNone | Self::NotRead => NOT_READ,
         }
     }
 
@@ -433,9 +435,20 @@ pub struct Asked<'a> {
 pub fn probe(network: &dyn Network, clock: &dyn Clock, asked: &Asked) -> Probe {
     let (host, ports, limit_s) = (&*asked.place.host, asked.place.ports, asked.port_limit_s);
     let (status_port, status_port_ms) = try_port(network, clock, host, ports.status(), limit_s);
-    let (file_port, file_port_ms) = try_port(network, clock, host, ports.file(), limit_s);
+    let (file_port, file_port_ms) = if asked.place.is_prusa() {
+        (PortSeen::HasNone, 0)
+    } else {
+        try_port(network, clock, host, ports.file(), limit_s)
+    };
     let mut other_serial_end = None;
-    if status_port == PortSeen::Open
+    if asked.place.is_prusa() {
+        // A Prusa shows no certificate: PrusaLink tells the serial number, once it takes the password.
+        if status_port == PortSeen::Open
+            && let Err(Failure::OtherPrusa(end)) = network.log_in(asked.place)
+        {
+            other_serial_end = Some(end);
+        }
+    } else if status_port == PortSeen::Open
         && !asked.place.serial.is_empty()
         && let Some(found) = network.certificate(host, ports.status(), limit_s)
         && !found.common_name.is_empty()

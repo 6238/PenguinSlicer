@@ -336,7 +336,9 @@ impl Secrets {
             Value::Object(fields) => {
                 for (name, value) in fields {
                     match (name.as_str(), value) {
-                        ("access_code", Value::String(text)) => self.add(Secret::AccessCode, text),
+                        ("access_code" | "password", Value::String(text)) => {
+                            self.add(Secret::AccessCode, text)
+                        }
                         ("token", Value::String(text)) => self.add(Secret::Token, text),
                         (_, value) => self.add_answer(value),
                     }

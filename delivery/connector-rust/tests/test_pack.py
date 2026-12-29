@@ -15,6 +15,17 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import identity  # noqa: E402
 import pack  # noqa: E402
 
+EXAMPLES = ROOT.parents[1] / "contracts" / "examples"
+
+
+def example(name):
+    """An example of the contract: the one not yet built first, then the one as built."""
+    for folder in (EXAMPLES / "to-be-built" / "connector-relay", EXAMPLES / "connector-relay"):
+        if (folder / name).exists():
+            return json.loads((folder / name).read_text(encoding="utf-8"))
+    raise FileNotFoundError(name)
+
+
 CODE, BUILT, COMMIT = "0123456789ab", "2026-12-23T16:00:00Z", "c" * 40
 
 
@@ -92,7 +103,8 @@ class Pack(Scratch):
         to = self.at / "to"
         self.assertEqual(json.loads((to / "version.json").read_text()), version)
         self.assertEqual({k: v for k, v in version.items() if k != "files"},
-                         {"format": 1, "code": CODE, "built": BUILT, "commit": COMMIT})
+                         {"format": 1, "code": CODE, "built": BUILT, "commit": COMMIT,
+                          "abilities": example("connector-version.json")["abilities"]})
         self.assertEqual({f.name for f in to.iterdir()}, {*version["files"], "version.json"})
         for name, file in version["files"].items():
             self.assertEqual(file["size"], (to / name).stat().st_size)

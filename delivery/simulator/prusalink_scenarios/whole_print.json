@@ -1,0 +1,10 @@
+{
+  "description": "A print from its heating to its end.",
+  "marked": "read",
+  "print": [
+    {"state": "heating", "progress": 0.0},
+    {"state": "printing", "progress": 12.0, "time_remaining": 2401, "time_printing": 335},
+    {"state": "printing", "progress": 96.0, "time_remaining": 110, "time_printing": 2660},
+    {"state": "finished"}
+  ]
+}

@@ -571,6 +571,101 @@ fn each_result_of_a_change() {
     }
 }
 
+/// A Prusa in the place of `one`'s printer.
+fn one_prusa() -> (Computer, Kit) {
+    let computer = Computer::new(&[serial()]);
+    let key = computer.settings.printers()[0].0;
+    let _ = computer.settings.update(key, |own| {
+        (own.username, own.printer_mqtt_port) = (Some("maker".into()), 80);
+    });
+    held(&computer.saved).clear();
+    let kit = computer.looking(0, FakeRunner::at_once(), None);
+    (computer, kit)
+}
+
+#[test]
+fn each_result_of_a_change_of_a_prusa() {
+    use Login::*;
+    let place = json!({"address": "192.168.1.57:8080"});
+    let login = json!({"username": "another", "password": NEW_CODE});
+    let all = json!({"address": FOUND, "username": "another", "password": NEW_CODE});
+    let cases = [
+        (Accepted, &place, json!({"address": "applied"}), Some(("192.168.1.57:8080", "maker", OLD_CODE))),
+        (
+            Accepted,
+            &login,
+            json!({"username": "applied", "password": "applied"}),
+            Some((PRINTER, "another", NEW_CODE)),
+        ),
+        (
+            Accepted,
+            &all,
+            json!({"address": "applied", "username": "applied", "password": "applied"}),
+            Some((FOUND, "another", NEW_CODE)),
+        ),
+        (Silent, &place, json!({"address": "address_silent"}), None),
+        (NotPrusaLink, &place, json!({"address": "not_prusalink"}), None),
+        (OtherPrusa, &place, json!({"address": "address_other_serial"}), None),
+        (Refused, &place, json!({"address": "rejected"}), None),
+        (Refused, &login, json!({"username": "rejected", "password": "rejected"}), None),
+        (Silent, &login, json!({"username": "pending", "password": "pending"}), None),
+        (
+            Silent,
+            &all,
+            json!({"address": "address_silent", "username": "pending", "password": "pending"}),
+            None,
+        ),
+    ];
+    for (login, values, results, kept) in cases {
+        let (computer, kit) = one_prusa();
+        computer.network.around().login = login;
+        kit.looking.given(&change(values.clone()));
+        kit.looking.tick();
+        kit.looking.tick();
+        let entry = kit.looking.keys(true).change.unwrap().entry(None);
+        assert_eq!(entry["results"], results, "{login:?} {values}");
+        assert_eq!(entry["other_serial_end"] == "9C31", login == OtherPrusa);
+        let tries = computer.network.looks().iter().filter(|look| matches!(look, Look::Login(..))).count();
+        assert_eq!(tries, 1, "the values are tried together");
+        // What is written is what is connected to.
+        let own = computer.settings.printers()[0].1.clone();
+        let (address, username, password) = kept.unwrap_or((PRINTER, "maker", OLD_CODE));
+        assert_eq!((own.prusa_address().as_str(), own.username.as_deref()), (address, Some(username)));
+        assert_eq!((own.access_code.as_str(), kit.moves().len()), (password, usize::from(kept.is_some())));
+        assert_eq!(kit.looking.around.link.place(), own.place());
+        let told = format!(
+            "{:?} {entry}",
+            computer.tell.told().iter().filter(|told| !matches!(told, Told::Secret(_))).collect::<Vec<_>>()
+        );
+        assert!(!told.contains(NEW_CODE), "{told}");
+    }
+}
+
+/// It has no certificate to be known by, so nothing on the network is asked for it.
+#[test]
+fn a_prusa_is_never_searched_for() {
+    let (computer, kit) = one_prusa();
+    computer.network.around().login = Login::Silent;
+    kit.fails(ConnectReason::Timeout);
+    kit.looking.tick();
+    assert_eq!(kit.looking.outage().told().0, Some(Case::NoAnswer));
+    computer.clock.advance(3600.0);
+    kit.looking.tick();
+    assert!(!computer.network.looks().iter().any(|look| matches!(look, Look::Certificate(..))));
+    let outage = kit.looking.keys(true).outage.unwrap();
+    assert_eq!(outage["ports"]["file_port"], "not_read");
+}
+
+#[test]
+fn a_prusalink_without_its_printer_is_a_case_of_its_own() {
+    let (_, kit) = one_prusa();
+    kit.connects();
+    let said = json!({"prusalink": {"path": "/api/v1/status", "status": 503, "body": {"title": "x"}}});
+    kit.port.reports(&said);
+    kit.looking.tick();
+    assert_eq!(kit.looking.keys(true).outage.unwrap()["case"], "prusalink_without_printer");
+}
+
 #[test]
 fn a_pending_code_is_tried_again_when_the_printer_next_answers() {
     let (computer, kit) = one();
