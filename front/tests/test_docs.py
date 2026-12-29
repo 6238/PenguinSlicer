@@ -91,7 +91,7 @@ def assert_page_answer(answer, status, body):
 # -- the pages -------------------------------------------------------------------------------
 
 def test_the_rendered_folder_holds_every_page_of_the_order():
-    named = {ORDER["contents"], ORDER["not_found"], *ORDER["how_to"], *ORDER["unlinked"],
+    named = {ORDER["contents"], ORDER["not_found"], *ORDER["how_to"], *ORDER.get("unlinked", []),
              *(page for group in ORDER["reference"] for page in group["pages"])}
     assert set(PAGES) == named == set(SOURCES)
 
@@ -268,7 +268,7 @@ def test_a_path_below_a_page_is_not_offered(served):
 
 
 def test_a_page_moved_inside_docs_is_redirected(served, monkeypatch):
-    # redirects.json's `docs` rows of a page, from then on (none yet).
+    # redirects.json's `docs` rows of a page, from then on.
     monkeypatch.setattr(docs, "MOVED", {"old-glossary": "glossary"})
     answer = served.get("/docs/old-glossary?from=help")
     assert answer.status_code == 301 and answer.headers["Location"] == "/docs/glossary"

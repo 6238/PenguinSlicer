@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="1edfe08cfc0fc467e2d35fea2610ca94db17b1f5aa5f7d28980b3062b85f2e34">
+<meta name="penguin-docs-inputs" content="9d54943b89956d89254c8d1a7b888f0e3c4f79df9e6c1a40000c9f6736476ae6">
 <title>2. Set up a printer · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
 </head>
@@ -87,10 +87,11 @@ the last section of this page says what to do with one. Printers with two nozzle
 the H2D, are not offered.
 <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</a>
 lists every model.</li>
-<li>A computer on the same network as the printer, which stays on. Windows, macOS or Linux all
-work. The printer connector runs in a terminal window on that computer, and only while the
-computer is on and awake and that window stays open. One printer connector serves up to 10 printers on its network, so you usually need only
-one.</li>
+<li>A Windows computer or a Mac on the same network as the printer, which stays on. The printer
+connector runs in a window on that computer, and only while the computer is on and awake and
+that window stays open. One printer connector serves up to 10 printers on its network, so you
+usually need only one. A Linux computer works too:
+<a href="/docs/printer-connector#on-linux">On Linux</a> has its line.</li>
 <li>The printer's <a href="/docs/glossary#serial-number">serial number</a>, IP address and
 <a href="/docs/glossary#access-code">access code</a>. The access code is a password the printer shows for
 programs on its network. You read all three on the printer's touchscreen in the next
@@ -135,71 +136,71 @@ microSD card, which must be in the printer.
 <a href="/docs/printer-models#turning-the-two-modes-on">Turning the two modes on</a> gives the steps for each
 family.</p>
 <h2 id="run-the-printer-connector-the-first-time">Run the printer connector the first time</h2>
-<p>You do this part on the computer that will run the printer connector. The printer connector is
-one file, <code>connector.py</code>, and it runs with uv, a small free program that runs Python programs
-and fetches what they need. uv brings its own Python, so nothing else needs installing.</p>
+<p>You do this part on the computer that will run the printer connector. You copy one line, paste it
+into a window and press Enter. The line downloads the printer connector and starts it. There is
+nothing else to install.</p>
+<h3 id="on-windows">On Windows</h3>
 <ol>
 <li>
-<p>On that computer, open a terminal window: PowerShell on Windows (from the Start menu),
-Terminal on macOS (in Applications, then Utilities), or the terminal on Linux.</p>
+<p>Press the Windows key, type <code>PowerShell</code> and press Enter. A window opens in which you can type.</p>
 </li>
 <li>
-<p>Install uv by typing the line for your computer and pressing Enter. On Windows:</p>
-<pre><code>powershell -ExecutionPolicy ByPass -c &quot;irm https://astral.sh/uv/install.ps1 | iex&quot;
+<p>Copy this whole line. It is long, so make sure you have all of it, from the <code>&amp;</code> at the start to
+the <code>}</code> at the end:</p>
+<pre><code>&amp; { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
 </code></pre>
-<p>On macOS or Linux:</p>
-<pre><code>curl -LsSf https://astral.sh/uv/install.sh | sh
-</code></pre>
-<p>If uv is already installed, type <code>uv self update</code> instead. The printer connector needs uv
-0.8.14 or later.</p>
 </li>
 <li>
-<p>Close the terminal window and open a new one, so that it finds uv.</p>
+<p>Click in the PowerShell window, press Ctrl-V to paste the line, and press Enter.</p>
 </li>
 <li>
-<p>Make a new folder for the printer connector, used for nothing else. Do not put it in a folder
-that is synced to a cloud, such as OneDrive, iCloud Drive, Dropbox or Google Drive: the
-printer connector keeps its settings beside its file, and they hold the printers' access
-codes.</p>
-</li>
-<li>
-<p>In the terminal window, go to that folder: type <code>cd</code>, a space and the folder's path, then
-press Enter.</p>
-</li>
-<li>
-<p>Download the printer connector into that folder. On Windows, type this line in PowerShell and
-press Enter:</p>
-<pre><code>Invoke-WebRequest -Uri https://penguinslicer.popcornpenguins.com/connector.py -OutFile connector.py
-</code></pre>
-<p>On macOS or Linux, type this line and press Enter:</p>
-<pre><code>curl -fLo connector.py https://penguinslicer.popcornpenguins.com/connector.py &amp;&amp; chmod +x connector.py
-</code></pre>
-<p>Either line writes <code>connector.py</code> into the folder the terminal window is in. If you open the
-address in a browser instead, the browser saves the file in your Downloads folder: move it from
-there into the folder you made, and if the browser named it <code>connector (1).py</code>, rename it
-<code>connector.py</code>.</p>
-</li>
-<li>
-<p>Start the printer connector: type <code>uv run connector.py run</code> on Windows, or
-<code>./connector.py run</code> on macOS or Linux, and press Enter.</p>
+<p>Wait for the pairing code. The download usually takes less than a minute.</p>
 </li>
 </ol>
-<p>The first start takes a little longer, while it fetches what it needs. It asks you nothing.
-When it is ready, the window shows a pairing code of eight letters and digits, which you type
-into PenguinSlicer in the next section to link the two:</p>
+<p>Windows may ask whether the program may be reached from the network. You can press <strong>Cancel</strong>: the
+printer connector works without it. If Windows shows another warning, see
+<a href="/docs/printer-connector#what-your-computer-may-say">What your computer may say</a>.</p>
+<h3 id="on-a-mac">On a Mac</h3>
+<ol>
+<li>
+<p>Press Command and the space bar together, type <code>Terminal</code> and press Return. A window opens in
+which you can type.</p>
+</li>
+<li>
+<p>Copy this whole line. It is long, so make sure you have all of it, from <code>mkdir</code> at the start to
+<code>penguinslicer-connector</code> at the end:</p>
+<pre><code>mkdir -p ~/penguinslicer &amp;&amp; cd ~/penguinslicer &amp;&amp; curl -fLo download https://penguinslicer.popcornpenguins.com/connector/mac &amp;&amp; chmod +x download &amp;&amp; mv -f download penguinslicer-connector &amp;&amp; ./penguinslicer-connector
+</code></pre>
+</li>
+<li>
+<p>Click in the Terminal window, press Command-V to paste the line, and press Return.</p>
+</li>
+<li>
+<p>Wait for the pairing code. The download usually takes less than a minute.</p>
+</li>
+</ol>
+<p>macOS may ask whether Terminal may find devices on your local network. Press Allow: without
+that, the printer connector cannot reach the printer. The question may come only later, when you
+add the printer. If you refused it, or it never came and the printer does not answer, do this on
+macOS 15 or later (an older macOS has no such setting):</p>
+<ol>
+<li>Open System Settings, then Privacy &amp; Security, then Local Network.</li>
+<li>Turn on the switch for Terminal.</li>
+<li>Quit Terminal, open it again, and paste the line from step 2 above again. That starts the
+printer connector, and it keeps what you have set up.</li>
+</ol>
+<h3 id="the-pairing-code">The pairing code</h3>
+<p>When the printer connector is ready, its window shows a pairing code of eight letters and digits.
+You type it into PenguinSlicer in the next section, to link the two:</p>
 <pre><code>2026-12-15 10:14:02 Pairing code: B6MQ-DN77. Type it into PenguinSlicer, under Add a printer connector, within 15 minutes.
 </code></pre>
 <p>Leave this window open. You can make it small, but closing it stops the printer connector. If
 the 15 minutes run out, it shows a new pairing code by itself.</p>
-<p>The file already knows which PenguinSlicer it came from, so you never type an address into it.
-If the browser saved the file under another name, such as <code>connector (1).py</code>, use that name in
-the command.</p>
-<p>On a Mac, macOS keeps programs off the local network until you allow them, and it gives that
-permission to the terminal app. If macOS asks whether Terminal may find devices on your local
-network, allow it. If it never asks, or you refused, open System Settings, then Privacy &amp;
-Security, then Local Network, and turn on the switch for Terminal. Then stop the printer
-connector with Ctrl-C and start it again. Without the permission, PenguinSlicer later says that
-nothing answered at the printer's IP address, even though the printer is on.</p>
+<p>If the window shows an error instead of a pairing code, check that the computer is connected to the
+internet, then paste the line again. Pasting it twice does no harm.</p>
+<p>The printer connector is now in a folder named <code>penguinslicer</code> in your home folder, the folder with
+your name that also holds Documents and Downloads. Page 5 says how to open it. Its settings are there too, and they hold the
+printers' access codes, so leave that folder where it is.</p>
 <h2 id="add-the-printer-connector">Add the printer connector</h2>
 <p>Now, in PenguinSlicer, on any computer:</p>
 <p><img src="/docs/assets/printers-empty.bd8add19f13b.png" alt="The Printers section with no printer connector" width="480" height="640"></p>
@@ -304,7 +305,8 @@ goes through the five steps, and the next page follows Sam through them.</p>
 <p>Three things to remember from here:</p>
 <ul>
 <li>The printer connector must keep running. After the computer restarts, someone must start it
-again; page 5 says how, and what to do when PenguinSlicer says it is offline.</li>
+again, unless you set the computer to start it by itself. Page 5 says how to do both, and what
+to do when PenguinSlicer says it is offline.</li>
 <li>To add another printer on the same network, choose Add a printer to Shop again. A printer on
 another network needs its own printer connector there, added the same way.</li>
 <li>For a printer PenguinSlicer slices for but does not send to, such as a P2S, add a

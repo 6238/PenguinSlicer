@@ -3,14 +3,15 @@
 This Rust project builds PenguinSlicer's printer connector as one file a person downloads and
 starts, with nothing to install. [Its design](../../docs/specs/2026-12-22-rust-connector-design.md)
 says why and what it is to be, and [its plan](../../docs/plans/2026-12-23-rust-connector-plan.md)
-in which steps. It is not the printer connector anyone uses yet: that is still `connector.py`, from
-[`../connector/`](../connector/).
+in which steps. It is the printer connector the documentation has everyone install, since
+Mon 2026-12-28. The Python one before it, `connector.py` from [`../connector/`](../connector/), is still
+served, as the way back.
 
-**Built, and used by nobody yet.** It does all that `connector.py` does but for its temporary debug mode:
+It does all that `connector.py` does but for its temporary debug mode:
 it brings itself up to date, pairs, prints, stops, answers a warning, takes a picture, says what is in the way of
-a printer that does not answer, and says how it stands (`status`). It has printed on the simulated printer only.
-[The page for whoever tries it](../../docs/user/pages/printer-connector-program.md) is served with the
-documentation, and no other page links to it.
+a printer that does not answer, and says how it stands (`status`).
+[Set up a printer](../../docs/user/pages/set-up-a-printer.md#run-the-printer-connector-the-first-time)
+tells a person how to install it.
 
 ## Commands
 
@@ -162,20 +163,23 @@ Windows, which has none, and one of Ctrl-C in a program that waits runs on Windo
 A Mac program, one for both kinds of processor, is 3.4 MB (1.9 MB in its zip), the Windows one 2.0 MB
 and the Linux one 2.2 MB.
 
-**Believed** of a printer, since the connections have met only the simulated one: that an H2S's file
-port takes one of the ciphers the TLS library offers under TLS 1.2 (ECDHE with GCM or ChaCha20). If it takes none, no
-file can be sent until `secure.rs` uses another library; the event `printer_tls` of a Python connector tells
-which cipher it takes. What else is believed is marked in `src/printer_values.rs` and `src/camera_reader.rs`.
+**Seen** at the H2S on Mon 2026-12-28, with the Windows program on Windows 11, moved over from the Python
+connector with its settings: it connected without a new pairing; the status port took TLS 1.3
+(`TLS_AES_256_GCM_SHA384`) and the file port TLS 1.2 (`ECDHE-RSA-AES256-GCM-SHA384`); three camera pictures
+arrived, none needing the light; a print was sent, paused twice on a warning, was resumed twice, and finished.
 
-**Believed** of the program, since no computer of a user's has run it:
+**Not yet seen** at a printer: a stop, Try again and Ignore and continue from PenguinSlicer, the light turned on
+for a picture, and any printer but the H2S. What else is believed is marked in `src/printer_values.rs` and
+`src/camera_reader.rs`.
 
-- that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows
-  10 and 11;
+**Believed** of the program:
+
+- that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows 10;
 - what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
   at a new program is shorter than the 30 seconds it is given;
 - that `CLOCK_BOOTTIME` on Linux and `CLOCK_MONOTONIC` on a Mac go on in a sleep, and Windows' own
   monotonic clock too, as their documentation says. The wall clock stands in if one does not;
 - that a Mac keeps no quarantine on a file the connector downloaded itself;
 - that the window opened by a double-click on Windows stays open after a fault: no test can open one;
-- that the system's own certificates let it reach the hosted address: every test talks to loopback
-  over plain HTTP.
+- that a double-click starts it on a Mac and on Windows, and that a shortcut in Windows' Startup folder and a
+  Mac's login item do at a sign-in, as the documentation says.
