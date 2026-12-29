@@ -40,8 +40,8 @@ you add the printer, and again only if it changes, on the printer's screen in th
 [configuration area](glossary.md#configuration-area). PenguinSlicer passes it straight to the
 printer connector, which keeps it in its files on its computer. You never type it into the printer
 connector itself. The printer connector removes the
-access code from every message it passes on. So nobody who can read PenguinSlicer's server, or its
-records, can send a command to your printer. The cost is that the access code is shown in
+access code from every message it passes on. So nothing PenguinSlicer's server stores
+holds the code that opens your printer. The cost is that the access code is shown in
 PenguinSlicer only by asking the printer connector, and only while it is online.
 
 ### One or several printers
@@ -340,6 +340,5 @@ any error. The log is at most five files of 2 MB each; the oldest is removed as 
 
 You do not usually need the log. The printer connector also sends what it reports to PenguinSlicer,
 along with the printer's own messages with the access code removed, so PenguinSlicer developers can
-usually see what went wrong without asking you for the file. Those records are also how they learn
-how printer models nobody has printed on yet really behave. To report a problem, see
+usually see what went wrong without asking you for the file. To report a problem, see
 [Reporting a problem](when-something-goes-wrong.md#reporting-a-problem).

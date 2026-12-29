@@ -521,32 +521,11 @@ the relay state module imports no Flask.
 
 ## Running the connector
 
-On the connector's computer (Windows, macOS or Linux, on the printer's network):
+People install the Rust printer connector
+([Set up a printer](../docs/user/pages/set-up-a-printer.md)). This section is for whoever maintains the
+Python one, whose code the front server still serves and the suites still run.
 
-1. Install `uv` from its maker, version 0.8.14 or later (`uv self update` brings an
-   installed one up to date). `uv` finds or installs a Python 3.11 to 3.14 itself; nothing
-   else is installed by hand.
-2. Download `connector.py` from PenguinSlicer's address followed by `/connector.py` (the
-   front server hands it out with no sign-in,
-   [the page's contract](../contracts/wizard-front-server.md#the-printer-connectors-file-and-its-code)),
-   into a folder that is not synced to a cloud: the settings folder made beside it holds the
-   access code. On macOS and Linux, `curl -fLo connector.py <address>/connector.py && chmod
-   +x connector.py`.
-3. Run it. The address is the one the file came from, so none is typed; with no token,
-   `run` shows a pairing code to type under Add a printer connector:
-
-   ```
-   uv run connector.py run           # Windows; ./connector.py run on macOS and Linux; leave it running
-   uv run connector.py status        # the connection check of each printer and what PenguinSlicer sees
-   uv run connector.py pair          # a new pairing code, keeping the printers (not while run runs)
-   ```
-
-   Each start fetches the printer connector's code from PenguinSlicer and its pinned
-   dependencies from the package index; when either cannot be reached it says one line and
-   runs the copy already on the computer. Bringing it up to date is stopping and starting
-   it.
-
-From the checkout, for development and the suites, the same commands are
+From the checkout, for development and the suites, its commands `run`, `status` and `pair` are
 `python -m penguin_delivery_connector <command> --home <folder>`, and `pair` takes the
 address as `--backend <address>`; neither option is shown by `--help` or named by any
 sentence, since `connector.py` gives both itself. `run` also takes its intervals as
@@ -6917,12 +6896,6 @@ print's name is replaced by `{subtask}`
 **On the connector's computer.** Nothing here has run on Windows, the likely connector's
 computer for the session at the H2S:
 
-- [ ] `uv` 0.8.14 or later installs from its maker, and `uv run connector.py pair`, with
-      `connector.py` downloaded from PenguinSlicer, fetches the code, writes
-      `printer-connector\config.toml` beside the file and prints the run command in
-      Windows' form.
-- [ ] `uv run connector.py run` connects, says "The printer connector is paired with
-      PenguinSlicer.", and Ctrl-C stops it cleanly.
 - [ ] `status` runs the connection check, and `run` writes
       `printer-connector\logs\connector.log`.
 - [ ] A connection check that fails on Windows: which step, and what the system was doing,

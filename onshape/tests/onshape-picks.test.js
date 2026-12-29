@@ -195,7 +195,7 @@ test('a pick whose request is being retried is told as waiting, at its first fai
 // refused, in the Onshape integration's sentences, naming the part when its name is known.
 for (const [what, report, sentence] of [
   ['named', example('pick-unreachable.json'), 'Onshape did not answer about Shooter Hood Rib, so it was not added.'],
-  ['unnamed', example('pick-asked-too-often.json'), 'Onshape did not answer about the part you clicked, so it was not added.'],
+  ['unnamed', { ...example('pick-unreachable.json'), where: undefined }, 'Onshape did not answer about the part you clicked, so it was not added.'],
 ]) {
   test(`a pick whose tries are spent ends refused in the Onshape integration's sentences, ${what}`, async () => {
     const { win, api, told, lines } = make();
@@ -211,6 +211,20 @@ for (const [what, report, sentence] of [
     assert.equal(api.made(PICK_PATH).length, 1, 'the module sends it no more');
   });
 }
+
+test('a pick given up because Onshape asked to wait says so, with the time when it gave one', async () => {
+  const { win, api, told } = make();
+  const report = example('pick-asked-too-often.json');
+  api.script(PICK_PATH, { ok: false, status: 429, report, triesSpent: true, retryAfterS: 600 }, { ok: false, status: 429, report, triesSpent: true });
+  win.hear(PART_STUDIO);
+  await settle();
+  win.hear(ASSEMBLY);
+  await settle();
+  const refused = told.filter((e) => e.type === 'refused').map((e) => e.report);
+  assert.equal(refused[0].message, 'Onshape asked PenguinSlicer to wait.');
+  assert.match(refused[0].remedy, /^Click the part again after (?:[A-Z][a-z]{2} )?\d{1,2}:\d\d [ap]m\.$/);
+  assert.equal(refused[1].remedy, report.remedy);
+});
 
 // A repeat click that costs nothing: the click's memory, matched on the document, the workspace or
 // version, the element, the configuration, the selectionId, the occurrencePath and the

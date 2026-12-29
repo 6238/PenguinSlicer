@@ -37,7 +37,8 @@
 // Every message heard and sent is a line, so that a calibration run can correct this from the log.
 import { isOnshapeOrigin } from './open/open-context.js';
 import { messageText } from './open/open-lines.js';
-import { NOT_ANSWERED } from './open/open-sentences.js';
+import { timeFrom } from './open/again-at-page.js';
+import { CLICK_AFTER, NOT_ANSWERED } from './open/open-sentences.js';
 
 export const PICK_PATH = '/api/onshape/parts';
 // One attempt of a pick, from sending until the answer's headers arrive: longer than the 90
@@ -49,6 +50,8 @@ export const PICK_ATTEMPT_TIMEOUT_S = 120;
 export const PICK_WAITING_S = 5;
 // The most ended picks kept for Try again.
 const KEPT_FOR_AGAIN = 20;
+// Onshape asked PenguinSlicer to wait: shown as the report says it, never as no answer.
+const ASKED_TO_WAIT = 'onshape.asked_too_often';
 const MESSAGE_ID_CHARS = 64;
 const STATUS_CHARS = 40;
 const SELECTION_ANSWER = 'REQUESTED_SELECTION';
@@ -88,7 +91,8 @@ export function clickOf(context, pick) {
 
 // The refusal of a pick whose tries are spent, Onshape not answering: the Onshape integration's
 // sentences, naming the part when the front server's report did; its code and detail kept.
-function notAnswered(report) {
+function notAnswered(report, waitS, nowMs) {
+  if (report?.code === ASKED_TO_WAIT) return waitS > 0 ? { ...report, remedy: CLICK_AFTER(timeFrom(nowMs + waitS * 1000, nowMs)) } : report;
   const name = isObject(report?.where) && typeof report.where.part === 'string' ? report.where.part : null;
   return { code: report?.code, ...NOT_ANSWERED(name), retryable: true, detail: `three tries spent: ${report?.detail ?? ''}` };
 }
@@ -257,7 +261,7 @@ export function createOnshapePanel({ context, post, listen, api, clock, lines, h
       if (left || !open.has(entry.number)) return;
       if (answer.stopped || answer.dropped) { end(entry.number, { type: 'stopped' }, { outcome: 'stopped' }); return; }
       if (!answer.ok) {
-        const refusal = answer.triesSpent ? notAnswered(answer.report) : answer.report;
+        const refusal = answer.triesSpent ? notAnswered(answer.report, answer.retryAfterS, Date.now()) : answer.report;
         end(entry.number, { type: 'refused', report: refusal }, { outcome: 'refused', code: cut(answer.report?.code, MESSAGE_ID_CHARS) });
         return;
       }

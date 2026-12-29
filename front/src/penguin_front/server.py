@@ -30,6 +30,7 @@ from .clock import RealClock
 from .every import Every
 from .load import LOAD_LINE_S, InFlight, Load
 from .log import Log, line_text, utc_milliseconds
+from .reduced_log import Record
 from .relaying import stop_relay
 from .settings import Settings, SettingError
 from .version import version_at
@@ -83,7 +84,7 @@ def build(settings, *, clock, stdout, relay_package=None, release=None):
     sender to Sentry's record of faults sent is read first, so that what the application
     writes as it is made (its reduced form) is decided against it; a state bucket that does
     not answer leaves it unread (sentry.SENTRY_ERRORS_UNREAD)."""
-    log = Log(clock, stdout, hosting.log_bucket(settings, clock))
+    log = Log(clock, stdout, hosting.log_bucket(settings, clock), record=Record(settings.log_in_full))
     version = settings.version or version_at(clock.now())
     state_bucket = hosting.state_bucket(settings, clock)
     sender = sentry.Sender(settings, clock, bucket=state_bucket, release=release,

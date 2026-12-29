@@ -102,7 +102,7 @@ its name.
 | "PenguinSlicer cannot yet read this kind of part in an assembly." with "Open the part's own Part Studio in Onshape and click the part there." | Clicking in the assembly again does not help. Click the part in its Part Studio. |
 | "Onshape did not answer while exporting Bracket." with "Wait a moment, then click the part again." | Onshape was slow or could not be reached. PenguinSlicer had already asked again before it showed this. |
 | "Onshape did not answer about the part you clicked, so it was not added." with "Click the part again later." | PenguinSlicer asked Onshape three times without an answer, and the row went. Click the part again later. |
-| "Onshape asked PenguinSlicer to wait before it exports more parts." with "The part is asked for again by itself in a moment." | Onshape limits how fast parts are exported. Nothing is needed from you. |
+| "Onshape asked PenguinSlicer to wait." with "Click the part again after 3:45 pm." or "Wait a moment, then try again." | Onshape limits how fast PenguinSlicer may ask it. PenguinSlicer waited as long as Onshape said and asked three times, and Onshape asked it to wait again. Click the part again after the time shown. |
 | "Onshape took too long to export Bracket, so it was not added." with "Click the part again." | A large or slow part. PenguinSlicer does not ask again by itself here, so click it again. |
 
 ## The Settings step and advanced settings
@@ -357,8 +357,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "The printer did not accept the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
 | "The printer did not act on the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
 
-Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
-a warning from PenguinSlicer. Look at the printer's touchscreen after you press **Stop print**.
+Look at the printer's touchscreen after you press **Stop print**.
 
 ### The camera
 
@@ -396,10 +395,6 @@ Where the text here says to try again, the print card says "Take a new picture."
 | "The print failed at 3:12 pm." on the last-print card, "Last print failed Sat 3:12 pm (Alex Chen)." in the printer details, or "A print someone started on the printer's screen failed at 3:12 pm." | The ending of the last print. For 12 hours it is news, with a badge on the icon; after that the printer details still show it, in a grey line. |
 | "The printer reports that its last print did not finish. PenguinSlicer does not know when it ended." | The printer said so itself, with no time. |
 
-Nobody has yet seen a print fail by itself at a real printer through PenguinSlicer, and the forms
-of a last print's ending have not all been seen either. PenguinSlicer reads them from what Bambu
-Lab printers are expected to report, so the first real one may look different from this table.
-
 ## Not connected
 
 ![The printer details: Not connected, the access code rejected](picture:printer-not-connected)
@@ -434,8 +429,7 @@ configuration area with the gear, choose **Printers**, then the printer, and pre
 the access code or the IP address. This is the one place to change either, whether your Onshape
 group has one printer or several.
 
-Nobody has yet seen these cases at a real printer. PenguinSlicer tells them apart from what the
-printer connector can test on its network, so the first real case may not match this table.
+PenguinSlicer tells these cases apart from what the printer connector can test on its network.
 
 | First sentence in the printer details | The case, and what to do |
 |---|---|
@@ -574,6 +568,7 @@ sentences, your CAD program means Onshape.
 | "Your sign-in could not be finished." with "Sign in again." | The way to Onshape and back did not complete. |
 | "Too many sign-ins failed in the last minute." with "Wait a minute, then sign in again." | Wait a minute. |
 | "Your CAD program did not answer when PenguinSlicer asked who you are." with "Wait a moment, then sign in again." | Onshape was slow or down. |
+| "Onshape asked PenguinSlicer to wait." with "Sign in again after 3:45 pm." | Onshape limits how fast PenguinSlicer may ask it. Signing in works again from the time shown, in your time zone. |
 | "Your sign-in is being renewed." with "It is tried again by itself in a moment." | Nothing is needed from you. |
 | "You are not in that Onshape group." with "Choose one of your own Onshape groups and try again." | Choose an Onshape group you belong to. |
 | "Your browser blocked the sign-in window." with "Allow pop-ups for Onshape in your browser and press Connect again." | Inside Onshape, **Connect** opens a small window, which the browser stopped. |
@@ -634,8 +629,8 @@ it:
 
 | What you see | Models | Can PenguinSlicer send to it? |
 |---|---|---|
-| Nothing extra | The H2S, on which PenguinSlicer has printed | Yes |
-| "PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints." | The X1, P1 and A1 families | Yes, though nobody has printed on one through PenguinSlicer yet, so the first prints may show a problem these pages do not describe. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
+| Nothing extra | The H2S | Yes |
+| "Watch the printer's own screen during the first prints." | The X1, P1 and A1 families | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
 | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." | The P2S | No. Slice for it under For download and download the file. |
 | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." | The H2D, H2D Pro and X2D | No |
 | "PenguinSlicer cannot slice for a Bambu Lab H2C." or "PenguinSlicer does not slice for a Bambu Lab H2C yet." | The H2C, the A2L and newer models | No |
@@ -674,6 +669,7 @@ messages are these:
 |---|---|
 | A step's name, the word first and the reason, as in Layout first: 23 instances are closer than 12 mm with supports on. | A later step's tab will not open until the step named is fixed. The reason is that step's own message, listed under its place on this page. |
 | "The server is being slow. Your browser is retrying in 8 s." in amber, with **Try now** and **Stop** when the wait is longer than 15 seconds | PenguinSlicer's server has not answered for 20 seconds. Nothing is needed from you: the page tries again by itself, waiting from 1 second up to a minute between tries. |
+| "Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in 12 s.", or "PenguinSlicer asks again by itself at 3:45 pm.", in amber | Onshape said how long to wait. Nothing is needed from you: PenguinSlicer asks again then. |
 | "The server could not be reached." in red, with **Try again** | The page tried for 5 minutes, or you pressed **Stop**. Check your own network, then press **Try again**. Your parts, layout and settings are kept in the browser. |
 
 Neither server message is a failure inside PenguinSlicer: most are a restart of its server while

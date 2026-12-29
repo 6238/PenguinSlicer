@@ -75,7 +75,7 @@ each decision made there now lives.
 - **Sentry tells, the log bucket remembers.** The front server and the slice service send
   their errors, the lines of long work, slow requests, early warnings and failures a user
   could act on to one project at Sentry, which mails the owner about a new fault. The log
-  bucket still keeps every line whole.
+  bucket keeps every line.
 - **Every secret can be replaced,** and a planned replacement interrupts nobody who
   uses PenguinSlicer within a week of it.
 
@@ -539,6 +539,14 @@ current group.
   files; their names use UTC. In phase 2 the same files are written into a folder that
   stands in for the log bucket; the front server itself keeps that folder to ninety days
   and to a size, 5 GB, removing the oldest files first.
+- **The record is kept in full for the Onshape groups a setting names, and reduced for every other.**
+  The setting names FRC Team 6238's. A reduced line holds ids, figures and codes, and no name of a
+  person, an Onshape group, a part, a printer or a profile, no whole serial number and no address; a
+  line of no known Onshape group is reduced. The front server does it at the one place every line
+  passes before the log bucket, Railway's log view and Sentry, and the slice service, told by the
+  front server with each request, at its own
+  ([the front server's guide](../front/README.md#where-it-goes-and-who-reads-it)). What follows
+  describes the record kept in full.
 - **The printer's own messages** are among the lines: a paired connector passes on every
   message its printer sends, whole, and each is one line, kept in the files and not shown
   in Railway's log view, since they are many and large. They are what a real printer's
@@ -546,7 +554,7 @@ current group.
   ([printer delivery's guide](../delivery/README.md#connector-telemetry)). One connector
   may have a gigabyte of them kept in a day.
 - **Sentry** gets a chosen part of the lines, each first written to the log as above, so
-  the log bucket still has it whole. Two services send, to one Sentry project,
+  the log bucket still has it. Two services send, to one Sentry project,
   `penguinslicer`, in the Sentry organisation the statbotics mirror also uses: the front
   server for itself, the relay, the page and the connectors' telemetry; the slice service for
   itself. The front server gathers the slice service's lines into the log bucket and passes
@@ -615,10 +623,10 @@ zone's DNS, so an agent reading the log holds all of that; the owner accepted th
 check after each deploy reads no bucket: it asks the front server's report of its own
 joints, which needs no sign-in.
 
-No log line holds a secret, a token, a pairing code or a part's geometry. Log lines do
-hold users' names and part names, and a printer's messages hold its serial number and the
+No log line holds a secret, a token, a pairing code or a part's geometry. The lines of an Onshape
+group whose record is kept in full do hold users' names and part names, and a printer's messages hold its serial number and the
 names of the files it prints, so the log bucket is private. Sentry is a second place, at an
-outside service, that holds users' names and keys, document names, group ids, the names a
+outside service, that holds, for those Onshape groups, users' names and keys, document names, group ids, the names a
 group gives its printers, connectors and profiles, the last four characters of serial
 numbers, and the free text of errors; what never goes there is under
 [Security](#security).
@@ -991,7 +999,7 @@ believed).
   internet can call the connector's computer.
 - **A printer's serial number, IP address and access code stay out of the state bucket,
   Sentry, the printed output and every line PenguinSlicer writes itself; the log bucket
-  keeps the printer's own messages whole.** Only the serial number's last four characters
+  keeps the printer's own messages whole, for an Onshape group whose record is kept in full alone.** Only the serial number's last four characters
   reach the server in a line of PenguinSlicer's own. The one place on the server where a
   whole serial number or IP address rests is the log bucket, inside the printer's own
   messages and the printer connector's lines about reaching a printer (which name the IP

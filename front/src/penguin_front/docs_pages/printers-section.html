@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="fe1e015b2322c4402b86d1f7d3b05da4002619df36d4ecb4b126558b4370a2a3">
+<meta name="penguin-docs-inputs" content="e28f4fa41c404f9da0650ebcef861ebda67b38370a5d1f44c4b2ad9639935ae4">
 <title>Printers, printer connectors and nozzles in the configuration area · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
-<body>
+<body><!--email_off-->
 <nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
 <a class="site-bar-home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
 <a class="site-bar-link" href="/docs" aria-current="page">Docs</a>
@@ -60,6 +60,11 @@
 <li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
 <li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
 </ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
+</ul>
 </nav>
 <main class="docs">
 <p class="docs-crumb">Reference · The configuration area</p>
@@ -101,8 +106,7 @@ PenguinSlicer does not know yet shows Nozzle not known in place of the count. Se
 example: &quot;PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S
 under For download.&quot; <a href="/docs/printers-section#printer-models-on-these-screens">Printer models on these screens</a>
 lists the other reasons.</li>
-<li>For a model nobody has printed on yet through PenguinSlicer: &quot;PenguinSlicer has not printed on a
-Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints.&quot; Here the
+<li>For the X1, P1 and A1 families: &quot;Watch the printer's own screen during the first prints.&quot; Here the
 printer's own screen means its touchscreen. See
 <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>.</li>
 <li>Two printers of the same model on two printer connectors, whose serial numbers end the same way:
@@ -135,8 +139,7 @@ group. Under the field, a name that breaks a rule is refused with one of:</p>
 </ul>
 <h3 id="the-serial-number-ip-address-and-access-code">The serial number, IP address and access code</h3>
 <p>PenguinSlicer's server does not keep a printer's access code. Only the printer connector does, in its
-files on its computer, so anyone who could read PenguinSlicer's server still could not send a command
-to your printer. That is why these three values are shown only on this screen, and only by asking the
+files on its computer, so nothing the server stores holds the code that opens your printer. That is why these three values are shown only on this screen, and only by asking the
 printer connector each time the screen opens:</p>
 <ul>
 <li>While it asks, the screen shows Asking Shop… where the values go.</li>
@@ -301,8 +304,8 @@ back with what you typed.</p>
 <p>You then see &quot;Bench H2S is added. Everyone in Quillmont Makers can now send to it.&quot; A printer that
 reports its nozzle adds, for example, &quot;It reports a 0.6 mm High Flow nozzle, now in its list of
 nozzles. Add its other nozzles on its screen.&quot; Its screen there is the printer's screen in the
-configuration area. A printer of a model PenguinSlicer cannot send to, or has not printed on, is
-still added, and the message gives that model's line after the name (see
+configuration area. A printer of a model PenguinSlicer cannot send to, or of the X1, P1 or
+A1 family, is still added, and the message gives that model's line after the name (see
 <a href="/docs/printers-section#printer-models-on-these-screens">Printer models on these screens</a>).</p>
 <p>If the printer could not be added, the screen says what the printer connector found and what to do.
 In these messages, the printer's screen is its touchscreen:</p>
@@ -430,14 +433,14 @@ model it does not simply send to shows one of these lines:</p>
 <td class="cell-text">PenguinSlicer slices for the model but does not send to it yet.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints.&quot;</td>
-<td class="cell-text">PenguinSlicer sends to the model, but nobody has printed on one through PenguinSlicer yet, so what it shows about a print may be wrong.</td>
+<td class="cell-text">&quot;Watch the printer's own screen during the first prints.&quot;</td>
+<td class="cell-text">PenguinSlicer sends to the model. Watch the printer's touchscreen during the first prints.</td>
 </tr>
 </tbody>
 </table>
 </div>
 <p><a href="/docs/printer-models#which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</a> lists
-every model and what has been tried on it.</p>
+every model.</p>
 <h2 id="limits">Limits</h2>
 <ul>
 <li>A printer connector serves at most 10 printers.</li>
@@ -464,5 +467,5 @@ every model and what has been tried on it.</p>
 </ul>
 </nav>
 </div>
-</body>
+<!--/email_off--></body>
 </html>

@@ -114,8 +114,7 @@ The built-in PETG offers four:
 - Draft, for a quick check of shape and fit, with the least filament.
 
 On a large part, the choice can double the print time. Use Draft while the design is still changing,
-and Structural for parts that really carry load. PenguinSlicer's developers have no record of a test
-print with the built-in PETG profiles since their settings were chosen, so look closely at your
+and Structural for parts that really carry load. Look closely at your
 first print with each. [The built-in profiles](built-in-profiles.md#the-four-profiles) gives the reasons behind each.
 
 A quiet grey line under Profile names the Orca print settings the profile starts from, for example

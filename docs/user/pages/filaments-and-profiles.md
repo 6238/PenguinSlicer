@@ -36,8 +36,7 @@ PETG profiles are in
 [The built-in profiles, and why each setting is what it is](built-in-profiles.md).
 
 Whatever you add here, everyone in the Onshape group sees it the next time their panel reads the
-configuration. Nobody has yet printed with a profile an Onshape group made, or with G-Flex
-PETG's: they slice, but look closely at the first print of each.
+configuration. Look closely at the first print with a new profile.
 
 ## Add a filament
 
@@ -83,10 +82,8 @@ that carry more load than Structural is meant for.
 The new profile's screen then opens. It holds:
 
 - **Name** and **What it is for**, as you typed them.
-- **Layers**: Thin, Medium or Thick, chosen as described at the top of this page. On printers
-  other than the H2S, nobody has yet checked by slicing that each choice picks the settings it
-  should. On such a printer, look at the layer height in the Preview step's layer preview before
-  your first print with a new Layers.
+- **Layers**: Thin, Medium or Thick, chosen as described at the top of this page. The Preview
+  step's layer preview shows the layer height it gives.
 - **What it changes**: every setting the profile sets differently from Orca Slicer's, in words.
 - **Edit advanced settings**, which opens the profile's full list of settings.
 
@@ -178,8 +175,7 @@ changes as they were on Tue Dec 15, 4:32 pm." Put back is itself a save, so it c
 same way. The History keeps the newest 100 saves.
 
 Each entry also has **Download**, which saves that version of the configuration as a file, and
-the History has **Put back from a file** at the top. Nobody has yet tried either inside
-Onshape's right panel. If the file chooser does not open there, use PenguinSlicer in a
+the History has **Put back from a file** at the top. If the file chooser does not open in Onshape's right panel, use PenguinSlicer in a
 Chrome tab, which does the same job. [The configuration area and the History](configuration-area.md)
 covers the History in full.
 

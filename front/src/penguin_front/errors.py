@@ -240,8 +240,8 @@ ONSHAPE_REPORTS = {
     },
     "onshape.asked_too_often": {
         "status": 429, "retryable": True, "kind": USER,
-        "message": "Onshape asked PenguinSlicer to wait before it exports more parts.",
-        "remedy": "The part is asked for again by itself in a moment.",
+        "message": "Onshape asked PenguinSlicer to wait.",
+        "remedy": "Wait a moment, then try again.",
     },
     "onshape.took_too_long": {
         "status": 504, "retryable": True, "kind": USER,

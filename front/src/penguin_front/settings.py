@@ -96,6 +96,9 @@ class Settings:
     #: The relay's current secret key, 32 bytes (from phase 5); None only with the
     #: development identity on: a key is then made at start.
     relay_key: bytes | None = field(default=None, repr=False)
+    #: The ids of the Onshape groups whose record the log keeps in full (`reduced_log`); None:
+    #: every line whole.
+    log_in_full: tuple | None = None
     #: The relay's previous secret key, during a replacement only.
     relay_key_previous: bytes | None = field(default=None, repr=False)
     #: Whether the relay tells a connector to send the printer's messages and takes those it
@@ -252,6 +255,7 @@ class Settings:
             base_url=base_url,
             cookie_key=cookie_key,
             groups_reread_s=_seconds_or_never(env, "PENGUIN_GROUPS_REREAD"),
+            log_in_full=_groups_in_full(env, hosted=base_url.startswith("https://")),
             threads=_whole(env, "PENGUIN_FRONT_THREADS", DEFAULT_THREADS, 1, MAX_THREADS),
             stop_s=_whole(env, "PENGUIN_FRONT_STOP_S", None, 1, None),
             relay_key=relay_key,
@@ -606,6 +610,20 @@ def _slow_thresholds(env, name):
         named.add(found.group(1))
         thresholds[found.group(1)] = float(found.group(2))
     return thresholds
+
+
+def _groups_in_full(env, *, hosted):
+    """The Onshape groups whose record the log keeps in full, by id, separated by commas. Unset,
+    none of them when hosted; on one machine, whose log is its user's own, None: every line
+    whole."""
+    value = env.get("PENGUIN_LOG_IN_FULL")
+    if not value:
+        return () if hosted or value == "" else None
+    groups = tuple(one.strip() for one in value.split(","))
+    for one in groups:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", one):
+            raise SettingError("PENGUIN_LOG_IN_FULL", f"{one!r} is not the id of an Onshape group")
+    return groups
 
 
 def _seconds_or_never(env, name):

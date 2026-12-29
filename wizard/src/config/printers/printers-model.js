@@ -159,7 +159,7 @@ export function unsupportedLine(printer, catalogPrinters) {
 }
 
 // The first-prints line of a believed model, or null.
-export const firstPrintsLine = (printer) => (printer.model_standing === 'believed' && isText(printer.model) ? P.FIRST_PRINTS(printer.model) : null);
+export const firstPrintsLine = (printer) => (printer.model_standing === 'believed' && isText(printer.model) ? P.FIRST_PRINTS : null);
 
 // The amber lines of one printer that may be on two printer connectors: one for each other printer
 // of the Onshape group of the same model and serial number's end, both known.

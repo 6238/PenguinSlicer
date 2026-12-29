@@ -3587,7 +3587,12 @@ through the HTTP interface), `tests/test_orca_runner.py`
 ([The log](README.md#the-log)). The slice service holds no credential to store its log, so
 every line goes into a buffer in memory (`log_buffer.LogBuffer`, the log sink `create_app`
 gives the pool and the routes, through `jobs.SafeLog`) from which the front server fetches
-it with [`GET /log?after=<n>`](../contracts/slice-http-interface.md#get-logaftern). The buffer
+it with [`GET /log?after=<n>`](../contracts/slice-http-interface.md#get-logaftern).
+`jobs.SafeLog` first reduces a line (`reduced_log.at_the_door`) unless its request, or the request that
+submitted its slice job, came with `X-Penguin-Log: full`
+([The record of a group](../contracts/slice-http-interface.md#the-record-of-a-group)); Sentry is given
+the same line. A field a line gains is left out of the reduced one until `reduced_log.KEPT` names it.
+Tests: `tests/test_reduced_log.py`. The buffer
 numbers each line from 1 (`n`), stamps it with `time` (the wall clock, UTC, RFC 3339 to the
 millisecond, `2026-11-27T22:13:05.412Z`) and `"component": "slice"`, puts those three first,
 keeps a value JSON cannot hold as its words, keeps the most recent 10,000 lines

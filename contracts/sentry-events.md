@@ -23,8 +23,15 @@ every string, before anything reaches Sentry's library: part and instance names 
 geometry and file contents, every secret, header, cookie and query string, whole serial
 numbers and addresses. Free text (a cause, a reason, an exception's message) is sent after
 the gate's replacement, cut at 8,192 characters with `cut` true: the replacement comes first,
-so a held value that runs across the cut never leaves in part. The log bucket keeps every
-line whole.
+so a held value that runs across the cut never leaves in part. The log bucket keeps the line as
+the log has it.
+
+**Only an Onshape group whose record is kept in full is named.** An error or a line of any other
+Onshape group, or of none that is known, is made from the reduced line
+([The record of a group](../front/README-details.md#the-record-of-a-group),
+[the slice service's](slice-http-interface.md#the-record-of-a-group)): the names of people, Onshape
+groups, printers, printer connectors and profiles are left out, their ids are sent, and a free text
+has "part 1", "part 2" for the names of parts.
 
 ### Addresses in every string
 
@@ -61,7 +68,7 @@ Every error and every log line carries:
 | `release` | `PENGUIN_RELEASE_COMMIT`, all 40 characters |
 | `version` | The service's version (`PENGUIN_VERSION`), the build moment and seven characters |
 | `user_key` | The user key, when the line concerns a user |
-| `user_name` | The user's name, when known (the front server only) |
+| `user_name` | The user's name, when known and the Onshape group's record is kept in full (the front server only) |
 | `group` | The Onshape group's id, when known (the front server only) |
 | `serial_end` | The last four characters of a printer's serial number, wherever the line has it |
 | `cut` | `true` when the gate cut a free-text field at 8,192 characters |

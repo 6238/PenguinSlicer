@@ -137,7 +137,8 @@ Tests: `tests/onshape-context.test.js`, `tests/onshape-origin.test.js`.
   at most three times, every attempt the front server received counting, whatever its
   answer, but `front.too_many_requests`
   ([the wizard's Retrying](../wizard/README-details.md#retrying), rule 5); an answer with
-  `triesSpent` ends the pick `refused` with `NOT_ANSWERED`'s sentences, the part's name from
+  `triesSpent` ends the pick `refused` (for `onshape.asked_too_often`, with the report's message and
+  `CLICK_AFTER` the time of its `retryAfterS`, in `timeFrom`'s form) with `NOT_ANSWERED`'s sentences, the part's name from
   the report's `where.part` when it has one ("Onshape did not answer about Shooter Hood Rib,
   so it was not added." / "Click the part again later."), the report's `code`, `retryable`
   true and `detail` "three tries spent: " and the report's.

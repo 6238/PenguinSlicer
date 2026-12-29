@@ -158,6 +158,7 @@ def test_a_picks_read_holds_the_users_tokens_in_hand_in_its_own_thread(
     class Pick:
         calls = SimpleNamespace(identity=renewed)
         ctx = {"clock": clock}
+        group = "g1"
 
         def make(self):
             log.write("following_failed", slice="j1",

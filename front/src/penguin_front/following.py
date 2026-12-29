@@ -60,7 +60,7 @@ from .keeping import NO_USE, Keeping
 from .newest import ALWAYS
 from .records import UnreadableRecord, read_record, write_record
 from .retrying import Waits
-from .slice_client import SliceUnreachable, json_object, slice_report, user_key_header
+from .slice_client import SliceUnreachable, json_object, log_header, slice_report, user_key_header
 
 FINAL_STATES = ("done", "failed", "cancelled")
 #: Where the mark of a lost slice job is kept in the state bucket: three segments under
@@ -399,7 +399,7 @@ class Follower:
     def _read_stream(self, followed, waits):
         """Read the slice job's progress stream once; True when the following has ended."""
         with self._slice.stream(f"/slices/{followed.job}/events",
-                                user_key_header(followed.user_key), again=True) as answer:
+                                self._headers(followed), again=True) as answer:
             if answer.status_code != 200:
                 self._refused(followed, answer.status_code, answer.read(), "the stream")
             # The waits start afresh only when the stream brings a report past the last one
@@ -548,11 +548,17 @@ class Follower:
         with self._lock:
             return followed.ended_at
 
+    def _headers(self, followed):
+        """Whose slice job it is, and whether its group's record is kept in full: a following
+        is no request, so the client cannot tell."""
+        return {**user_key_header(followed.user_key),
+                **log_header(self._slice.in_full(followed.group))}
+
     def _summary(self, followed):
         path = f"/slices/{followed.job}/summary"
         try:
             raw = self._slice.send("GET", path, again=True,
-                                   headers=user_key_header(followed.user_key))
+                                   headers=self._headers(followed))
         except SliceUnreachable as exc:
             raise _Again("fetching the summary", str(exc)) from None
         if raw.status != 200:
@@ -565,7 +571,7 @@ class Follower:
     def _fetch_file(self, followed, storing):
         path = f"/slices/{followed.job}/file"
         try:
-            with self._slice.stream(path, user_key_header(followed.user_key),
+            with self._slice.stream(path, self._headers(followed),
                                     again=True) as answer:
                 if answer.status_code != 200:
                     self._refused(followed, answer.status_code, answer.read(),
@@ -682,7 +688,7 @@ class Follower:
             # process, whose "unknown" would be taken for a delete while the old process
             # still holds its copy. A failure is tried again after a wait, as a step.
             raw = self._slice.send("DELETE", path, again=False,
-                                   headers=user_key_header(followed.user_key))
+                                   headers=self._headers(followed))
         except SliceUnreachable as exc:
             raise _Again("telling the slice service the file is stored", str(exc)) from None
         report = slice_report(raw.body) if raw.status != 200 else None

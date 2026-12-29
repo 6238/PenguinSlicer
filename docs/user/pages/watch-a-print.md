@@ -4,9 +4,6 @@ Once a print is sent, you can follow it, stop it, and see how it ended, even whe
 hours later or from another computer. This page picks up where the last one ended: Sam Rivera has
 just pressed **Send**, and the print is on its way to Shop H2S.
 
-Some of the situations below have not yet been tried on a real printer. Each says so where you
-would meet it.
-
 ## The print card
 
 As soon as you press **Send**, a card appears at the top of the Send step. It is the print card,
@@ -94,8 +91,7 @@ so in amber, such as "The print could not be stopped from here." with "Stop it o
 screen." That means the printer's touchscreen: stop it there. You also pause a print, and resume one you
 paused, on the touchscreen; PenguinSlicer does not offer them.
 
-Nobody has yet stopped a print from PenguinSlicer while the printer was preparing without a pause. If
-such a stop does not seem to take, stop the print on the printer's touchscreen.
+If a stop does not seem to take, stop the print on the printer's touchscreen.
 
 ## Answer a warning
 
@@ -141,8 +137,6 @@ Some warnings must be answered at the printer, and the card then shows neither o
 If an H2S pauses on a warning whose code is listed there and the card shows neither, the printer connector may be older than
 these buttons. Restart it once, on the computer it runs on. The print goes on waiting meanwhile.
 
-Nobody has yet answered a warning from PenguinSlicer on a real printer.
-
 ## When a print ends
 
 When a print ends, the printer-status icon goes back to Free at once, since the printer can take
@@ -163,10 +157,6 @@ badge. [The badge](printer-status.md#the-badge) has the exact rules.
 For your own print, the Send step shows the last-print card first, such as Print finished, with
 when it finished and how long it took. When you come back on any other step, one line, the last-print
 note, says it, such as "Your print finished at 11:25 am."
-
-Nobody has yet seen, on a real printer, a print that fails by itself, or most of the ways
-PenguinSlicer can report an ending's time. The first ones you meet may not match these pages
-exactly, so look at the printer itself.
 
 ## Come back later
 

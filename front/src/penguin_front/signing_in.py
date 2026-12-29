@@ -28,6 +28,7 @@ them, across every address, write one `sign_in_failing` line (`FailingInARow`).
 """
 
 import hmac
+import math
 import secrets
 import threading
 
@@ -41,7 +42,7 @@ from .cookie import Identity, cookie_name
 from .errors import FrontError
 from .identity import (APP, DEV_IDENTITY, cookie_attributes, identity_or_none, safe_return,
                        session_cookie_name, set_cookie_for, sign_in_dev_identity)
-from .onshape import OnshapeRefused, OnshapeUnreachable
+from .onshape import OnshapeRefused, OnshapeUnreachable, asked_to_wait
 from .panel_rules import is_page_id
 from .ratelimit import address_key
 
@@ -50,6 +51,8 @@ from .ratelimit import address_key
 #: prefix requires: no other site of the zone can then plant a trip of its own making (one
 #: begun in its own browser) and end a user's callback in its sign-in.
 TRIP_COOKIE = "penguinslicer_trip"
+#: Until when Onshape asked a sign-in of this browser to wait, as a moment: no secret.
+WAIT_COOKIE = "penguinslicer_wait"
 TRIP_PATH = "/signin"
 #: How long a trip may take, from `/signin` to the callback (*proposed*): ten minutes.
 SIGNIN_TRIP_S = 600
@@ -137,6 +140,10 @@ def signin():
     return_to = safe_return(request.args.get("return", ""))
     if ctx["onshape"] is None:
         return _not_set_up(ctx, return_to)
+    left = _wait_left(ctx)
+    if left is not None:
+        return _failed(ctx, asked_to_wait(
+            left, f"Onshape asked to wait; {left} s are left, and no trip was begun"), return_to)
     state = secrets.token_urlsafe(STATE_BYTES)
     fields = {"state": state, "return": return_to, "began": int(ctx["clock"].now())}
     if window:
@@ -152,6 +159,19 @@ def signin():
     ctx["log"].write("sign_in_trip", return_path=return_to[:_LINE_VALUE_CHARS],
                      **_trip_fields(window, page_id))
     return response
+
+
+def _wait_left(ctx):
+    """The seconds left of a wait Onshape asked for, or None: of the signed-in user's, or of a
+    sign-in of this browser's that met it before anybody was known (`WAIT_COOKIE`, the moment
+    it ends)."""
+    identity = identity_or_none()
+    found = [] if identity is None else [ctx["onshape"].waits.left(identity.user_id) or 0]
+    held = request.cookies.get(_cookie_of(ctx, WAIT_COOKIE)[0], "")
+    if held.isascii() and held.isdigit() and len(held) <= 12:
+        found.append(math.ceil(int(held) - ctx["clock"].now()))
+    left = max(found, default=0)
+    return left if left > 0 else None
 
 
 def _dev_identity_in_window(ctx, page_id, press):
@@ -260,6 +280,10 @@ def _ask_onshape(ctx, code):
     # The calls of the interface made so far, each counted as it is made (the token exchange
     # is not one of them), for the sign-in's line and the calibration's record.
     g.penguin_onshape_calls = 0
+    left = _wait_left(ctx)
+    if left is not None:
+        raise asked_to_wait(left, f"Onshape asked to wait; {left} s are left, and no call was "
+                                  "made")
     try:
         tokens = onshape.exchange(code)
         g.penguin_onshape_calls += 1
@@ -312,6 +336,10 @@ def _failed(ctx, exc, return_to):
     """The ending of a failed trip: the failed sign-in page with the report, its `error`
     line, and the trip's cookie removed."""
     report = exc.report
+    wait_s = int(exc.headers["Retry-After"]) if exc.code == "onshape.asked_too_often" \
+        and "Retry-After" in exc.headers else None
+    if wait_s is not None:
+        report = {**report, "remedy": plain_pages.again_in(wait_s)}
     trip = g.get("penguin_trip") or {"window": False, "page_id": None}
     # The `error` line every error report answered writes (app.py), here for a page: never
     # the query, which carries Onshape's code.
@@ -321,21 +349,30 @@ def _failed(ctx, exc, return_to):
     if recorder is not None:
         recorder.failed(report["code"], g.get("penguin_onshape_calls", 0))
     if trip["window"]:
-        response = plain_pages.window_end(report, exc.status)
+        response = plain_pages.window_end(report, exc.status, wait_s=wait_s)
     else:
-        response = plain_pages.failed_sign_in(report, exc.status, return_to)
+        response = plain_pages.failed_sign_in(report, exc.status, return_to, wait_s)
     response.headers.update(exc.headers)
+    if wait_s is not None:
+        name, attributes = _cookie_of(ctx, WAIT_COOKIE)
+        response.set_cookie(name, str(math.ceil(ctx["clock"].now() + wait_s)), max_age=wait_s,
+                            **attributes)
     _remove_trip(ctx, response)
     return response
 
 
 def _trip_cookie(ctx):
-    """(the trip's cookie's name, its attributes): hosted `__Host-penguinslicer_trip` at
-    `Path=/`, which the prefix requires; on one machine `penguinslicer_trip` at `/signin`."""
+    return _cookie_of(ctx, TRIP_COOKIE)
+
+
+def _cookie_of(ctx, name):
+    """(the cookie's name, its attributes), for the two cookies of a trip: hosted
+    `__Host-<name>` at `Path=/`, which the prefix requires; on one machine `<name>` at
+    `/signin`."""
     attributes = cookie_attributes(ctx["settings"])
     if attributes["secure"]:
-        return cookie_name(True, TRIP_COOKIE), attributes
-    return TRIP_COOKIE, {**attributes, "path": TRIP_PATH}
+        return cookie_name(True, name), attributes
+    return name, {**attributes, "path": TRIP_PATH}
 
 
 def _remove_trip(ctx, response):

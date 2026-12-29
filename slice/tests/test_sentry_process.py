@@ -34,7 +34,8 @@ def test_an_exception_that_ends_the_process_is_received_before_it_exits(tmp_path
         code, err = run([sys.executable, str(TESTS / "sentry_serve_raising.py"), "--work", str(work)],
                         environment(ingest))
         errors = ingest.errors()                     # already here: the process has exited
-    assert code == 1 and "RuntimeError: raised in the main thread once listening" in err
+    assert code == 1 and \
+        '"exception_message": "raised in the main thread once listening"' in err and "Traceback" not in err
     (error,) = errors
     assert error["message"] == "Unexpected failure: RuntimeError in raising (slice service)"
     assert error["fingerprint"] == ["slice", "RuntimeError", "sentry_serve_raising.py", "raising"]

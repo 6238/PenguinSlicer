@@ -18,7 +18,7 @@ def _raised(message):
         return exc
 
 
-def test_the_main_threads_hook_writes_the_line_sends_records_flushes_and_hands_on(
+def test_the_main_threads_hook_writes_the_line_sends_records_flushes_and_prints_nothing_more(
         tmp_path, clock, sentry_sent, monkeypatch):
     sender, log, _said = routed(tmp_path, clock)
     handed, flushed = [], []
@@ -36,11 +36,11 @@ def test_the_main_threads_hook_writes_the_line_sends_records_flushes_and_hands_o
     assert event["extra"]["event"] == "unexpected_exit"
     assert (tmp_path / "state" / sentry.RECORD_NAME).is_file()     # written at once
     assert flushed == [sentry.SENTRY_FLUSH_S] and sentry.SENTRY_FLUSH_S <= 2
-    assert handed and handed[0][1] is exc
+    assert handed == []            # Python's own hook would print the exception whole
 
 
-def test_a_threads_hook_names_the_thread_and_hands_on(tmp_path, clock, sentry_sent,
-                                                      monkeypatch):
+def test_a_threads_hook_names_the_thread_and_prints_nothing_more(
+        tmp_path, clock, sentry_sent, monkeypatch):
     sender, log, _said = routed(tmp_path, clock)
     handed = []
     monkeypatch.setattr(threading, "excepthook", handed.append)
@@ -59,7 +59,7 @@ def test_a_threads_hook_names_the_thread_and_hands_on(tmp_path, clock, sentry_se
     assert event["extra"]["event"] == "thread_failed"
     assert event["extra"]["thread"] == "following-j1"
     assert event["fingerprint"][1] == "ValueError"
-    assert len(handed) == 1
+    assert handed == []
 
 
 def test_a_thousand_threads_failing_alike_are_one_error_and_repeats(tmp_path, clock,

@@ -55,6 +55,11 @@ request again by itself, waiting a little longer each time, and says nothing at 
 
 ![The line under the step tabs while a request is tried again](picture:panel-line-retrying)
 
+When Onshape asks PenguinSlicer to wait, the line says that from the start, in amber: "Onshape asked
+PenguinSlicer to wait. PenguinSlicer asks again in 12 s." For a wait of more than a minute it names
+the time in your time zone: "Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself
+at 3:45 pm." Nothing is needed from you.
+
 The reason for the quiet first 20 seconds is that almost every pause is over by then, and a
 message for each would teach people to ignore messages. Your work is safe while the line shows:
 your parts, layout and settings are in the browser, and everything that needs no server, such as
@@ -101,16 +106,16 @@ lists every slice failure.
 ## Reporting a problem
 
 When a message asks you to tell PenguinSlicer developers, or something behaves in a way these
-pages do not describe, send a short report to whoever gave you access to PenguinSlicer. Put in
-it:
+pages do not describe, write to penguinslicer@popcornpenguins.com. Put in your message:
 
 - what you were doing, step by step, when it happened;
-- the time it happened, as closely as you know it;
+- the time it happened, as closely as you know it, and your time zone;
 - the exact message, copied or photographed;
-- the printer's name, if a printer was involved.
+- the name of your [Onshape group](glossary.md#onshape-group), and the printer's name if a printer was involved.
 
 That is all. There is no error code to copy and no file to attach: PenguinSlicer keeps its own
 record of what happened, and the time and the message find it.
+[What PenguinSlicer keeps about you](privacy.md) says what is in that record.
 
 ## Troubleshooting the printer connector
 
@@ -120,8 +125,7 @@ the printer, or a setting on the printer. PenguinSlicer cannot see into that net
 printer connector can, and it reports what it found. Work through these checks in order. Each
 ends with what you see once it is fixed.
 
-The printer connector is designed to tell these cases apart, but nobody has yet met most of them
-with a real printer. If what you see does not fit, follow the steps the
+If what you see does not fit this list, follow the steps the
 [printer details](glossary.md#printer-details) give, which name your own printer.
 
 1. Read the word on the [printer-status icon](glossary.md#printer-status-icon). Not
@@ -213,9 +217,6 @@ print ended, the **Send** button on the Send step still sends the same sliced fi
 print it again without slicing. If the printer gave an error code with no sentence, the card says
 it gives no description of it. That happens most on the X1, P1 and A1 families, for which
 PenguinSlicer does not yet hold Bambu Lab's sentences.
-
-Nobody has yet seen a print fail by itself on a real printer through PenguinSlicer. When you
-first meet such a card, check it against the printer.
 
 ## Another user changed the configuration
 

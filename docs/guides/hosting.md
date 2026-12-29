@@ -605,6 +605,13 @@ describe, in Pacific time
 reads, but the token it holds could write to and empty the buckets: an agent reading the log
 is trusted with that, by the owner's decision.
 
+`PENGUIN_LOG_IN_FULL` in `deploy/settings.toml` names, by id and separated by commas, the Onshape
+groups whose record is kept in full
+([The record of a group](../../front/README-details.md#the-record-of-a-group)). A printer's fault that
+the reduced record does not explain may need the printer's messages: with the agreement of the
+Onshape group, its id is added there for a while, in a pull request and a release like any other
+change, and taken out again. Only lines written meanwhile are whole.
+
 The log's reader counts no errors: Sentry does that. To read error lines raw from the
 log bucket, for a span older than Sentry keeps (believed 30 days) or when its month is spent, use
 `--event error`, `--code <error code>` or `--incident <incident id>` with a span, for example

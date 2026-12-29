@@ -74,7 +74,7 @@ def make_dist(folder, *, index=True, placeholder=True):
     for name, data in ASSETS.items():
         (folder / "assets" / name).write_bytes(data)
     (folder / "open").mkdir(exist_ok=True)
-    for name in ("connect.js", "window-end.js"):
+    for name in ("connect.js", "window-end.js", "again-at.js"):
         (folder / "open" / name).write_bytes(b"export {};\n")
     if index:
         meta = PLACEHOLDER if placeholder else '<meta name="penguinslicer-version" content="">'

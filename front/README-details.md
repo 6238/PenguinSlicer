@@ -549,6 +549,7 @@ the same `return`:
 | `401` | The value is not the one sent out (including a callback used a second time, whose value is spent), or Onshape refused the code | `front.sign_in_failed` |
 | `429` | Too many failed sign-ins in the last minute from the client's address or from every address; Onshape is not asked | `front.sign_in_limited`, with `Retry-After` |
 | `503` | Onshape did not answer | `front.onshape_unreachable` |
+| `429` | Onshape asked to wait ([Onshape asking to wait](#onshape-asking-to-wait)) | `onshape.asked_too_often`, with `Retry-After` |
 
 **Failed sign-ins are limited** (built, phase 3; the security review's F4), so that a script
 cannot make the front server send Onshape token exchanges without end (each carries the
@@ -1068,6 +1069,23 @@ it may repeat the signed address, and `location_host` and `location_path`, never
 `refresh_token`, the exchange `grant` `authorization_code`. No line holds a token, a code,
 the client's secret or a redirect's signed query.
 
+### Onshape asking to wait
+
+`onshape.wait_given` reads a `429`'s `Retry-After`, seconds or an HTTP date, of any length; with
+none that can be read, the `429` is an ordinary failure. A wait ends the call
+`onshape.asked_too_often` with the seconds left (`asked_to_wait`), raised in `Onshape.ask`,
+`exchange` and `renew`, so every caller answers it alike, and `AskedWaits` remembers until when for
+the user, in memory. Until then `ask` and `renew` raise the same before anything is sent
+(`_still_waiting`), the loop guard not counting it.
+
+A sign-in may meet the wait before anybody is known. So the failed page also sets the cookie
+`penguinslicer_wait` (`WAIT_COOKIE`, named and placed as the trip's cookie is), holding the moment the
+wait ends, and `GET /signin` and the callback answer the failed page while that moment, or the
+signed-in user's wait, is ahead (`signing_in._wait_left`). The page's remedy is
+`plain_pages.again_in`, for a browser that runs no script, in the paragraph `#again-at` with
+`data-wait-s`; `/open/again-at.js` writes the time there. A front server that restarts forgets the
+waits in memory; the page and the cookie keep theirs. Tests: `tests/test_onshape_waits.py`.
+
 ### The calibration run
 
 The stand-in for Onshape (`tests/onshape_standin.py`) is a model of Onshape, kept like code:
@@ -1372,8 +1390,8 @@ each call and after each the time left is checked, and a call's own time-out is 
 of what is left and its share (`CALL_TIMEOUT_S` 10, `EXPORT_TIMEOUT_S` 45, *proposed*): a
 time-out cut by what is left, or a call that ends past the bound, is `onshape.took_too_long`;
 a time-out within its share is `onshape.unreachable`. **Statuses** (`Pick.refuse_status`):
-`402` `onshape.allowance_spent`; `429` `onshape.asked_too_often` with `Retry-After` Onshape's
-when 1 to 300 whole seconds, else 5; 500 or above `onshape.unreachable` (but the
+`402` `onshape.allowance_spent`; `429` `onshape.asked_too_often`, with its wait when Onshape gave
+one ([Onshape asking to wait](#onshape-asking-to-wait)); 500 or above `onshape.unreachable` (but the
 definition's, which takes the second route); `403`, or `404` of
 `kind`, `parts` or `definition`, `onshape.document_not_readable`; any other
 `onshape.export_failed`; an answer that is not JSON `onshape.pick_unreadable`. The sentences
@@ -2165,8 +2183,8 @@ page (`GUARD_ONSHAPE_PER_PAGE`: 100 in any 60 s), figures set against an allowan
 calls a year (honest peak: three first clicks at once, about 21 calls). The call past a ceiling
 trips its key, which latches: a user stays refused `GUARD_USER_LATCH_S` (600 s), a page until
 it reloads (a new page id), its refused calls neither made nor counted. A refused call is
-`onshape.asked_too_often` with a `detail` saying the loop guard stopped calls until when, and
-`Retry-After` the seconds left (at most 300); the call that trips writes one line
+`front.too_many_requests` with a `detail` saying the loop guard stopped calls until when, and
+`Retry-After` the seconds left (300 for a page); the call that trips writes one line
 `loop_guard_tripped` (`where` `onshape`, `scope` `user` or `page`, `step`, `count`, `until`, a
 UTC time or "the page reloads", `user_key`, `page_id`). There is no ceiling across users. The calls to the slice service and to the buckets have no
 one client function between them and are not guarded; printer delivery's connector is not
@@ -3425,8 +3443,9 @@ page's version it concerns; the form of a line is the architecture's
 - each start, with the version that started; each use of the previous cookie key.
 
 Every line about a slice or a send carries the user key and the current group. No line holds
-a secret, a token, a pairing code, the cookie or a part's shape. Lines do hold users' names
-and parts' names, which is why the log bucket is private.
+a secret, a token, a pairing code, the cookie or a part's shape. In the record kept in full, lines do
+hold users' names and parts' names, which is why the log bucket is private; every other Onshape
+group's is reduced ([The record of a group](#the-record-of-a-group)).
 
 **Gathering.** The front server is the only thing that can write to the log bucket, so it
 gathers for the others: the slice service's lines, fetched over the private network
@@ -3525,6 +3544,43 @@ reader's job. Every line of the front server's own also goes to standard output 
 which Railway's log view shows and keeps seven days; the log bucket keeps the files ninety
 days (an R2 lifecycle rule, set in phase 3). In phase 2 the files go into the folder that
 stands for the log bucket.
+
+### The record of a group
+
+`PENGUIN_LOG_IN_FULL` holds the ids of the Onshape groups whose record is kept in full, separated by
+commas. `reduced_log.Record.kept` is the one place every line passes: `log.Log` hands it each line it
+writes or gathers before the line is printed, kept for the log bucket or given to Sentry.
+
+**Whose line it is:** the `group` the line names; else, for the front server's own lines and the
+page's, the Onshape group in use in the request (`group_in_use`); else none. A `sign_in` line, which
+names every Onshape group of the user, is whole only when each of them is kept in full. The slice
+service's lines come reduced already or marked `in_full`
+([the contract](../contracts/slice-http-interface.md#the-record-of-a-group)); the front server
+asks for that with `X-Penguin-Log`. A line of no known Onshape group is reduced, Onshape's answers during a
+sign-in among them.
+
+**The reduced line** has `reduced` `true`, also when nothing had to be taken from it: by that mark
+Sentry's sender leaves the user's name out. Numbers, yes or no and
+nulls stay. A text stays only where a set of `reduced_log.py` names its field (`IDS`, `WORDS`,
+`MOMENTS`, `KINDS`, `CODE`, `CATALOG`, `FREE`), and only in the form that set allows; a field no set
+names is left out, so a new field is added to a set in the change that first writes it. What replaces
+the rest:
+
+| Of | The reduced line has |
+|---|---|
+| A part's name in a text | "part 1", "part 2"; its size, triangles and fingerprint are fields of their own |
+| A person, an Onshape group, a printer, a printer connector or a profile of the Onshape group | Its id |
+| Another quoted text, an address, a serial number, in a text | `…`, `[address]`, the last four characters |
+| An answer of Onshape's | Status, size, time and `parts_listed` |
+| A message between the page and Onshape's | Its name, status and ids |
+| A text from the page or from a printer connector's computer | The classes of failure, the places in the code and the codes it names |
+| A printer's address that changed | `address_changed` |
+| A printer's message | Nothing. A line `printer_state` is written when the main state, stage, percent, error, fault codes, nozzle or filament types changed, and else every 300 s while messages come (`_Printers.AGAIN_S`), from which the release command sees who prints |
+
+A line that cannot be reduced leaves its time, component and event alone. The records of a print and
+the History are the product's own, not the log. The log's reports read both forms. Tests:
+`tests/test_reduced_log.py`, which writes every kind of line with made-up names, a serial number and
+an address in it.
 
 ### The log folder's ninety days and size
 
@@ -5607,7 +5663,7 @@ front server only reads them, and its image holds them because it holds `front/s
   before `guides.register`. No sign-in is read and no cookie set: the cookie is never opened, so
   a cookie due to be extended is not extended here.
 - **The per-process read.** `docs.load(folder)` reads `docs_pages/` once per process into a
-  `Docs` (pages and assets in memory: 26 pages, and 42 assets, the stylesheet and 41 pictures),
+  `Docs` (pages and assets in memory: 28 pages, and 42 assets, the stylesheet and 41 pictures),
   cached by the folder's resolved
   path, so every application a test builds shares it (`docs.load()` of the whole folder, imports
   included, 0.09 s). A missing folder, a folder without `index.html` or `not-found.html`, or two
@@ -6332,6 +6388,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_SLICE_URL` | `http://127.0.0.1:8640` | the slice container's private address |
 | `PENGUIN_STATE_DIR` | `/var/tmp/penguin-front/state` | unset: the state bucket at R2 |
 | `PENGUIN_LOG_DIR` | `/var/tmp/penguin-front/log` | unset: the log bucket at R2 |
+| `PENGUIN_LOG_IN_FULL` ([The record of a group](#the-record-of-a-group)) | unset: every line whole | the id of FRC Team 6238's Onshape group; unset or empty: every line reduced |
 | `PENGUIN_WIZARD_DIST` | `wizard/dist/` of the checkout | the built folder in the image |
 | `PENGUIN_VERSION` | unset: the start moment in UTC, then `-0000000` | set by the release build |
 | `PENGUIN_BASE_URL` | `http://127.0.0.1:8600` | `https://penguinslicer.popcornpenguins.com` |
@@ -6467,11 +6524,8 @@ printer delivery's real relay (`penguin_delivery_relay`, a path dependency of th
 server's project), so the three components above serve the printer's requests as they
 are. Beside them, printer delivery's two processes, each from the repository's root after
 `make -C delivery install` once: the simulated printer, an H2S played on 127.0.0.1, and the
-printer connector, downloaded from the front server as a person downloads it
-([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
-paired with the code it shows, and the simulated printer added to it from the page. The front
-server writes into `connector.py` the address the file was downloaded at, so it needs no
-address of its own for that. Give it a relay key, so that a restart keeps the connector's
+printer connector, run from the checkout,
+paired with the code it shows, and the simulated printer added to it from the page. Give the front server a relay key, so that a restart keeps the connector's
 token (without one, a restart makes every connector pair again):
 
 ```
@@ -6481,10 +6535,8 @@ uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-sli
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
 uv run --directory delivery python -m simulator --scenario nozzle_new_form
-mkdir -p /var/tmp/penguin-connector && cd /var/tmp/penguin-connector
-curl -fLo connector.py http://127.0.0.1:8600/connector.py && chmod +x connector.py
-./connector.py pair
-./connector.py run
+uv run --directory delivery python -m penguin_delivery_connector pair --backend http://127.0.0.1:8600 --home /var/tmp/penguin-connector
+uv run --directory delivery python -m penguin_delivery_connector run --home /var/tmp/penguin-connector
 ```
 
 The scenario `nozzle_new_form` is a whole print whose printer reports its 0.6 mm High Flow
@@ -6500,14 +6552,13 @@ printer prints when it starts: `0930SIM00000001`, `12345678` and `127.0.0.1:1888
 IP address with its two ports, a form the printer connector takes only from a PenguinSlicer
 that is not hosted (a second simulated printer takes `--serial`, other ports and a serial of
 its own). The printer connector checks them at the printer, and `GET /api/printers` then
-lists the printer `free`. Its settings are in `printer-connector/` beside the
-file, its log file in `printer-connector/logs/connector.log`. Each start of the file fetches
-the connector's code from the front server, so a change under `delivery/connector/` reaches
-it at the front server's next start and the connector's next. A plate
+lists the printer `free`. Its settings are in the folder `--home` names,
+its log file in `logs/connector.log` there. A change under `delivery/connector/` reaches it at its
+next start. A plate
 sliced in the wizard is sent from its Send step, and the simulated printer prints each file it
 receives (`--keep-files DIR` also writes each into `DIR`), one status document every three
-seconds (`--step-seconds`). Ctrl-C stops each program; the connector started again from the same
-file needs no pairing again. Without a browser, the development identity's requests are
+seconds (`--step-seconds`). Ctrl-C stops each program; the connector started again with the same
+`--home` needs no pairing again. Without a browser, the development identity's requests are
 made with `curl`:
 
 ```
@@ -6524,8 +6575,8 @@ made at each press and sent again unchanged with each repeat.
 printer-join-2-wizard-browser on Sun 2026-11-29, with the pairing of one printer; the
 commands of `pair` and the scenario as written here are not run by hand): the front server takes `--host` and `--port`,
 and its own address in `PENGUIN_BASE_URL`; the slice service `--port`, which the front server is
-told in `PENGUIN_SLICE_URL`; the connector the front server's address in the `connector.py`
-downloaded from it; the simulated printer its two ports, which are typed in Add a printer as
+told in `PENGUIN_SLICE_URL`; the connector's `pair` the front server's address in `--backend`;
+the simulated printer its two ports, which are typed in Add a printer as
 the IP address's ports (`127.0.0.1:$MQTT,$FTPS`). A second copy on a
 machine where one already runs needs folders of its own, since the defaults
 (`/var/tmp/penguin-slice`, `/var/tmp/penguin-front/state` and `/log`) are the first copy's. From
@@ -6538,15 +6589,11 @@ uv run --project slice python -m penguin_slice serve --work $HERE/slice --port $
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_SLICE_URL=http://127.0.0.1:$SLICE_PORT PENGUIN_BASE_URL=$BASE PENGUIN_STATE_DIR=$HERE/state PENGUIN_LOG_DIR=$HERE/log uv run --project front python -m penguin_front serve --host $HOST --port $PORT
 uv run --directory delivery python -m simulator --scenario nozzle_new_form --mqtt-port $MQTT --ftps-port $FTPS
-mkdir -p $HERE/connector && cd $HERE/connector
-curl -fLo connector.py $BASE/connector.py && chmod +x connector.py
-./connector.py pair
-./connector.py run
+uv run --directory delivery python -m penguin_delivery_connector pair --backend $BASE --home $HERE/connector
+uv run --directory delivery python -m penguin_delivery_connector run --home $HERE/connector
 ```
 
-The front server writes into `connector.py` the address it was downloaded at, here `$BASE`
-(an `http` `$BASE` is not hosted, so any address the front server is reached at would do);
-the connector then talks to that address, which must reach the front server from where the
+The connector talks to `$BASE`, which must reach the front server from where the
 connector runs. A browser opens `$BASE`. `HOST=0.0.0.0` is for a
 machine, such as a container whose ports only its owner's computer reaches, where nobody else
 can reach the port: with the development identity on, anyone who reaches it can pair the

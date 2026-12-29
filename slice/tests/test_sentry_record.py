@@ -48,7 +48,7 @@ def test_written_at_once_by_the_excepthook(tmp_path, monkeypatch, sentry_sent):
         raise OSError("the disk went away")
     except OSError as exc:
         sender.excepthook(lambda *args: handed.append(args[0]))(type(exc), exc, exc.__traceback__)
-    assert handed == [OSError]                                # Python's own hook still runs
+    assert handed == []            # said by the log's line alone: Python's own hook would print it whole
     assert sentry_sent[0]["message"].startswith("Unexpected failure: OSError in ")
     assert list(json.loads(sender.sent_path.read_text())["faults"])[0].startswith("slice|OSError|")
 

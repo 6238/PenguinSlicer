@@ -79,10 +79,9 @@ was chosen in its place, for example "Alex Chen removed Shop H2S. Lab P1S is cho
 Your own print on one printer keeps Send off on that printer only: you can send other parts to another
 printer at once.
 
-### A model nobody has printed on yet
+### What the printer's model changes
 
-PenguinSlicer has printed on the Bambu Lab H2S. Nobody has yet printed on an X1, P1 or A1 printer
-through PenguinSlicer, so what it shows about a print on one may be wrong. On those printers, an amber
+On an X1, P1 or A1 printer, an amber
 warning may say that the printer may not take commands from PenguinSlicer, with **How to check**,
 which opens [Printer models and nozzles](printer-models.md#which-models-penguinslicer-sends-to). Send
 stays on. A fault on those printers shows its error code without Bambu Lab's sentence for it.
@@ -150,10 +149,6 @@ When none matches, Send waits for you to choose.
   line says why.
 
 When the printer reports no filament sources, the print is from the external spool.
-
-PenguinSlicer has printed from an AMS's first slot. Nobody has yet tried a print from another slot, a
-change of filament during a print, a slot that runs out, a tagged spool, an AMS HT, or a slot emptied
-before the start on a real printer.
 
 ## The plate-clear line
 
@@ -283,10 +278,7 @@ The card offers one of these at a time:
   within a minute, if the printer refused it, or if the printer still prints thirty seconds after it was
   told. Then stop the print on the printer's touchscreen.
 
-Anyone in the Onshape group may cancel or stop any of its prints: everyone in an Onshape group has the
-same rights. Pause a print, and resume one you paused, on the printer's touchscreen.
-
-Nobody has yet tried, on a real printer, a stop while the printer prepares without a pause.
+Anyone in the Onshape group may cancel or stop any of its prints. Pause a print, and resume one you paused, on the printer's touchscreen.
 
 ### Try again and Ignore and continue
 
@@ -315,8 +307,6 @@ is there to help you decide, and you can answer without one, for
 example when someone at the printer has looked. PenguinSlicer does not judge the picture.
 
 Every warning that is not in the list above is answered on the printer's touchscreen.
-
-Nobody has yet answered a warning from PenguinSlicer on a real printer.
 
 ### Take a picture
 
@@ -393,9 +383,6 @@ forms:
 
 Times are in your browser's time zone: 3:12 pm for today, Sat 3:12 pm for the six days before, and a
 date for anything older.
-
-Nobody has yet seen, on a real printer, a print that fails by itself, or an ending given between two
-times or before a time.
 
 ### Coming back during a print
 

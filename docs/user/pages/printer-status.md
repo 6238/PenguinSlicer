@@ -65,9 +65,6 @@ If the printer's IP address changed and the printer connector found it again by 
 printer's IP address changed from 192.0.2.40 to 192.0.2.57 at 2:16 pm. PenguinSlicer found the printer
 by its serial number and reconnected."
 
-Nobody has yet met these cases on a real printer, so a real one may show something this page does not
-describe.
-
 ## The badge
 
 ![The printer details, with how the last print on Shop H2S ended on its row](picture:last-ending-note)
@@ -171,9 +168,6 @@ In these messages, the printer's screen is its touchscreen.
 A printer reports a failed or stopped print until its next print starts, which can be many hours later.
 That is why the icon itself says Free, and the badge and these lines tell the ending apart from it.
 
-Nobody has yet seen, on a real printer, a print that fails by itself, or an ending given between two
-times or before a time.
-
 ## The camera
 
 ![The camera in the printer details, showing a drawn picture in place of a real one](picture:camera-picture)
@@ -229,9 +223,7 @@ message for a person.", then what the printer says, marked as the printer's, the
 printer's screen asks before you send a print." Both mean the touchscreen. The same lines are above
 the plate-clear line on the Send step.
 
-This is a caution and nothing more. The icon stays Free and Send stays on. Nobody has yet checked how
-PenguinSlicer reads such messages on a real printer, and a wrong reading must not stop your Onshape
-group from printing. If the printer then refuses to start, the print card says so in the printer's
+This is a caution and nothing more. The icon stays Free and Send stays on. If the printer then refuses to start, the print card says so in the printer's
 words.
 
 ## Times

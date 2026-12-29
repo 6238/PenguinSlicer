@@ -117,6 +117,10 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         "renewals": Renewals(clock),
     }
     ctx = app.extensions[EXTENSION]
+    if isinstance(log, Log):
+        # Each request to the slice service says whether its group's record is kept in full.
+        ctx["slice"].in_full = log.record.in_full
+        ctx["slice"].in_full_here = log.record.in_full_here
     # The printer connector's file and code, packed once, here, before the relay is made: a
     # folder that cannot be packed stops the start (a `SettingError`). The documentation site's
     # folder is read once per process, by `docs.register` (`docs.load`).
@@ -194,6 +198,8 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         part.register(app)
     if relay_package is not None:
         connector_files.register(app)
+    if isinstance(log, Log):
+        log.record.know_paths(app.url_map.iter_rules())
     # The connector's requests, every path under /printer/, go to the relay before any rule of
     # a page's request is applied.
     app.wsgi_app = connector_routes.routing(app.wsgi_app, ctx)

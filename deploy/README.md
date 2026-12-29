@@ -57,7 +57,8 @@ Railway and the hosted address where the release is, and goes on from there.
    GitHub's lacks; no deploy under way; nobody slicing, sending or printing; Sentry answering. All
    that is not ready is said, and the last line names the first.
    - Who slices, sends or prints is read from the last ten minutes of the log, where the slice
-     service and each printer say their state once a minute. The log runs a minute or two behind. It
+     service and each printer say their state once a minute (a printer of an Onshape group whose
+     record is reduced at each change and every five minutes, in `printer_state`). The log runs a minute or two behind. It
      is read again just before the deploy.
 2. **The checks** (`penguin_deploy/checks.py`), waited for at most 90 minutes. The end of the wait is
    a stop.

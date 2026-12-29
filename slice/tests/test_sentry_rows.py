@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from helpers import ManualTicks, USER_KEY
+from helpers import ManualTicks, USER_KEY, in_full
 from penguin_slice import errors, sentry
 from penguin_slice.jobs import JobPool, SafeLog
 from penguin_slice.log_buffer import LogBuffer
@@ -233,7 +233,7 @@ def test_an_exception_in_a_route_gives_one_unexpected_failure_with_its_message_a
     def listing_fails():
         raise KeyError(PART)
     pool.listing = listing_fails
-    answer = app.test_client().get("/slices")
+    answer = in_full(app.test_client()).get("/slices")
     assert answer.status_code == 500 and answer.get_json()["code"] == "slice.unexpected"
     (error,) = sentry_sent
     assert error["message"] == "Unexpected failure: KeyError in listing_fails (slice service)"

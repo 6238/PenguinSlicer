@@ -50,9 +50,8 @@ Onshape." This works in a Part Studio and in an Assembly.
 
 A second click on the same unchanged part is instant: PenguinSlicer remembers what the first click
 said and raises the quantity without asking Onshape again. Any difference, including a change you
-made to the part in Onshape, counts as a new click, and PenguinSlicer fetches the part again. Nobody
-has yet checked that Onshape reports every kind of change this way. If a changed part keeps its old
-shape after a click, remove it from the list and click it again.
+made to the part in Onshape, counts as a new click, and PenguinSlicer fetches the part again. If a
+changed part keeps its old shape after a click, remove it from the list and click it again.
 
 If the panel was opened without a document, the step says "PenguinSlicer was opened without a
 document." and "Close this panel and open it from a Part Studio or an Assembly in Onshape."
@@ -123,6 +122,10 @@ loses only that row. If Onshape does not answer, PenguinSlicer asks again by its
 times, and the row says "Taking longer than usual; still trying…". After the third try the row goes
 and a notification says "Onshape did not answer about the part you clicked, so it was not added." (or
 names the part) with "Click the part again later."
+
+Onshape can also ask PenguinSlicer to wait. The line under the step tabs then says "Onshape asked
+PenguinSlicer to wait. PenguinSlicer asks again in 12 s.", or names the time when the wait is longer
+than a minute, and the part arrives by itself after it. You can go on working meanwhile.
 
 ## Remove all parts
 

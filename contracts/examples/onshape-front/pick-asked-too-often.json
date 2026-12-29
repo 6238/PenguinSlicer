@@ -1,7 +1,7 @@
 {
   "code": "onshape.asked_too_often",
-  "message": "Onshape asked PenguinSlicer to wait before it exports more parts.",
-  "remedy": "The part is asked for again by itself in a moment.",
+  "message": "Onshape asked PenguinSlicer to wait.",
+  "remedy": "Wait a moment, then try again.",
   "retryable": true,
-  "detail": "pick 1: the parts list answered 429 with Retry-After 12"
+  "detail": "/parts/d/5f0c2a9e1b7d4c3a8e6f0001/w/5f0c2a9e1b7d4c3a8e6f0002/e/5f0c2a9e1b7d4c3a8e6f0003: Onshape answered 429 with Retry-After 12 s"
 }

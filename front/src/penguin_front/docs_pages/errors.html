@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="96577515549e3b5caeb7ed9dee26884df1b082a58b36429bb2f75b3acce097bc">
+<meta name="penguin-docs-inputs" content="a60d16388b517188227b574fdef437c2fa6a80dc4d0983ad8d27c528f355e4dc">
 <title>Errors and warnings · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
-<body>
+<body><!--email_off-->
 <nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
 <a class="site-bar-home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
 <a class="site-bar-link" href="/docs" aria-current="page">Docs</a>
@@ -59,6 +59,11 @@
 <li class="docs-nav"><a href="/docs/errors" aria-current="page">Errors and warnings</a></li>
 <li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
 <li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
 </ul>
 </nav>
 <main class="docs">
@@ -251,8 +256,8 @@ its name.</p>
 <td class="cell-text">PenguinSlicer asked Onshape three times without an answer, and the row went. Click the part again later.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait before it exports more parts.&quot; with &quot;The part is asked for again by itself in a moment.&quot;</td>
-<td class="cell-text">Onshape limits how fast parts are exported. Nothing is needed from you.</td>
+<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait.&quot; with &quot;Click the part again after 3:45 pm.&quot; or &quot;Wait a moment, then try again.&quot;</td>
+<td class="cell-text">Onshape limits how fast PenguinSlicer may ask it. PenguinSlicer waited as long as Onshape said and asked three times, and Onshape asked it to wait again. Click the part again after the time shown.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Onshape took too long to export Bracket, so it was not added.&quot; with &quot;Click the part again.&quot;</td>
@@ -1022,8 +1027,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 </tbody>
 </table>
 </div>
-<p>Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
-a warning from PenguinSlicer. Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
+<p>Look at the printer's touchscreen after you press <strong>Stop print</strong>.</p>
 <h3 id="the-camera">The camera</h3>
 <!-- covers: codes delivery.camera_none delivery.camera_off delivery.picture_unknown delivery.picture_failed delivery.picture_format -->
 <p>These show where the picture would be, after you press <strong>Show the camera</strong> or <strong>Take a new picture</strong> in
@@ -1133,9 +1137,6 @@ Where the text here says to try again, the print card says &quot;Take a new pict
 </tbody>
 </table>
 </div>
-<p>Nobody has yet seen a print fail by itself at a real printer through PenguinSlicer, and the forms
-of a last print's ending have not all been seen either. PenguinSlicer reads them from what Bambu
-Lab printers are expected to report, so the first real one may look different from this table.</p>
 <h2 id="not-connected">Not connected</h2>
 <p><img src="/docs/assets/printer-not-connected.3be61699361a.png" alt="The printer details: Not connected, the access code rejected" width="480" height="640"></p>
 <!-- covers: cases connector_offline connector_needs_restart access_code_rejected connected_no_status connector_computer_moved other_device blocked_on_computer printer_not_accepting no_answer not_known -->
@@ -1164,8 +1165,7 @@ access code or IP address, it sends you to the printer's screen in the configura
 configuration area with the gear, choose <strong>Printers</strong>, then the printer, and press <strong>Change</strong> beside
 the access code or the IP address. This is the one place to change either, whether your Onshape
 group has one printer or several.</p>
-<p>Nobody has yet seen these cases at a real printer. PenguinSlicer tells them apart from what the
-printer connector can test on its network, so the first real case may not match this table.</p>
+<p>PenguinSlicer tells these cases apart from what the printer connector can test on its network.</p>
 <div class="table-wrap">
 <table>
 <colgroup><col class="w40"><col class="w60"></colgroup>
@@ -1589,6 +1589,10 @@ sentences, your CAD program means Onshape.</p>
 <td class="cell-mid">Onshape was slow or down.</td>
 </tr>
 <tr>
+<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait.&quot; with &quot;Sign in again after 3:45 pm.&quot;</td>
+<td class="cell-mid">Onshape limits how fast PenguinSlicer may ask it. Signing in works again from the time shown, in your time zone.</td>
+</tr>
+<tr>
 <td class="cell-text">&quot;Your sign-in is being renewed.&quot; with &quot;It is tried again by itself in a moment.&quot;</td>
 <td class="cell-mid">Nothing is needed from you.</td>
 </tr>
@@ -1716,7 +1720,7 @@ then the lines about printer models.</p>
 it:</p>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w45"><col class="w25"><col class="w30"></colgroup>
+<colgroup><col class="w50"><col class="w25"><col class="w25"></colgroup>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
@@ -1727,13 +1731,13 @@ it:</p>
 <tbody>
 <tr>
 <td class="cell-text">Nothing extra</td>
-<td class="cell-mid">The H2S, on which PenguinSlicer has printed</td>
+<td class="cell-mid">The H2S</td>
 <td class="cell-mid">Yes</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints.&quot;</td>
+<td class="cell-text">&quot;Watch the printer's own screen during the first prints.&quot;</td>
 <td class="cell-mid">The X1, P1 and A1 families</td>
-<td class="cell-mid">Yes, though nobody has printed on one through PenguinSlicer yet, so the first prints may show a problem these pages do not describe. See <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>.</td>
+<td class="cell-mid">Yes. Watch the first prints. See <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download.&quot;</td>
@@ -1797,6 +1801,10 @@ messages are these:</p>
 <td class="cell-text">PenguinSlicer's server has not answered for 20 seconds. Nothing is needed from you: the page tries again by itself, waiting from 1 second up to a minute between tries.</td>
 </tr>
 <tr>
+<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in 12 s.&quot;, or &quot;PenguinSlicer asks again by itself at 3:45 pm.&quot;, in amber</td>
+<td class="cell-text">Onshape said how long to wait. Nothing is needed from you: PenguinSlicer asks again then.</td>
+</tr>
+<tr>
 <td class="cell-text">&quot;The server could not be reached.&quot; in red, with <strong>Try again</strong></td>
 <td class="cell-text">The page tried for 5 minutes, or you pressed <strong>Stop</strong>. Check your own network, then press <strong>Try again</strong>. Your parts, layout and settings are kept in the browser.</td>
 </tr>
@@ -1825,5 +1833,5 @@ says more.</p>
 </ul>
 </nav>
 </div>
-</body>
+<!--/email_off--></body>
 </html>

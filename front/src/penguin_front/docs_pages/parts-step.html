@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="29f70a63c89eafdaa512b78c3ace3bfdaaf9e7d3cd76d89f122ee505860adf74">
+<meta name="penguin-docs-inputs" content="3f554b9a0e5fb8953b8b0b1f0571902216b5affb4ee7fad8a01a0069cc9379ba">
 <title>The Parts step · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
-<body>
+<body><!--email_off-->
 <nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
 <a class="site-bar-home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
 <a class="site-bar-link" href="/docs" aria-current="page">Docs</a>
@@ -60,6 +60,11 @@
 <li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
 <li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
 </ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
+</ul>
 </nav>
 <main class="docs">
 <p class="docs-crumb">Reference · The five steps</p>
@@ -104,9 +109,8 @@ every part of an assembly.</li>
 </ul>
 <p>A second click on the same unchanged part is instant: PenguinSlicer remembers what the first click
 said and raises the quantity without asking Onshape again. Any difference, including a change you
-made to the part in Onshape, counts as a new click, and PenguinSlicer fetches the part again. Nobody
-has yet checked that Onshape reports every kind of change this way. If a changed part keeps its old
-shape after a click, remove it from the list and click it again.</p>
+made to the part in Onshape, counts as a new click, and PenguinSlicer fetches the part again. If a
+changed part keeps its old shape after a click, remove it from the list and click it again.</p>
 <p>If the panel was opened without a document, the step says &quot;PenguinSlicer was opened without a
 document.&quot; and &quot;Close this panel and open it from a Part Studio or an Assembly in Onshape.&quot;</p>
 <h2 id="a-parts-row">A part's row</h2>
@@ -167,6 +171,9 @@ loses only that row. If Onshape does not answer, PenguinSlicer asks again by its
 times, and the row says &quot;Taking longer than usual; still trying…&quot;. After the third try the row goes
 and a notification says &quot;Onshape did not answer about the part you clicked, so it was not added.&quot; (or
 names the part) with &quot;Click the part again later.&quot;</p>
+<p>Onshape can also ask PenguinSlicer to wait. The line under the step tabs then says &quot;Onshape asked
+PenguinSlicer to wait. PenguinSlicer asks again in 12 s.&quot;, or names the time when the wait is longer
+than a minute, and the part arrives by itself after it. You can go on working meanwhile.</p>
 <h2 id="remove-all-parts">Remove all parts</h2>
 <p>While the list holds parts, a <strong>Remove all parts</strong> button sits under it. It empties the list: the
 parts, the layout and any slice go. The filament, the profile and your setting changes stay, since
@@ -291,5 +298,5 @@ the part is one closed solid. There is no Try again on these: change the part in
 </ul>
 </nav>
 </div>
-</body>
+<!--/email_off--></body>
 </html>

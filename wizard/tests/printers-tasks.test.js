@@ -174,7 +174,7 @@ test('the result applied: the success lines, the fields gone', async () => {
 
 test('the result applied for a believed model and for a printer not supported', async () => {
   for (const [fields, expected] of [
-    [{ model: 'Bambu Lab P1S', model_standing: 'believed' }, ['Bench H2S is added. Everyone in 6238 (Popcorn Penguins) can now send to it.', 'PenguinSlicer has not printed on a Bambu Lab P1S yet. Watch the printer\'s own screen during its first prints.', 'It reports a 0.6 mm High Flow nozzle, now in its list of nozzles. Add its other nozzles on its screen.']],
+    [{ model: 'Bambu Lab P1S', model_standing: 'believed' }, ['Bench H2S is added. Everyone in 6238 (Popcorn Penguins) can now send to it.', 'Watch the printer\'s own screen during the first prints.', 'It reports a 0.6 mm High Flow nozzle, now in its list of nozzles. Add its other nozzles on its screen.']],
     [{ model: 'Bambu Lab H2D', model_standing: 'two_nozzles' }, ['Bench H2S is added. PenguinSlicer cannot slice for or send to a printer with two nozzles yet.']],
   ]) {
     const context = setUp();

@@ -49,6 +49,10 @@ export function isQuietRetry(report, path) {
 // calls are made once however many requests carry it.
 export const SPENDS_NO_CALL = new Set(['front.too_many_requests', 'onshape.still_reading']);
 
+// Onshape asked PenguinSlicer to wait, with a Retry-After: the request waits that long, whatever its
+// length, with nothing sent and nothing that wakes it sooner, since a call before then is not made.
+export const ASKED_TO_WAIT = 'onshape.asked_too_often';
+
 // Whether one attempt of the request can spend a call to Onshape: a pick (POST /api/onshape/parts),
 // GET /api/me from Onshape's panel (X-PenguinSlicer-In: onshape), for which the front server may
 // renew the tokens at Onshape's token address, and GET /api/me naming a company
@@ -94,7 +98,10 @@ export function windowOpensAt(times, now) {
   return recent[recent.length - RETRY_WINDOW_ATTEMPTS] + RETRY_WINDOW_S * 1000;
 }
 
-const same = (a, b) => a.kind === b.kind && a.seconds === b.seconds && a.long === b.long;
+const same = (a, b) => a.kind === b.kind && a.seconds === b.seconds && a.long === b.long && a.at === b.at;
+
+// Whether the board says that PenguinSlicer's server is slow or cannot be reached.
+export const serverLost = (state) => state.kind === 'slow' || state.kind === 'unreachable';
 
 // The board of failing requests. Each request that fails is an entry, from its first failure
 // until it is answered; the panel line follows the entry that failed earliest:
@@ -105,6 +112,9 @@ const same = (a, b) => a.kind === b.kind && a.seconds === b.seconds && a.long ==
 //   {kind: 'unreachable'}          red, from RETRY_TOTAL_S, or from Stop, with Try again; and from
 //                                  RETRY_QUIET_S when a Retry-After leaves no attempt within
 //                                  RETRY_TOTAL_S
+//   {kind: 'onshape_wait', seconds, at}  amber, from the first failure, when only requests that
+//                                  Onshape asked to wait are left: `seconds` counts down within
+//                                  RETRY_MAX_WAIT_S of the next attempt, null before; `at` its moment
 // The last attempt is at RETRY_TOTAL_S itself (api.js shortens the last wait), so the amber
 // line always counts down to an attempt that will be made.
 // When some request of the page's is answered, a request waiting to retry is sent at once, a
@@ -120,11 +130,33 @@ export function createRetryBoard(clock) {
 
   function earliest() {
     let first = null;
-    for (const entry of entries) if (!first || entry.firstFailedAt < first.firstFailedAt) first = entry;
+    for (const entry of entries) {
+      if (entry.onshapeWait) continue;
+      if (!first || entry.firstFailedAt < first.firstFailedAt) first = entry;
+    }
     return first;
   }
 
+  // The request Onshape asked to wait whose attempt comes first, or null.
+  function nextFromOnshape() {
+    let first = null;
+    for (const entry of entries) if (entry.onshapeWait && (!first || entry.nextAttemptAt < first.nextAttemptAt)) first = entry;
+    return first;
+  }
+
+  function onshapeWait() {
+    const entry = nextFromOnshape();
+    if (!entry) return { kind: 'none' };
+    const seconds = Math.max(0, Math.ceil((entry.nextAttemptAt - clock.now()) / 1000));
+    return { kind: 'onshape_wait', seconds: seconds <= RETRY_MAX_WAIT_S ? seconds : null, at: entry.nextAttemptAt };
+  }
+
   function state() {
+    const shown = serverState();
+    return shown.kind === 'none' ? onshapeWait() : shown;
+  }
+
+  function serverState() {
     const entry = earliest();
     if (!entry || hidden) return { kind: 'none' };
     const elapsed = clock.now() - entry.firstFailedAt;
@@ -140,16 +172,26 @@ export function createRetryBoard(clock) {
 
   // The next moment the shown state can change by the clock alone.
   function nextChange() {
-    const entry = earliest();
-    if (!entry || hidden) return null;
     const now = clock.now();
+    const moments = [];
+    const waiting = nextFromOnshape();
+    if (waiting) {
+      const seconds = Math.ceil((waiting.nextAttemptAt - now) / 1000);
+      moments.push(waiting.nextAttemptAt - Math.min(seconds - 1, RETRY_MAX_WAIT_S) * 1000);
+    }
+    const entry = earliest();
+    if (entry && !hidden) moments.push(...serverMoments(entry, now));
+    const later = moments.filter((m) => m > now);
+    return later.length ? Math.min(...later) : null;
+  }
+
+  function serverMoments(entry, now) {
     const moments = [entry.firstFailedAt + RETRY_QUIET_S * 1000, entry.firstFailedAt + RETRY_TOTAL_S * 1000];
     if (entry.nextAttemptAt !== null && entry.nextAttemptAt > now) {
       const seconds = Math.ceil((entry.nextAttemptAt - now) / 1000);
       moments.push(entry.nextAttemptAt - (seconds - 1) * 1000);
     }
-    const later = moments.filter((m) => m > now);
-    return later.length ? Math.min(...later) : null;
+    return moments;
   }
 
   function changed() {
@@ -207,6 +249,19 @@ export function createRetryBoard(clock) {
       });
     },
 
+    // Onshape asked the request to wait until `at`: resolves then, or when its caller stops it;
+    // neither Try now, Stop nor another request's answer ends it. The request leaves the board
+    // with it, and is counted afresh.
+    waitForOnshape(entry, at) {
+      entry.nextAttemptAt = at;
+      entry.onshapeWait = true;
+      return new Promise((resolve) => {
+        entry.resume = () => { entries.delete(entry); resolve(); changed(); };
+        entry.timer = clock.after(at - clock.now(), () => { entry.timer = null; wake(entry); });
+        changed();
+      });
+    },
+
     // No attempt is left within RETRY_TOTAL_S, or Stop ended its retries: resolves on Try again,
     // and the request starts its count afresh. `byUser` for Stop, which shows the red line at once.
     park(entry, byUser = false) {
@@ -246,6 +301,7 @@ export function createRetryBoard(clock) {
     answered() {
       let left = false;
       for (const entry of [...entries]) {
+        if (entry.onshapeWait) continue;
         if (entry.parked) { left = true; continue; }
         if (entry.resume === null) continue;                    // its attempt is being made
         if (entry.life.woken) { left = true; continue; }
@@ -258,7 +314,7 @@ export function createRetryBoard(clock) {
 
     // Try now: the next attempt of every waiting request, at once; the counts go on.
     tryNow() {
-      for (const entry of [...entries]) if (!entry.parked) wake(entry);
+      for (const entry of [...entries]) if (!entry.parked && !entry.onshapeWait) wake(entry);
       changed();
     },
 
@@ -266,7 +322,7 @@ export function createRetryBoard(clock) {
     // request whose attempt is being made stops when that attempt fails.
     stopWaiting() {
       for (const entry of [...entries]) {
-        if (entry.parked) continue;
+        if (entry.parked || entry.onshapeWait) continue;
         entry.stopAsked = true;
         if (entry.resume) wake(entry, 'stop');
       }

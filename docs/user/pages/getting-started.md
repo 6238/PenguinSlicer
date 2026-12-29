@@ -39,10 +39,15 @@ You can open PenguinSlicer in two places:
 - In a Chrome tab, at https://penguinslicer.popcornpenguins.com/app. You then add parts as
   STL files.
 
-The icon is in Onshape only once whoever runs PenguinSlicer's app in Onshape has made it available
-to your Onshape account, or to the company or classroom you work in; you cannot add it yourself. If
-it is not among the panels, ask whoever gave you access to PenguinSlicer, and use the Chrome tab
-meanwhile: it does everything Onshape's right panel does except take clicks from Onshape.
+If the icon is not there, add PenguinSlicer to your Onshape account:
+
+1. Open the [Onshape App Store](https://appstore.onshape.com) while you are signed in to Onshape.
+2. Find PenguinSlicer and subscribe to it. It is free.
+3. Reload the page of your Onshape document.
+
+PenguinSlicer is not public in the store yet: you see it there only once it has been shared with
+you. If you do not find it, write to penguinslicer@popcornpenguins.com, and use the Chrome tab
+meanwhile. The tab does everything Onshape's right panel does except take clicks from Onshape.
 
 Chrome is the browser PenguinSlicer is built for, and Edge works too. Safari, Firefox and Brave
 are expected to work but nobody has tested them, and signing in inside Onshape takes one more step
@@ -80,8 +85,8 @@ below still works for you alone. Everyone in an Onshape group shares two things:
   send to it and see whether it is free or printing.
 
 Because of this sharing, a new person has nothing to set up: someone set up the printer once,
-and everyone after them just prints. Everyone has the same rights. Anyone in the Onshape group
-can change the configuration or add a printer.
+and everyone after them just prints. Everyone in the Onshape group has
+the same rights: to change the configuration, add a printer, send a print and stop one.
 
 If you belong to several Onshape groups, a Chrome tab lets you choose which one to use, and
 Onshape's right panel uses the one the open document belongs to.
@@ -117,7 +122,7 @@ step has what it needs, and the step says what is missing.
 
 ## Getting help
 
-There are three places to look:
+There are four places to look:
 
 - The help icon, on any screen, opens about one screenful of help for that screen: what it is
   for, what you do there, and what most often goes wrong. Its last line, Read more, opens the
@@ -128,6 +133,8 @@ There are three places to look:
   Each says how to move that view with the mouse.
 - These pages. The how-to pages, read in order, take you from here to a finished print and
   through what to do when something fails.
+- For a question these pages do not answer, write to penguinslicer@popcornpenguins.com.
+  Page 7, When something goes wrong, says what to put in a report of a problem.
 
 ![The help overlay open over the Parts step](picture:help-overlay)
 

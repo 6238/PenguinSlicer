@@ -77,7 +77,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import limits
+from . import limits, reduced_log
 from .limits import DEFAULT_MAX_RUNNING, DEFAULT_MAX_WAITING, near_limit
 from .slicer import MemoryReading, SliceCancelled, Stop
 
@@ -154,6 +154,9 @@ class JobFailure(Exception):
         self.details = details
 
 
+NAMES_HELD = 2000                 # part names a SafeLog remembers, for the lines that name no part
+
+
 class SafeLog:
     """The one place a log sink's failure is swallowed: calls `sink(entry)`, and when the
     sink raises (a closed or broken stderr), counts the failure in `failures` and goes on.
@@ -163,15 +166,33 @@ class SafeLog:
     `prepare` is called with the entry before the sink, and may add fields to it (`incident`);
     each of `after` is called with the entry after the sink. A hook that raises is counted in
     `failures` as a failing sink is, and the other hooks and the sink are called all the same.
-    The pool calls this holding its lock: a hook never calls back into the pool."""
+    The pool calls this holding its lock: a hook never calls back into the pool.
+
+    The entry is first made what its record keeps (reduced_log.at_the_door): whole for `full`,
+    which only the front server's word for the request or for the slice job's gives, else
+    reduced, `names` being the part names in hand that the entry does not carry itself."""
 
     def __init__(self, sink):
         self._sink = sink
         self.failures = 0
+        self._names = {}          # {a part's name: what it is written as}, of the reduced lines so far
         self.prepare = []
         self.after = []
 
-    def __call__(self, entry):
+    def __call__(self, entry, full=False, names=None):
+        try:
+            if not full:
+                # A line of no plate (an exception on a thread, the web server's own) may still
+                # name a part that an earlier line named.
+                own = names or reduced_log.names_of(entry.get("parts"))
+                self._names = {**self._names, **own}
+                if len(self._names) > NAMES_HELD:
+                    self._names = own
+                names = own or self._names
+            entry = reduced_log.at_the_door(entry, full, names)
+        except Exception:          # noqa: BLE001 - no line is written whole because it could not be reduced
+            self.failures += 1
+            return
         for call in (*self.prepare, self._sink, *self.after):
             try:
                 call(entry)
@@ -269,8 +290,9 @@ class JobPool:
     # -- public ---------------------------------------------------------
 
     def submit(self, payload=None, *, describe=None, expected_s=None, user_key=None, plate_id=None,
-               submission_id=None):
-        """Queue a job; its id. `describe` (a dict) goes into every log line of the job;
+               submission_id=None, full_log=False):
+        """Queue a job; its id. `describe` (a dict) goes into every log line of the job, whole
+        when `full_log`, else reduced (reduced_log.py);
         `user_key` is whose it is (owned_by); `plate_id` names its plate, whose earlier
         unfinished job of the same user key it replaces; `submission_id` names this
         submission. Raises RepeatedSubmission for a submission the pool remembers, and
@@ -294,7 +316,7 @@ class JobPool:
             self._jobs[job_id] = {"report": {"job": job_id, "state": "queued", "stage": "queued",
                                              "stage_label": STAGES["queued"], "elapsed_s": 0.0, "sequence": 1},
                                   "state": "queued", "submitted": self._clock(), "started": None, "finished": None,
-                                  "stop": Stop(), "result": None, "describe": describe or {},
+                                  "stop": Stop(), "result": None, "describe": describe or {}, "full_log": full_log,
                                   "expected_s": expected_s, "cancel_asked": None, "payload": payload,
                                   "file_deleted": False, "ended_at": None,
                                   "user_key": user_key, "plate_id": plate_id, "submission_id": submission_id,
@@ -666,7 +688,7 @@ class JobPool:
                 share = _share(reading[1], (describe.get("memory_ceiling_mb") or 0) * 1024)
                 if share is not None:
                     entry["memory_share"] = share
-            self._log(entry)
+            self._log(entry, full=record["full_log"])
             self._start_progress_lines(job_id, record)
 
     def _finish(self, record, job_id, state, error=None, result=None, exc=None, discarded=None):
@@ -740,7 +762,7 @@ class JobPool:
             entry["cancel_reason"] = record["cancel_asked"]
         if reason:
             entry["cancel_reason"] = reason
-        self._log(entry)
+        self._log(entry, full=record["full_log"])
         return entry
 
     def _log_near_limit(self, job_id, record, entry):
@@ -753,7 +775,7 @@ class JobPool:
             self._log({"event": "slice_near_limit", "level": "warning", "job": job_id,
                        "user_key": describe.get("user_key"), "state": entry["state"], "limit": limit,
                        "value": value, "bound": bound, "share": round(value / bound, 3),
-                       "unit": "kB" if limit == "memory" else "s"})
+                       "unit": "kB" if limit == "memory" else "s"}, full=record["full_log"])
 
     def _run_next(self):
         """One task of the executor: run the oldest waiting job, if any. Every submit gives
