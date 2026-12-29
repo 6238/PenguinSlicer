@@ -297,18 +297,29 @@ SERIAL_PREFIXES: dict[str, tuple[str, str]] = {
 #: The maker's name before a model in the one form ("Bambu Lab H2S"), as the printer's answer
 #: to the model question gives it (`product_name`, seen once on the H2S, Sun 2026-12-13).
 MAKER = 'Bambu Lab '
+#: The models of Prusa the relay knows, each with its mark, and their maker's name.
+PRUSA_MAKER = 'Prusa '
+PRUSA_MODELS = {'MK3S+': 'read: PrusaLink const.py:29, one type I3MK3S for the MK3S and the MK3S+'}
 #: The most characters kept of a model no table lists, for its line.
 MAX_UNLISTED_CHARS = 40
 _NAMES = {name.upper(): name for name, _mark in MODEL_IDS.values()}
+_PRUSA_NAMES = {given.upper(): name for name in PRUSA_MODELS for given in (name, PRUSA_MAKER + name)}
+
+
+def full_name(short) -> str:
+    """A listed model's short form after its maker's name ("Bambu Lab H2S", "Prusa MK3S+")."""
+    return (PRUSA_MAKER if short in PRUSA_MODELS else MAKER) + short
 
 
 def listed_model(model) -> Optional[str]:
-    """A model the relay's table lists, in its short form ("H2S", "A1 mini"), from its model
+    """A model the relay's tables list, in its short form ("H2S", "A1 mini", "MK3S+"), from its model
     id ("O1S"), its name ("h2s") or the name after the maker's ("Bambu Lab H2S"); None for
     anything else."""
     if not isinstance(model, str):
         return None
     given = model.strip().upper()
+    if given in _PRUSA_NAMES:
+        return _PRUSA_NAMES[given]
     if given.startswith(MAKER.upper()):
         given = given[len(MAKER):].strip()
     if given in MODEL_IDS:
@@ -367,9 +378,21 @@ def model_marks() -> dict:
     return {prefix: name for prefix, (name, _mark) in SERIAL_PREFIXES.items()}
 
 
-def message_filter() -> dict:
-    """The sync answer's `printer_messages_filter`."""
-    return {'ignored_paths': [path for path, _mark in UNCHANGED_IGNORED],
+#: PrusaLink's answers likewise, given only to a connector that lists `prusa_link`.
+PRUSALINK_UNCHANGED_IGNORED: tuple[tuple[str, str], ...] = (
+    ('prusalink.body.printer.temp_nozzle', 'believed: moves while idle'),
+    ('prusalink.body.printer.temp_bed', 'believed: moves while idle'),
+    ('prusalink.body.printer.axis_z', 'believed: moves at every layer'),
+    ('prusalink.body.printer.fan_hotend', 'believed: a fan speed as measured'),
+    ('prusalink.body.printer.fan_print', 'believed: a fan speed as measured'),
+    ('prusalink.body.job.time_printing', 'read: a count of seconds'),
+)
+
+
+def message_filter(prusalink=False) -> dict:
+    """The sync answer's `printer_messages_filter`; with `prusalink`, PrusaLink's paths too."""
+    rows = UNCHANGED_IGNORED + (PRUSALINK_UNCHANGED_IGNORED if prusalink else ())
+    return {'ignored_paths': [path for path, _mark in rows],
             'pass_on_every_s': PASS_ON_EVERY_S}
 
 
@@ -473,9 +496,15 @@ class Reading:
     #: OrcaSlicer refuse to resume from outside (a laser job; `job_attr` bits 4 to 7 above 1:
     #: believed, from their source).
     plain_print: bool = True
+    #: The report's figures are always those of the print it shows, and a print it shows going
+    #: is printing: PrusaLink's, which names no stage and tells no preparation.
+    own_figures: bool = False
 
 
 NOTHING = Reading()
+#: The sign of a print stopped for a printer that says so in a word of its own (PrusaLink's
+#: STOPPED), not by a cancelling code: never shown (deliveries.is_stop_sign).
+STOPPED_AT_THE_PRINTER = Fault('STOPPED', 'stopped', 'STOPPED', None)
 
 
 def _int(value):
@@ -1224,6 +1253,8 @@ class Seen:
                 if first.get(name) is None:
                     first[name] = getattr(reading, name)
             self.figures_first = first
+        if steps and reading.own_figures:
+            self.figures_given = True
         kind = stage_class(reading.stage_number) if reading.stage is not None else None
         if steps and kind == PREPARING and not reading.layer:
             # The print file's start instructions are running: its first `M73 P0 R<minutes>`,
@@ -1243,7 +1274,7 @@ class Seen:
         that reports no stage). Once a stage of the class printing is seen, for the rest of
         the print, so that a stage of the class preparing between layers (a filament change)
         or no stage at the very end (seen on the H2S) is still printing."""
-        if any(class_of_name(name) == PRINTING for name in self.stages):
+        if reading.own_figures or any(class_of_name(name) == PRINTING for name in self.stages):
             return True
         return self.figures_given and reading.layer is not None and reading.layer >= 1
 

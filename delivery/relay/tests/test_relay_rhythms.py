@@ -18,7 +18,7 @@ from service_fakes import (ALEX, CONNECTOR, GROUP, IDLE, OTHER_CONNECTOR, OTHER_
                            Bench, MemoryStore, running, sliced_file)
 
 #: The filter every sync answer with `printer_messages` true carries.
-FILTER = {'printer_messages_filter': printer_reading.message_filter()}
+FILTER = {'printer_messages_filter': printer_reading.message_filter(prusalink=True)}
 
 
 @pytest.fixture

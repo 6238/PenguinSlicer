@@ -75,14 +75,14 @@ def test_only_the_h2s_is_seen_and_every_other_mark_is_believed():
 def test_the_families_and_their_models_are_the_specs():
     assert {family: sorted(row['models']) for family, row in mf.MODEL_FAMILIES.items()} == {
         'X1': ['X1', 'X1 Carbon', 'X1E'], 'P1': ['P1P', 'P1S'], 'A1': ['A1', 'A1 mini'],
-        'P2S': ['P2S'], 'H2': ['H2S']}
+        'P2S': ['P2S'], 'H2': ['H2S'], 'MK3': ['MK3S+']}
     assert sorted(mf.TWO_NOZZLE_MODELS) == ['H2D', 'H2D Pro', 'X2D']
 
 
 def test_every_model_the_tables_name_is_a_model_of_the_relays_one_table():
     names = {name for name, _mark in pr.MODEL_IDS.values()}
     listed = {m for row in mf.MODEL_FAMILIES.values() for m in row['models']}
-    assert listed | set(mf.TWO_NOZZLE_MODELS) <= names
+    assert listed | set(mf.TWO_NOZZLE_MODELS) <= names | set(pr.PRUSA_MODELS)
 
 
 def test_a_fault_prefix_of_a_family_names_a_table_the_relay_holds():

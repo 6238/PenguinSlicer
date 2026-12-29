@@ -54,7 +54,8 @@ def is_stop_sign(fault):
     """Is the printer's fault the sign of a stop at its screen: an error of the print whose
     key is one of the cancelling codes (faults.STOP_KEYS)? Believed, not seen from the H2S:
     the spec's table "What is not yet seen from the H2S"."""
-    return fault is not None and fault.kind == 'print_error' and fault.key in faults.STOP_KEYS
+    return fault is not None and (fault is pr.STOPPED_AT_THE_PRINTER or (
+        fault.kind == 'print_error' and fault.key in faults.STOP_KEYS))
 
 
 def ending(finished, fault, was_waiting, print_stop=None) -> Ending:
