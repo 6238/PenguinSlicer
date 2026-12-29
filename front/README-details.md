@@ -3575,7 +3575,7 @@ the rest:
 | A message between the page and Onshape's | Its name, status and ids |
 | A text from the page or from a printer connector's computer | The classes of failure, the places in the code and the codes it names |
 | A printer's address that changed | `address_changed` |
-| A printer's message | Nothing. A line `printer_state` is written when the main state, stage, percent, error, fault codes, nozzle or filament types changed, and else every 300 s while messages come (`_Printers.AGAIN_S`), from which the release command sees who prints |
+| A printer's message | Nothing. A line `printer_state` is written when the main state, stage, percent, error, fault codes, nozzle or filament types changed (of a Prusa: the status, state and percent of PrusaLink's answer about its printer, and whether there is a job), and else every 300 s while messages come (`_Printers.AGAIN_S`), from which the release command sees who prints |
 
 A line that cannot be reduced leaves its time, component and event alone. The records of a print and
 the History are the product's own, not the log. The log's reports read both forms. Tests:

@@ -373,6 +373,9 @@ class FakeGit:
     def connector_names(self, full):
         return b'{"functions": ["main:main"], "classes": ["RunLock"]}'
 
+    def connector_abilities(self, full):
+        return ["print_stop", "prusa_link"]
+
     def export(self, full):
         self.exported.append(full)
         return f"/nowhere/release-{full[:7]}"
@@ -616,8 +619,8 @@ class FakeHosted:
             earlier = {"earlier": {"mac": {**report["earlier"]["mac"], "files": {
                 at: files.pop(at) for at in ("mac", "mac.zip")}}}} if "earlier" in report else {}
             return 200, self.headers, json.dumps({
-                "code": report["code"], "built": report["built"], "files": files,
-                **earlier}).encode()
+                "code": report["code"], "built": report["built"], "files": files, **earlier,
+                **{key: report[key] for key in ("abilities",) if key in report}}).encode()
         return 200, self.headers, self.files[names[path]]
 
 

@@ -167,7 +167,8 @@ NEVER_FIELDS = frozenset({
     # Geometry and file contents.
     "body", "size_mm", "volume_mm3", "triangles", "sha256", "part_sha256",
     # Secrets.
-    "access_code", "token", "cookie", "authorization", "code_hash", "token_key", "headers",
+    "access_code", "username", "password", "token", "cookie", "authorization", "code_hash",
+    "token_key", "headers",
     "query", "query_string", "state", "download", "tokens", "secret",
     # Whole serial numbers, and the printer's own messages.
     "serial", "printer_serial", "serial_mark", "printer_message", "message_text",
@@ -224,10 +225,10 @@ def replace_addresses(text):
     if ":" in text:
         text = _IPV6.sub(six, text)
     return _IPV4.sub(four, text), count
-#: The shortest value in hand looked for: shorter could match by chance. 4, the relay's shortest
-#: access code (`connection_change.ACCESS_CODE_RE`), so every value the relay holds in hand is
-#: looked for.
-SHORTEST_IN_HAND = 4
+#: The shortest value in hand looked for: shorter could match by chance. 3, the relay's shortest
+#: username (`connection_change.MIN_USERNAME_CHARS`), so every value the relay holds in hand is
+#: looked for but a password of one or two characters.
+SHORTEST_IN_HAND = 3
 #: The allowed envelope of an error (the library's keys, not PenguinSlicer's fields).
 ENVELOPE_KEYS = frozenset({"event_id", "timestamp", "platform", "level", "release",
                            "environment", "message", "exception", "tags", "fingerprint",
@@ -808,6 +809,8 @@ ROUTES = {
             "printer_listed_by_other_connector", "printer_model_disagrees",
             "printer_model_unlisted", "paired_printer_record_removed",
             "printer_messages_day",
+            # a Prusa asked of a printer connector that cannot serve one; a kind not known
+            "connector_lacks_kind", "printer_kind_unknown",
             # TEMPORARY: the printer connector's debug mode
             "debug_script_sent", "debug_script_result",
             # several printers: the page's calls of the Printers section, as `printer` and

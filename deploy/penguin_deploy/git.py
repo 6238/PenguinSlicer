@@ -1,6 +1,7 @@
 """The repository's history, read with git: which commit, whether it is on `main`, which
 files changed between two commits, and a commit's files written to a folder for the upload."""
 
+import json
 import re
 import shutil
 import subprocess
@@ -23,6 +24,10 @@ _SQUASHED = re.compile(r"\(#(\d+)\)$")
 _FULL = re.compile(r"[0-9a-f]{40}")
 _NAMES = ("import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import pack; "
           "print(json.dumps(pack.names(pathlib.Path(sys.argv[2])), indent=1))")
+#: null of a commit from before pack.py told them.
+_ABILITIES = ("import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import pack; "
+              "print(json.dumps(pack.abilities(pathlib.Path(sys.argv[2])) "
+              "if hasattr(pack, 'abilities') else None))")
 
 
 class Git:
@@ -101,13 +106,21 @@ class Git:
 
     def connector_names(self, full):
         """`names.json` of the Rust connector at a commit, made by that commit's own pack.py."""
+        return self._of_pack(full, _NAMES, "names")
+
+    def connector_abilities(self, full):
+        """What the Rust connector of a commit can do, by that commit's own pack.py; None when
+        it does not tell."""
+        return json.loads(self._of_pack(full, _ABILITIES, "abilities"))
+
+    def _of_pack(self, full, script, what):
         tree = self.export(full)
         try:
             folder = Path(tree) / CONNECTOR_FOLDER
-            done = self._run([sys.executable, "-c", _NAMES, str(folder / "scripts"),
+            done = self._run([sys.executable, "-c", script, str(folder / "scripts"),
                               str(folder / "src")], capture_output=True)
             if done.returncode != 0:
-                raise config.Refused("the names of the connector's source could not be read")
+                raise config.Refused(f"the {what} of the connector's source could not be read")
             return done.stdout
         finally:
             self.discard(tree)

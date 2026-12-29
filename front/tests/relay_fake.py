@@ -161,6 +161,10 @@ def pack_connector(folder):
 
 # The objects the contract names.
 
+def _no_version(_system):
+    """What a restart would give, with no connector version served."""
+
+
 @dataclass(frozen=True)
 class RelaySettings:
     """The relay's figures. The front server sets `printer_messages`, and `held_wait_s`,
@@ -171,6 +175,7 @@ class RelaySettings:
     status_per_minute: int = 120
     syncs_per_minute: int = 120
     offers_per_address_per_minute: int = 10
+    program_abilities: object = _no_version
 
 
 @dataclass(frozen=True)
@@ -407,6 +412,8 @@ class Relay:
         self.clock = clock
         self._lock = threading.Lock()
         self.calls = []
+        #: What `kind_of` answers for `(group, printer id)`; `bambu` for any other.
+        self.kinds = {}
         #: Whether `stand_down()` was called, and no `take_up()` since: a newer front server
         #: holds the buckets.
         self.stood_down = False
@@ -518,7 +525,7 @@ class Relay:
         return self._answer("remove_connector", {"asker": asker, "connector": connector,
                                                  "pairing": pairing})
 
-    def add_printer(self, asker, connector, name, values, addition):
+    def add_printer(self, asker, connector, name, values, addition, kind="bambu"):
         # The three typed values are secrets: in no line and no answer of the front server.
         if isinstance(values, dict):
             for value in values.values():
@@ -526,7 +533,10 @@ class Relay:
                     secret_watch.current.secret(value)
         return self._answer("add_printer", {"asker": asker, "connector": connector,
                                             "name": name, "values": values,
-                                            "addition": addition})
+                                            "addition": addition, "kind": kind})
+
+    def kind_of(self, printer):
+        return self.kinds.get(printer, "bambu")
 
     def update_printer(self, asker, printer, save, name=None, nozzles_added=None,
                        nozzles_removed=None):
@@ -569,9 +579,11 @@ class Relay:
             "asker": asker, "print_id": print_id, "warning": warning, "answer": answer})
 
     def connection_change(self, asker, printer, values, change=None, entered_age_s=0):
-        # An access code is a secret: in no line and no answer of the front server.
-        if isinstance(values, dict) and isinstance(values.get("access_code"), str):
-            secret_watch.current.secret(values["access_code"])
+        # An access code, a username and a password are secrets: in no line and no answer of
+        # the front server.
+        for name in ("access_code", "username", "password"):
+            if isinstance(values, dict) and isinstance(values.get(name), str):
+                secret_watch.current.secret(values[name])
         return self._answer("connection_change", {
             "asker": asker, "printer": printer, "values": values, "change": change,
             "entered_age_s": entered_age_s})

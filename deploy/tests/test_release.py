@@ -19,7 +19,7 @@ from penguin_deploy.__main__ import main
 from penguin_deploy.connector_version import MAC_AGAIN, MAC_WAIT_S
 from penguin_deploy.git import Git as RealGit
 from penguin_deploy.github import GitHub, GitHubError
-from penguin_deploy.release import HEARD_OTHERS_S, HEARD_WAIT_S, Outside, busy
+from penguin_deploy.release import HEARD_OTHERS_S, HEARD_WAIT_S, Outside, busy, printer_state
 from penguin_deploy.web import WebError
 from test_deploy import ENV, EVERYTHING, FRONT, SETTINGS, SLICE, ready
 
@@ -79,7 +79,7 @@ class World:
         self.check_status, self.install_status, self.log_status, self.walked = 0, 0, 0, 0
         self.running = self.waiting = 0
         self.printer, self.delivery, self.back, self.answers_as = "FINISH", None, True, None
-        self.other_printer = "FINISH"
+        self.other_printer, self.prusa = "FINISH", None
         self.front_started = self.sentry.now - 86400
         self.on_check = lambda: None
 
@@ -133,6 +133,9 @@ class World:
                "message": {"print": {"gcode_state": self.printer}}}
         yield {"event": "printer_state", "connector": "k2", "printer": "p1", "reduced": True,
                "gcode_state": self.other_printer}
+        if self.prusa:
+            yield {"event": "printer_message", "connector": "k3", "printer": "p1", "message": {"prusalink": {
+                "path": "/api/v1/status", "status": 200, "body": {"printer": {"state": self.prusa}}}}}
         if self.delivery:
             yield {"event": "delivery_stage", "delivery": "d1", "state": self.delivery}
         if self.back or at < self.front_started:
@@ -612,6 +615,7 @@ def under_way(world):
     ("quiet", "1 printers are printing (PAUSE)", lambda w: setattr(w, "printer", "PAUSE")),
     ("quiet", "1 printers are printing (RUNNING)", lambda w: setattr(w, "other_printer", "RUNNING")),
     ("quiet", "1 printers have not said", lambda w: setattr(w, "printer", None)),
+    ("quiet", "1 printers are printing (PRINTING)", lambda w: setattr(w, "prusa", "PRINTING")),
     ("quiet", "the log could not be read: penguin_front log: no bucket",
      lambda w: setattr(w, "log_status", 1)),
     ("Sentry", "answered", lambda w: setattr(w.sentry, "refuse", {
@@ -621,6 +625,19 @@ def test_each_thing_not_ready_stops_the_release_with_nothing_changed(step, why, 
     change(world)
     stopped(world, step, why, "not merged, not deployed")
     assert not world.is_merged() and world.deployed() == [] and world.starts == 0
+
+
+@pytest.mark.parametrize("status, state, job, says", [
+    (200, "IDLE", None, "IDLE"), (200, "FINISHED", None, "IDLE"), (200, "PRINTING", {"id": 1}, "PRINTING"),
+    (200, "ATTENTION", {"id": 1}, "ATTENTION"), (200, "ATTENTION", None, "IDLE"),
+    (503, None, None, "IDLE"), (200, None, None, None)])
+def test_what_a_prusa_does_is_read_from_the_whole_record_and_from_the_reduced_one(status, state, job, says):
+    body = {"printer": {"state": state}, "job": job} if status == 200 else {"title": "x"}
+    whole = {"event": "printer_message", "message": {"prusalink": {
+        "path": "/api/v1/status", "status": status, "body": body}}}
+    reduced = {"event": "printer_state", "prusalink_status": status, "prusalink_state": state,
+               "prusalink_job": job is not None}
+    assert [printer_state(whole), printer_state(reduced)] == [says, says]
 
 
 def test_every_thing_not_ready_is_said_and_the_last_line_names_the_first():
@@ -1156,11 +1173,16 @@ def test_what_of_the_connectors_folder_is_code(clone):
     assert checkout.file(first, README) == "1" and checkout.file(first, "none") is None
 
 
-def test_the_names_of_the_connectors_source_are_those_its_own_pack_gives(clone):
+def test_the_names_and_abilities_of_the_connectors_source_are_those_its_own_pack_gives(clone):
     origin, here, first, commit, git = clone
     assert json.loads(RealGit(here).connector_names(first)) == {
         "functions": ["main:one"], "classes": ["Lost"]}
+    told = commit(origin, **{"delivery/connector-rust/src/abilities.rs":
+                             'pub const OURS: [&str; 2] = ["prusa_link", "print_stop"];'})
+    before = commit(origin, pack="")
     broken = commit(origin, pack="raise SystemExit(1)")
     RealGit(here).main_tip()
+    assert RealGit(here).connector_abilities(told) == ["print_stop", "prusa_link"]
+    assert RealGit(here).connector_abilities(before) is None
     with pytest.raises(config.Refused, match="names of the connector's source"):
         RealGit(here).connector_names(broken)

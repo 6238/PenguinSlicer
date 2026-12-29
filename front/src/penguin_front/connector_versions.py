@@ -37,6 +37,8 @@ BUILT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 #: A frame's `module:function`, and a class's name: what `names.json` may hold.
 FUNCTION = re.compile(r"[a-z][a-z0-9_]{0,63}:[A-Za-z_][A-Za-z0-9_]{0,99}")
 CLASS = re.compile(r"[A-Z][A-Za-z0-9]{0,99}")
+#: The name of an ability.
+ABILITY = re.compile(r"[a-z][a-z0-9_]{0,63}")
 BINARY = "application/octet-stream"
 
 
@@ -82,6 +84,9 @@ class Version:
     known_functions: frozenset
     known_classes: frozenset
     earlier: dict
+    #: What its programs can do, by the names a printer connector lists (`version.json`'s
+    #: `abilities`; empty when it names none, as a version of before does).
+    abilities: frozenset = frozenset()
 
     @property
     def programs(self):
@@ -98,6 +103,15 @@ class Version:
             return None
         return self.programs[system]
 
+    def abilities_on(self, os):
+        """What a printer connector on `os` (a key of `REPORTED_AS`) could do after a restart,
+        or None when no program is served for that system. Nothing is known of a program of an
+        earlier code, and no restart brings it."""
+        system = REPORTED_AS.get(os)
+        if system is None:
+            return None
+        return frozenset() if system in self.earlier else self.abilities
+
     def current(self):
         """The answer of `/connector/current`."""
         files = {d.address: {"size": len(self.files[d.file]),
@@ -106,7 +120,8 @@ class Version:
                             "files": {address: files.pop(address) for address in SYSTEMS[system]}}
                    for system, program in self.earlier.items()}
         return {"code": self.code, "built": self.built, "files": files,
-                **({"earlier": earlier} if earlier else {})}
+                **({"earlier": earlier} if earlier else {}),
+                **({"abilities": sorted(self.abilities)} if self.abilities else {})}
 
 
 def _sha256(data):
@@ -139,6 +154,10 @@ def load(folder):
     earlier = _earlier(report.get("earlier", {}), report["code"])
     if earlier is None:
         raise unusable(f"{VERSION_FILE} is not of its form in earlier")
+    abilities = report.get("abilities", [])
+    if not isinstance(abilities, list) or not all(
+            isinstance(name, str) and ABILITY.fullmatch(name) for name in abilities):
+        raise unusable(f"{VERSION_FILE} is not of its form in abilities")
     files = {}
     for name in sorted(names):
         try:
@@ -151,7 +170,8 @@ def load(folder):
     if functions is None:
         raise unusable("names.json is not of its form")
     return Version(code=report["code"], built=report["built"], files=files,
-                   known_functions=functions, known_classes=classes, earlier=earlier)
+                   known_functions=functions, known_classes=classes, earlier=earlier,
+                   abilities=frozenset(abilities))
 
 
 def _earlier(given, code):

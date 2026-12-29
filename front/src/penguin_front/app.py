@@ -129,7 +129,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # The relay, made here and started by the running server before it serves.
     ctx["relay"], ctx["relay_key_made"] = (None, False) if relay_package is None else \
         make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
-                   log=log)
+                   log=log, version=ctx["connector_files"].version)
     ctx["relay_package"] = relay_package
     # TEMPORARY: the printer connector's debug mode, for the camera's calibration.
     connector_debug.arm(ctx["relay"], settings.cookie_key)
