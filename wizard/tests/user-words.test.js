@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 
 import * as geometryErrors from '../src/geometry/errors.js';
 import * as layoutSentences from '../src/layout-sentences.js';
+import * as outagePrusaSentences from '../src/outage-prusa-sentences.js';
 import * as outageSentences from '../src/outage-sentences.js';
 import * as previewErrors from '../src/preview/preview-errors.js';
 import * as pauseWarningSentences from '../src/pause-warning-sentences.js';
@@ -27,6 +28,7 @@ export const SENTENCE_FILES = {
   'result-sentences.js': resultSentences,
   'printer-sentences.js': printerSentences,
   'pause-warning-sentences.js': pauseWarningSentences,
+  'outage-prusa-sentences.js': outagePrusaSentences,
   'outage-sentences.js': outageSentences,
   'layout-sentences.js': layoutSentences,
   'service-words.js': serviceWords,
