@@ -86,8 +86,7 @@ group. Under the field, a name that breaks a rule is refused with one of:
 ### The serial number, IP address and access code
 
 PenguinSlicer's server does not keep a printer's access code. Only the printer connector does, in its
-files on its computer, so anyone who could read PenguinSlicer's server still could not send a command
-to your printer. That is why these three values are shown only on this screen, and only by asking the
+files on its computer, so nothing the server stores holds the code that opens your printer. That is why these three values are shown only on this screen, and only by asking the
 printer connector each time the screen opens:
 
 - While it asks, the screen shows Asking Shop… where the values go.

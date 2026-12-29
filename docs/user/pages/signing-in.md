@@ -10,7 +10,7 @@ filaments, profiles and printers.
 You can open PenguinSlicer at its address in a Chrome tab. The first time, PenguinSlicer sends the
 tab to Onshape, and Onshape asks you to allow PenguinSlicer to read three things: your name, the
 companies you belong to, and your documents. PenguinSlicer never asks to change anything in
-Onshape. Once you allow it, Onshape sends the tab back and PenguinSlicer opens on its first step,
+Onshape. [What PenguinSlicer keeps about you](privacy.md) says what it reads and keeps. Once you allow it, Onshape sends the tab back and PenguinSlicer opens on its first step,
 the Parts step.
 
 After that, PenguinSlicer does not ask again as long as you use it at least once every 30 days in

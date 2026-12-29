@@ -1480,8 +1480,8 @@ front server's part is small:
 ## The documentation site
 
 The front server serves the documentation for the people who use PenguinSlicer: a contents
-page and 24 pages at `https://penguinslicer.popcornpenguins.com/docs`, seven how-to pages
-read in order and seventeen reference pages, with one stylesheet and about forty pictures of
+page and 26 pages at `https://penguinslicer.popcornpenguins.com/docs`, seven how-to pages
+read in order and nineteen reference pages, with one stylesheet and about forty pictures of
 the wizard's screens. Anyone may read them without signing in, so a link can be passed around and the help overlay's link
 opens a page in a new tab from inside Onshape's panel. What the pages say, and how they are
 written, rendered and checked, is in [the documentation's README](../docs/user/README.md).

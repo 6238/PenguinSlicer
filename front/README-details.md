@@ -5607,7 +5607,7 @@ front server only reads them, and its image holds them because it holds `front/s
   before `guides.register`. No sign-in is read and no cookie set: the cookie is never opened, so
   a cookie due to be extended is not extended here.
 - **The per-process read.** `docs.load(folder)` reads `docs_pages/` once per process into a
-  `Docs` (pages and assets in memory: 26 pages, and 42 assets, the stylesheet and 41 pictures),
+  `Docs` (pages and assets in memory: 28 pages, and 42 assets, the stylesheet and 41 pictures),
   cached by the folder's resolved
   path, so every application a test builds shares it (`docs.load()` of the whole folder, imports
   included, 0.09 s). A missing folder, a folder without `index.html` or `not-found.html`, or two

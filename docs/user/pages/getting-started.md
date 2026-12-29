@@ -41,7 +41,7 @@ You can open PenguinSlicer in two places:
 
 The icon is in Onshape only once whoever runs PenguinSlicer's app in Onshape has made it available
 to your Onshape account, or to the company or classroom you work in; you cannot add it yourself. If
-it is not among the panels, ask whoever gave you access to PenguinSlicer, and use the Chrome tab
+it is not among the panels, write to penguinslicer@popcornpenguins.com, and use the Chrome tab
 meanwhile: it does everything Onshape's right panel does except take clicks from Onshape.
 
 Chrome is the browser PenguinSlicer is built for, and Edge works too. Safari, Firefox and Brave
@@ -117,7 +117,7 @@ step has what it needs, and the step says what is missing.
 
 ## Getting help
 
-There are three places to look:
+There are four places to look:
 
 - The help icon, on any screen, opens about one screenful of help for that screen: what it is
   for, what you do there, and what most often goes wrong. Its last line, Read more, opens the
@@ -128,6 +128,8 @@ There are three places to look:
   Each says how to move that view with the mouse.
 - These pages. The how-to pages, read in order, take you from here to a finished print and
   through what to do when something fails.
+- For a question these pages do not answer, write to penguinslicer@popcornpenguins.com.
+  Page 7, When something goes wrong, says what to put in a report of a problem.
 
 ![The help overlay open over the Parts step](picture:help-overlay)
 

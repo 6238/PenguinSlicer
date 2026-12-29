@@ -101,16 +101,16 @@ lists every slice failure.
 ## Reporting a problem
 
 When a message asks you to tell PenguinSlicer developers, or something behaves in a way these
-pages do not describe, send a short report to whoever gave you access to PenguinSlicer. Put in
-it:
+pages do not describe, write to penguinslicer@popcornpenguins.com. Put in your message:
 
 - what you were doing, step by step, when it happened;
-- the time it happened, as closely as you know it;
+- the time it happened, as closely as you know it, and your time zone;
 - the exact message, copied or photographed;
-- the printer's name, if a printer was involved.
+- the name of your [Onshape group](glossary.md#onshape-group), and the printer's name if a printer was involved.
 
 That is all. There is no error code to copy and no file to attach: PenguinSlicer keeps its own
 record of what happened, and the time and the message find it.
+[What PenguinSlicer keeps about you](privacy.md) says what is in that record.
 
 ## Troubleshooting the printer connector
 

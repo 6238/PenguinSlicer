@@ -40,8 +40,8 @@ you add the printer, and again only if it changes, on the printer's screen in th
 [configuration area](glossary.md#configuration-area). PenguinSlicer passes it straight to the
 printer connector, which keeps it in its files on its computer. You never type it into the printer
 connector itself. The printer connector removes the
-access code from every message it passes on. So nobody who can read PenguinSlicer's server, or its
-records, can send a command to your printer. The cost is that the access code is shown in
+access code from every message it passes on. So nothing PenguinSlicer's server stores
+holds the code that opens your printer. The cost is that the access code is shown in
 PenguinSlicer only by asking the printer connector, and only while it is online.
 
 ### One or several printers
