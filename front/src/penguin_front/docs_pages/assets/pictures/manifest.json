@@ -11,13 +11,13 @@
    "wizard_src": "5afdb91152ded57e71a620c78a03f63110c1456360ec6b57f6298ba9a50b7e1d"
   },
   "add-printer-task": {
-   "bytes": 121318,
+   "bytes": 120579,
    "pixels": [
     960,
     1280
    ],
-   "sha256": "1c0ee73526d03dec3f2f01c07a09e5df822e528593a8d009ed1df9be647b0d1c",
-   "wizard_src": "5afdb91152ded57e71a620c78a03f63110c1456360ec6b57f6298ba9a50b7e1d"
+   "sha256": "8d8e95a5f3b654cd1553d38934f7cd96c427012b2b4046aac6a85254f7247492",
+   "wizard_src": "aaeb3a21af6db54d8d61f8a454410a9fbdc3cd6242162ed6429e9861652174d6"
   },
   "advanced-settings-tabs": {
    "bytes": 138814,
@@ -74,13 +74,13 @@
    "wizard_src": "5afdb91152ded57e71a620c78a03f63110c1456360ec6b57f6298ba9a50b7e1d"
   },
   "connector-screen": {
-   "bytes": 100918,
+   "bytes": 100539,
    "pixels": [
     960,
     1280
    ],
-   "sha256": "61eb2dd06261538fbc09bb2ee0414dd20a6e4346f44ba8e540e4e1a9a6eda162",
-   "wizard_src": "5afdb91152ded57e71a620c78a03f63110c1456360ec6b57f6298ba9a50b7e1d"
+   "sha256": "be821ee0444235a6ce38bdeb94f801815fddcede23920bea29b5d6fb47535315",
+   "wizard_src": "aaeb3a21af6db54d8d61f8a454410a9fbdc3cd6242162ed6429e9861652174d6"
   },
   "filament-section": {
    "bytes": 117182,
@@ -173,13 +173,13 @@
    "wizard_src": "5afdb91152ded57e71a620c78a03f63110c1456360ec6b57f6298ba9a50b7e1d"
   },
   "pair-task": {
-   "bytes": 98426,
+   "bytes": 98325,
    "pixels": [
     960,
     1280
    ],
-   "sha256": "4370c816ba88e2631f20f700f3aa58f75bbe1179aa7b8c029388a62622d2db72",
-   "wizard_src": "5afdb91152ded57e71a620c78a03f63110c1456360ec6b57f6298ba9a50b7e1d"
+   "sha256": "fc577d47f835e689e9248f9e9ceea5ff9d6435943b590f165bc2007af6a044c4",
+   "wizard_src": "aaeb3a21af6db54d8d61f8a454410a9fbdc3cd6242162ed6429e9861652174d6"
   },
   "panel-line-retrying": {
    "bytes": 74783,
