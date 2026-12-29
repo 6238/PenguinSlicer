@@ -8,13 +8,15 @@ import re
 import subprocess
 import tempfile
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
 from fakes import (FakeCloudflare, FakeConnectorBucket, FakeGit, FakeGitHub, FakeHosted,
-                   FakeSentry, connector_files, settings_text)
+                   FakeSentry, connector_files, settings_text, sized)
 from penguin_deploy import checks, config
 from penguin_deploy.__main__ import main
+from penguin_deploy.connector_version import MAC_AGAIN, MAC_WAIT_S
 from penguin_deploy.git import Git as RealGit
 from penguin_deploy.github import GitHub, GitHubError
 from penguin_deploy.release import HEARD_OTHERS_S, HEARD_WAIT_S, Outside, busy
@@ -29,6 +31,7 @@ ENVIRON = {**EVERYTHING, "GH_TOKEN": "made-up-github-token",
 PAGE = "front/src/penguin_front/app.py"
 RUST = "delivery/connector-rust/src/main.rs"
 README = "delivery/connector-rust/README.md"
+PACK = "delivery/connector-rust/scripts/pack.py"
 GUARDIAN = "GitGuardian Security Checks"
 JOBS = [name for _, name in checks.CONNECTOR]
 
@@ -258,12 +261,16 @@ def test_the_end_of_the_wait_for_the_checks_is_a_stop_and_no_pass():
     assert not world.is_merged() and sum(world.slept) == checks.WAIT_S
 
 
-def no_mac(world, commit=HEAD):
-    """GitHub finds no Mac: the two Mac jobs cancelled, `pack` skipped for want of them."""
+def no_computer(world, runner):
+    """GitHub finds no computer of a kind: its jobs cancelled, `pack` skipped for want of them."""
     for name in JOBS:
-        mac = "macos" in name
-        world.github.add_check(commit, name, "cancelled" if mac else
-                               "skipped" if name == "pack" else "success", computer=not mac)
+        lacks = runner in name
+        world.github.add_check(HEAD, name, "cancelled" if lacks else
+                               "skipped" if name == "pack" else "success", computer=not lacks)
+
+
+def no_mac(world):
+    no_computer(world, "macos")
 
 
 def test_jobs_no_computer_took_are_asked_for_again_and_pass_once_they_ran():
@@ -277,14 +284,14 @@ def test_jobs_no_computer_took_are_asked_for_again_and_pass_once_they_ran():
 
     world.github.on_again = ran
     ok(world)
-    assert world.github.again == [1] and "asked for again (1 of 3)" in world.text
+    assert world.github.again == [1] and "asked for again (1 of 2)" in world.text
 
 
 def test_jobs_no_computer_takes_are_asked_for_three_times_and_never_merged():
     world = World(RUST)
-    no_mac(world)
-    world.github.on_again = lambda run: no_mac(world)
-    stopped(world, "checks", "no computer free for build (mac, macos-15), harness (macos-15), "
+    no_computer(world, "windows")
+    world.github.on_again = lambda run: no_computer(world, "windows")
+    stopped(world, "checks", "no computer free for build (windows, windows-2022), "
             "asked for again 3 times", "not merged, not deployed")
     assert world.github.again == [1, 1, 1] and not world.is_merged()
 
@@ -299,7 +306,7 @@ def test_a_run_is_asked_for_again_only_once_it_has_ended():
 
 def test_a_job_asked_for_again_that_never_comes_is_not_asked_for_twice():
     world = World(RUST)
-    no_mac(world)
+    no_computer(world, "windows")
     stopped(world, "checks", "no computer at GitHub took", "not merged, not deployed")
     assert world.github.again == [1]
 
@@ -318,10 +325,7 @@ def test_programs_with_no_change_of_code_are_not_waited_for_and_it_says_so():
 
 def test_programs_whose_code_changed_are_waited_for_their_build_asked_for_again_and_shipped():
     world = World(RUST)
-    run = world.github.add_run(NEW, conclusion="failure", run_attempt=1)
-    world.github.add_job(run, "build (mac, macos-15)", "cancelled", computer=False)
-    world.github.add_job(run, "build (linux, ubuntu-24.04)", "success")
-    world.github.add_job(run, "pack", "skipped")
+    run = world.github.add_run_without_mac(NEW, world.new)
 
     def built(number):
         run.update(conclusion="success", run_attempt=2)
@@ -335,7 +339,7 @@ def test_programs_whose_code_changed_are_waited_for_their_build_asked_for_again_
 def test_a_build_no_computer_takes_stops_the_release_merged_and_not_deployed():
     world = World(RUST)
     run = world.github.add_run(NEW, conclusion="failure", run_attempt=1)
-    world.github.add_job(run, "build (mac, macos-15)", "cancelled", computer=False)
+    world.github.add_job(run, "build (windows, windows-2022)", "cancelled", computer=False)
     world.github.on_again = lambda number: run.update(run_attempt=run["run_attempt"] + 1)
     stopped(world, "connector programs", "asked for again 3 times", "merged, not deployed")
     assert world.deployed() == [] and world.github.again == [run["id"]] * 3
@@ -343,8 +347,7 @@ def test_a_build_no_computer_takes_stops_the_release_merged_and_not_deployed():
 
 def test_github_refusing_to_run_a_build_again_stops_the_release():
     world = World(RUST)
-    run = world.github.add_run(NEW, conclusion="failure")
-    world.github.add_job(run, "build (mac, macos-15)", "cancelled", computer=False)
+    world.github.add_run_without_mac(NEW, world.new)
     beyond = world.github._beyond_builds
     world.github._beyond_builds = lambda method, path, *given: (
         403, {}) if path.endswith("rerun-failed-jobs") else beyond(method, path, *given)
@@ -355,7 +358,7 @@ def test_github_refusing_to_run_a_build_again_stops_the_release():
 def test_a_build_asked_for_again_that_never_starts_is_not_asked_for_twice():
     world = World(RUST)
     run = world.github.add_run(NEW, conclusion="failure", run_attempt=1)
-    world.github.add_job(run, "build (mac, macos-15)", "cancelled", computer=False)
+    world.github.add_job(run, "build (windows, windows-2022)", "cancelled", computer=False)
     stopped(world, "connector programs", "finished in 90 minutes", "merged, not deployed")
     assert world.github.again == [run["id"]]
 
@@ -367,6 +370,115 @@ def test_a_build_with_a_job_that_failed_is_not_asked_for_again():
     world.github.add_job(run, "harness (ubuntu-24.04)", "failure")
     stopped(world, "connector programs", "did not succeed (failure)", "merged, not deployed")
     assert world.github.again == []
+
+
+# GitHub has no Mac free, and everything else passed: the release goes on without it.
+
+def lacking(world):
+    """GitHub has no Mac at the pull request and none at main, however often it is asked."""
+    no_mac(world)
+    world.run_of_main = world.github.add_run_without_mac(NEW, world.new)
+
+    def again(number):
+        if number == 1:
+            no_mac(world)
+        else:
+            world.run_of_main["run_attempt"] += 1
+
+    world.github.on_again = again
+    # What is deployed is what the front server then serves.
+    discard = world.git.discard
+
+    def sent(tree):
+        folder = Path(tree, "front", "connector-version")
+        if folder.is_dir():
+            world.hosted.files = {file.name: file.read_bytes() for file in folder.iterdir()}
+        discard(tree)
+
+    world.git.discard = sent
+    return world
+
+
+def served(world):
+    """The code of the program each system is served."""
+    report = json.loads(world.hosted.files["version.json"])
+    assert all(report["files"][name] == sized(world.hosted.files[name])
+               for name in report["files"])
+    return report["code"], report.get("earlier", {}).get("mac", report)["code"]
+
+
+def test_no_mac_at_the_pull_request_nor_at_main_releases_windows_and_linux():
+    world = lacking(World(RUST))
+    last = ok(world)
+    main_run = world.run_of_main["id"]
+    assert world.github.again == [1] * checks.MAC_AGAIN + [main_run] * MAC_AGAIN
+    assert world.is_merged() and world.deployed() == [FRONT] and served(world) == (SECOND, FIRST)
+    assert world.hosted.files["linux"] == world.new["linux"]
+    assert world.hosted.files["mac.zip"] == world.old["mac.zip"]
+    assert "GitHub had no Mac free for build (mac, macos-15), harness (macos-15): gone on" \
+        in world.text
+    assert f"connector programs {SECOND} for Windows and Linux only, the Mac's being of the " \
+           f"earlier code {FIRST}" in last and "run the same command again" in last
+    # The deploy check holds what is served to both codes, and only a whole one is ever stored.
+    [checked] = [argv for argv in world.ran if "check-deploy" in argv]
+    assert checked[-4:] == ["--connector-version", SECOND, "--connector-mac", FIRST]
+    assert SECOND not in world.bucket.versions
+
+
+def test_a_mac_there_later_is_brought_out_by_the_same_command():
+    world = lacking(World(RUST))
+    ok(world)
+    world.sleep(3600)
+    # Still none: the front server is not restarted for it.
+    assert f"earlier code {FIRST}" in ok(world) and world.deployed() == [FRONT]
+    assert "GitHub would be asked for the new one" in (
+        ok(world, "--pr", "7", "--dry-run") and world.text)
+
+    def built(number):
+        world.run_of_main.update(conclusion="success", run_attempt=9)
+        world.github.keep(world.run_of_main, world.new)
+
+    world.github.on_again = built
+    last = ok(world)
+    assert f"connector programs {SECOND};" in last and "Mac" not in last
+    assert world.deployed() == [FRONT, FRONT] and served(world) == (SECOND, SECOND)
+    assert world.hosted.files == world.new == world.bucket.versions[SECOND]
+    ok(world)
+    assert world.deployed() == [FRONT, FRONT]
+
+
+def test_a_mac_job_that_ran_and_failed_stops_the_release_at_the_pull_request_and_at_main():
+    world = lacking(World(RUST))
+    world.github.add_check(HEAD, "harness (macos-15)", "failure")
+    stopped(world, "checks", "did not succeed: harness (macos-15) (failure)",
+            "not merged, not deployed")
+    assert world.github.again == []
+    no_mac(world)
+
+    def failed(number):
+        if number == 1:
+            return no_mac(world)
+        world.github.jobs[number] = []
+        world.github.add_job(world.run_of_main, "build (mac, macos-15)", "failure")
+        world.run_of_main["run_attempt"] += 1
+
+    world.github.on_again = failed
+    stopped(world, "connector programs", "did not succeed (failure)", "merged, not deployed")
+    assert world.deployed() == [] and served(world) == (FIRST, FIRST)
+
+
+def test_no_mac_and_another_check_not_passed_is_no_release():
+    world = lacking(World(RUST))
+    world.github.add_check(HEAD, GUARDIAN, "failure", app="gitguardian")
+    stopped(world, "checks", GUARDIAN, "not merged, not deployed")
+
+
+def test_a_mac_job_asked_for_again_that_never_comes_holds_nothing_up_for_ever():
+    world = lacking(World(RUST))
+    world.github.on_again = lambda number: None
+    ok(world)
+    assert world.github.again == [1, world.run_of_main["id"]] and served(world) == (SECOND, FIRST)
+    assert sum(world.slept) < checks.WAIT_S + MAC_WAIT_S + 1800
 
 
 def test_the_end_of_the_wait_for_the_programs_is_a_stop():
@@ -972,7 +1084,8 @@ def clone(tmp_path):
 
     def commit(where, **files):
         for name, text in files.items():
-            path = where / {"code": RUST, "readme": README, "tests":
+            path = where / {"code": RUST, "readme": README, "pack": PACK, "identity":
+                            "delivery/connector-rust/scripts/identity.py", "tests":
                             "delivery/connector-rust/tests/run.py"}.get(name, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
@@ -980,7 +1093,9 @@ def clone(tmp_path):
         git(where, "commit", "-q", "-m", "a change")
         return git(where, "rev-parse", "HEAD")
 
-    first = commit(origin, code="1", readme="1")
+    first = commit(origin, code='#[test]\nfn one() { x(kind: "Lost") }', readme="1", pack=(
+        config.REPOSITORY / PACK).read_text(), identity=(
+        config.REPOSITORY / PACK).with_name("identity.py").read_text())
     subprocess.run(["git", "clone", "-q", str(origin), str(here)], check=True)
     return origin, here, first, commit, git
 
@@ -1035,3 +1150,13 @@ def test_what_of_the_connectors_folder_is_code(clone):
     assert checkout.connector_code_changes(served, code) == ["src/main.rs"]
     assert checkout.connector_code_changes("0" * 12, code) is None
     assert checkout.file(first, README) == "1" and checkout.file(first, "none") is None
+
+
+def test_the_names_of_the_connectors_source_are_those_its_own_pack_gives(clone):
+    origin, here, first, commit, git = clone
+    assert json.loads(RealGit(here).connector_names(first)) == {
+        "functions": ["main:one"], "classes": ["Lost"]}
+    broken = commit(origin, pack="raise SystemExit(1)")
+    RealGit(here).main_tip()
+    with pytest.raises(config.Refused, match="names of the connector's source"):
+        RealGit(here).connector_names(broken)

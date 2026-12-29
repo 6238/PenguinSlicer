@@ -358,6 +358,11 @@ says why, and ends with status 4 when everything else passed. Deploy again once 
 A line beginning `WARNING` says that no programs could be had at all: nobody can then download
 one until a later deploy ships them.
 
+**When GitHub had no Mac free,** and for no other reason, the new programs for Windows and Linux go out
+with the Mac's program of before. A printer connector on a Mac goes on with the program it has, and
+someone who downloads one for a Mac gets the earlier one. Such a mixture is not kept in the bucket. To
+bring out the Mac's, run the release command again for the same pull request.
+
 The release command waits for them by itself when their code changed.
 **A deploy by hand meant to ship a change to them** is given one more option:
 
@@ -370,7 +375,8 @@ stops before touching either service when the programs cannot be had. When it na
 build, read that build at GitHub under Actions, the workflow Connector. Mend the cause, or run the
 build again there, and then deploy again.
 
-Putting an earlier release back needs nothing more: its programs are in the bucket. A release from
+Putting an earlier release back needs nothing more: its programs are in the bucket, unless the Mac's of it was
+never brought out; the front server then goes on with the ones it serves now. A release from
 before these programs existed has none, and the addresses they are downloaded from then answer that there is
 nothing there.
 

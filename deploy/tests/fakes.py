@@ -370,6 +370,9 @@ class FakeGit:
     def connector_commit(self, full):
         return self.connector[full][1]
 
+    def connector_names(self, full):
+        return b'{"functions": ["main:main"], "classes": ["RunLock"]}'
+
     def export(self, full):
         self.exported.append(full)
         return f"/nowhere/release-{full[:7]}"
@@ -383,7 +386,8 @@ class FakeGit:
 def connector_files(code, commit, *, inside=b"", **report):
     """One connector version as the build packs it (delivery/connector-rust/scripts/pack.py)."""
     def program(start):
-        return start + inside + f" penguinslicer-connector code {code} ".encode()
+        return start + inside + (f" penguinslicer-connector code {code} built "
+                                 "2026-12-23T16:00:00Z ").encode()
 
     files = {"mac": program(b"mac"), "windows.exe": program(b"MZ"), "linux": program(b"ELF"),
              "names.json": b'{"functions": ["main:main"], "classes": ["RunLock"]}'}
@@ -531,12 +535,28 @@ class FakeGitHub:
             self.keep(run, files)
         return run
 
-    def keep(self, run, files, **fields):
+    def add_run_without_mac(self, commit, files, **fields):
+        """A build whose Mac jobs no computer took. SEEN Tue 2026-12-29, on the run of `main` at
+        31bd5d2e: the programs for Windows and Linux are kept, each alone in results of its own
+        that GitHub keeps for a day, both with one code id and one build time."""
+        run = self.add_run(commit, conclusion="failure", run_attempt=1, **fields)
+        self.no_mac(run)
+        self.add_job(run, "build (linux, ubuntu-24.04)", "success")
+        self.add_job(run, "pack", "skipped")
+        self.keep(run, {"windows.exe": files["windows.exe"]}, name="system-windows")
+        self.keep(run, {"linux": files["linux"]}, name="system-linux")
+        return run
+
+    def no_mac(self, run):
+        for name in ("build (mac, macos-15)", "harness (macos-15)"):
+            self.add_job(run, name, "cancelled", computer=False)
+
+    def keep(self, run, files, name="connector-version", **fields):
         data = files if isinstance(files, bytes) else zipped(files)
         number = 1000 + len(self.zips)
         self.zips[number] = data
         self.artifacts.setdefault(run["id"], []).append({
-            "id": number, "name": "connector-version", "expired": False,
+            "id": number, "name": name, "expired": False,
             "created_at": run["created_at"],
             "digest": f"sha256:{hashlib.sha256(data).hexdigest()}", **fields})
 
@@ -591,9 +611,13 @@ class FakeHosted:
         names = {"mac": "mac", "mac.zip": "mac.zip", "windows": "windows.exe", "linux": "linux",
                  "names.json": "names.json"}
         if path == "current":
+            files = {at: report["files"][name] for at, name in names.items()}
+            # A Mac program of an earlier code is named apart, with its own code.
+            earlier = {"earlier": {"mac": {**report["earlier"]["mac"], "files": {
+                at: files.pop(at) for at in ("mac", "mac.zip")}}}} if "earlier" in report else {}
             return 200, self.headers, json.dumps({
-                "code": report["code"], "built": report["built"],
-                "files": {at: report["files"][name] for at, name in names.items()}}).encode()
+                "code": report["code"], "built": report["built"], "files": files,
+                **earlier}).encode()
         return 200, self.headers, self.files[names[path]]
 
 

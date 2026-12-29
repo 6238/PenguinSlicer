@@ -4,6 +4,7 @@ files changed between two commits, and a commit's files written to a folder for 
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -20,6 +21,8 @@ NOT_CODE = re.compile(r".*\.md|tests/.*|Makefile|\.gitignore|rustfmt\.toml")
 _MERGE = re.compile(r"Merge pull request #(\d+) from ")
 _SQUASHED = re.compile(r"\(#(\d+)\)$")
 _FULL = re.compile(r"[0-9a-f]{40}")
+_NAMES = ("import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import pack; "
+          "print(json.dumps(pack.names(pathlib.Path(sys.argv[2])), indent=1))")
 
 
 class Git:
@@ -95,6 +98,19 @@ class Git:
         `main`, the merge GitHub built and never the branch's own commit."""
         return self._git("log", "-1", "--first-parent", "--format=%H", full, "--",
                          CONNECTOR_FOLDER).stdout.decode().strip()
+
+    def connector_names(self, full):
+        """`names.json` of the Rust connector at a commit, made by that commit's own pack.py."""
+        tree = self.export(full)
+        try:
+            folder = Path(tree) / CONNECTOR_FOLDER
+            done = self._run([sys.executable, "-c", _NAMES, str(folder / "scripts"),
+                              str(folder / "src")], capture_output=True)
+            if done.returncode != 0:
+                raise config.Refused("the names of the connector's source could not be read")
+            return done.stdout
+        finally:
+            self.discard(tree)
 
     # The checkout the commands run from (release.py).
 

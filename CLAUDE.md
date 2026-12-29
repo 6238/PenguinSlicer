@@ -198,6 +198,9 @@ at hand.
     names when one is missing. `ARGS=--dry-run` looks at everything and changes nothing.
   - It can take over an hour when GitHub has no Mac free: run it in the background and wait for its
     end, never with a time limit of your own.
+  - When GitHub has no Mac free after a few tries, and everything else passed, it releases the printer
+    connector's programs for Windows and Linux with the Mac's of before, and its last line names that earlier
+    code. **Run the same command again later:** it asks GitHub for the Mac's build and brings it out.
   - Believe its last line alone: `release: ok ...`, or `release: STOPPED at <step>: ...`, which says
     where the release stands and what to do. Then run the same command again: it goes on from there.
   - `make -C deploy deploy COMMIT=<earlier commit> ARGS=--every-service` is for putting an earlier

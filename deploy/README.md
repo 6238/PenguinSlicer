@@ -66,6 +66,9 @@ Railway and the hosted address where the release is, and goes on from there.
    - Jobs skipped by design are named in `SKIPPED_BY_DESIGN` there: none today.
    - A job GitHub gave up on because no computer was free is asked for again, at most three times. A
      job a person cancelled is not.
+   - **When only Mac jobs had no computer** (the workflow Connector's two, and `pack` skipped for want of
+     them), they are asked for again at most twice, and the release goes on without them. A Mac job that
+     ran and failed stops it as any other does. A dry run stops here and says what lacks.
 3. **The merge,** of the head whose checks passed and no other.
 4. **The checkout moved forward to `main`,** and the command started again from the code it then holds,
    so a release is deployed and checked by its own code. `make -C front install` follows.
@@ -76,6 +79,12 @@ Railway and the hosted address where the release is, and goes on from there.
    without them, and the last line says so and why. `NOT_CODE` in `penguin_deploy/git.py` lists what
    is no code: Markdown files, `tests/`, `Makefile`, `.gitignore` and `rustfmt.toml`. Anything else in
    the folder is code. The code id is still of the whole folder.
+   - When GitHub has no Mac free for `main`'s build either, it is asked for once more, for at most 45
+     minutes. Then the new programs for Windows and Linux are released with the Mac's program served
+     until now ([Without a Mac](#without-a-mac)), and the last line says of which earlier code that is.
+   - **To bring out the Mac's later, run the same command again.** While the Mac's program served is of
+     an earlier code, every release, of any pull request, asks GitHub for the Mac's build, and deploys
+     the front server with it when it is there.
 7. **The deploy,** by the deploy command's own code, of `main`'s newest commit, with the deploy check and
    the walk. When `main` holds other pull requests not deployed yet, they go with it: the line
    `ships along:` names each, before the merge and in a dry run too. Their checks are not looked at.
@@ -89,7 +98,8 @@ Railway and the hosted address where the release is, and goes on from there.
 
 Its tests (`tests/test_release.py`) run the whole command against the stand-ins, each stop among them.
 As of Tue 2026-12-29 its reading steps have met the real services; the merge, asking for a job again, and
-the deploy as part of this command have not.
+the deploy as part of this command have not. The programs of a build of `main` that had no Mac were read
+from GitHub that day by this code, and nothing was released with them.
 
 ## The connector version
 
@@ -129,6 +139,15 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
   30 seconds, and asks GitHub for a build once when there is none or its results are gone. A build
   that failed only because GitHub had no computer free for a job is asked for again, at most three
   times. Any other failed build is not asked for again: run it again at GitHub, then deploy again.
+- <a id="without-a-mac"></a>**Without a Mac.** When GitHub had no Mac free, and for no other reason, the
+  programs for Windows and Linux are taken from that build's own results, which GitHub keeps for a day,
+  held to its digests and to the code id. The Mac's program is the one served until now, else that of the
+  newest whole connector version of the bucket, with its own code and build time under `earlier` in
+  `version.json` ([the shape](../contracts/connector-relay.md#a-connector-version)).
+  - Such a connector version is never stored in the bucket. Every deploy looks for the whole one again.
+  - With `--require-connector` the Mac's build is asked for again first, once. When GitHub no longer
+    keeps the results for Windows and Linux, a new build of all three is asked for in its place.
+  - A deploy with one ends with status 0: the commit's own code is out for Windows and Linux.
 - **Clearing up.** After a deploy that shipped one, all but the newest 50 and the one shipped are
   deleted from the bucket. A failure there is said and stops nothing.
 
