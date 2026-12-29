@@ -17,20 +17,27 @@
 // never put in a line, a report or a field after its answer.
 import { CONNECTION_CHANGE_KEEP_S, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { RESTART_LINK, addressText, moment } from './outage-model.js';
+import * as U from './outage-prusa-sentences.js';
 import * as O from './outage-sentences.js';
+import { kindOf } from './printer-kind.js';
 
 const PATH = '/api/printer/connection-change';
 export const KEYS = ['access_code', 'address'];
+// Every value a change may hold, a Prusa's among them (its fields are on the printer's screen in the
+// Printers section only: config/printers/printer-form.js).
+const VALUES = [...KEYS, 'username', 'password'];
 // A result after which the connector will not try the value again by itself.
-const FINAL = new Set(['applied', 'rejected', 'address_silent', 'address_other_serial', 'not_this_printer']);
+const FINAL = new Set(['applied', 'rejected', 'address_silent', 'address_other_serial', 'not_prusalink', 'not_this_printer']);
 const ENDED = new Set(['done', 'not_collected', 'forgotten', 'too_old']);
 // The route's refusals whose sentences fit a change sent again unasked.
 const RESEND_REFUSALS = new Set(['delivery.rate_limited', 'delivery.printer_unknown', 'delivery.connection_change_unavailable']);
 
+const VALUE_WORDS = { ...O.VALUE_WORDS, ...U.PRUSA_VALUE_WORDS };
+
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const changeOf = (printer) => (isObject(printer) && isObject(printer.connection_change) && typeof printer.connection_change.id === 'string' ? printer.connection_change : null);
 // The values a change holds, by the keys of its results.
-const keysOf = (change) => (isObject(change.results) ? KEYS.filter((k) => k in change.results) : []);
+const keysOf = (change) => (isObject(change.results) ? VALUES.filter((k) => k in change.results) : []);
 
 // Whether a change has left `sending` and `collected` for good: what the quicker asking waits for.
 export const changeSettled = (id) => (printer) => {
@@ -54,7 +61,7 @@ export function lineOf(key, { printer, mine = null, refusal = null, now, offsetM
   const byName = isObject(change.by) && typeof change.by.name === 'string' ? change.by.name : null;
   // another user's change that replaced this tab's before it was sent, until its first result
   if (mine && mine.key === key && mine.replacedBy === change.id && !keysOf(change).some((k) => FINAL.has(change.results[k]))) {
-    const noun = O.VALUE_WORDS[keysOf(change)[0] ?? key];
+    const noun = VALUE_WORDS[keysOf(change)[0] ?? key];
     return byName && at(change.asked_at) ? { text: O.AFTER_YOURS(byName, noun, at(change.asked_at)), link: null, error: false } : null;
   }
   if (!keysOf(change).includes(key)) return null;
@@ -65,14 +72,14 @@ export function lineOf(key, { printer, mine = null, refusal = null, now, offsetM
   const said = stateLine(key, change, printer, entered, you);
   if (!said) return null;
   if (you || !byName || !at(change.asked_at)) return { ...said, error: false };
-  return { text: `${O.ENTERED_BY(byName, O.VALUE_WORDS[key], at(change.asked_at))} ${said.text}`, link: said.link, error: false };
+  return { text: `${O.ENTERED_BY(byName, VALUE_WORDS[key], at(change.asked_at))} ${said.text}`, link: said.link, error: false };
 }
 
 // The line of a change's state and its result for one value, the design's tables; a sentence that
 // needs a value that is not known (the IP address another tab entered) left out.
 function stateLine(key, change, printer, entered, you) {
   const result = change.results[key];
-  const noun = O.VALUE_WORDS[key];
+  const noun = VALUE_WORDS[key];
   const names = O.namesOf(printer);
   const using = addressText(printer.address);
   const line = (...parts) => {
@@ -84,11 +91,19 @@ function stateLine(key, change, printer, entered, you) {
     if (result === 'applied') return line(O.ACCEPTED(names));
     if (result === 'rejected') return line(you ? O.REJECTED_THAT(names) : O.THE_PRINTER_REJECTED_IT);
     if (result === 'pending') return line(O.PENDING(names));
+  } else if (key !== 'address') {
+    if (result === 'applied') return line(U.PRUSA_ACCEPTED(names.printer, noun));
+    if (result === 'rejected') return line(you ? U.PRUSA_REJECTED : U.PRUSALINK_REJECTED_IT);
+    if (result === 'pending') return line(U.PRUSA_PENDING(names.printer, noun));
   } else {
     if (result === 'applied') return using ? line(O.CONNECTED_AT(using, names)) : null;
     if (result === 'address_silent') {
       return enteredText ? line(O.NOT_FOUND_AT(enteredText), using && O.STILL_USING(using), O.READ_IP_AGAIN)
         : line(using && O.PENGUINSLICER_STILL_USING(using), O.READ_IP_AGAIN);
+    }
+    if (result === 'pending' && kindOf(printer) === 'prusa') return line(U.PRUSA_PENDING(names.printer, noun));
+    if (result === 'not_prusalink') {
+      return line(enteredText && U.NOT_PRUSALINK_AT(enteredText), using && (enteredText ? O.STILL_USING(using) : O.PENGUINSLICER_STILL_USING(using)), O.READ_IP_AGAIN);
     }
     if (result === 'address_other_serial') {
       const other = typeof change.other_serial_end === 'string' && change.other_serial_end ? change.other_serial_end : null;
@@ -102,7 +117,9 @@ function stateLine(key, change, printer, entered, you) {
     case 'collected': return line(O.SENDING(noun, names));
     case 'not_collected': return line(O.STAYED_OFFLINE(noun, names));
     // the design's line names the access code; for an IP address the change was not tried either
-    case 'forgotten': return line(key === 'access_code' ? O.RESTARTED_FIRST(names) : O.DID_NOT_TRY);
+    case 'forgotten':
+      if (kindOf(printer) === 'prusa') return line(U.PRUSA_RESTARTED_FIRST(names.connector, noun));
+      return line(key === 'access_code' ? O.RESTARTED_FIRST(names) : O.DID_NOT_TRY);
     case 'too_old': return { text: O.TOO_OLD(names), link: RESTART_LINK };
     default: return null;
   }
