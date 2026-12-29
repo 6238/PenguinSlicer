@@ -1,0 +1,31 @@
+backend_url = "https://penguinslicer.example"
+connector_id = "d0123456789abcdef"
+token = "made-up-token"
+
+[pairing]
+group = "0123456789abcdef01234567"
+paired_at = "2026-12-18T17:00:00Z"
+
+[[printers]]
+printer = "p0123456789abcdef"
+pairing = "2026-12-18T17:00:00Z"
+unknown = false
+name = "Left \"big\" one"
+printer_ip = "192.0.2.5"
+printer_serial = "MADEUPSERIAL001"
+access_code = "12345678"
+printer_model = "H2S"
+printer_found_by = "searched"
+printer_found_at = 1766500000.5
+
+[[printers]]
+printer = "pfedcba9876543210"
+pairing = "2026-11-01T17:00:00Z"
+unknown = true
+name = "Größe 2"
+printer_ip = "127.0.0.1"
+printer_serial = "MADEUPSERIAL002"
+access_code = "87654321"
+printer_model = ""
+printer_mqtt_port = 18883
+printer_ftps_port = 10990

@@ -22,14 +22,13 @@ The link can also be down until a time on the shared clock, or flap. Faults are 
 exchange (`pair`, `sync`, `ack`, `start`, `download`) and each is used once.
 
 `Shop` puts the contract's Relay (on the fakes of service_fakes, its round every five
-seconds of the shop's clock), one or more connectors (the real RunLoop and RelayClient), the
+seconds of the shop's clock), one or more connectors (each a process, harness/), the
 stand-in printer and the page's calls on two fake clocks that move together, and `drive`
 runs them second by second with no real waiting. The connector pairs as the contract says: it
 offers its code, a user types it (`online`), and it collects its token.
 """
 
 import dataclasses
-import functools
 import io
 import json as json_module
 import sys
@@ -40,8 +39,6 @@ from hypothesis import HealthCheck, Phase, settings
 from werkzeug.wrappers import Response
 
 from penguin_delivery_connector.config import ConnectorConfig
-from penguin_delivery_connector.relay_client import RelayClient
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
 
 import connector_fakes
@@ -123,20 +120,6 @@ class Canned:
 
     def __exit__(self, *exc):
         return False
-
-
-def on_one_chunk(function):
-    """`function`, called with one large chunk of Python's own stack under it and all it calls.
-
-    CPython keeps its frames in chunks of 16 KB, mapped when a call needs the next one and
-    unmapped when that call returns. Code whose loop sits at the edge of a chunk maps and unmaps
-    one at every call it makes: that was a third of the time of the random sequences, and most
-    of what they cost the system. The frame `call`, which claims a stack of 512 KB it never
-    touches, makes Python map a chunk of a megabyte, and what it calls has the rest of it."""
-    def call(*args, **kwargs):
-        return function(*args, **kwargs)
-    call.__code__ = call.__code__.replace(co_stacksize=1 << 16)
-    return functools.wraps(function)(call)
 
 
 def _asked_of(app, method, path, headers, json, base):
@@ -320,6 +303,12 @@ class CountingPrinter(StandInPrinter):
         self.report_extra = {}
         #: Whether a start leaves the loaded source as it was, whatever it names.
         self.ignores_slot = False
+        #: Every warning answer that reached it: (command, print_error, job_id). What it does
+        #: about one is the test's to say.
+        self.warnings_answered = []
+        #: The `result` of its reply to a stop or a warning answer; None, it gives none.
+        #: Replies are messages, so only a connector that is a process hears them (harness/).
+        self.reply = 'SUCCESS'
 
     @property
     def off(self):
@@ -456,6 +445,13 @@ class CountingPrinter(StandInPrinter):
             return False
         return super().stop()
 
+    def answer_warning(self, command, print_error, job_id):
+        """The message that answers a warning: nothing reaches a printer that is off (False)."""
+        if self.off:
+            return False
+        self.warnings_answered.append((command, print_error, job_id))
+        return True
+
 
 #: How each snapshot `state` of the stand-in reads as the H2S's own `gcode_state`.
 _GCODE_STATE = {'idle': 'IDLE', 'running': 'RUNNING', 'paused': 'PAUSE',
@@ -517,17 +513,6 @@ class _ShopMqtt:
 
     def disconnect(self):
         pass
-
-    # The model question, answered as the H2S answered it (`get_version`, module `ota`,
-    # `product_name` "Bambu Lab H2S"; the hosted log, Sun 2026-12-13), to `answered`.
-    command_topic = 'device/STANDIN0001/request'
-    answered = None
-
-    def publish(self, topic, payload, qos=0):
-        if self.answered is not None and b'get_version' in payload.encode():
-            self.answered(json_module.dumps({'info': {
-                'command': 'get_version', 'sequence_id': '0',
-                'module': [{'name': 'ota', 'product_name': 'Bambu Lab H2S'}]}}).encode())
 
 
 class ShopLibrary:
@@ -596,61 +581,10 @@ class ShopLibrary:
             self.mqtt_client.on_message_handler(None, None, _Message({'print': document}))
 
 
-class LinkedPrinter:
-    """The stand-in printer as the connector hears it through the real PrinterLink over
-    ShopLibrary: what the connector reads is what PrinterLink makes of the documents. The
-    upload, the delete and the start go to the stand-in directly. One per connector process:
-    a restarted connector connects anew."""
-
-    def __init__(self, shop, inner, whole_after=0):
-        from penguin_delivery_connector.printer import PrinterLink
-        self.inner = inner
-        self.library = ShopLibrary(shop, inner, whole_after)
-        self.link = PrinterLink('127.0.0.1', 'STANDIN0001', 'not-a-code',
-                                printer_factory=lambda *args: self.library,
-                                clock=shop.mono)
-        self.library.mqtt_client.answered = self.link._hear_model
-        self.link.connect()
-
-    @property
-    def model(self):
-        """The model as the real PrinterLink read it from the printer's answer."""
-        return self.link.model
-
-    def connect(self):
-        """Connected already, at its making."""
-        return self
-
-    def snapshot(self):
-        picture = self.link.snapshot()
-        self.inner.last_read = picture
-        self.inner.reads.append((self.inner.clock(), picture))
-        return dict(picture)
-
-    def request_report(self):
-        self.link.request_report()
-
-    def upload(self, *args, **kwargs):
-        return self.inner.upload(*args, **kwargs)
-
-    def delete(self, remote_name):
-        return self.inner.delete(remote_name)
-
-    def start(self, remote_name, source=None):
-        # A start naming no source reaches the stand-in exactly as before, so a test that
-        # wraps the stand-in's one-argument start keeps working.
-        if source is None:
-            return self.inner.start(remote_name)
-        return self.inner.start(remote_name, source)
-
-    def stop(self):
-        return self.inner.stop()
-
-
 class Shop:
-    """`linked`: the connector hears the printer through the real PrinterLink over
-    ShopLibrary (merged documents, reconnects, partial documents for `whole_after` seconds
-    of each connection), instead of reading the stand-in's snapshot directly.
+    """What the shop's connector is, `new_connector` of `ProcessShop` says (harness/): it hears
+    the printer through ShopLibrary (merged documents, reconnects, partial documents for
+    `whole_after` seconds of each connection).
 
     The relay is the contract's `Relay` of a `Bench`, on one store kept across its restarts
     (`restart_relay`, a deploy of the front server), and does its round (`tick`) every
@@ -658,7 +592,7 @@ class Shop:
     `ALEX`, the sliced file is `SLICED_NAME` holding `CONTENT`."""
 
     def __init__(self, tmp_path, *, connector_clock_offset=0.0, rand=lambda: 0.5,
-                 linked=False, whole_after=0):
+                 whole_after=0):
         self.tmp_path = tmp_path
         self.bench = Bench(settings=SHOP_SETTINGS)
         self.next_round = self() + SHOP_SETTINGS.tick_s
@@ -670,7 +604,6 @@ class Shop:
         self.config = ConnectorConfig(backend_url=BASE, pairing_code=CODE, connector_id=CONNECTOR,
                                    path=str(tmp_path / 'config.toml'))
         self.rand = rand
-        self.linked = linked
         self.whole_after = whole_after
         self.heard = None
         #: Every ask of the start gate: {'at', 'job', 'picture'} (the connector's last read).
@@ -741,39 +674,6 @@ class Shop:
                     self._depth -= 1
         if seconds - whole:
             self.advance(seconds - whole)
-
-    def new_connector(self, instance=None):
-        client = RelayClient(BASE, token=self.config.token or None, session=self.link)
-
-        def save_token(token, path):
-            self.config.token = token
-
-        # The job thread's waits, bounded tighter than the suite's default: each simulated
-        # second here also ticks every connector, so a wait with no end must fail early.
-        sleep = connector_fakes.SleepBound(self.job_sleep, 'the shop connector',
-                                        seconds=JOB_SLEEP_LIMIT_SECONDS)
-        def start_printer(_entry):
-            # The printer the connector holds, once added: the stand-in, heard directly or
-            # through the real PrinterLink, connected anew by each connector process.
-            heard = self.printer
-            if self.linked:
-                self.heard = heard = LinkedPrinter(self, self.printer, self.whole_after)
-            return heard, None
-
-        return RunLoop(self.config, client, None, clock=self.mono,
-                       sleep=sleep, rand=self.rand,
-                       log=lambda *a: self.logged.append(' '.join(str(x) for x in a)),
-                       executor=InlineExecutor(), instance=instance,
-                       download_dir=str(self.tmp_path / 'downloads'), save_token=save_token,
-                       start_printer=start_printer,
-                       start_record_for=lambda _entry: self.start_record_path,
-                       check_addition=joined_steps.APPLIED_CHECK,
-                       addition_executor=InlineExecutor())
-
-    @property
-    def start_record_path(self):
-        """The note of a start command, in the connector's home: it outlives every process."""
-        return str(self.tmp_path / 'start.json')
 
     def restart_connector(self):
         self.loops = [self.new_connector()]
@@ -942,11 +842,11 @@ def file_of(job_id):
 
 
 def _whole_and_fresh(picture):
-    from penguin_delivery_connector import run_loop as rl
+    from harness import FRESH_REPORT_SECONDS
     return (picture is not None and picture.get('whole') is not False
             and picture.get('state') not in ('unreachable', 'unrecognised')
             and isinstance(picture.get('report_age_s'), (int, float))
-            and picture['report_age_s'] <= rl.FRESH_REPORT_SECONDS)
+            and picture['report_age_s'] <= FRESH_REPORT_SECONDS)
 
 
 def _going(picture, job_id):
@@ -956,7 +856,8 @@ def _going(picture, job_id):
 
 
 def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt_end=False,
-                     slow=False, allow_overlap=False, longer_hold=False):
+                     slow=False, allow_overlap=False, longer_hold=False,
+                     settle_seconds=None):
     """The start path's invariants, from what the printer was sent and what everyone was
     told. `shown`: the files the printer showed as printing (its own truth). `cancels`:
     (job, error code or None, shop time, the files commanded by then) of each cancel and
@@ -964,8 +865,12 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
     that the two stated limits of README-details.md allow a done, or an end, without the print shown;
     `slow` the same for "did not start", and `allow_overlap` for a start command while
     the printer prints. `longer_hold`: a damaged note, which holds the printer for longer
-    on purpose. Returns nothing; raises AssertionError naming the broken invariant."""
-    from penguin_delivery_connector import run_loop as rl
+    on purpose. `settle_seconds`: the START_SETTLE_SECONDS the connector was given, when it
+    is not the one every connector has. Returns nothing; raises AssertionError naming the
+    broken invariant."""
+    from harness import PRINTER_POLL_SECONDS, START_SETTLE_SECONDS
+    if settle_seconds is None:
+        settle_seconds = START_SETTLE_SECONDS
     printer = shop.printer
     # 1. One start command per file, counting the ones that never reached the printer;
     #    none while the printer was printing (its own truth).
@@ -1020,7 +925,7 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
     #    the printer, its time counted from after the restart, which is the safe side.) The
     #    slack: the connector looks every PRINTER_POLL_SECONDS, and its word reaches the
     #    relay at the next sync.
-    slack = rl.PRINTER_POLL_SECONDS + 3
+    slack = PRINTER_POLL_SECONDS + 3
     for at, job_id, _state, stage, _code in shop.observed:
         if stage != 'waiting_for_earlier_print' or longer_hold:
             continue
@@ -1042,5 +947,5 @@ def check_start_path(shop, jobs, *, shown, cancels=(), exempt_done=False, exempt
             if previous is not None and ok and previous[1]:
                 fresh += read_at - previous[0]
             previous = (read_at, ok)
-        assert fresh <= rl.START_SETTLE_SECONDS, \
+        assert fresh <= settle_seconds, \
             ('held past the settle time of whole, fresh pictures', job_id, other, fresh)

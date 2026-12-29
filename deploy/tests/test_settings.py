@@ -1,6 +1,7 @@
 """The settings file and the names the commands act on."""
 
 import re
+import subprocess
 import tempfile
 
 import pytest
@@ -154,6 +155,13 @@ def test_a_settings_file_with_a_service_missing_is_refused(tmp_path):
         config.load(path)
 
 
+def test_another_connector_bucket_is_refused(tmp_path):
+    path = edited(tmp_path, 'connector_bucket = "penguinslicer-connector"',
+                  'connector_bucket = "penguinslicer-state"')
+    with pytest.raises(config.Refused, match="only name penguinslicer-connector"):
+        config.load(path)
+
+
 def test_a_bucket_name_not_of_r2s_form_is_refused(tmp_path):
     path = edited(tmp_path, 'log_bucket = "penguinslicer-log"', 'log_bucket = "penguinslicer-Log"')
     with pytest.raises(config.Refused, match="R2's form"):
@@ -235,6 +243,14 @@ def test_each_dockerfile_copies_only_from_its_folders_in_the_settings_file(servi
     # release of a service whose image did not change.
     for folder in svc.folders:
         assert any(re.match(re.escape(folder.rstrip("/")), s) for s in sources), folder
+
+
+def test_no_document_names_a_sessions_scratch_folder():
+    # Such a path means nothing to a reader. The build records of docs/orchestration are kept
+    # as they were written.
+    found = subprocess.run(["git", "-C", str(config.REPOSITORY), "grep", "-lE", "/tmp/claude-[0-9]",
+                            "--", "*.md", ":!docs/orchestration"], capture_output=True, text=True)
+    assert (found.returncode, found.stdout, found.stderr) == (1, "", "")
 
 
 # Sentry's settings (docs/plans/2026-12-16-sentry-plan.md, unit D).

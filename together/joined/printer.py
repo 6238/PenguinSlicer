@@ -16,7 +16,12 @@ ports the system chooses, with fresh folders.
   from the same folder. A printer is added to it from the page (`add_printer`), never by a
   command. Its screen is the process's output (`wait_for`, `screen`); every other line is in
   its log file.
-- `FetchedConnector`: the same, as a person gets it: `connector.py` downloaded from the
+- `ProgramConnector`: the same with the Rust connector, whose executable `PENGUIN_TEST_PROGRAM`
+  names (`make -C together test CONNECTOR=<path>`): a copy in a folder of its own.
+  `connector_for` gives the one the run was asked for.
+- `DownloadedProgram`: the executable as a person gets it, downloaded from the running front
+  server, which serves the version `connector_version` made of it.
+- `FetchedConnector`: the Python connector as a person gets it: `connector.py` downloaded from the
   running front server and run with this machine's `uv`, which is told of no package index
   and given the folder of wheels `make -C together install` filled, so that the connector's
   code from the front server on loopback is the one thing it fetches over a network.
@@ -28,8 +33,10 @@ code.
 
 import os
 import re
+import shutil
 import signal
 import subprocess
+import sys
 from pathlib import Path
 
 from .paths import DELIVERY, ROOT, UNHURRIED
@@ -190,6 +197,9 @@ class SimulatedPrinter:
 
 
 class Connector:
+    #: What its processes find in their environment beside this run's own.
+    ENVIRON = {}
+
     def __init__(self, folder, front_url, printer):
         self.home = Path(folder)
         self.home.mkdir(parents=True, exist_ok=True)
@@ -208,7 +218,7 @@ class Connector:
         """`pair`, which asks nothing: the finished process, its screen in `pair.log`."""
         argv = self._command("pair", "--backend", self.front_url)
         done = subprocess.run(argv, capture_output=True, text=True, cwd=DELIVERY,
-                              env=_clean_environ({}), stdin=subprocess.DEVNULL)
+                              env=_clean_environ(self.ENVIRON), stdin=subprocess.DEVNULL)
         (self.home / "pair.log").write_text(done.stdout + done.stderr)
         return done
 
@@ -229,7 +239,7 @@ class Connector:
                                self._command("run", "--pairing-offer-seconds", offer_s,
                                              *CONNECTOR_INTERVALS),
                                cwd=DELIVERY,
-                               env=_clean_environ({}), log_path=self.home / "connector.log")
+                               env=_clean_environ(self.ENVIRON), log_path=self.home / "connector.log")
         return self
 
     def stop(self):
@@ -261,6 +271,100 @@ class Connector:
     def close(self):
         for running in _each(self.previous, self.running):
             running.close()
+
+
+#: The Rust connector's executable, built for this machine, when the run is to use it: the one of
+#: `make -C delivery/connector-rust for-joined`, which can be told to have no limit of real time. The
+#: file that users get cannot, so its limits would measure the machine.
+PROGRAM = os.environ.get("PENGUIN_TEST_PROGRAM")
+#: What takes the limits out of it (`delivery/connector-rust/src/limits.rs`), as unhurried.py does
+#: for the Python connector.
+NO_LIMITS = {"PENGUIN_CONNECTOR_LIMITS": "off"}
+
+
+class ProgramConnector(Connector):
+    """The Rust connector's executable. It runs from a copy, since it may put a newer one in its
+    own place."""
+
+    ENVIRON = NO_LIMITS
+
+    def __init__(self, folder, front_url, printer):
+        super().__init__(folder, front_url, printer)
+        assert all(name.encode() in Path(PROGRAM).read_bytes() for name in NO_LIMITS), \
+            f"{PROGRAM} keeps its limits of time: build it with make -C delivery/connector-rust for-joined"
+        self.program = self._place()
+        self.program.parent.mkdir(exist_ok=True)
+        self.put()
+
+    def _place(self):
+        return self.home.parent / "program" / "penguinslicer-connector"
+
+    def put(self):
+        shutil.copy(PROGRAM, self.program)
+
+    def _command(self, *args):
+        return [str(a) for a in (self.program, *args, "--home", self.home)]
+
+
+def connector_for(folder, front_url, printer):
+    """The connector the run was asked for."""
+    return (ProgramConnector if PROGRAM else Connector)(folder, front_url, printer)
+
+
+#: Before a program's code id (`delivery/connector-rust/src/version.rs`).
+STAMP = b"penguinslicer-connector code "
+
+
+def stamped(data, code):
+    """The program `data` with this code id."""
+    at = data.index(STAMP) + len(STAMP)
+    return data[:at] + code.encode() + data[at + len(code):]
+
+
+def connector_version(folder, code):
+    """A connector version of this machine's executable, made by the build workflow's own
+    `pack.py`; the folder a front server is given. The three systems' files are the one program:
+    only this machine's is ever run."""
+    sys.path.insert(0, str(DELIVERY / "connector-rust" / "scripts"))
+    try:
+        import pack
+    finally:
+        sys.path.pop(0)
+    given = Path(folder) / "built"
+    given.mkdir(parents=True)
+    for name in pack.SYSTEMS:
+        (given / name).write_bytes(stamped(Path(PROGRAM).read_bytes(), code))
+    pack.pack(given, Path(folder) / "version", code=code, built="2026-12-23T16:00:00Z",
+              commit="0" * 40, source=DELIVERY / "connector-rust" / "src")
+    return Path(folder) / "version"
+
+
+class DownloadedProgram(ProgramConnector):
+    """The executable downloaded from the front server, its settings folder beside it."""
+
+    def __init__(self, folder, front, printer):
+        self.front = front
+        super().__init__(Path(folder) / "printer-connector", front.url, printer)
+
+    def _place(self):
+        return self.home.parent / "penguinslicer-connector"
+
+    def put(self):
+        pass                                    # `download` puts it there
+
+    def download(self):
+        """GET `/connector/linux` with no cookie; the file written beside its settings folder."""
+        import httpx
+
+        with httpx.Client(trust_env=False, timeout=None) as client:
+            answer = client.get(f"{self.front.url}/connector/linux")
+        assert answer.status_code == 200, (answer.status_code, answer.text)
+        self.program.write_bytes(answer.content)
+        self.program.chmod(0o755)
+        return answer
+
+    def _command(self, *args):
+        return [str(a) for a in (self.program, *args)]
 
 
 class FetchedConnector(Connector):

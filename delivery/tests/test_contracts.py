@@ -101,14 +101,14 @@ def test_every_delivery_progress_report_has_the_contract_shape(tmp_path):
     """A whole delivery job and a failed one, through the relay: every report has the
     required fields of contracts/progress-report.md with their types, a contract state,
     `error` exactly when failed (itself an error report), and a sequence that rises."""
-    from link_faults import Shop
+    from harness import ProcessShop
     fields = contract_fields('progress-report.md')
     assert progress_states() == {'queued', 'running', 'done', 'failed', 'cancelled'}
     required = {f for f, (_t, req) in fields.items() if req == 'yes'}
     for fail in (False, True):
         folder = tmp_path / ('failed' if fail else 'done')
         folder.mkdir()
-        shop = Shop(folder)
+        shop = ProcessShop(folder)
         shop.online()
         if fail:
             shop.link.inject('download', *['wrong_content'] * 3)

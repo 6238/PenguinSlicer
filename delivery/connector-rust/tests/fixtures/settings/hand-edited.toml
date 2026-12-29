@@ -1,0 +1,22 @@
+backend_url = 7
+connector_id = ["d"]
+token = false
+[pairing]
+group = "a pairing with no time is none"
+[[printers]]
+printer = "not-an-id"
+printer_ip = 7
+unknown = "yes"
+printer_found_by = "guessed"
+printer_found_at = 12.0
+printer_mqtt_port = 70000
+printer_ftps_port = true
+[[printers]]
+printer = "p0123456789ABCDEF"
+printer_found_by = "typed"
+printer_found_at = 5
+printer_mqtt_port = -1
+printer_ftps_port = "990"
+[[printers]]
+printer_found_by = "discovered"
+printer_found_at = true

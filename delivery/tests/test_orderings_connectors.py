@@ -6,10 +6,10 @@ printer connector removed. Each test ends on the table's stated end (`World.sett
 import pytest
 
 from penguin_delivery_connector import config as cfg
-from penguin_delivery_connector import run_loop as rl
 
-from link_faults import Canned
-from orderings import SERIALS, Held, World
+from harness import CONNECTOR_REMOVED, NOT_RECOGNISED
+from link_faults import BASE
+from orderings import SERIALS, World
 from service_fakes import ALEX, CONNECTOR, OTHER_GROUP, Asker
 
 ELSEWHERE = Asker(ALEX.user_key, ALEX.user_name, OTHER_GROUP)
@@ -21,15 +21,10 @@ def world(tmp_path):
 
 
 def checking(world):
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: printer in world.connector.additions.checking())
+    assert world.drive(10, lambda: world.collected(printer))
     return printer
-
-
-def code_shown(world):
-    return world.connector.config.pairing_code
 
 
 # -- an addition in flight and the pairing (rules 3, 8, 9) -------------------------------------
@@ -39,10 +34,9 @@ def test_the_connector_removed_while_a_check_runs(tmp_path):
     printer = checking(world)
     world.tab.remove_connector(world.pairing())
     world.drive(10)                               # `403 removed` at its next sync
-    world.executor.holding = False
-    world.executor.release()
+    world.let_checks_run()
     assert world.access_codes_written() == [] and world.held() == {}
-    assert world.connector.relay.token is None
+    assert world.token is None
     world.settled()
     assert world.record(printer)['state'] == 'ended'
 
@@ -52,10 +46,14 @@ def test_a_401_while_a_check_runs_abandons_it(tmp_path):
     printer = checking(world)
     world.link.inject('sync', 'repair')
     world.drive(5)
-    world.executor.holding = False
-    world.executor.release()
+    # Paired again with the check still running: it no longer says that it checks it.
+    assert world.tab.call('pair_connector', world.code, 'Shop').status == 201
+    asked = len(world.link.delivered)
+    assert world.drive(60, lambda: world.token and any(
+        path.endswith('/sync') for _m, path in world.link.delivered[asked:]))
+    assert not world.checking(printer)
+    world.let_checks_run()
     assert world.held() == {}                     # nothing written under the next token
-    assert printer not in world.connector.additions.checking()
 
 
 def test_earlier_removed_at_a_new_pairing_while_an_addition_is_collected(tmp_path):
@@ -63,16 +61,16 @@ def test_earlier_removed_at_a_new_pairing_while_an_addition_is_collected(tmp_pat
     printer = checking(world)
     world.link.down_until = world() + 3600        # offline: it does not hear the removal
     world.tab.remove_connector(world.pairing())
-    cfg_path_code = 'ZZZZ1111'
-    world.connector.config.pairing_code = cfg_path_code   # `pair` run on its computer
-    world.connector.relay.token = None
+    # Back, its token is refused in a way that says nothing of the removal: it shows a new
+    # code, the check still running. (`pair` on its computer runs only once it has stopped,
+    # and the check with it.)
     world.link.down_until = None
-    world.connector.tick()
-    assert world.tab.call('pair_connector', cfg_path_code, 'Shop').status == 201
-    world.drive(30)
-    assert world.connector.relay.last_paired['earlier_removed'] is True
-    world.executor.holding = False
-    world.executor.release()
+    world.link.inject('sync', 'repair')
+    assert world.drive(60, lambda: world.code)
+    world.drive(5)                                # it offers the code
+    assert world.tab.call('pair_connector', world.code, 'Shop').status == 201
+    assert world.drive(30, lambda: world.connector.answer('pair')['earlier_removed'] is True)
+    world.let_checks_run()
     assert world.held() == {}
     world.drive(10)
     world.settled()
@@ -83,13 +81,13 @@ def test_earlier_removed_at_a_new_pairing_while_an_addition_is_collected(tmp_pat
 
 def test_a_bare_403_keeps_the_token_and_every_printer_and_is_tried_again(world):
     printer = world.added()
-    token = world.connector.relay.token
+    token = world.token
     world.link.inject('sync', 'bare_403', 'bare_403')
     world.drive(30)
-    assert world.connector.relay.token == token
+    assert world.token == token
     assert list(world.held()) == [printer]
     assert world.lines('connector_request')[-1]['status'] == 200      # answered again
-    assert any(rl.NOT_RECOGNISED.split('.')[0] in line for line in world.logged)
+    assert any(NOT_RECOGNISED.split('.')[0] in line for line in world.logged)
     world.settled()
 
 
@@ -97,17 +95,17 @@ def test_a_401_forgets_the_token_and_keeps_every_printer(world):
     printer = world.added()
     world.link.inject('sync', 'repair')
     world.drive(5)
-    assert world.connector.relay.token is None
+    assert world.token is None
     assert list(world.held()) == [printer]
 
 
 @pytest.mark.parametrize('answer', ['not_json', 'other_pairing'])
 def test_a_403_not_the_relays_or_naming_another_pairing_forgets_nothing(world, answer):
     printer = world.added()
-    token = world.connector.relay.token
+    token = world.token
     world.link.inject('sync', f'403_{answer}')
     world.drive(10)
-    assert world.connector.relay.token == token
+    assert world.token == token
     assert list(world.held()) == [printer]
     world.settled()
 
@@ -115,10 +113,8 @@ def test_a_403_not_the_relays_or_naming_another_pairing_forgets_nothing(world, a
 # -- pairing again (rule 9) ---------------------------------------------------------------------
 
 def pair_again(world, code, asker=ALEX):
-    world.connector.config.pairing_code = code    # `pair` run on its computer
-    world.connector.writer.set_token('')
-    world.connector.relay.token = None
-    world.connector.tick()
+    world.pair_command(code)
+    world.connector_tick()
     assert world.tab.call('pair_connector', code, 'Shop', asker=asker).status == 201
     world.drive(30)
 
@@ -127,7 +123,7 @@ def test_pair_run_at_a_paired_connector_with_two_printers_into_the_same_onshape_
     first = world.added(1, SERIALS[0])
     second = world.added(2, SERIALS[1])
     pair_again(world, 'ZZZZ1111')
-    assert sorted(world.connector.relay.last_paired['kept']) == sorted([first, second])
+    assert sorted(world.connector.answer('pair')['kept']) == sorted([first, second])
     assert sorted(world.held()) == sorted([first, second])
     assert all(world.record(p)['state'] == 'added' for p in (first, second))
     world.settled()
@@ -149,7 +145,7 @@ def test_removed_while_offline_then_paired_again_starts_empty(world):
     world.tab.remove_connector(world.pairing())
     world.link.down_until = None
     pair_again(world, 'ZZZZ1111')
-    assert world.connector.relay.last_paired['earlier_removed'] is True
+    assert world.connector.answer('pair')['earlier_removed'] is True
     assert world.held() == {}
     world.settled()
 
@@ -168,12 +164,12 @@ def test_paired_again_after_the_state_bucket_lost_its_record(world):
 
 def test_paired_again_with_its_settings_file_lost(world):
     printer = world.added()
-    cfg.save_config(cfg.ConnectorConfig(backend_url=world.connector.config.backend_url,
-                                        connector_id=CONNECTOR), path=world.config_path)
+    world.connector.end()
+    cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
+                    path=world.config_path)
     world.start_connector()
-    world.connector.tick()
-    code = world.connector.config.pairing_code
-    assert world.tab.call('pair_connector', code, 'Shop').status == 201
+    world.connector_tick()
+    assert world.tab.call('pair_connector', world.code, 'Shop').status == 201
     world.drive(30)
     record = world.record(printer)
     assert (record['state'], record['why']) == ('ended', 'not_on_connector')
@@ -194,15 +190,15 @@ def test_a_connector_removed_forgets_every_printer_of_that_pairing(world, away):
         world.deploy()
     world.link.down_until = None
     world.drive(30)
-    assert world.held() == {} and world.connector.relay.token is None
+    assert world.held() == {} and world.token is None
     assert world.record(printer)['state'] == 'ended'
-    assert any(rl.CONNECTOR_REMOVED in line for line in world.logged)
+    assert any(CONNECTOR_REMOVED in line for line in world.logged)
     world.settled()
 
 
 def test_the_ack_gate_and_telemetry_with_the_removed_token_at_relay_b(world):
     world.added()
-    token = world.connector.relay.token
+    token = world.token
     old = world.relay
     b = world.deploy(overlap=True)
     old.relay.remove_connector(ALEX, CONNECTOR, world.pairing())
@@ -224,8 +220,7 @@ def test_removed_paired_again_then_a_late_repeat_of_the_removal_changes_nothing(
     earlier = world.pairing()
     world.tab.remove_connector(earlier)
     world.drive(10)                               # it hears it and shows a new code
-    code = code_shown(world)
-    assert world.tab.call('pair_connector', code, 'Shop').status == 201
+    assert world.tab.call('pair_connector', world.code, 'Shop').status == 201
     world.drive(30)
     again = world.tab.remove_connector(earlier)
     assert again.body == {'removed': False}
@@ -235,7 +230,7 @@ def test_removed_paired_again_then_a_late_repeat_of_the_removal_changes_nothing(
 
 def test_the_old_token_tried_after_the_new_pairing_is_a_bare_403_forgetting_nothing(world):
     world.added()
-    old_token = world.connector.relay.token
+    old_token = world.token
     pair_again(world, 'ZZZZ1111')
     world.relay.token = old_token
     refused = world.relay.sync_body({'connection_changes': [], 'checking': [], 'printers': []})

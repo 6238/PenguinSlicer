@@ -1,9 +1,9 @@
 """Connector telemetry with both halves together (README-details.md, "Connector telemetry"): one
 connector's story, end to end, read from the log alone.
 
-The connector's real RelayClient, RunLoop, Telemetry and PrinterLink talk to the contract's
-Relay (`relay.connector_app`) through an in-process session; the printer library underneath
-the link is the fake of connector_fakes, whose connection's steps the test plays in order. A
+A connector's process (harness/) with its reports on talks to the contract's Relay
+(`relay.connector_app`) through an in-process session; the test plays the steps of its
+connection to the printer in order. A
 connector starts, is paired, has its printer added, cannot reach it, reaches it, loses it and
 gets it back, receives a delivery job, and fails at the upload with an exception. The test then
 reads only the lines the relay handed its caller's log, as the owner would, and finds in
@@ -19,16 +19,14 @@ import pytest
 
 from penguin_delivery_connector import config as cfg
 from penguin_delivery_connector import pairing
-from penguin_delivery_connector import printer as pr
 from penguin_delivery_connector import telemetry as tm
-from penguin_delivery_connector.printer_messages import PrinterMessages
-from penguin_delivery_connector.relay_client import RelayClient
 from penguin_delivery_relay import RelaySettings
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop, _Lines
-from penguin_delivery_connector.telling import Telling
 
 import connector_fakes
 import joined_steps
+from harness import Connector, Messages
+from harness.connector import model_answer
+from link_faults import CountingPrinter
 from service_fakes import ALEX, GROUP, H2S_SERIAL, Bench, sliced_file
 from together.transport import InProcessSession
 
@@ -37,8 +35,13 @@ CONNECTOR = 'd3f8a61c09b27e450'
 #: The three values typed for the story's printer (made up).
 VALUES = {'serial': H2S_SERIAL, 'address': '192.168.1.40', 'access_code': '40917253'}
 DATA = b'a sliced file, all of it'
+#: What the connection to the printer goes through when it is made, and when it is refused.
+CONNECTS = [{'connecting': True}, {'connected': True, 'tls_version': 'TLSv1.2'}]
+REFUSED = [{'connecting': True}, {'failed': 'refused', 'next_try_s': 1}]
 FIXTURE = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'relay', 'tests',
                                         'fixtures', 'telemetry', 'scripted-run.json'))
+#: The connector's lines beside the story's reports: its notes, and the printer's messages.
+NOT_THE_STORY = ('note', 'printer_message')
 #: The fields not compared with the scripted run's file: those that measure time, which
 #: differ from one run of a real connector to another, and an error's `where` and `trace`,
 #: whose line numbers move with every change to the code and differ in another language.
@@ -49,74 +52,40 @@ IGNORED = {'took_ms', 'after_ms', 'after_gate_ms', 'for_s', 'ran_s', 'connected_
            'code_of'}
 
 
-class BrokenFtp:
-    """The printer library's file transfer, failing inside the library: a fault of its own,
-    not one of the network."""
-
-    @property
-    def ftps(self):
-        raise TypeError("'NoneType' object is not subscriptable")
-
-
 class Story:
-    def __init__(self, tmp_path, *, settings=None, printer_messages=None):
-        """`printer_messages`: the connector's store of the printer's messages, wired as
-        `run` wires it (the link's hook, telemetry's second list); None for a connector
-        that hears none."""
+    """One relay on fakes and one connector's process that sends its reports, whose printer says
+    only what the test plays."""
+
+    def __init__(self, tmp_path, *, settings=None):
         self.bench = Bench(settings=settings)
         self.relay = self.bench.relay
         self.wall = self.bench.clock
         self.mono = connector_fakes.FakeClock()
-        self.session = InProcessSession(self.relay.connector_app)
-        self.home = str(tmp_path / 'home')
-        os.makedirs(self.home)
-        self.config_path = os.path.join(self.home, 'config.toml')
-        self.code_path = os.path.join(self.home, 'pairing-code.json')
+        self.home = tmp_path / 'home'
+        self.home.mkdir()
         cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
-                        path=self.config_path)
-        pairing.save_code(self.code_path, 'B6MQDN77')    # what `pair` wrote
-        self.screen = []
-        self.mqtt = connector_fakes.FakeMqtt()
-        self.library = None
+                        path=str(self.home / 'config.toml'))
+        pairing.save_code(str(self.home / 'pairing-code.json'), 'B6MQDN77')    # what `pair` wrote
+        (self.home / 'running').write_text('running')     # the earlier run was cut off
+        self.told = []
+        self.heard = Messages(self, CountingPrinter(self), serial=VALUES['serial'])
+        self.heard.silent = True
+        self.loop = Connector(
+            self.home, InProcessSession(self.relay.connector_app), now=self.mono, wall=self,
+            sleep=self.advance, printers=[self.heard], rand=[0.0],
+            sends=lambda path, body: self.told.append((path, body)),
+            answers={'upload': self.upload},
+            reports={'boot': 'b71c0e2a', 'platform': {
+                'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
+                'runtime': 'CPython 3.12.7'}})
 
-        def factory(ip, access_code, serial):
-            self.library = connector_fakes.FakeBambuPrinter(ip, access_code, serial)
-            self.library.mqtt_client = self.mqtt
-            self.library.report = dict(connector_fakes.H2S['idle'])
-            return self.library
+    def __call__(self):
+        return self.wall.now()
 
-        self.config = cfg.load_config(self.config_path)
-        self.client = RelayClient(BASE, token=None, session=self.session)
-        self.downloads = str(tmp_path / 'home' / 'downloads')
-        self.telemetry = tm.Telemetry(
-            self.client, self.config, clock=self.mono, wall=self.wall.now,
-            rand=lambda: 0.0, boot='b71c0e2a',
-            platform={'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
-                      'runtime': 'CPython 3.12.7'},
-            homes=(self.home,), folders=(self.downloads,), printer_messages=printer_messages)
-        hook = None if printer_messages is None else printer_messages.arrived
-        if printer_messages is not None:
-            printer_messages.clock = self.mono     # as `run` gives it the connector's clock
-        # The printer added on the page: its link, made as `run` makes one for a printer
-        # added, connected by the run loop as the addition is written. The fake library does
-        # not answer the model question: the link is given the model, as `run` gives it the
-        # model its settings file holds.
-        self.link = pr.PrinterLink(VALUES['address'], VALUES['serial'], VALUES['access_code'],
-                                   printer_factory=factory, clock=self.mono, model='H2S',
-                                   on_printer_message=hook, wall_clock=self.wall.now)
-        # What the connector says: every line's text to `screen`, as RunLoop's own default
-        # does, and the notes to telemetry.
-        self.telling = Telling(None, _Lines(self.screen), self.telemetry, self.wall.now)
-        self.link.on_connection = tm.PrinterWatch(self.telling, self.mono,
-                                                  address=VALUES['address'], found_by='typed')
-        self.loop = RunLoop(self.config, self.client, None, clock=self.mono,
-                            sleep=self.advance, telling=self.telling,
-                            executor=InlineExecutor(), download_dir=self.downloads,
-                            pairing_code_path=self.code_path, rand=lambda: 0.0,
-                            telemetry=self.telemetry,
-                            start_printer=lambda _entry: (self.link, None),
-                            check_addition=joined_steps.APPLIED_CHECK,
-                            addition_executor=InlineExecutor())
+    def upload(self, **_asked):
+        """The upload fails inside the connector: a fault of its own, not one of the network."""
+        return {'fault': {'kind': 'TypeError',
+                          'message': "'NoneType' object is not subscriptable"}}
 
     def paired(self):
         """The code offered (the story's first tick), typed on the page, collected at the
@@ -125,15 +94,22 @@ class Story:
         self.ticks(31)
 
     def added(self):
-        """The printer added on the page, handed out, checked and written: its link
-        connects."""
+        """The printer added on the page, handed out, checked and written: the connector
+        begins to connect to it."""
         assert self.relay.add_printer(ALEX, CONNECTOR, 'Shop H2S', dict(VALUES),
                                       joined_steps.ADDITION).status == 202
         for _ in range(10):
             self.tick()
-            if self.loop.runs:
+            if self.loop.settings.printers:
                 return
         raise AssertionError('the printer was never added')
+
+    def printer(self, *events):
+        """What the connection to the printer goes through, heard at the next tick."""
+        self.heard.more.extend(events)
+
+    def printer_sends(self, payload):
+        self.printer({'raw': base64.b64encode(payload).decode()})
 
     def advance(self, seconds):
         self.wall.advance(seconds)
@@ -147,35 +123,38 @@ class Story:
         for _ in range(count):
             self.tick(seconds)
 
+    def lines_of_reports(self):
+        """The event and the fields of each report the relay wrote to the log."""
+        return [(event, fields) for component, event, fields in self.bench.log
+                if component == 'connector' and event != 'printer_message']
+
 
 def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     story = Story(tmp_path)
-    # The connector starts, as `run` does: its first report, then the printer's connection.
-    story.telemetry.note('connector_started', paired=False, previous_run='cut_off',
-                         relay_host='relay.test', printer_model='H2S')
     story.tick()                                  # telemetry at once; the code offered
     story.ticks(12)                               # telemetry's next request, before pairing
     story.paired()                                # the next offer collects the token
     story.added()                                 # the printer's link starts connecting
-    story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
+    story.printer(*REFUSED)
     story.tick()
-    story.advance(1)
-    story.mqtt.attempt_fails(ConnectionRefusedError(111, 'Connection refused'))
-    story.advance(2)
-    story.mqtt.attempt_connects()
+    story.printer(*REFUSED)
+    story.tick()
+    story.printer(*CONNECTS, {'message': model_answer('H2S')})
+    story.tick(2)
     story.ticks(12)
     # The printer goes away for a while, and comes back.
     story.advance(600)
-    story.mqtt.drops('Keep alive timeout')
-    story.advance(45)
-    story.mqtt.attempt_connects()
+    story.printer({'connected': False, 'why': 'Keep alive timeout'})
+    story.tick(0)
+    story.printer(*CONNECTS)
+    story.tick(45)
     story.ticks(12)
     # A user sends a print; the connector takes it, fetches it, and the upload fails inside
     # the printer library.
-    story.library.ftp_client = BrokenFtp()
     sliced = sliced_file('5e2b8c19', user=ALEX, data=DATA)
     story.bench.files.add(sliced, DATA)
-    story.mqtt.speaks(story.library.report)       # the printer's status, whole and fresh
+    story.printer({'message': {'print': connector_fakes.H2S['idle']}})     # whole and fresh
+    story.tick()
     answer = story.relay.send(ALEX, sliced)
     assert answer.status == 202
     delivery = answer.body['delivery']['id']
@@ -192,7 +171,7 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
         assert kind in kinds, kind
     # What the connector said happened on its computer, in the order of its `n`.
     assert [event for component, event, _fields in lines
-            if component == 'connector' and event != 'note'] == [
+            if component == 'connector' and event not in NOT_THE_STORY] == [
         'connector_started', 'pairing_offered', 'printer_connecting', 'printer_connect_failed',
         'printer_connecting', 'printer_connect_failed', 'printer_connecting',
         'printer_connected', 'printer_connection_lost', 'printer_connecting',
@@ -229,7 +208,9 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     assert (error['doing'], error['kind'], error['delivery']) == ('uploading', 'TypeError',
                                                                   delivery)
     assert error['message'] == "'NoneType' object is not subscriptable"
-    assert error['where'].startswith('penguin_delivery_connector.printer:upload:')
+    assert error['where']
+    if story.loop.connector == 'python':
+        assert error['where'].startswith('penguin_delivery_connector.printer:upload:')
     [ended] = by_event[('connector', 'job_ended')]
     assert (ended['ok'], ended['code'], ended['stage']) == (False, 'delivery.job_failed',
                                                             'uploading')
@@ -237,7 +218,7 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     assert relay_end['ended'] == 'failed' and relay_end['delivery'] == delivery
     # Read in order of the server's clock, then of n within one boot: the connector's own
     # clock and the server's sit side by side on every line.
-    reports = [f for c, _e, f in lines if c == 'connector']
+    reports = [f for c, e, f in lines if c == 'connector' and e != 'printer_message']
     assert [f['n'] for f in reports] == sorted(f['n'] for f in reports)
     assert all(f['boot'] == 'b71c0e2a' and f['connector_time'].endswith('Z') for f in reports)
 
@@ -247,7 +228,10 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     sent = [{'event': event, 'fields': {k: v for k, v in fields.items()
                                         if k in tm.EVENTS[event][2] and k not in IGNORED}}
             for component, event, fields in story.bench.log
-            if component == 'connector' and event != 'note']      # the first set's alone
+            if component == 'connector' and event not in NOT_THE_STORY]
+    # The file's run knew its printer's model at its start; a connector whose printer comes
+    # later says none.
+    assert expected[0]['fields'].pop('printer_model') == 'H2S'
     for report in expected:
         report['fields'] = {k: v for k, v in report['fields'].items() if k not in IGNORED}
     expected = [dict(r, fields={k: (delivery if v == '<delivery>' else v)
@@ -256,25 +240,29 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
 
 
 def test_a_full_memorys_drop_is_the_first_line_the_relay_writes_of_the_next_request(tmp_path):
-    """The real relay, without a token: a connector whose memory of 500 overflowed says so in a
-    `reports_dropped` that takes the dropped report's `n`, so it is the first line the
-    relay writes of that request, and is not skipped as a repeat."""
-    bench = Bench()
-    config = cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR)
-    client = RelayClient(BASE, token=None, session=InProcessSession(bench.relay.connector_app))
-    mono = connector_fakes.FakeClock()
-    telemetry = tm.Telemetry(client, config, clock=mono, wall=bench.clock.now,
-                             rand=lambda: 0.0, boot='b71c0e2a',
-                             platform={'os': 'Linux', 'os_version': '6.8.0',
-                                       'machine': 'x86_64', 'runtime': 'CPython 3.11.9'},
-                             homes=(str(tmp_path),))
-    for n in range(501):
-        telemetry.note('computer_slept', slept_s=n)
-    assert telemetry.send_due() is True
-    lines = [(event, fields) for component, event, fields in bench.log if component == 'connector']
-    assert lines[0][0] == 'reports_dropped'
-    assert (lines[0][1]['n'], lines[0][1]['count'], lines[0][1]['why']) == (1, 1, 'memory_full')
-    assert [fields['n'] for _event, fields in lines[1:]] == list(range(3, 32))
+    """A connector whose memory of 500 reports overflowed says so in a `reports_dropped` that
+    takes the first dropped report's `n`, so it is the first line the relay writes of the next
+    request, and is not skipped as a repeat."""
+    story = Story(tmp_path)
+    story.tick()
+    story.paired()
+    story.added()
+    story.printer(*CONNECTS)
+    story.ticks(30)                               # every report so far is sent
+    before = story.lines_of_reports()
+    story.printer(*REFUSED * 260)                 # 520 reports before the next request
+    story.tick()
+    story.ticks(12)
+    lines = story.lines_of_reports()[len(before):]
+    event, dropped = lines[0]
+    assert (event, dropped['why'], dropped['n']) == ('reports_dropped', 'memory_full',
+                                                     before[-1][1]['n'] + 1)
+    assert dropped['count'] == 20
+    # The reports kept go on from there, in order, with none left out: one more made room for
+    # the report that says so.
+    kept = [fields['n'] for _event, fields in lines[1:]]
+    assert kept[0] == dropped['n'] + dropped['count'] + 1
+    assert kept == list(range(kept[0], kept[-1] + 1))
 
 
 def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_429_loses_neither(
@@ -285,13 +273,11 @@ def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_4
     for the test). (A printer is added only once its connector is paired, so none of its
     messages can be heard before the pairing here; the store's holding of those is
     test_connector_printer_messages.py's.)"""
-    story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'),
-                  settings=RelaySettings(telemetry_requests_per_minute=2))
+    story = Story(tmp_path, settings=RelaySettings(telemetry_requests_per_minute=2))
     story.tick()                                  # the code offered
     story.paired()
     story.added()
-    story.mqtt.attempt_connects()
-    story.mqtt._client.suppress_exceptions = True   # as the link sets it on the real client
+    story.printer(*CONNECTS)
     sent = []
 
     def printer_says(i):
@@ -301,13 +287,13 @@ def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_4
             payload = json.dumps({'print': {'sequence_id': str(i), 'mc_percent': i},
                                   'other': {'n': i}}).encode()
         sent.append(payload)
-        story.mqtt.delivers(payload)
+        story.printer_sends(payload)
 
     for i in range(5):                            # heard together, before a request
         printer_says(i)
     for i in range(5, 45):
         printer_says(i)
-        story.telemetry.note('computer_slept', slept_s=i)
+        story.printer({'connecting': True})       # a report of its own
         story.tick()
     story.ticks(180)
 
@@ -324,28 +310,10 @@ def test_reports_and_printer_messages_made_interleaved_both_arrive_whole_and_a_4
             assert fields['message'] == json.loads(payload)
         else:
             assert base64.b64decode(fields['raw_base64']) == payload
-    slept = [f['slept_s'] for c, e, f in story.bench.log
-             if (c, e) == ('connector', 'computer_slept')]
-    assert slept == list(range(5, 45))
-    assert story.telemetry.printer_messages.held_bytes() == 0
+    tries = [f['attempt'] for c, e, f in story.bench.log
+             if (c, e) == ('connector', 'printer_connecting')]
+    assert tries == [1, *range(1, 41)]            # the one that connected, then forty
     assert [e for c, e, _f in story.bench.log if e == 'printer_messages_dropped'] == []
-
-
-class RestartingSession:
-    """The connector's session to the front server's address, which a restart moves to a new
-    process: the relay's marks of what it took were in the old one's memory."""
-
-    def __init__(self, app):
-        self.current = InProcessSession(app)
-
-    def use_app(self, app):
-        self.current = InProcessSession(app)
-
-    def post(self, url, **kwargs):
-        return self.current.post(url, **kwargs)
-
-    def get(self, url, **kwargs):
-        return self.current.get(url, **kwargs)
 
 
 @pytest.mark.parametrize('restart_after', [1, 2, 3])
@@ -355,14 +323,11 @@ def test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept
     after its `restart_after`-th telemetry request that carried some: the new relay starts
     with no mark, and still every message is written once, in the order the printer sent it,
     some by each process, under the connector's one boot."""
-    story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'))
-    session = RestartingSession(story.relay.connector_app)
-    story.client._session = session
+    story = Story(tmp_path)
     story.tick()                                  # the code offered
     story.paired()                                # the next offer collects the token
     story.added()
-    story.mqtt.attempt_connects()
-    story.mqtt._client.suppress_exceptions = True   # as the link sets it on the real client
+    story.printer(*CONNECTS)
     benches = [story.bench]
     sent = []
     carried = 0
@@ -374,14 +339,14 @@ def test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept
     for i in range(40):
         payload = json.dumps({'print': {'sequence_id': str(i), 'mc_percent': i}}).encode()
         sent.append(payload)
-        story.mqtt.delivers(payload)
+        story.printer_sends(payload)
         story.tick()
         if len(benches) == 1 and len(told_through()) >= restart_after:
             carried = len(told_through())
             story.relay.stop()                    # the deploy: the old process stops,
             story.bench = story.bench.restarted()  # the new one answers on the same store
             story.relay = story.bench.relay
-            session.use_app(story.relay.connector_app)
+            story.loop.session = InProcessSession(story.relay.connector_app)
             benches.append(story.bench)
     story.ticks(120)
 
@@ -394,22 +359,20 @@ def test_across_a_restart_of_the_front_server_no_printer_message_is_lost_or_kept
     by_seq = sorted(kept, key=lambda f: f['seq'])
     assert [f['seq'] for f in by_seq] == list(range(1, len(sent) + 1))
     assert [f['message'] for f in by_seq] == [json.loads(p) for p in sent]
-    assert story.telemetry.printer_messages.held_bytes() == 0
 
 
 def test_the_relays_filter_reaches_the_connector_and_its_count_reaches_the_log(tmp_path):
     """The two halves agree on the filter's names: the real relay's table, sent at the sync,
     makes the real connector leave out a message changed only in a temperature, and the
     count of it is on the next `printer_message` line."""
-    story = Story(tmp_path, printer_messages=PrinterMessages(access_code='40917253'))
+    story = Story(tmp_path)
     story.tick()
     story.paired()                                # paired, and told yes with the filter
     story.added()
-    story.mqtt.attempt_connects()
-    story.mqtt._client.suppress_exceptions = True
+    story.printer(*CONNECTS)
     for temper, state in ((20.0, 'FINISH'), (21.0, 'FINISH'), (22.0, 'FINISH'),
                           (22.0, 'IDLE')):
-        story.mqtt.delivers(json.dumps({'print': {'command': 'push_status',
+        story.printer_sends(json.dumps({'print': {'command': 'push_status',
                                                   'gcode_state': state,
                                                   'nozzle_temper': temper}}).encode())
         story.tick()

@@ -1,8 +1,12 @@
 """How a start is decided (the section of that name in README-details.md), on the whole path: the relay
-app, the real run loop and relay client, the stand-in printer, fake clocks. Review 4's
-defects 1 to 4 and the reviewer's sequences, then random sequences of the same faults
-with the invariants: one start command per file, no two files overlapping on the printer,
-nothing after a final state, no end taken from a picture that does not show it."""
+app, a connector that is a process of its own (harness/), the stand-in printer, fake clocks.
+Review 4's defects 1 to 4 and the reviewer's sequences, then random sequences of the same
+faults with the invariants: one start command per file, no two files overlapping on the
+printer, nothing after a final state, no end taken from a picture that does not show it.
+
+A connector here dies by being killed, at the moment the test names, and only its files
+outlive it. What these tests know of it is what the relay, the printer and its settings
+folder show, so they hold any connector that speaks the wire."""
 
 import os
 
@@ -10,12 +14,13 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from penguin_delivery_connector import printer as pr
-from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_relay import deliveries as dl
 
-from link_faults import (BASE, PROPERTY_SETTINGS, ConnectorDied,
-                         Shop, check_start_path, on_one_chunk)
+import link_faults
+from harness import (FRESH_REPORT_SECONDS, START_SETTLE_SECONDS, START_SLOW_SECONDS,
+                     SYNC_INTERVAL, ProcessShop)
+from harness.python_build import on_one_chunk
+from link_faults import (PROPERTY_SETTINGS, ConnectorDied, check_start_path)
 from test_link_faults import assert_no_tight_loop, assert_truthful, assert_truthful_reports
 
 PREVIOUS = 'previous_part-j00000001'
@@ -126,17 +131,28 @@ def cancel(shop, job_id):
 
 # --- defect 1: a picture with no main state is never free --------------------------------
 
-def test_a_document_with_no_main_state_during_another_print_starts_nothing(tmp_path):
+def someone_elses_print(printer):
+    return dict(printer._idle(), state='running', file='someone_elses_print',
+                job_name='someone_elses_print', percent=43, remaining_min=12, layer=5,
+                layers=20, stage_code=0, stage='printing', stage_label='Printing')
+
+
+def test_a_document_with_no_main_state_during_another_print_starts_nothing(
+        tmp_path, monkeypatch):
     """The reviewer's H2: the connector hears only a document with no main state while
     someone else's print runs (figures and a name). The relay refuses the send as not
-    recognised, and nothing is started."""
-    shop = Shop(tmp_path)
+    recognised, and nothing is started. The connector is a new one, so that no main state
+    heard earlier stands in for the missing one."""
+    shop = ProcessShop(tmp_path)
     shop.online()
-    partial = pr.map_status({'mc_percent': 43, 'mc_remaining_time': 12, 'layer_num': 5,
-                             'subtask_name': 'someone_elses_print'},
-                            printer=shop.printer._snapshot['printer'])
-    shop.printer._snapshot = partial
+    shop.printer._snapshot = someone_elses_print(shop.printer)
+    monkeypatch.setattr(link_faults, '_PARTIAL_FIELDS',
+                        (*link_faults._PARTIAL_FIELDS, 'subtask_name'))
+    shop.whole_after = 3600
+    shop.restart_connector()
     shop.drive(10)
+    assert shop.printer.last_read['state'] == 'unrecognised'
+    assert shop.printer.last_read['job_name'] == 'someone_elses_print'
     assert resend(shop)[0] == 409
     assert shop.printer.started == []
 
@@ -146,39 +162,135 @@ def test_a_picture_not_whole_since_the_reconnect_starts_nothing_until_a_whole_on
     only partial documents have come since (`whole: False`) while someone else's print
     runs. The relay accepts the send on the old idle picture; the connector does not trust
     it, asks for a whole report and waits; the whole report shows the other print."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
-    real_read = shop.printer._read
-    whole = {'now': False}
-    asked = []
-    shop.printer.request_report = lambda: asked.append(shop())
-
-    def read():
-        snap = real_read()
-        if not whole['now']:
-            return dict(snap, whole=False)
-        return dict(snap, state='running', file='someone_elses_print',
-                    job_name='someone_elses_print', percent=43)
-
-    shop.printer._read = read
+    shop.printer._snapshot = someone_elses_print(shop.printer)
+    shop.heard.reconnect(whole_after=40)
+    shop.heard.asked.clear()
     job_id = shop.send()
-    shop.at(40, lambda: whole.update(now=True))
+    seen = {}
+    shop.at(30, lambda: seen.update(picture=shop.printer.last_read))
     assert shop.drive(300, lambda: shop.final(job_id))
+    assert (seen['picture']['state'], seen['picture']['whole']) == ('idle', False)
     report = shop.report(job_id)
     assert report['error']['code'] == 'delivery.printer_busy_at_start'
-    assert shop.printer.started == [] and asked
+    assert shop.printer.started == []
+    # The new connection asks once by itself; the rest are the waiting job's.
+    assert len(shop.heard.asked) > 1
     assert_truthful(shop, job_id)
+
+
+@pytest.mark.parametrize('meanwhile, code', [
+    ('someone_prints', 'delivery.printer_busy_at_start'),
+    ('out_of_sight', 'delivery.printer_unreachable_at_start'),
+    ('silent', 'delivery.printer_unreachable_at_start')])
+def test_a_printer_that_changes_while_the_gate_is_asked_is_not_started(tmp_path, meanwhile,
+                                                                       code):
+    """The printer was free on fresh word when the connector asked the start gate, and is not
+    when the yes comes: the connector looks once more, and sends no start command."""
+    shop = ProcessShop(tmp_path)
+    shop.online()
+
+    def while_the_gate_is_asked():
+        if meanwhile == 'someone_prints':
+            shop.printer._snapshot = someone_elses_print(shop.printer)
+        elif meanwhile == 'out_of_sight':
+            shop.printer.off = True
+        else:
+            shop.printer.quiet(shop, 0, 300)
+        shop.advance(FRESH_REPORT_SECONDS + 1 if meanwhile == 'silent' else 1)
+
+    shop.link.before['start'] = while_the_gate_is_asked
+    job_id = shop.send()
+    assert shop.drive(600, lambda: shop.final(job_id))
+    assert shop.printer.commanded == []
+    assert shop.report(job_id)['error']['code'] == code
+    assert shop.relay_granted(job_id)               # it was refused past the gate
+    assert shop.printer.received == {}              # the connector removed its upload
+    assert_truthful(shop, job_id)
+
+
+# --- the computer sleeps ------------------------------------------------------------------
+
+HOURS = 3 * 3600
+
+
+def test_a_computer_that_sleeps_with_the_gates_yes_in_hand_starts_nothing(tmp_path):
+    """The clock the connector waits by stands still in the sleep, so the report it had would read
+    as seconds old: somebody may stand at the printer by now."""
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    shop.link.before['start'] = lambda: shop.computer_sleeps(HOURS)
+    job_id = shop.send()
+    assert shop.drive(600, lambda: shop.final(job_id))
+    assert shop.printer.commanded == []
+    assert shop.report(job_id)['error']['code'] == 'delivery.printer_unreachable_at_start'
+    assert shop.relay_granted(job_id)
+    assert_truthful(shop, job_id)
+
+
+def test_a_computer_that_sleeps_between_the_look_and_the_command_starts_nothing(tmp_path):
+    """Shorter than the gate's yes is good for: the report alone is too old by then."""
+    shop = ProcessShop(tmp_path, points=('noted',))
+    shop.online()
+    shop.at_point('noted', lambda: shop.computer_sleeps(30))
+    job_id = shop.send()
+    assert shop.drive(600, lambda: shop.final(job_id))
+    assert shop.printer.commanded == []
+    assert shop.report(job_id)['error']['code'] == 'delivery.printer_unreachable_at_start'
+    assert_truthful(shop, job_id)
+    # Nothing holds the printer for a command that never went.
+    again = shop.send()
+    assert shop.drive(3600, lambda: shop.final(again))
+    assert shop.report(again)['state'] == 'done'
+
+
+@pytest.mark.parametrize('step', [4, -4, -HOURS])
+def test_a_clock_corrected_while_the_gate_is_asked_ends_no_healthy_job(tmp_path, step):
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    shop.link.before['start'] = lambda: shop.computer_sleeps(step)
+    job_id = shop.send()
+    assert shop.drive(3600, lambda: shop.final(job_id))
+    assert len(shop.printer.commanded) == 1
+    assert shop.report(job_id)['state'] == 'done'
+
+
+def test_a_print_that_ended_while_the_computer_slept_is_found(tmp_path):
+    """The printer shows the print before this one finished; the computer sleeps right after the
+    start command and wakes to ours finished: the same main state, and never "not started"."""
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    finished = dict(shop.printer._idle(), state='finished', percent=100)
+    shop.printer._snapshot = dict(finished, file=PREVIOUS, job_name=PREVIOUS)
+    start = shop.printer.start
+
+    def start_then_sleep(name):
+        accepted = start(name)
+        named = {key: shop.printer._snapshot[key] for key in ('file', 'job_name')}
+        shop.printer._snapshot, shop.printer.started_at = dict(finished, **named), None
+        shop.computer_sleeps(HOURS)
+        return accepted
+
+    shop.printer.start = start_then_sleep
+    job_id = shop.send()
+    assert shop.drive(1200, lambda: shop.final(job_id))
+    assert len(shop.printer.commanded) == 1
+    assert shop.report(job_id)['state'] == 'done'
 
 
 # --- defect 2: an end counts only if it is the end of this print -------------------------
 
 @pytest.mark.parametrize('lingering', ['finished', 'error', 'idle_error'])
-@pytest.mark.parametrize('show_after', [6, 90])
+@pytest.mark.parametrize('show_after', [12, 90])
 def test_a_left_over_end_with_our_name_never_ends_the_job(tmp_path, lingering, show_after):
     """The reviewer's H3: after the start command the printer names our file under the
-    previous print's end (`FINISH`, `FAILED`, idle with an error code) for a while, then
-    runs it. The job stays in progress, then follows the print to its real end."""
-    shop = Shop(tmp_path)
+    previous print's end (`FINISH`, `FAILED`, idle with an error code, which the connector
+    reads as idle) for a while, then runs it. The job stays in progress, then follows the
+    print to its real end. 12 s is under LEFTOVER_END_SECONDS and long enough that a sync
+    carries the left-over end: after a shorter one the relay would see only the print, and
+    a connector that took the left-over for ours would pass."""
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=show_after, lingering=lingering, print_seconds=300)
     shop.online()
     job_id = shop.send()
@@ -197,7 +309,7 @@ def test_a_left_over_end_that_stays_is_a_start_the_printer_ignored(tmp_path):
     """The previous print's FINISH, before the start and after it, with our name put on it
     and never anything else: the state never changed, so it is not our end. After
     START_SETTLE_SECONDS the job ends `delivery.start_timeout`, never `done`."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.printer._snapshot = dict(shop.printer._idle(), state='finished', file=PREVIOUS,
                                   job_name=PREVIOUS, percent=100)
     PrinterModel(shop, show_after=None, lingering='finished')
@@ -205,6 +317,7 @@ def test_a_left_over_end_that_stays_is_a_start_the_printer_ignored(tmp_path):
     job_id = shop.send()
     assert shop.drive(1800, lambda: shop.final(job_id))
     report = shop.report(job_id)
+    assert report['state'] == 'failed', report
     assert report['error']['code'] == 'delivery.start_timeout'
     assert len(shop.printer.started) == 1
     assert_truthful(shop, job_id)
@@ -214,7 +327,7 @@ def test_a_connector_restarted_just_after_the_start_waits_for_the_print(tmp_path
     """The connector dies right after the start command, under a left-over end with our name;
     the restarted connector rebuilds the hold from the relay's gate age and never takes that
     end for ours; the print shows and the job follows it to `done`."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=40, lingering='finished', print_seconds=200)
     shop.online()
 
@@ -249,7 +362,7 @@ def test_a_printer_quiet_from_the_download_on_can_be_cancelled(tmp_path):
     """The reviewer's H4: the printer goes quiet at the download and the first asks of the
     start gate time out. The job waits before the gate (`waiting_for_printer`), a cancel
     works, and nothing is ever started or said to have started."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     shop.link.before['download'] = lambda: shop.printer.quiet(shop, 0, 400)
     # Seven, so the asks span the printer's last report going stale (15 s): the waits after
@@ -277,7 +390,7 @@ def test_a_printer_slow_to_show_the_print_is_not_failed_and_gets_no_second_start
     """The reviewer's H6: the printer takes 90 s of fresh idle reports to show the print.
     At 80 s the job is in progress (`start_not_shown`, the time waited); a resend is
     refused; the job ends `done`; one start command."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=90, print_seconds=300)
     shop.online()
     job_id = shop.send()
@@ -291,10 +404,43 @@ def test_a_printer_slow_to_show_the_print_is_not_failed_and_gets_no_second_start
     assert shop.drive(3600, lambda: shop.final(job_id))
     assert (seen['report']['state'], seen['report']['stage']) == ('running',
                                                                  'start_not_shown')
-    assert seen['report']['waited_s'] >= rl.START_SLOW_SECONDS
+    assert seen['report']['waited_s'] >= START_SLOW_SECONDS
     assert seen['resend'][0] == 409
     assert shop.report(job_id)['state'] == 'done'
     assert len(shop.printer.started) == 1 and model.overlaps == []
+
+
+def test_a_connector_refused_at_the_gate_never_starts_what_another_has_sent(tmp_path):
+    """Two connectors with one pairing have both uploaded the file. The second is granted the
+    start, sends it and is gone for good; the printer has not shown the print when the first
+    hears the gate's no, so only that no keeps it from a second start command."""
+    shop = ProcessShop(tmp_path)
+    model = PrinterModel(shop, show_after=90, print_seconds=60)
+    shop.online()
+    second = shop.second_connector()
+    shop.loops.remove(second)                       # it runs only while the first is at the gate
+    original = shop.printer.start
+
+    def start_then_die(name):
+        shop.printer.start = original
+        original(name)
+        raise ConnectorDied()
+
+    def the_second_starts_it():
+        shop.printer.start = start_then_die
+        with pytest.raises(ConnectorDied):
+            for _second in range(4 * int(SYNC_INTERVAL)):
+                shop.advance(1)
+                second.tick()
+        second.end()
+
+    shop.link.before['start'] = the_second_starts_it
+    job_id = shop.send()
+    assert shop.drive(900, lambda: shop.final(job_id))
+    assert len(shop.printer.uploads) == 2           # both had come as far as the gate
+    assert len(shop.printer.commanded) == 1 and model.overlaps == []
+    assert shop.report(job_id)['state'] == 'done'
+    assert_truthful(shop, job_id)
 
 
 def test_stop_following_then_a_resend_waits_for_the_earlier_start(tmp_path):
@@ -303,7 +449,7 @@ def test_stop_following_then_a_resend_waits_for_the_earlier_start(tmp_path):
     following the first job and sends again. The second job waits in
     `waiting_for_earlier_print` and is refused as busy once the first print shows: no
     second start command, ever."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=250, print_seconds=3600)
     shop.online()
     first = shop.send()
@@ -339,7 +485,7 @@ def test_a_start_the_printer_ignored_frees_the_printer_only_after_it_settles(tmp
     """Nothing ever happens after the start command. Stop-following is refused while the
     printer answers (`delivery.start_not_shown_yet`); the job ends `delivery.start_timeout`
     after START_SETTLE_SECONDS; a resend is then accepted and started."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=None)
     shop.online()
     job_id = shop.send()
@@ -349,7 +495,7 @@ def test_a_start_the_printer_ignored_frees_the_printer_only_after_it_settles(tmp
     assert seen['stop'] == (409, 'delivery.start_not_shown_yet')
     report = shop.report(job_id)
     assert report['error']['code'] == 'delivery.start_timeout'
-    assert report['elapsed_s'] >= rl.START_SETTLE_SECONDS
+    assert report['elapsed_s'] >= START_SETTLE_SECONDS
     model.show_after = 0
     status, second, _code = resend(shop)
     assert status == 202
@@ -365,6 +511,8 @@ def test_a_start_the_printer_ignored_frees_the_printer_only_after_it_settles(tmp
 #: before the note says it went; after that; 30 s into the hold; at the acknowledgement
 #: once the print has shown.
 POINTS = ('gate', 'noted', 'sent', 'marked', 'held', 'settled')
+#: Those of them the connector itself asks about.
+KILL_POINTS = POINTS[:4]
 #: What a cancel 90 s after a connector-only restart must answer: the command may not have
 #: gone until the note says it did.
 CANCEL_AFTER_CONNECTOR_RESTART = {
@@ -393,13 +541,13 @@ def drive_with_deaths(shop, seconds, until):
 @pytest.mark.parametrize('half', ['connector', 'relay', 'both'])
 @pytest.mark.parametrize('point', POINTS)
 def test_a_restart_between_the_gate_and_the_settling_never_sends_a_second_start(
-        tmp_path, monkeypatch, half, point):
+        tmp_path, half, point):
     """The printer shows a print 200 s after a start command reaches it. One half, or
     both, restart at `point`; 70 s later the caller sends again, and 90 s later cancels
     the first job. At most one start command reaches the printer while it holds another,
     each file is sent one start command at most, a cancel never says a command went that
     may not have, and once all is over the printer is free for the next send."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path, points=KILL_POINTS)
     model = PrinterModel(shop, show_after=200, print_seconds=60)
     shop.online()
     seen = {}
@@ -424,23 +572,11 @@ def test_a_restart_between_the_gate_and_the_settling_never_sends_a_second_start(
         if status == 202:
             jobs.append(job_id)
 
-    real_save = rl.start_record.save
-
-    def save(path, **fields):
-        if point == 'gate' and fields['phase'] == 'sending':
-            event()
-        if point == 'sent' and fields['phase'] == 'sent':
-            event()
-        real_save(path, **fields)
-        if point == 'noted' and fields['phase'] == 'sending':
-            event()
-        if point == 'marked' and fields['phase'] == 'sent':
-            event()
-        if point == 'held' and fields['phase'] == 'sent':
-            shop.at(30, event)
-
-    monkeypatch.setattr(rl.start_record, 'save', save)
-    if point == 'settled':
+    if point in KILL_POINTS:
+        shop.at_point(point, event)
+    elif point == 'held':
+        shop.at_point('marked', lambda: shop.at(30, event))
+    else:
         def at_the_ack():
             if model.showed:
                 event()
@@ -488,7 +624,7 @@ def test_both_halves_restarted_inside_the_hold_keep_the_printer_held(tmp_path):
     at 70 s is refused while it is live, and so is a stop-following while the printer
     reports; the printer, slow to show it, does not make the
     restored print vanish, and the first job ends done. One start command."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=200, print_seconds=600)
     shop.online()
     first = shop.send()
@@ -520,7 +656,7 @@ def test_a_left_over_end_after_both_restart_lets_no_second_start_go(tmp_path):
     and the user sends again from 15 s on. Were that end taken for the first print's, the
     relay would call the first start ended, the restarted connector would drop its hold on the
     printer for it, and a second start command would reach a printer about to print."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=100, lingering='finished', print_seconds=600)
     shop.online()
     first = shop.send()
@@ -549,7 +685,7 @@ def test_a_relay_wrong_about_an_end_lets_no_second_start_go(tmp_path, monkeypatc
     once, says the first print is done and takes the next send; the restarted connector holds
     the printer all the same, since the start said ended is young, and the first print shows."""
     monkeypatch.setattr(dl, 'RESTORED_VANISH_SECONDS', 0)
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=100, lingering='finished', print_seconds=600)
     shop.online()
     first = shop.send()
@@ -585,7 +721,7 @@ def test_a_hold_from_the_note_counts_the_watched_time_once_when_it_takes_the_gat
     unsettled and the second job is refused as busy when the first print shows; counted
     twice (from the gate up to now, on top of what the hold counted itself), the hold
     settles and a second start command goes while the first is pending."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=250, print_seconds=600)
     shop.online()
     first = shop.send()
@@ -630,7 +766,7 @@ def test_a_damaged_note_is_settled_by_the_relays_word_on_the_start_it_stood_for(
     `start_granted`), so the note's hold becomes that job's: the print seen going settles
     it and removes the note. A resend once the print is over starts at once, not after
     five minutes of waiting for an earlier print that has long been seen."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=30, print_seconds=60)
     shop.online()
     damage_the_note_at_each_restart(shop)
@@ -656,26 +792,52 @@ def test_a_damaged_note_is_settled_by_the_relays_word_on_the_start_it_stood_for(
     assert not os.path.exists(shop.start_record_path)
 
 
+#: A whole note of a start older than any this shop's relay granted.
+OLD_NOTE = {'job_id': 'j00000001', 'remote_name': 'old_part-j00000001.gcode.3mf'}
+
+
+def test_a_note_of_a_start_the_relay_does_not_know_holds_the_printer(tmp_path):
+    """A restarted connector finds a whole note of a start, and the relay has granted this
+    printer none. Nothing says what became of that start, so the note holds the printer: a
+    send waits in `waiting_for_earlier_print` until the printer has been watched for
+    START_SETTLE_SECONDS without showing it, and only then prints."""
+    shop = ProcessShop(tmp_path)
+    model = PrinterModel(shop, show_after=0, print_seconds=60)
+    shop.online()
+    shop.save_note(**OLD_NOTE)
+    shop.restart_connector()
+    began = shop()
+    status, job_id, _code = resend(shop)
+    assert status == 202
+    seen = {}
+    shop.at(START_SETTLE_SECONDS - 30, lambda: seen.update(
+        stage=shop.report(job_id)['stage'], commanded=list(shop.printer.commanded)))
+    shop.printer.after_start = lambda: seen.update(started_after=shop() - began)
+    assert shop.drive(900, lambda: shop.final(job_id))
+    assert (seen['stage'], seen['commanded']) == ('waiting_for_earlier_print', [])
+    assert seen['started_after'] >= START_SETTLE_SECONDS
+    assert shop.report(job_id)['state'] == 'done'
+    assert len(shop.printer.commanded) == 1 and model.overlaps == []
+    assert not os.path.exists(shop.start_record_path)
+
+
 def test_an_out_of_date_note_gives_way_to_the_relays_last_start(tmp_path):
     """Review 6, defect 5: a whole note naming a start older than the relay's last one
     (a note that could not be removed, a disk put back from a backup) is found by a
     restarted connector. The relay's `previous_start` is the printer's last start granted,
     and a note is only ever written after its own grant, so the note is out of date: the
     hold becomes the relay's last start, which the printer has long settled, and the next
-    print starts at once. The printer is never left without a hold meanwhile."""
-    shop = Shop(tmp_path)
+    print starts at once. (That such a note holds the printer until then is
+    test_a_note_of_a_start_the_relay_does_not_know_holds_the_printer.)"""
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=0, print_seconds=60)
     shop.online()
     first = shop.send()
     assert shop.drive(600, lambda: shop.final(first))
     assert shop.report(first)['state'] == 'done'
-    shop.drive(int(rl.START_SETTLE_SECONDS))     # the relay's last start is long settled
-    rl.start_record.save(shop.start_record_path, job_id='j00000001',
-                         remote_name='old_part-j00000001.gcode.3mf',
-                         printer=shop.loops[-1].config.printer_serial,
-                         phase=rl.start_record.SENT)
+    shop.drive(int(START_SETTLE_SECONDS))        # the relay's last start is long settled
+    shop.save_note(**OLD_NOTE)
     shop.restart_connector()
-    assert shop.loops[-1].hold is not None              # the note holds the printer
     status, second, _code = resend(shop)
     assert status == 202
     assert shop.drive(600, lambda: shop.final(second))
@@ -695,7 +857,7 @@ def test_an_overtaken_note_keeps_the_printer_held_for_the_relays_last_start(tmp_
     names the first job as its last start, so the printer stays held for it: one start
     command only, and the resend ends delivery.printer_busy_at_start once the first print
     shows."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=250, print_seconds=600)
     shop.online()
     restart = shop.restart_connector
@@ -706,10 +868,7 @@ def test_an_overtaken_note_keeps_the_printer_held_for_the_relays_last_start(tmp_
                 with open(shop.start_record_path, 'r+b') as fh:
                     fh.truncate(10)
         else:
-            rl.start_record.save(shop.start_record_path, job_id='j00000001',
-                                 remote_name='old_part-j00000001.gcode.3mf',
-                                 printer=shop.loops[-1].config.printer_serial,
-                                 phase=rl.start_record.SENT)
+            shop.save_note(**OLD_NOTE)
         restart()
 
     shop.restart_connector = restart_with_a_bad_note
@@ -747,7 +906,7 @@ def test_time_nobody_watched_the_hold_is_not_counted(tmp_path):
     On the contract's relay the restart keeps the first delivery job, which the printer's
     silence makes stale: the user stops following it at 395 s, which ends the connector's
     wait for it as the restart that forgot it once did, and sends again at 402 s."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     model = PrinterModel(shop, show_after=420, print_seconds=600)
     shop.online()
     first = shop.send()
@@ -780,7 +939,7 @@ def test_a_connector_dead_between_the_gate_and_the_command_is_never_said_to_have
     before the start command. Cancels at 20 s and 90 s both answer
     `delivery.start_being_sent` ("may already have told the printer"), never
     `delivery.cancel_too_late`; the job ends `delivery.start_timeout`; nothing was sent."""
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     PrinterModel(shop, show_after=0)
     shop.online()
     original = shop.printer.start
@@ -807,13 +966,14 @@ def test_a_connector_dead_between_the_gate_and_the_command_is_never_said_to_have
 
 def test_a_note_that_cannot_be_written_reaches_the_caller_as_not_started(tmp_path):
     """The connector cannot write its note of the start: no start command, the file is
-    removed, and the caller's error report says the print was not started."""
-    shop = Shop(tmp_path)
-    (tmp_path / 'start.json').mkdir()
-    (tmp_path / 'start.json' / 'in-the-way').write_text('x')
-    shop.restart_connector()                  # a new process that reads the unreadable note
-    shop.online()                             # its printer's run reads it as it is added
-    shop.loops[0].hold = None              # (a damaged note holds; here only the write is tried)
+    removed, and the caller's error report says the print was not started. The note's path
+    is blocked only once the printer is added, so the connector has read no damaged note,
+    which would hold the printer: here only the write is tried."""
+    shop = ProcessShop(tmp_path)
+    shop.online()
+    os.mkdir(shop.start_record_path)
+    with open(os.path.join(shop.start_record_path, 'in-the-way'), 'w') as fh:
+        fh.write('x')
     job_id = shop.send()
     assert shop.drive(600, lambda: shop.final(job_id))
     report = shop.report(job_id)
@@ -829,8 +989,8 @@ def test_a_note_that_cannot_be_written_reaches_the_caller_as_not_started(tmp_pat
 #: The settings of "How a start is decided", scaled down for the random sequences so each
 #: runs in a fraction of a second. The rules compare times with one another, never with a
 #: figure of their own, so the invariants hold at any scale.
-SCALED = {'START_SLOW_SECONDS': 10.0, 'START_SETTLE_SECONDS': 60.0,
-          'LEFTOVER_END_SECONDS': 15.0, 'PRINTER_WAIT_SECONDS': 120.0}
+SCALED = {'start_slow_seconds': 10.0, 'start_settle_seconds': 60.0,
+          'leftover_end_seconds': 15.0, 'printer_wait_seconds': 120.0}
 END_STATE = {'finished': 'finished', 'error': 'error', 'idle_error': 'error'}
 
 
@@ -849,12 +1009,10 @@ def starts_case(tmp_path, *, show_after=None, previous_end=None, linger=False, p
                 relay_restart_at=None):
     """One sequence of test_random_starts_never_overlap_and_never_end_on_a_left_over."""
     with pytest.MonkeyPatch.context() as patch:
-        for name, value in SCALED.items():
-            patch.setattr(rl, name, value)
         # The relay marks a quiet printer stale on the same scale, so a caller can stop
         # following a job inside the hold and send again.
         patch.setattr(dl, 'PRINTER_QUIET_SECONDS', 10)
-        random_starts(tmp_path, patch, show_after, previous_end, linger, list(partial),
+        random_starts(tmp_path, show_after, previous_end, linger, list(partial),
                       list(quiet), list(outages), stop_at, resend_at, restart_at,
                       whole_after=whole_after, someone=someone, cancel_at=cancel_at,
                       death=death, start_fault=start_fault,
@@ -868,10 +1026,8 @@ def resend_case(tmp_path, *, show_after=None, previous_end=None, linger=False, q
     """One sequence of test_a_resend_while_the_first_start_is_unsettled_never_overlaps."""
     stop_at = quiet_at + stop_after + 10
     with pytest.MonkeyPatch.context() as patch:
-        for name, value in SCALED.items():
-            patch.setattr(rl, name, value)
         patch.setattr(dl, 'PRINTER_QUIET_SECONDS', 10)
-        random_starts(tmp_path, patch, show_after, previous_end, linger, [],
+        random_starts(tmp_path, show_after, previous_end, linger, [],
                       [(quiet_at + 10, quiet_for)], [], stop_at,
                       stop_at + resend_after + (8 if relay_restart else 0), restart_at,
                       whole_after=whole_after, death=death,
@@ -949,23 +1105,18 @@ def test_a_resend_while_the_first_start_is_unsettled_never_overlaps(
                 relay_restart=relay_restart, damage_note=damage_note)
 
 
-def random_starts(tmp_path, patch, show_after, previous_end, linger, partial, quiet,
-                  outages, stop_at, resend_at, restart_at, *, whole_after=0, someone=None,
-                  cancel_at=None, death=None, start_fault=None, relay_restart_at=None,
-                  connector_dies_with_relay=False, damage_note=False):
-    shop = Shop(tmp_path, linked=True, whole_after=whole_after)
+def random_starts(tmp_path, *args, whole_after=0, **kwargs):
+    with ProcessShop(tmp_path, whole_after=whole_after, seconds=SCALED,
+                     points=KILL_POINTS) as shop:
+        drive_random_starts(shop, *args, whole_after=whole_after, **kwargs)
+
+
+def drive_random_starts(shop, show_after, previous_end, linger, partial, quiet, outages,
+                        stop_at, resend_at, restart_at, *, whole_after, someone=None,
+                        cancel_at=None, death=None, start_fault=None, relay_restart_at=None,
+                        connector_dies_with_relay=False, damage_note=False):
     if damage_note:
-        # The disk loses the note's end while the connector is down: the next process finds
-        # a note it cannot read.
-        restart = shop.restart_connector
-
-        def restart_with_a_damaged_note():
-            if os.path.exists(shop.start_record_path):
-                with open(shop.start_record_path, 'r+b') as fh:
-                    fh.truncate(10)
-            restart()
-
-        shop.restart_connector = restart_with_a_damaged_note
+        damage_the_note_at_each_restart(shop)
     before = END_STATE.get(previous_end, 'idle')
     if previous_end is not None:
         shop.printer._snapshot = dict(shop.printer._idle(), state=before, file=PREVIOUS,
@@ -984,7 +1135,7 @@ def random_starts(tmp_path, patch, show_after, previous_end, linger, partial, qu
     for at, length in partial:
         # A reconnect: the last connection's picture, then only partial documents for
         # `length` seconds.
-        shop.at(at, lambda length=length: shop.heard.library.reconnect(length))
+        shop.at(at, lambda length=length: shop.heard.reconnect(length))
     for at, length in quiet:
         shop.printer.quiet(shop, at, length)
     for at, length in outages:
@@ -1021,21 +1172,8 @@ def random_starts(tmp_path, patch, show_after, previous_end, linger, partial, qu
     if restart_at is not None:
         shop.at(restart_at, die)
     if death is not None:
-        real_save = rl.start_record.save
-        dying = {'armed': True}
+        shop.at_point(death, die)
 
-        def save(path, **fields):
-            first = dying['armed'] and fields['phase'] == ('sent' if death == 'sent'
-                                                           else 'sending')
-            if first and death in ('gate', 'sent'):
-                dying['armed'] = False
-                raise ConnectorDied()
-            real_save(path, **fields)
-            if first:
-                dying['armed'] = False
-                raise ConnectorDied()
-
-        patch.setattr(rl.start_record, 'save', save)
     def over(job_id):
         # A job the relay does not know is over for the caller (the relay's records
         # survive its restarts, so every job here is known).
@@ -1056,7 +1194,7 @@ def random_starts(tmp_path, patch, show_after, previous_end, linger, partial, qu
     # time: the connector then rightly takes it not to have started the file (or, blind, a
     # left-over end for this print's), and a printer that starts after that can overlap.
     # Every other sequence must not.
-    slow = show_after is None or show_after >= rl.START_SETTLE_SECONDS - 5
+    slow = show_after is None or show_after >= shop.start_settle_seconds - 5
     # No start command while the printer prints or holds another start.
     if not (show_after is not None and slow):
         assert model.overlaps == [], model.overlaps
@@ -1064,15 +1202,15 @@ def random_starts(tmp_path, patch, show_after, previous_end, linger, partial, qu
     # picture for a while) takes a left-over end for ours once the command is
     # START_SETTLE_SECONDS old: a real end must be found, not waited on for ever.
     blind = (restart_at is not None or death is not None
-             or whole_after >= rl.LEFTOVER_END_SECONDS or any(
-                 length >= rl.LEFTOVER_END_SECONDS
+             or whole_after >= SCALED['leftover_end_seconds'] or any(
+                 length >= SCALED['leftover_end_seconds']
                  for _at, length in partial + quiet + outages))
     # The left-over a blind connector may take: the end the printer showed at a start command.
     blind_end = (('finished', 'error') if (blind and slow and lingering) else ())
     check_start_path(shop, jobs, shown=model.showed, cancels=cancels,
                      exempt_done='finished' in blind_end, exempt_end='error' in blind_end,
                      slow=slow, allow_overlap=show_after is not None and slow,
-                     longer_hold=damage_note)
+                     longer_hold=damage_note, settle_seconds=shop.start_settle_seconds)
     for job_id in jobs:
         report = shop.report(job_id)
         if report is None:

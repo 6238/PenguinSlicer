@@ -1,0 +1,181 @@
+# The printer connector as one executable
+
+This Rust project builds PenguinSlicer's printer connector as one file a person downloads and
+starts, with nothing to install. [Its design](../../docs/specs/2026-12-22-rust-connector-design.md)
+says why and what it is to be, and [its plan](../../docs/plans/2026-12-23-rust-connector-plan.md)
+in which steps. It is not the printer connector anyone uses yet: that is still `connector.py`, from
+[`../connector/`](../connector/).
+
+**Built, and used by nobody yet.** It does all that `connector.py` does but for its temporary debug mode:
+it brings itself up to date, pairs, prints, stops, answers a warning, takes a picture, says what is in the way of
+a printer that does not answer, and says how it stands (`status`). It has printed on the simulated printer only.
+[The page for whoever tries it](../../docs/user/pages/printer-connector-program.md) is served with the
+documentation, and no other page links to it.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
+| `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
+| `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the Rust test build, and the tests here that need the Python connector's packages (`tests/with_packages/`). Needs `uv` and its packages |
+| `make for-joined`, then `make -C ../../together test CONNECTOR=$PWD/out/for-joined` | The joined suite with this connector in the place of the Python one, without its limits of real time |
+| `make port-report` | What this connector has still to follow of the Python one. `AT=<commit>` asks it of the Python one at that commit |
+| `make lint` | The formatter's and the linter's check, a warning being a fault |
+| `make build` | This computer's file in `out/here`, built as the released files are |
+
+The compiler's version is in `rust-toolchain.toml` and is taken by `rustup` when it is missing.
+In a place several agents share, set `RUSTUP_HOME`, `CARGO_HOME` and `CARGO_TARGET_DIR` to folders
+outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small number.
+
+## What the parts are
+
+| File | What it holds |
+|---|---|
+| `src/commands.rs`, `src/typed.rs` | The commands and their options, the order of a start, and how a sentence names the program as it was typed |
+| `src/joined.rs` | `run`: every part made and joined, the held sync and the looking each with a runner of its own, and the order of the end: the run loop, the pictures, the links, the last reports |
+| `src/pair.rs`, `src/status.rs` | The other two commands |
+| `src/version.rs` | The code id and the build time, in one stamp that the build puts into the file |
+| `src/settings.rs` | Reading `config.toml` in every form the Python connector reads |
+| `src/settings_writer.rs`, `src/paths.rs`, `src/pairing.rs`, `src/last_connection.rs` | Writing the settings folder's files, in the bytes the Python connector writes. The settings file has one writer |
+| `src/relay_client.rs`, `src/relay_client/over_https.rs` | Everything asked of and sent to PenguinSlicer, over an interface, and that interface over HTTPS |
+| `src/printer_link.rs`, `src/printer_report.rs`, `src/print_names.rs` | The picture of one printer, merged from its messages, and the commands sent to it |
+| `src/starting.rs` | What a run makes for each printer, its link and its looking, and what it reports of its own start and stop. The test build makes them with the same code |
+| `src/telling.rs`, `src/screen.rs`, `src/log_file.rs`, `src/dates.rs` | What the connector says: the screen, the log file, and a report of each note |
+| `src/telemetry.rs`, `src/watches.rs`, `src/computer.rs` | The reports to PenguinSlicer, what becomes one only over time, and what they say of the computer |
+| `src/printer_messages.rs` | The printer's messages, held until PenguinSlicer has them |
+| `src/secrets.rs` | Every secret seen, and lines, reports and messages cleaned of them |
+| `src/retrying.rs` | The waits between tries |
+| `src/abilities.rs` | What this connector says it can do |
+| `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
+| `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
+| `src/interrupt.rs` | Ctrl-C and the system's word to end, before the connector runs and while it does |
+| `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
+| `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
+| `src/limits.rs` | The limits on real waits, for the network, a printer and another program, and how the tests take them away |
+| `src/timing.rs` | The connector's own intervals, with the options of `run` the help does not show |
+| `src/faults.rs` | A panic on a thread of its own, told or handed to the thread that waits |
+| `src/system.rs` | The computer's clock, threads and chance, and where a panic happened |
+| `src/connections/` | The connections to a printer. `secure.rs` is the only file that names the TLS library, and gives a connection only once the certificate has named the printer's serial number (`certificate.rs`), so the access code goes to no other device. `status_port.rs` is a small MQTT client that never sends a command twice, `file_port.rs` the visits to the file port, `port.rs` the two as one interface, and `announcements.rs` hears a printer announce itself |
+| `src/connection_check.rs` | The six steps of the connection check with their sentences, and the check of a printer to be added |
+| `src/camera_reader.rs`, `src/chamber_light.rs`, `src/camera_pictures.rs` | A picture from the printer's camera, the light turned on for it and put back, and the asks PenguinSlicer makes |
+| `src/looking.rs` | What is done while a printer does not answer: the probe, the search, following the printer to another address once its certificate names the serial number, a changed address or access code, and the file of the last connection. One `Looking` for each printer, and one `Searcher` for them all |
+| `src/outage.rs` | An outage, and which of the eight cases it is |
+| `src/observe.rs`, `src/system_check.rs` | What the computer sees of its network, by each system's own tools. No shell takes part. What a tool did not say, or said in words that are not known, is said to be not read. `observe/this_computer.rs` is the one place that reaches the network, and its test reads this system's own tools |
+| `src/connection_change.rs` | A changed address or access code, tried before it is kept |
+| `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
+| `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
+| `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
+| `scripts/shipped.py` | Holds every built file to having nothing of the feature `test-build`, the variable `PENGUIN_CONNECTOR_LIMITS` included |
+| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, and `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs` |
+
+## Rules the code keeps
+
+- **The update is the one part a later connector version cannot mend** in a program that is already
+  on somebody's computer, with reading the settings and taking the lock, which come before it.
+  They stay small, and a change to them needs a test of each way it can fail.
+- **No secret leaves in a line, a report or a printer's message.** Each is known to `Secrets` before it is
+  used: `RelayClient` adds what passes through it, `Teller` what the settings hold, and `Tell::add_secret`
+  a new access code. A new pairing code is added before it is said. Only the screen shows it.
+- **A failed update never stops the connector.** It says why in one line and goes on as it is.
+- **An answer never keeps the connector from starting.** Ten seconds of silence, two minutes for
+  all of an update's questions and downloads, or one byte more than the size named end it.
+- **One start makes at most one update.** The new program is started with
+  `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing.
+- **These never change their form,** since programs already downloaded read them: the first line
+  that `version` prints, `penguinslicer-connector code <code id>`; the answer of
+  `/connector/current`; and the download addresses.
+- **A file is never written over.** The old program is renamed aside, and removed at the start
+  after.
+- **The settings are read alike by both connectors.** `tests/fixtures/settings/` holds each form
+  with the reading expected of it, and one test on each side holds its connector to them.
+- **A settings folder goes from either connector to the other and back with nothing lost.**
+  `tests/fixtures/settings-written/` and `tests/fixtures/handed-on/` hold the bytes both write;
+  `tests/with_packages/test_files_alike.py` says how to write them again.
+- **Both connectors make the same picture of a printer.** `tests/test_pictures_alike.py` plays every
+  scenario of the simulated printer to both.
+- **Both connectors explain a printer that does not answer in the same words.** `tests/test_network_alike.py`
+  plays the same outages to both, on a network of each system. `../tests/ported_from_python.toml` names the
+  few places where the Rust one says "not read" and the Python one guesses.
+- **No lock is held while an interface of `src/ports.rs` is called,** but for the few it names. The
+  harness runs a whole pass of the main loop inside one such call.
+- **What a command to a printer rests on is aged by `Clock::since`,** never by `now` alone, which stands
+  still while a Linux computer or a Mac sleeps
+  ([How a start is decided](../README-details.md#how-a-start-is-decided)).
+- **The run loop runs on real threads in `src/run_loop/tests/threads.rs`,** put in order by signals. A
+  lock held too long, or not at all, shows only there.
+- **A change to the Python connector never waits for this one.** The port report, `make port-report`, names each
+  file of the Python connector that has changed since it was ported, and fails nothing. `make test` ends with it. Whoever
+  follows a change says so in the port list, `../tests/ported_from_python.toml`; `scripts/port_report.py` says how.
+- **A fault nobody foresaw ends no more than what it was in.** A panic is caught where the work was given, told as the
+  report `error` with its module and line, and the connector goes on. A thread that no runner started tells its own
+  (`src/faults.rs`): one of a printer's connection ends that connection, which is then made anew. The screen says
+  once a run that something went wrong, and its words are cleaned of secrets.
+- **Every request to PenguinSlicer has an end,** also when its answer comes a byte at a time (`Request::whole_s`):
+
+  | Request | In all | Why |
+  |---|---|---|
+  | An ordinary one | 20 s, and a second for each 16 KB sent | The run loop and Ctrl-C wait for one at most |
+  | The reports | 10 s, and the same for what is sent | One with the printer's messages may be of 1 MB, so up to 74 s on a slow line |
+  | The held sync | 75 s, and the same | PenguinSlicer holds it on purpose. It has a thread of its own, which nothing waits for at the end |
+  | A sliced file | No end, 20 s for each piece | A large file on a slow line takes long. A cancel and a stop end it at the next piece, and it ends at the size the job names |
+- **A window that Windows opened for this program alone stays open** when the program ends with a
+  fault, until Enter is pressed. After Ctrl-C it closes.
+- **An interval is an option the help does not show,** as in the Python connector.
+- **No test passes or fails by how long it took,** however slow the computer. Every limit on a real wait goes through
+  `src/limits.rs`, and in the tests one of a second or more is none: always in the modules' own tests, and in a
+  program of the feature `test-build` with `PENGUIN_CONNECTOR_LIMITS=off` in its environment, as `tests/programs.py`
+  and the joined suite give it. The most that a report's age may be is such a limit too. The file that users get does not know that variable (`scripts/shipped.py`). A test of a
+  limit gives a short one, of that wait alone, for something that never comes, and expects what is the same
+  whenever it passes. A rule about time is tested on `FakeClock`, or by a function that is given the moment. A
+  test's own wait is for an event and has no limit. `tests/run.py` names a test that took over 5 s, which passes, and on
+  Linux ends one in which nothing could run for a minute; it ends what that test started too.
+
+## Which code a file is of
+
+The code id is the first twelve digits of git's hash of this folder at a commit:
+`git rev-parse <commit>:delivery/connector-rust`. Any change in this folder, this page included,
+gives a new one, and so a new connector version. The build time is the time of the last commit
+on the first-parent line that changed the folder. Neither depends on the computer that builds.
+
+[The build workflow](../../.github/workflows/connector.yml) calls `scripts/build.sh <system>
+--release` on a computer of each system and then `scripts/pack.py`, for commits however old, so the
+form of those two calls does not change. A job beside them runs `scripts/harness.sh` on a Mac and on Linux; it installs
+Python packages, so it makes no released file. The workflow starts for a change to any file the tests here read,
+which `tests/test_workflow.py` holds. The files are signed with nobody's name;
+`scripts/build.sh` has the place for it.
+
+## Seen and believed
+
+**Seen** on GitHub's computers on Wed 2026-12-23
+([the run](https://github.com/6238/PenguinSlicer/actions/runs/51291028035), of a pull request): the
+whole fast suite passes on macOS 15 (Apple's own processor), Windows Server 2022 and Ubuntu 24.04, and
+each released file starts there and says its code id. Two tests of folder modes are left out on
+Windows, which has none, and one of Ctrl-C in a program that waits runs on Windows alone.
+
+| System | What was seen |
+|---|---|
+| Each | The update: the new program takes the old one's place and runs with what was typed; every failed update leaves the old one. The lock and the Python connector's keep each other out |
+| Windows | A running program can be renamed. It cannot be deleted, so the one set aside goes at the next start. A server that is not there takes two seconds to be refused, so that start waits four |
+| Mac | A program with its stamp changed runs again once signed with nobody's name. A file that begins as a Mac program and is none was handed to `/bin/sh` by Rust's usual way of starting a program, and ended with the shell's status 126. The connector now has the system start it, which refuses it (`swap::never_by_a_shell`) |
+
+A Mac program, one for both kinds of processor, is 3.4 MB (1.9 MB in its zip), the Windows one 2.0 MB
+and the Linux one 2.2 MB.
+
+**Believed** of a printer, since the connections have met only the simulated one: that an H2S's file
+port takes one of the ciphers the TLS library offers under TLS 1.2 (ECDHE with GCM or ChaCha20). If it takes none, no
+file can be sent until `secure.rs` uses another library; the event `printer_tls` of a Python connector tells
+which cipher it takes. What else is believed is marked in `src/printer_values.rs` and `src/camera_reader.rs`.
+
+**Believed** of the program, since no computer of a user's has run it:
+
+- that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows
+  10 and 11;
+- what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
+  at a new program is shorter than the 30 seconds it is given;
+- that `CLOCK_BOOTTIME` on Linux and `CLOCK_MONOTONIC` on a Mac go on in a sleep, and Windows' own
+  monotonic clock too, as their documentation says. The wall clock stands in if one does not;
+- that a Mac keeps no quarantine on a file the connector downloaded itself;
+- that the window opened by a double-click on Windows stays open after a fault: no test can open one;
+- that the system's own certificates let it reach the hosted address: every test talks to loopback
+  over plain HTTP.

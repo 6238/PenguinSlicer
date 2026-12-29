@@ -5011,9 +5011,9 @@ syncs and a send is printed, with no pairing again; a connector restarted after 
 starts with the new token; two replacements in a row leave a connector that synced between
 them paired; after an emergency replacement the connector says it must be paired again, and
 unpairing and typing its new code pairs it under the new key; a connector that lists no
-abilities (`tests/no_abilities_connector.NoAbilitiesClient`) is given the new token as any
-other, is no longer listed by `previous_key_connectors`, a send is printed, and it still
-syncs once the previous key is removed.
+abilities (`tests/no_abilities_connector.NoAbilitiesSession`) keeps its old token, stays
+listed by `previous_key_connectors`, and is given the new token once it is started again with
+its abilities.
 
 ### Limits on the rate of requests
 
@@ -5111,10 +5111,11 @@ gained `holds`, `stopping` and `token`, each read by a connector of phase 5 only
 and ignored by a connector of an earlier version. Each new thing since has its name among the
 abilities ([the contract](../contracts/connector-relay.md#every-request)), and each side
 uses it only once the other has listed it, so a connector left running across a deploy keeps
-working with the abilities it has. The deploy tests run every deploy again with
-`tests/no_abilities_connector.NoAbilitiesClient`, the client as built with its requests sent
-without the header `X-PenguinSlicer-Abilities` and `relay_can` saying no to every name: it
-stands for a connector started before the relay's deploy. The run loop driving it is this
+working with the abilities it has. In `tests/test_abilities_together.py`
+and `tests/test_keys_together.py` a connector whose requests go through
+`tests/no_abilities_connector.NoAbilitiesSession`, which takes the header
+`X-PenguinSlicer-Abilities` off each request and each answer, stands for one started before
+the relay's deploy. Its main loop is this
 version's, since what the rule asks of the relay is that a connector keeps working with the
 abilities it has.
 
@@ -5140,19 +5141,17 @@ left to the design of the single executable.
 `connector/tests/test_connector_abilities.py`, `connector/tests/test_connector_job_flow.py`,
 and those
 of the held wait in `relay/tests/test_relay_rhythms.py` and `tests/test_rhythms_together.py`):
-with the connector's real client and run loop, the stand-in printer and the contract's
+with the connector's process, the stand-in printer and the contract's
 `Relay`, a delivery job with no deploy is whole; then the front server is stopped and a new
 one started on the same store before each request the connector makes from the send to the
-print's end (43 moments, a printer off for 20 s when the job arrives, a fetch and an
+print's end (26 moments, a printer off for 8 s when the job arrives, a fetch and an
 upload of three seconds each, falling in `waiting_for_connector`, `waiting_for_printer`,
 `downloading`, `uploading`, `starting` and `printing`), and again with the stopping
 process answering that one request before the new one takes over: each time the print is
 started once and runs to its end, the record ends `done` with its moments, no record of the
 group is left unended, the connector keeps its token, the page told `None` follows the
 delivery job again to `done` with `sliced_file_kept`, its sequences rising within each
-stream, and the printer takes the next send; the same deploys, both ways, with the client
-that lists no abilities, each as whole, no request of its delivery carrying the header, and
-the connector called out of date; two deploys in one delivery job; a
+stream, and the printer takes the next send; two deploys in one delivery job; a
 replacement that answers nothing for 90 s, at four moments, waited for; a deploy while the
 connector's computer is off during the print, the connector following it to its end once back.
 On the connector: a relay that does not answer the fetch is waited for and counts no attempt;
@@ -6464,45 +6463,49 @@ failures, 5xx, 429 with and without a hint, web pages, truncated and wrongly sha
 duplicates, slow answers, broken downloads, outages of seconds to hours, flapping, and
 restarts of the relay (a deploy: `Bench.restarted`, a new `Relay` on the same store) or of
 the connector between any two exchanges; Hypothesis runs random sequences of faults on both
-links. A report's `sequence` is checked to rise within each relay process; across a
+links. Its connector is a process of its own ([The harness](#the-harness)), as it is in every
+test of both halves here but that of the connector as released and, with the Python connector,
+the random sequences. A report's `sequence` is checked to rise within each relay process; across a
 restart the relay goes on from the record's, which the contract allows to be lower.
 `tests/test_start_decided.py` plays [How a start is decided](#how-a-start-is-decided) on
 the same path: the reviewer's sequences one by one, a restart of the connector, of the relay
 and of both at each point between the gate and the settling, then random sequences; it
-scales the settings of that section down so each sequence runs in milliseconds.
+scales the settings of that section down so each sequence runs in a fraction of a second.
 `tests/test_connector_relay_contract.py` holds both halves to
 [the connector and the relay](../contracts/connector-relay.md) on the same path: a shop's
-connector, hearing the printer through the real `PrinterLink`, pairs and prints one delivery
+connector, a process, pairs and prints one delivery
 job while every exchange is recorded, and its offers, syncs, start gate's ask and
 acknowledgement, and the relay's answers, have the keys of the contract's examples; the
-connector's `Telemetry` sends a request of the example's shape through the real relay client,
-and the relay takes the example as it stands; and the routes headed in the contract are the
+reports a connector's process sends have the examples' shapes, as has a request of the Python
+connector's `Telemetry` with every event of the examples; and the relay takes the example as it stands; and the routes headed in the contract are the
 relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
 of `test_start_decided.py` and the random faults of `test_link_faults.py`, marker
-`properties`) run 260 random sequences, some 25,000 syncs against the real relay, so
-`make -C delivery test-properties` runs them, each test in a worker of its own, before a commit
-and in every review. On Wed 2026-12-23 the three together took about 55 to 80 s of processor
-time on a busy aarch64 Linux machine. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
+`properties`) run 260 random sequences, each test in about 25 s on a busy machine (Wed
+2026-12-23), so `make -C delivery test-properties` runs them, each in a worker of its own, before a
+commit and in every review. The fast suite keeps, in `tests/test_fixed_sequences.py`, one sequence written out by
 hand for each of nine known faults (its docstring names them), run through the same
-functions with the same invariants. Seven of the nine (G2, G9, G12, G13, N1, N3, N7) are
-caught by the random sequences as well. Two are caught only by the fixed sequences: G4
-(no wait for a free printer before the start gate is asked) and N2 (the note written only
-after the start command): the random sequences no longer reach them, so with either fault
-put back `make -C delivery test-properties` passes and only the fast suite fails.
+functions with the same invariants. Eight of the nine (G2, G4, G9, G12, G13, N1, N2, N7) are
+caught by the random sequences as well, as seen on Wed 2026-12-23 with each fault put back.
+The fast suite alone catches the other: N3 (a hold rebuilt from a `sending` note claims the
+command went), so with it put back `make -C delivery test-properties` passes. Which sequences are
+drawn follows from the text of the property tests, so a change to one can change this list.
 
 **A real bug fails the properties target within about a minute** on a machine that is not
 busy. A failing sequence is reported as it was found, never shrunk (`PROPERTY_SETTINGS` in
 `tests/link_faults.py`). The target, three tests on three workers, has no limit of time: on a
 busy machine it takes longer and says the same.
 
-**Two things keep the sequences cheap.** The relay copies its records with `records.copied`, not
-`copy.deepcopy`, about forty times a sync. And each sequence runs `on_one_chunk`
-(`tests/link_faults.py`): CPython maps and unmaps a piece of its stack at every call made at the
-edge of one.
+**What the random sequences cost** is the relay's answers: each sequence plays some seventy to
+a hundred and fifty syncs, one for each second a delivery job is being taken, against the real relay. Three
+things keep them cheap. The Python connector runs in the test's own process
+(`tests/harness/in_process.py`, chosen by `tests/conftest.py`); the Rust one is a process here too.
+The relay copies its records with `records.copied`, not `copy.deepcopy`, about forty times a sync.
+And each sequence runs `on_one_chunk` (`tests/harness/python_build.py`): CPython maps and unmaps a
+piece of its stack at every call made at the edge of one, which had been a third of the time.
 
-The three property tests hear the printer through the real `PrinterLink`, over
+The three property tests hear the printer through the connector's own `PrinterLink`, over
 `ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
 status documents, keeps the last connection's picture over a reconnect and sends only
 partial documents until the printer's whole one arrives. Their faults: a printer slow to
@@ -6700,6 +6703,84 @@ makes the old report fresh (the age reads 0, not 300), a simulator that never st
 
 `connector/tests/hardware_smoke.py` starts a real print on a real printer and is never
 collected (`make hardware-smoke`).
+
+### The harness
+
+`tests/harness/` runs a connector as a process of its own and plays the clock, the relay's
+transport and the printer to it, so that one set of tests holds the Python connector and the
+Rust one. The process says and hears one JSON object a line on its standard output and input:
+the wire, fixed in
+[the plan of the Rust connector](../docs/plans/2026-12-23-rust-connector-plan.md#the-wire).
+Such a test shows what a test of the run loop in pytest's own process cannot: a connector that
+is killed leaves only its files behind, and whatever it does is seen only from outside.
+
+| File | Holds |
+|---|---|
+| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, the guard that ends a silent one after `guard_s`, which has no limit unless a test gives one, and `last_words`, which `tests/conftest.py` adds to a failed test: how each of its connectors stood, their last 40 lines both ways, and the machine's load |
+| `python_build.py` | The Python test build: the real run loop, relay client, settings file, note of a start and `PrinterLink`, over the wire |
+| `connector.py` | `Connector`, one such process started from its settings folder, with the session its requests go through and its answers to the printer's questions; `Messages`, the printer's side of its connection |
+| `network.py` | `Network`, what the connector finds on its network when a test turns the looking on |
+| `in_process.py` | `InProcess`, a `Connector` with no process: the Python test build called where the wire would carry a line, for the random sequences only. A death unwinds its code instead of ending it. `test_harness.py` runs one sequence of each kind through both and compares every request, look at the printer and word of the relay |
+| `process_shop.py` | `ProcessShop`, a `Shop` whose connector is a `Connector` |
+| `recording.py`, `examples/` | Whole recorded exchanges, and what records and plays them |
+
+**Which connector runs** is `PENGUIN_TEST_CONNECTOR`: `python`, the default, or the path of a Rust
+test build.
+
+**A test** makes a `ProcessShop(tmp_path)` and uses it as a `Shop`. The connector dies when
+anything the harness runs for it raises `ConnectorDied`: the process is killed there, its question
+unanswered, and the shop starts another in the same folder. `points=` names the kill points
+to stop at and `at_point(point, action)` what to do at one; `seconds=` scales the settings of
+time; `save_note` leaves a note as an earlier process would have. A test reads the connector's
+state in its folder, on the relay, at the printer, or in what it last told the relay (`synced`).
+There is no way to look inside it. `second_connector()` starts another with the same pairing.
+
+**The other tests of both halves** each start a `Connector` in a world of their own: the
+orderings, and the files `tests/test_*_together.py`. A test reads what the connector knows in its settings
+(`settings`), its last sync (`synced`), and the answers that reached it (`answer('sync')`, `answer('pair')`). Three
+things are off unless a test asks for them when it makes the `Connector`:
+
+| Asked for by | Turns on |
+|---|---|
+| `held_sync=True` | An idle connector's held sync, sent at the command `held` |
+| `reports={…}` | The connector's reports and the printer's messages it passes on |
+| `network={'os': 'Linux'}`, with `answers=Network(…).answers()` | The looking at the network, and connection changes |
+
+A test plays the steps of a connection to the printer through `Messages.more`: a try, its failure, a loss
+with its reason, a message as its bytes. With `silent` the printer says nothing else.
+
+**The guard that looks for secrets** ([`tests/secret_guard.py`](tests/secret_guard.py)) reads every line a process writes, every
+report it sends and every message of the printer's it passes on.
+
+**The printer's replies.** The stand-in printer replies to a stop and to a warning answer with the
+`result` in `shop.printer.reply` (`SUCCESS`; None for no reply), as a message of its report a moment
+later, in the form the H2S was seen to use. What the printer does about a warning answer is the test's
+to say (`Warned` in `tests/test_warning_answer_together.py`).
+
+**What it costs.** One Python with the connector imported starts at the first process of a test
+run and forks each connector from itself: about 0.1 s once, then 2 to 4 ms for each connector and
+0.05 ms for each question or command. The tests of `test_start_decided.py` take about 1.7 times
+as long as with the run loop in pytest's process (8.8 s against 5.1 s on a quiet machine), and the
+orderings and the together tests about 1.6 times (22 s against 14 s on a busy one). That Python and every process it forked end
+with the test run, and `tests/conftest.py` ends the ones a test left.
+
+**When the wire changes, or what a connector asks changes,** `test_harness.py` fails at the
+recorded exchange that differs. Read the difference, and when it is meant, record the exchanges
+again with `.venv/bin/python tests/harness/recording.py` in `delivery/`. The ids and times of the relay's
+answers change with each recording.
+
+**The Rust test build** passes the same tests as the Python one.
+`delivery/connector-rust/scripts/harness.sh` builds it and runs `tests/` with it, as the build workflow
+does on a Mac and on Linux; `PENGUIN_TEST_CONNECTOR=<its path>` in front of any test command here does
+the same. `test_moving_by_hand.py` runs only then: one settings folder used by one connector, then the other,
+then the first again, each making a print, at rest and with a start whose outcome is not known at each
+change. `test_words.py` reads the sentences in the Rust connector's source with either.
+
+**Planted faults.** `chosen_connector('skip-the-note')` is the connector without the note written
+before the start command. The wire's section
+[Planted faults](../docs/plans/2026-12-23-rust-connector-plan.md#planted-faults) lists them all;
+`CAUGHT_BY` in `test_harness.py` names the tests that must fail with each, and runs them. A rule of
+starts, stops or warning answers that gets its test here gets its fault there too.
 
 ## Before trusting it at the H2S: what the session at the H2S must confirm
 

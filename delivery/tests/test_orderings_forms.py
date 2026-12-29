@@ -10,7 +10,7 @@ import pytest
 
 from penguin_delivery_relay import printer_records as prc
 
-from orderings import SERIALS, Held, World
+from orderings import SERIALS, World
 from service_fakes import ALEX
 
 DAY = 24 * 3600
@@ -41,15 +41,15 @@ def test_an_ended_record_is_deleted_after_its_day_and_a_repeat_before_is_answere
 def test_an_answer_that_leaves_a_printer_out_forgets_nothing(world):
     first = world.added(1, SERIALS[0])
     second = world.added(2, SERIALS[1])
-    real = world.connector.relay.sync_answer
+    left_out = []
 
-    def without_second(body, **kwargs):
-        answer = real(body, **kwargs)
-        answer['printers'] = [p for p in answer.get('printers') or () if p['printer'] != second]
-        return answer
+    def without_second(_path, answer):
+        left_out.extend(p for p in answer['printers'] if p['printer'] == second)
+        return dict(answer, printers=[p for p in answer['printers'] if p['printer'] != second])
 
-    world.connector.relay.sync_answer = without_second
+    world.connector.new_answer = without_second
     world.drive(30)
+    assert left_out
     assert sorted(world.held()) == sorted([first, second])
     world.settled()
 
@@ -59,14 +59,12 @@ def test_a_print_stop_for_one_printer_answered_while_anothers_addition_is_checke
     job = world.send(first).body['delivery']['id']
     assert world.drive(60, lambda: world.printers[SERIALS[0]].started)
     world.drive(15)
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     second = world.tab.add(2, SERIALS[1], name='Printer 2').body['printer']
-    assert world.drive(10, lambda: second in world.connector.additions.checking())
+    assert world.drive(10, lambda: world.collected(second))
     assert world.tab.call('stop_print', job).status == 202
     assert world.drive(30, lambda: world.printers[SERIALS[0]].stops == 1)
-    world.executor.holding = False
-    world.executor.release()
+    world.let_checks_run()
     assert world.drive(60, lambda: world.record(second)['state'] == 'added')
     progress = world.relay.relay.delivery(ALEX, job).body['progress']
     assert progress['state'] in ('failed', 'cancelled', 'done')
@@ -79,7 +77,7 @@ def test_a_report_for_a_printer_being_removed_writes_no_record(world):
     world.tab.remove(printer)
     revision = world.record(printer)['revision']
     # Its report reaches the relay as the connector is back, before `forget` is applied.
-    world.relay.token = world.connector.relay.token
+    world.relay.token = world.token
     from service_fakes import printers_body, running
     answer = world.relay.sync_body(printers_body(running('something_else', 40), printer))
     assert answer.status_code == 200 and answer.get_json()['forget'] == [printer]

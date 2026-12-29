@@ -1,8 +1,8 @@
-"""A send to a printer of no model PenguinSlicer sends to is refused, through the real
-connector and the relay together (docs/specs/2026-12-15-other-bambu-models-design-details.md,
+"""A send to a printer of no model PenguinSlicer sends to is refused, through a
+connector's process and the relay together (docs/specs/2026-12-15-other-bambu-models-design-details.md,
 "The printer object": with `not_in_catalog` or `model_not_known` "a send ... is refused").
 
-What this shows that `relay/tests/test_model_families.py` cannot: the model the real
+What this shows that `relay/tests/test_model_families.py` cannot: the model the
 connector reports reaches the relay's record, and the relay's send, not only
 `model_families.send_refusal`, refuses on it, with nothing sent to the printer. The rest of
 this folder's tests drive a printer that reports the H2S."""
@@ -11,7 +11,7 @@ import pytest
 
 from together import stand_in
 
-from link_faults import Shop
+from harness import ProcessShop
 
 
 @pytest.mark.parametrize('model, standing, message', [
@@ -24,7 +24,7 @@ from link_faults import Shop
 def test_a_send_to_a_printer_of_no_model_sent_to_is_refused(tmp_path, monkeypatch, model,
                                                            standing, message):
     monkeypatch.setitem(stand_in.IDENTITY, 'model', model)
-    shop = Shop(tmp_path)
+    shop = ProcessShop(tmp_path)
     shop.online()
     assert shop.listed()['model_standing'] == standing
     answer = shop.send_answer()

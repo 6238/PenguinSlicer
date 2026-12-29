@@ -350,7 +350,7 @@ written as unproven and only the events allowed before pairing are kept.
 | `connector` | The connector id |
 | `boot` | Eight lowercase hexadecimal digits the connector makes at each start of its process |
 | `version` | Retired on Sat 2026-12-05 ([old and new together](#old-and-new-together)): sent by a connector of before code ids, `"1.1.0"`; a connector of now leaves it out, and the relay reads it from no one. The code id and build time travel in the `User-Agent` |
-| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`CPython 3.12.7`), each at most 64 characters |
+| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`CPython 3.12.7`; the printer connector as one executable says `Rust` and its compiler's version, which is how the two are told apart), each at most 64 characters |
 | `reports` | 1 to 50 telemetry reports, in rising `n`; it may be empty when `printer_messages` is not |
 | `reports[].n` | The report's number in this `boot`, from 1, at most 10¹² |
 | `reports[].at` | When the connector noted it, by its own wall clock, UTC, RFC 3339 to the millisecond |
@@ -431,6 +431,12 @@ in the log, so a connector that sends a new event breaks nothing. A text field i
 characters, `detail` 1,000 and `trace` 2,000; a number is kept only when plain, finite and at
 most 10¹²; one report is at most 2,048 bytes as JSON, which the connector fits before it sends
 and the relay fits again.
+
+The `trace` of the event `error` is the places in the connector's own code, outermost first, each
+`module:function:line`, joined by ` > `. The printer connector as one executable knows one place, and not
+its function, so its `trace` is `module:line` (`run_loop:1330`), and its `kind` is `Panic` for a fault
+nobody foresaw. The front server keeps a place for Sentry only when the connector's own code has that
+function, or for `module:line` that module.
 
 **The connection check's reports.** The connector's `pair` and `status` run the connection
 check and send one telemetry report for each of its steps, the event `connection_checked`,
@@ -571,6 +577,38 @@ its `User-Agent`, and its `connector_started` telemetry report carries the code 
 `code_of`, with `fetched` and `fetch_error`, so a line of the log says whether a connector
 runs the code this deploy serves; the front server's `start` line names the code id and build
 time it serves.
+
+### A connector version
+
+The printer connector as one executable ([the project](../delivery/connector-rust/README.md)) is
+built from one state of its folder, `delivery/connector-rust/`. The files built from it are one
+**connector version**:
+
+| File | What it is |
+|---|---|
+| `mac`, `windows.exe`, `linux` | The program for each system. The Mac's runs on both kinds of Mac |
+| `mac.zip` | The Mac's program in a zip, under the name `penguinslicer-connector` |
+| `names.json` | `functions`, each `module:function`, and `classes`, its types and the kinds it gives its errors: the names of the source, which the front server keeps when it passes a connector's error to Sentry |
+| `version.json` | The build's report of the other five ([example](examples/connector-relay/connector-version.json)) |
+
+`version.json` holds `format` (1), `code`, `built`, `commit` (the whole commit it was built from)
+and `files`, the size in bytes and the SHA-256 of each of the other five by its name. In the connector
+bucket the files lie under `versions/<code id>/` and `version.json` is written last, so a connector
+version without it counts as absent; one that has it is never written again.
+
+- **The code id** is the first twelve digits of git's hash of the folder at a commit,
+  `git rev-parse <commit>:delivery/connector-rust`. It is another number than the code id of the
+  connector's wheel, worked out another way; each says which code runs, and neither decides
+  anything at the relay.
+- **The build time** is the time of the last commit on the first-parent line that changed the
+  folder.
+- **Each program carries its mark,** the text `penguinslicer-connector code <code id>`, twice in the
+  Mac's. The command `version` prints it as its first line. An executable about to be replaced reads
+  that line from the new one, so its form never changes.
+
+The front server serves one connector version
+([the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable)). The
+executable asks which at each start and takes it when it is not the one that runs.
 
 Since the connector's code comes from the front server it talks to, a connector meets an
 older relay only when the front server is rolled back; the rules below still hold, for the

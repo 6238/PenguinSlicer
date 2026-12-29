@@ -660,9 +660,12 @@ def _connector(sender, line):
         for name in ("kind", "trace"):
             fields.pop(name, None)
         top = kept[-1] if kept else {"file": "unknown", "function": "unknown"}
-        title = fit(f"Printer connector failed: {cls} in ", top["function"],
-                    " (printer connector)")
-        fingerprint = ["connector", "error", cls, f"{top['file']}:{top['function']}"]
+        place, spot = top["function"], f"{top['file']}:{top['function']}"
+        if kept and place == "unknown":
+            # A panic of the Rust connector's: its line is all that tells it from another.
+            place, spot = (f"{top['file']} line {top['line']}", f"{top['file']}:{top['line']}")
+        title = fit(f"Printer connector failed: {cls} in ", place, " (printer connector)")
+        fingerprint = ["connector", "error", cls, spot]
         return [("error", fields, fingerprint, title, _source_of(line), False)]
     if line.get("level") == "warning":
         fields = _fields(line, warning="connector-warning")
@@ -1592,8 +1595,10 @@ class Sender:
     def connector_frames(self, trace):
         """The frames of a connector's `trace` kept: each `module:function:line` whose
         `module:function` the connector's own code defines and whose line is a whole number
-        under 100,000. Gives (frames, dropped)."""
+        under 100,000. The Rust connector's `module:line` is kept when the module is one of its
+        own, with the function `unknown`. Gives (frames, dropped)."""
         known = getattr(self.connector, "known_functions", frozenset())
+        modules = {name.partition(":")[0] for name in known}
         kept, dropped = [], 0
         if not isinstance(trace, str):
             return kept, dropped
@@ -1602,7 +1607,9 @@ class Sender:
                 continue
             module, _, rest = frame.partition(":")
             function, _, line = rest.partition(":")
-            if f"{module}:{function}" in known and line.isdigit() and int(line) < 100_000:
+            if not line and module in modules:
+                function, line = "unknown", function
+            if (function == "unknown" or f"{module}:{function}" in known) and module in modules and line.isdigit() and int(line) < 100_000:
                 kept.append({"file": module, "line": int(line), "function": function})
             else:
                 dropped += 1

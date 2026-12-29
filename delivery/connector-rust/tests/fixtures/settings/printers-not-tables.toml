@@ -1,0 +1,1 @@
+printers = [1, "two", {printer = "p0123456789abcdef", name = "kept"}]

@@ -1,0 +1,5 @@
+# The compiler's exact version: part of what a connector version is built from.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

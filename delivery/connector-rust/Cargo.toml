@@ -1,0 +1,92 @@
+[package]
+name = "penguinslicer-connector"
+# A placeholder that never changes and is never shown: the code id says which code runs.
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "PenguinSlicer's printer connector, as one executable"
+default-run = "penguinslicer-connector"
+
+[features]
+# The test build's end of the wire and the stand-in program of the update's tests. The
+# released file is built without it (scripts/build.sh).
+test-build = []
+
+[lib]
+name = "penguinslicer_connector"
+
+[[bin]]
+name = "penguinslicer-connector"
+path = "src/main.rs"
+
+[[bin]]
+name = "connector-test-build"
+path = "src/bin/connector-test-build.rs"
+required-features = ["test-build"]
+
+[[bin]]
+name = "stand-in-program"
+path = "tests/programs/stand_in.rs"
+required-features = ["test-build"]
+
+[[bin]]
+name = "hears-a-printer"
+path = "tests/programs/hears_a_printer.rs"
+required-features = ["test-build"]
+
+[[bin]]
+name = "connections-program"
+path = "tests/programs/connections.rs"
+required-features = ["test-build"]
+
+[[bin]]
+name = "sends-its-reports"
+path = "tests/programs/sends_its_reports.rs"
+required-features = ["test-build"]
+
+[[bin]]
+name = "looks-at-a-network"
+path = "tests/programs/looks_at_a_network.rs"
+required-features = ["test-build"]
+
+[dependencies]
+base64 = "0.23"
+ctrlc = { version = "3.5", features = ["termination"] }
+getrandom = "0.4"
+# `ring` rather than the default, which needs more tools to build on each system.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# `md-5`, for the login of a camera that asks for one by Digest; `miniz_oxide`, for a token whose
+# payload is compressed.
+md-5 = "0.11"
+miniz_oxide = "0.9"
+regex-lite = "0.1"
+serde = { version = "1", default-features = false, features = ["std"] }
+# An object keeps the order of its keys, as in Python: a message is sent as an H2S was seen to take it.
+# A float is read exactly, so the printer's messages are passed on as they came.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sha2 = "0.11"
+socket2 = "0.6"
+toml = { version = "1", default-features = false, features = ["std", "parse", "display", "serde"] }
+# The certificates the computer trusts, not a list of the program's own.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Foundation", "Win32_Networking_WinSock", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_SystemInformation", "Win32_System_Time"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+
+# The tests copy, serve and hash whole programs, and play a whole print to one: small ones, at speed.
+[profile.dev]
+opt-level = 1
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,5 +1,5 @@
-"""The relay and the connector together: the connector's real RelayClient and RunLoop talking to
-the contract's Relay behind the stand-in caller (together/caller.py) through an in-process
+"""The relay and the connector together: a connector's process (harness/) talking to the
+contract's Relay behind the stand-in caller (together/caller.py) through an in-process
 session, the page's requests made to the same application, the printer played by the
 stand-in, and both clocks fake. No socket, no thread, no real waiting -- each step of a
 delivery job is driven by hand, so every state the page can see is checked as it happens.
@@ -15,14 +15,16 @@ from werkzeug.wrappers import Response
 
 from penguin_delivery_connector import __main__ as connector_main
 from penguin_delivery_connector import printer as connector_printer
-from penguin_delivery_connector.config import ConnectorConfig
-from penguin_delivery_connector.relay_client import RelayClient
-from penguin_delivery_connector.run_loop import InlineExecutor, RunLoop
+from penguin_delivery_connector import pairing
+from penguin_delivery_connector.config import ConnectorConfig, load_config, save_config
 from penguin_delivery_relay import relay as relay_module
 
 import connector_fakes
 import joined_steps
 import relay_fakes
+from harness import Connector, Messages
+from harness.connector import model_answer
+from link_faults import CountingPrinter
 from service_fakes import Clock, Log
 from together import __main__ as together_main
 from together.caller import SLICE, StandInCaller
@@ -49,10 +51,10 @@ class Bench:
     """The stand-in caller with its relay, one connector, one stand-in printer, and the two
     fake clocks moved together: the front server's and the connector's monotonic one."""
 
-    def __init__(self, tmp_path, printer=None, executor=None, mono=None):
+    def __init__(self, tmp_path, printer=CountingPrinter):
         self.tmp_path = tmp_path
         self.wall = Clock()
-        self.mono = mono or connector_fakes.FakeClock()
+        self.mono = connector_fakes.FakeClock()
         self.sliced_path = str(tmp_path / 'sample_part.gcode.3mf')
         with open(self.sliced_path, 'wb') as handle:
             handle.write(CONTENT)
@@ -63,29 +65,28 @@ class Bench:
         self.caller.relay._started_at = self.wall.now()   # its start, without its thread
         self.session = InProcessSession(self.caller.app)
         self.pages = Client(self.caller.app, JsonResponse)
-        self.printer = printer or StandInPrinter()
+        #: Its prints go on until the test ends them.
+        self.printer = printer(self.wall.now, print_seconds=float('inf'))
         self.logged = []
-        self.config = ConnectorConfig(backend_url=BASE, pairing_code=CODE, connector_id=CONNECTOR,
-                                      path=str(tmp_path / 'config.toml'))
-        self.loop = self.new_connector(executor)
+        self.config_path = str(tmp_path / 'config.toml')
+        save_config(ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
+                    path=self.config_path)
+        #: Called with the path of each request, before it goes.
+        self.before_request = lambda path: None
+        self.loop = self.new_connector()
 
     def advance(self, seconds):
         self.wall.advance(seconds)
         self.mono.advance(seconds)
 
-    def new_connector(self, executor=None):
-        """A connector process starting from its settings: its token, its connector id and
-        the printers it holds."""
-        client = RelayClient(BASE, token=self.config.token or None, session=self.session)
-        return RunLoop(self.config, client, None, clock=self.mono,
-                       sleep=self.advance, log=lambda *a: self.logged.append(
-                           ' '.join(str(x) for x in a)),
-                       executor=executor or InlineExecutor(),
-                       download_dir=str(self.tmp_path / 'downloads'),
-                       save_token=lambda token, path: None,
-                       start_printer=lambda _entry: (self.printer, None),
-                       check_addition=joined_steps.APPLIED_CHECK,
-                       addition_executor=InlineExecutor())
+    def new_connector(self, home=None):
+        """A connector's process starting from its settings folder: its token, its connector id
+        and the printers it holds."""
+        self.heard = Messages(self.wall.now, self.printer)
+        return Connector(home or self.tmp_path, self.session, now=self.mono, wall=self.wall.now,
+                         sleep=self.advance, printers=[self.heard], code=CODE,
+                         said=self.logged.append,
+                         sends=lambda path, body: self.before_request(path))
 
     def printer_object(self):
         return self.pages.get('/api/printer').get_json()['printer']
@@ -105,7 +106,7 @@ class Bench:
             'code': 'b6mq-dn77', 'name': joined_steps.CONNECTOR_NAME}).status_code == 201
         self.advance(30)
         self.loop.tick()                         # the offer again: the token
-        assert self.loop.relay.token
+        assert load_config(self.config_path).token
         self.loop.tick()                         # the first sync
         assert self.pages.post('/api/printer/printers', json={
             'connector': CONNECTOR, 'name': joined_steps.PRINTER_NAME,
@@ -130,8 +131,7 @@ def bench(tmp_path):
 
 
 def test_a_delivery_job_goes_through_every_state_the_page_can_see(tmp_path):
-    executor = connector_fakes.StepExecutor()
-    b = Bench(tmp_path, executor=executor)
+    b = Bench(tmp_path)
     b.online()
     sent = b.send()
     assert sent.status_code == 202
@@ -139,11 +139,15 @@ def test_a_delivery_job_goes_through_every_state_the_page_can_see(tmp_path):
     report = b.progress(delivery)
     assert (report['state'], report['stage']) == ('queued', 'waiting_for_connector')
 
-    b.sync()                                     # the sync hands the delivery job out
-    assert b.progress(delivery)['state'] == 'running'
-    assert b.printer.received == {}
+    at_the_fetch = []
 
-    executor.release()                           # download, upload, start, acknowledge
+    def before(path):
+        if path.startswith('/printer/download/'):
+            at_the_fetch.append((b.progress(delivery)['state'], dict(b.printer.received)))
+
+    b.before_request = before
+    b.sync()                                     # the sync hands the delivery job out:
+    assert at_the_fetch == [('running', {})]     # download, upload, start, acknowledge
     remote = f'sample_part-{delivery}.gcode.3mf'
     assert b.printer.received == {remote: CONTENT}
     assert b.printer.started == [remote]
@@ -179,11 +183,11 @@ def test_a_sliced_file_that_vanished_before_the_fetch_reaches_the_page(bench):
 
 
 def test_a_printer_that_refuses_the_start_reaches_the_page(tmp_path):
-    class Refusing(StandInPrinter):
+    class Refusing(CountingPrinter):
         def start(self, remote_name):
             return False
 
-    b = Bench(tmp_path, printer=Refusing())
+    b = Bench(tmp_path, printer=Refusing)
     b.online()
     delivery = b.send().get_json()['delivery']['id']
     b.sync()
@@ -200,13 +204,20 @@ def test_a_job_no_connector_collects_expires_and_reaches_the_page(bench):
 
 
 def test_a_connector_that_died_before_the_upload_is_replaced_and_finishes_the_job(tmp_path):
-    executor = connector_fakes.StepExecutor()
-    b = Bench(tmp_path, executor=executor)
+    b = Bench(tmp_path)
     b.online()
     delivery = b.send().get_json()['delivery']['id']
-    b.sync()                                     # handed out to the first process ...
-    executor.pending.clear()                     # ... which dies before doing anything
-    b.config.token = b.loop.relay.token          # what it saved
+
+    def before(path):
+        if path.startswith('/printer/download/'):
+            raise ConnectorDied
+
+    b.before_request = before
+    with pytest.raises(ConnectorDied):
+        b.sync()                                 # handed out to the first process, which
+    b.loop.end()                                 # dies before doing anything
+    assert b.printer.received == {}
+    b.before_request = lambda path: None
     b.loop = b.new_connector()
     b.sync()                                     # the relay offers the job again
     assert b.printer.started == [f'sample_part-{delivery}.gcode.3mf']
@@ -215,7 +226,7 @@ def test_a_connector_that_died_before_the_upload_is_replaced_and_finishes_the_jo
 
 
 def test_a_connector_that_died_after_the_start_does_not_print_twice(tmp_path):
-    class DiesAfterStart(StandInPrinter):
+    class DiesAfterStart(CountingPrinter):
         armed = True
 
         def start(self, remote_name):
@@ -225,13 +236,13 @@ def test_a_connector_that_died_after_the_start_does_not_print_twice(tmp_path):
                 raise ConnectorDied()
             return accepted
 
-    b = Bench(tmp_path, printer=DiesAfterStart())
+    b = Bench(tmp_path, printer=DiesAfterStart)
     b.online()
     delivery = b.send().get_json()['delivery']['id']
     with pytest.raises(ConnectorDied):
         b.sync()
     assert b.progress(delivery)['state'] == 'running'     # no acknowledgement yet
-    b.config.token = b.loop.relay.token
+    b.loop.end()
     b.loop = b.new_connector()
     b.sync()
     b.sync()
@@ -240,38 +251,49 @@ def test_a_connector_that_died_after_the_start_does_not_print_twice(tmp_path):
     assert any('already has' in line for line in b.logged)
 
 
-def test_a_second_connector_offering_the_used_code_gets_no_token(bench):
+@pytest.mark.parametrize('connector', ['d00000000000000a1', CONNECTOR])
+def test_a_second_connector_offering_the_used_code_gets_no_token(bench, connector):
     bench.online()
-    second = RelayClient(BASE, session=bench.session)
-    assert second.exchange(CODE, connector='d00000000000000a1') is None
-    assert second.exchange(CODE, connector=CONNECTOR) is None
+    home = bench.tmp_path / 'second'
+    home.mkdir()
+    save_config(ConnectorConfig(backend_url=BASE, connector_id=connector),
+                path=str(home / 'config.toml'))
+    pairing.save_code(str(home / 'pairing-code.json'), CODE)
+    second = bench.new_connector(home)
+    made = len(bench.session.calls)
+    for _ in range(3):
+        bench.advance(30)
+        second.tick()
+    offers = bench.session.calls[made:]
+    assert offers == [('POST', '/printer/connector/pair')] * 3
+    assert second.answer('pair') is None
+    assert not load_config(str(home / 'config.toml')).token
 
 
 def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
-    """Known fault 1, fixed: the whole path with the real PrinterLink and the report the
-    H2S really sends (`subtask_name` without the extension, `gcode_file` the path inside
-    the archive). The part prints and the page is told so."""
-    holder = {}
+    """Known fault 1, fixed: the whole path with the report the H2S really sends
+    (`subtask_name` without the extension, `gcode_file` the path inside the archive). The part
+    prints and the page is told so."""
+    b = Bench(tmp_path)
 
-    def factory(ip, access_code, serial):
-        holder['bambu'] = connector_fakes.FakeBambuPrinter(ip, access_code, serial)
-        holder['bambu'].report = dict(connector_fakes.H2S['idle'])
+    def says(report):
+        b.heard.more.append({'message': {'print': report}})
 
-        def as_the_h2s_reports(remote_name):
-            return dict(connector_fakes.H2S['running_as_reported_by_h2s'],
-                        subtask_name=remote_name[:-len('.gcode.3mf')])
+    class AsTheH2SReports(CountingPrinter):
+        def start(self, remote_name):
+            assert super().start(remote_name)
+            says(dict(connector_fakes.H2S['running_as_reported_by_h2s'],
+                      subtask_name=remote_name[:-len('.gcode.3mf')]))
+            return True
 
-        holder['bambu'].report_after_start = as_the_h2s_reports
-        return holder['bambu']
-
-    mono = connector_fakes.FakeClock()
-    # The fake printer does not answer the model question: the link is given the model, as
-    # `run` gives it the model its settings file holds.
-    link = connector_printer.PrinterLink('10.0.0.42', '01P00A', 'not-a-real-code',
-                                      printer_factory=factory, clock=mono, model='H2S')
-    link.connect()
-    b = Bench(tmp_path, printer=link, mono=mono)
+    b.printer = AsTheH2SReports(b.wall.now, print_seconds=float('inf'))
+    b.loop.end()
+    b.loop = b.new_connector()
+    b.heard.silent = True
+    b.heard.more = [{'connected': True}, {'message': model_answer('H2S')}]
+    says(connector_fakes.H2S['idle'])
     b.online()
+    says(connector_fakes.H2S['idle'])
     delivery = b.send().get_json()['delivery']['id']
     b.sync()
     b.sync()
@@ -286,7 +308,7 @@ def test_a_real_h2s_report_is_recognised_as_our_running_print(tmp_path):
     # figures are this print's: 0 percent and layer 0 of 50 are given, 0 included.
     assert (report['percent'], report['layer'], report['total_layers']) == (0, 0, 50)
     assert b.printer_object()['state'] == 'preparing'
-    assert holder['bambu'].started['filename'] == holder['bambu'].uploaded[0]
+    assert b.printer.started == [f'sample_part-{delivery}.gcode.3mf']
 
 
 # --- the two halves agree where they cannot import each other --------------------------

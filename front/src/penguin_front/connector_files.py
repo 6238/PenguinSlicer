@@ -32,6 +32,7 @@ from dataclasses import dataclass
 
 from flask import Response, request
 
+from . import connector_versions
 from .answers import target_path
 from .context import context
 from .errors import FrontError
@@ -76,6 +77,8 @@ class Served:
     #: (sentry.Sender.connector_frames).
     known_functions: frozenset = frozenset()
     known_classes: frozenset = frozenset()
+    #: The printer connector as one executable; None when none is served.
+    version: connector_versions.Version | None = None
 
 
 def _usable(address):
@@ -117,15 +120,19 @@ def pack(relay_package, settings):
     from .sentry import connector_names
 
     functions, classes = connector_names(folder)
+    version = connector_versions.load(settings.connector_version_dir)
+    if version is not None:
+        functions, classes = functions | version.known_functions, classes | version.known_classes
     return Served(template=files.script_template, wheel_name=files.wheel_name,
                   wheel=files.wheel, code_of=files.code_of, build_time=files.build_time,
-                  known_functions=functions, known_classes=classes)
+                  known_functions=functions, known_classes=classes, version=version)
 
 
 def register(app):
-    """Offer the two requests; called only with a relay."""
+    """Offer the two requests, and the connector version's; called only with a relay."""
     app.add_url_rule("/connector.py", "connector_script", script, methods=["GET"])
     app.add_url_rule("/connector/<wheel>", "connector_wheel", wheel_file, methods=["GET"])
+    connector_versions.register(app)
 
 
 def _nosniff(response):

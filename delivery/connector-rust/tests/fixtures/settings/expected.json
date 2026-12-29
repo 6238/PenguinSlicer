@@ -1,0 +1,356 @@
+{
+ "byte-order-mark.toml": "not read",
+ "cut-short.toml": "not read",
+ "empty.toml": {
+  "backend_url": "",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": []
+ },
+ "hand-edited.toml": {
+  "backend_url": "",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": [
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "discovered",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   }
+  ]
+ },
+ "key-twice.toml": "not read",
+ "more-than-ten.toml": {
+  "backend_url": "",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": [
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "1",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "2",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "3",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "4",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "5",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "6",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "7",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "8",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "9",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "10",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   }
+  ]
+ },
+ "of-before-a-number.toml": {
+  "backend_url": "",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": [
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "kept, its address no text",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   }
+  ]
+ },
+ "of-before-no-printer.toml": {
+  "backend_url": "https://penguinslicer.example",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": []
+ },
+ "of-before.toml": {
+  "backend_url": "https://penguinslicer.example",
+  "connector_id": "",
+  "token": "tok",
+  "pairing": null,
+  "pairing_code": "ABCD2345",
+  "printers": [
+   {
+    "printer": "",
+    "pairing": "",
+    "unknown": false,
+    "name": "H2S",
+    "printer_ip": "192.0.2.5",
+    "printer_serial": "MADEUPSERIAL001",
+    "access_code": "12345678",
+    "printer_model": "H2S",
+    "printer_found_by": "entered",
+    "printer_found_at": 1766500000.0,
+    "printer_mqtt_port": 18883,
+    "printer_ftps_port": 0
+   }
+  ]
+ },
+ "pairing-not-a-table.toml": {
+  "backend_url": "",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": []
+ },
+ "printers-empty-list.toml": {
+  "backend_url": "",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": []
+ },
+ "printers-not-tables.toml": {
+  "backend_url": "",
+  "connector_id": "",
+  "token": "",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": [
+   {
+    "printer": "p0123456789abcdef",
+    "pairing": "",
+    "unknown": false,
+    "name": "kept",
+    "printer_ip": "",
+    "printer_serial": "",
+    "access_code": "",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   }
+  ]
+ },
+ "printers-one-table.toml": "printers not a list",
+ "several-printers.toml": {
+  "backend_url": "https://penguinslicer.example",
+  "connector_id": "d0123456789abcdef",
+  "token": "made-up-token",
+  "pairing": {
+   "group": "0123456789abcdef01234567",
+   "paired_at": "2026-12-18T17:00:00Z"
+  },
+  "pairing_code": "",
+  "printers": [
+   {
+    "printer": "p0123456789abcdef",
+    "pairing": "2026-12-18T17:00:00Z",
+    "unknown": false,
+    "name": "Left \"big\" one",
+    "printer_ip": "192.0.2.5",
+    "printer_serial": "MADEUPSERIAL001",
+    "access_code": "12345678",
+    "printer_model": "H2S",
+    "printer_found_by": "searched",
+    "printer_found_at": 1766500000.5,
+    "printer_mqtt_port": 0,
+    "printer_ftps_port": 0
+   },
+   {
+    "printer": "pfedcba9876543210",
+    "pairing": "2026-11-01T17:00:00Z",
+    "unknown": true,
+    "name": "Größe 2",
+    "printer_ip": "127.0.0.1",
+    "printer_serial": "MADEUPSERIAL002",
+    "access_code": "87654321",
+    "printer_model": "",
+    "printer_found_by": "",
+    "printer_found_at": 0.0,
+    "printer_mqtt_port": 18883,
+    "printer_ftps_port": 10990
+   }
+  ]
+ },
+ "utf-16.toml": "not read",
+ "windows-lines.toml": {
+  "backend_url": "http://192.0.2.9:8600",
+  "connector_id": "",
+  "token": "t",
+  "pairing": null,
+  "pairing_code": "",
+  "printers": []
+ }
+}

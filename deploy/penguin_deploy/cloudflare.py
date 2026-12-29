@@ -19,15 +19,16 @@ class CloudflareError(Exception):
 
 
 class Cloudflare:
-    def __init__(self, token, account, *, opener=None):
+    def __init__(self, token, account, *, opener=None, timeout=web.TIMEOUT_S):
         self._token, self._account, self._opener = token, account, opener
+        self._timeout = timeout
         self._zone_ids = {}
 
     def _call(self, method, path, body=None):
         kwargs = {} if self._opener is None else {"opener": self._opener}
         try:
             answer = web.send(method, API + path, body=body, headers={
-                "Authorization": f"Bearer {self._token}"}, **kwargs)
+                "Authorization": f"Bearer {self._token}"}, timeout=self._timeout, **kwargs)
         except web.WebError as exc:
             raise CloudflareError(self._hidden(f"Cloudflare's interface {exc}")) from None
         if not (answer or {}).get("success", False):

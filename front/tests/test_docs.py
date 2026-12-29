@@ -91,7 +91,7 @@ def assert_page_answer(answer, status, body):
 # -- the pages -------------------------------------------------------------------------------
 
 def test_the_rendered_folder_holds_every_page_of_the_order():
-    named = {ORDER["contents"], ORDER["not_found"], *ORDER["how_to"],
+    named = {ORDER["contents"], ORDER["not_found"], *ORDER["how_to"], *ORDER["unlinked"],
              *(page for group in ORDER["reference"] for page in group["pages"])}
     assert set(PAGES) == named == set(SOURCES)
 

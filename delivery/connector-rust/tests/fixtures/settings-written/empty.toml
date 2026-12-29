@@ -1,0 +1,4 @@
+backend_url = ""
+connector_id = ""
+token = ""
+printers = []

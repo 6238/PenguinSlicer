@@ -1,0 +1,62 @@
+{
+  "messages": {
+    "start": {"qos": 0, "message": {"print": {"command": "project_file", "param": "Metadata/plate_1.gcode", "file": "part-j0123abc.gcode.3mf", "bed_leveling": true, "bed_type": "textured_plate", "flow_cali": true, "vibration_cali": true, "url": "ftp:///part-j0123abc.gcode.3mf", "layer_inspect": false, "sequence_id": "10000000", "use_ams": false, "ams_mapping": [0], "skip_objects": null}}},
+    "stop": {"qos": 1, "message": {"print": {"command": "stop", "param": "", "sequence_id": "100000001"}}},
+    "warning_try_again": {"qos": 0, "message": {"print": {"command": "resume", "err": "83902496", "param": "reserve", "job_id": "123456789", "sequence_id": "100000001"}}},
+    "warning_ignore": {"qos": 0, "message": {"print": {"command": "ignore", "err": "83902496", "param": "reserve", "job_id": "123456789", "sequence_id": "100000001"}}},
+    "light_on": {"qos": 0, "message": {"system": {"sequence_id": "100000001", "command": "ledctrl", "led_node": "chamber_light", "led_mode": "on", "led_on_time": 500, "led_off_time": 500, "loop_times": 0, "interval_time": 0}}},
+    "light_off": {"qos": 0, "message": {"system": {"sequence_id": "100000001", "command": "ledctrl", "led_node": "chamber_light2", "led_mode": "off", "led_on_time": 500, "led_off_time": 500, "loop_times": 0, "interval_time": 0}}},
+    "whole_report_question": {"qos": 0, "message": {"pushing": {"command": "pushall"}}},
+    "whole_report_question_of_a_check": {"qos": 0, "message": {"pushing": {"sequence_id": "0", "command": "pushall"}}},
+    "model_question": {"qos": 0, "message": {"info": {"sequence_id": "0", "command": "get_version"}}}
+  },
+  "commands": {
+    "start_url_at_sdcard": "file:///sdcard/part-j0123abc.gcode.3mf",
+    "publish_limit_s": 5.0,
+    "first_sequence": 100000000,
+    "replies_kept": 5,
+    "reply_text_limit": 80
+  },
+  "model_answer": {
+    "command": "get_version",
+    "modules": "module",
+    "module_name": "ota",
+    "field": "product_name"
+  },
+  "connections": {
+    "status_port": 8883,
+    "file_port": 990,
+    "report_topic": "device/SERIAL/report",
+    "request_topic": "device/SERIAL/request",
+    "user": "bblp",
+    "access_refused": [4, 5, 134, 135],
+    "connect_limit_s": 5.0,
+    "keep_alive_s": 60,
+    "first_reconnect_s": 1,
+    "most_reconnect_s": 120,
+    "file_port_silence_s": 60.0,
+    "announced_port": 2021,
+    "announced_group": "239.255.255.250"
+  },
+  "reports": {
+    "whole_report_s": 300.0,
+    "fresh_report_s": 15.0,
+    "warning_report_s": 3.0
+  },
+  "light": {
+    "lights": ["chamber_light", "chamber_light2"],
+    "on_s": 4.0,
+    "settle_s": 1.0,
+    "off_s": 10.0,
+    "again_s": 3.0,
+    "owed_s": 300.0,
+    "tries": 8
+  },
+  "camera": {
+    "form": "rtsps",
+    "format": "H264",
+    "logins": ["Digest", "Basic"],
+    "picture_wait_s": 15.0,
+    "max_picture_bytes": 2000000
+  }
+}

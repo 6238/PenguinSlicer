@@ -144,7 +144,7 @@ class R2Bucket:
     timer = None
 
     def __init__(self, endpoint, bucket, access_key_id, secret_access_key, clock, *,
-                 chunk_bytes=CHUNK_BYTES, transport=None):
+                 chunk_bytes=CHUNK_BYTES, transport=None, timeout_s=TIMEOUT_S):
         self.endpoint = endpoint.rstrip("/")
         self.bucket = bucket
         self.clock = clock
@@ -152,7 +152,7 @@ class R2Bucket:
         self._access_key_id = access_key_id
         self._secret_access_key = secret_access_key
         self._host = httpx.URL(self.endpoint).netloc.decode()
-        self._client = httpx.Client(transport=transport, timeout=TIMEOUT_S,
+        self._client = httpx.Client(transport=transport, timeout=timeout_s,
                                     headers={"User-Agent": USER_AGENT})
 
     def __repr__(self):

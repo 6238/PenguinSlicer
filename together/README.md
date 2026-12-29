@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of twenty tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run of twenty-one tests: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -15,6 +15,7 @@ make -C together test        # the joined suite, with the slice service's stand-
 make -C together test-guard  # the Makefile's guard on TESTS, with no server
 make -C together test-orca   # the three walks and the deploy command's walk with the real Orca, under the real-Orca lock
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
+make -C together test CONNECTOR=<the Rust connector's executable>   # every printer test with the Rust connector, and the test of the executable
 make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
 ```
 
@@ -63,6 +64,7 @@ before them (a second's printer step, a fifth of a second's holds and polls) the
 | `test_browser_printer_unreachable.py`, a printer whose access code changed | the real printer connector, logging in with the real printer library, meets the simulated printer started again with another access code (its `--access-code`), and its case reaches the real page through the real relay; the access code typed into the field of the printer's screen in the Printers section reaches the real printer connector through the front server and a held sync, is tried at the printer and taken, and the icon turns Free; no line of the front server's log folder, none of the connector's screen and none of its log file holds it. Its first run found the front server's log withholding every result of a change, the relay's lines naming each value by its name (`access_code`): the log now writes a result word there as it is. Its one real wait is the printer library's own first reconnection after the printer's restart, a second at most |
 | `test_browser_camera.py`, the printer's camera | the browser decodes and draws the bytes the real printer connector took out of the simulated camera's video and sent through the real relay; the light goes on at the printer for the picture and off again; the front server's log folder holds no picture and no access code. No fast test runs both the camera's reader and a browser's decoder. Its one real wait is the second the printer connector gives the camera once the light is on. Then a warning about the build plate: a picture taken from the print card, **Ignore and continue** with its question, and the simulated printer goes on. No fast test has the real relay hold the page's answer to a picture the real printer connector took and to the pause it read itself |
 | `test_connector_file.py`, `connector.py` downloaded and run | the wheel the real front server packs from the checkout holds everything the connector needs to run, and the real `uv` takes the real front server's file and wheel route: `pair` asks nothing and shows a code, and `run` pairs through the page's request, from the fetched code; no printer is added (the fast tests run the connector from its source folder, and `uv` over a toy package) |
+| `test_connector_executable.py`, the Rust connector's executable downloaded and run | the connector version that `pack.py` writes, the front server's loading and answers, and the executable's own download, check and change of place agree with each other, and the program so installed prints. Each is tested in its own suite against a stand-in for the others. It runs only when the run is given an executable (`CONNECTOR=`), and is skipped otherwise |
 
 **An open finding.** The second printer's test failed once, run first in its session (seed
 2657675428, Thu 2026-12-17): after the slice, its Send button read "Send to Bench H2S" and
@@ -231,6 +233,16 @@ wizard's built page, never by importing their code.
   the test gives `uv` that folder in place of the index (`UV_NO_INDEX`, `UV_FIND_LINKS`), a
   cache of the test's own and the suite's interpreter. Run `make -C together
   connector-dependencies` again when a pin of the connector's changes.
+- **The Rust connector** (`make -C together test CONNECTOR=<path>`, `joined/printer.py`'s
+  `ProgramConnector`). `CONNECTOR` names the Rust connector's executable, built for this
+  machine and this suite (`make -C delivery/connector-rust for-joined` writes `out/for-joined`):
+  the released code with the feature `test-build`, which lets the suite take its limits of real time
+  out (`PENGUIN_CONNECTOR_LIMITS=off`), as `joined/unhurried.py` does for the Python connector.
+  The file that users get cannot be told so, and is refused. Every test that uses a
+  printer connector then uses that one, from a copy, since the executable can replace its own
+  file; `test_connector_file.py` always uses `connector.py`. Without `CONNECTOR` they use the
+  Python connector. `tests/test_connector_executable.py` gives a front server a connector
+  version made of that file by the build workflow's `pack.py`, and downloads it from there.
 - **No connector of the previous version.** The joined test of a connector of the previous
   version against the real front server was retired with the connector's rename, since the
   names on the wire changed with no old form kept and no version had been released. Old and

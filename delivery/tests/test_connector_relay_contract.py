@@ -4,9 +4,9 @@ every route the relay serves and no other.
 
 The two halves deploy at different moments (a connector left running across a deploy of the
 front server), so the wire between them is a contract. Each example of
-contracts/examples/connector-relay/ is held here to what the code does: the connector's real
-RunLoop and RelayClient talk to the contract's Relay (`relay.connector_app`) in the same
-process, and the test records each request's body and each answer as they cross. If an
+contracts/examples/connector-relay/ is held here to what the code does: a connector's
+process (harness/) talks to the contract's Relay (`relay.connector_app`), and the test records
+each request's body and each answer as they cross. If an
 example and the code disagree, the example is wrong, not the code."""
 
 import json
@@ -20,7 +20,7 @@ from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_connector.relay_client import RelayClient
 
 import connector_fakes
-from link_faults import Shop
+from harness import ProcessShop
 from service_fakes import AGENT, ALEX, CONNECTOR, Bench, same_shape
 from together.transport import InProcessSession
 
@@ -78,9 +78,9 @@ def recorded(link):
 @pytest.fixture(scope='module')
 def exchanges(tmp_path_factory):
     """One connector paired and one delivery job printed to its end, every exchange recorded.
-    The connector hears the printer through the real PrinterLink, so its snapshot is the one a
-    connector at a real printer sends."""
-    shop = Shop(tmp_path_factory.mktemp('shop'), linked=True)
+    The connector hears the printer's messages, so its snapshot is the one a connector at a
+    real printer sends."""
+    shop = ProcessShop(tmp_path_factory.mktemp('shop'))
     seen = recorded(shop.link)
     shop.online()
     job = shop.send()
@@ -199,6 +199,42 @@ def test_the_sync_answer_with_a_job_is_the_one_the_connector_was_handed(exchange
     given = [c for answer in answers for c in answer['connection_changes']]
     assert given
     same_items(given, expected['connection_changes'], 'connection_changes')
+
+
+def test_the_reports_a_connector_sends_have_the_examples_shapes(tmp_path):
+    """The reports of a printer that refuses, is out of reach, and is given another address on
+    the page, as a connector's process sends them: the request, and each report whose event an
+    example shows."""
+    from test_connection_change_together import NEW_IP, PRINTER_IP, ChangeShop
+    shown = [example(name) for name in ('telemetry-request.json',
+                                        'telemetry-outage-reports.json')]
+    of_event = {report['event']: report for request in shown for report in request['reports']}
+    shop = ChangeShop(tmp_path).paired()
+    shop.printer.off = True
+    shop.network.devices[PRINTER_IP] = None
+    shop.tick()
+    shop.heard.more = [{'connecting': True},
+                       {'failed': 'timeout', 'detail': 'timed out', 'next_try_s': 1}]
+    shop.ticks(60)
+    assert shop.change({'address': NEW_IP}).status == 202
+    shop.ticks()
+    requests = [body for path, body in shop.sent if path.endswith('/telemetry')]
+    seen = set()
+    for request in requests:
+        same_shape({k: v for k, v in request.items() if k != 'printer_messages'},
+                   dict(shown[0], reports=request['reports']), 'telemetry request')
+        for report in request['reports']:
+            if report['event'] in of_event:
+                event, expected = report['event'], of_event[report['event']]
+                seen.add(event)
+                same_shape(dict(report, fields={}), dict(expected, n=1, fields={}), event)
+                # A field not read or not known is left out; `printer` came with several.
+                fields = {k: v for k, v in report['fields'].items() if k != 'printer'}
+                same_shape(fields, {k: v for k, v in expected['fields'].items() if k in fields},
+                           f'{event} fields')
+                if event != 'printer_probe':
+                    assert set(fields) == set(expected['fields']), event
+    assert seen == {'printer_connect_failed', 'printer_probe', 'connection_change'}
 
 
 @pytest.mark.parametrize('name', ['telemetry-request.json', 'telemetry-outage-reports.json'])
@@ -362,30 +398,22 @@ def test_a_connection_changes_sync_body_and_answer_have_the_examples_keys(tmp_pa
     printer out of reach, with no address in it."""
     from test_connection_change_together import ChangeShop
     shop = ChangeShop(tmp_path).paired()
-    sent = []
-    post = shop.session.post
-
-    def recording(url, **kwargs):
-        response = post(url, **kwargs)
-        if url.endswith('/sync'):
-            sent.append((kwargs['json'], response.json()))
-        return response
-
-    shop.session.post = recording
+    answers = []
+    shop.loop.new_answer = lambda _path, answer: answers.append(answer) or answer
     assert shop.change({'access_code': 'NEWCODE9'}).status == 202
     shop.ticks()
     expected = example('sync-body-printers.json')
-    for body, _answer in sent:
+    for body in shop.syncs():
         assert {'boot', 'os', 'connection_changes', 'printers'} <= set(body), sorted(body)
-        assert re.fullmatch(r'[0-9a-f]{8}', body['boot']) and isinstance(body['os'], str)
+        assert (body['boot'], body['os']) == ('b71c0e2a', 'Linux')
         for entry in body['printers']:
             assert {'found_by', 'found_age_s', 'outage', 'followed'} <= set(entry)
-    reported = [c for body, _ in sent for c in body['connection_changes']]
+    reported = [c for body in shop.syncs() for c in body['connection_changes']]
     assert reported
     for change in reported:
         assert set(change) - {'other_serial_end'} == set(expected['connection_changes'][0])
         assert change['printer'] == shop.bench.printer_id
-    given = [c for _body, answer in sent for c in answer['connection_changes']]
+    given = [c for answer in answers for c in answer['connection_changes']]
     assert given, 'no sync answer handed the change'
     shown = example('sync-answer-connection-change.json')['connection_change']
     for change in given:
@@ -394,11 +422,12 @@ def test_a_connection_changes_sync_body_and_answer_have_the_examples_keys(tmp_pa
         assert change['printer'] == shop.bench.printer_id
         same_shape(change['values'], shown['values'], 'change values')
     # The printer lost: the outage the connector sends has the example's keys at every level.
-    shop.printer._snapshot = dict(shop.printer._snapshot, state='unreachable')
-    shop.loop.looking.on_connection('failed', reason='timeout', took_ms=5000)
+    shop.printer.off = True
+    shop.tick()
+    shop.heard.more = [{'connecting': True}, {'failed': 'timeout', 'next_try_s': 1}]
     shop.ticks()
     unreachable = expected['printers'][1]['outage']
-    outages = [entry['outage'] for body, _ in sent for entry in body['printers']
+    outages = [entry['outage'] for body in shop.syncs() for entry in body['printers']
                if entry.get('outage')]
     assert outages
     for outage in outages:

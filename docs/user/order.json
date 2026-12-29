@@ -17,6 +17,7 @@
     {"group": "Printers", "pages": ["printer-connector", "printer-models", "built-in-profiles"]},
     {"group": "Looking something up", "pages": ["errors", "limits", "glossary"]}
   ],
+  "unlinked": ["printer-connector-program"],
   "nav_titles": {
     "print-parts": "Print parts from Onshape",
     "watch-a-print": "Watch a print and stop it",

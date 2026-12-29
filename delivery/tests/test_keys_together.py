@@ -1,5 +1,5 @@
 """Phase 5's item 11 with both halves together: the relay's secret key replaced under a
-connector started from its files, the connector's real RelayClient and RunLoop talking to the
+connector started from its files, a connector's process (harness/) talking to the
 contract's Relay through an in-process session. The shop is the one of
 `test_pairing_together.py`."""
 
@@ -8,12 +8,12 @@ import hashlib
 import pytest
 
 from penguin_delivery_connector import config as cfg
-from penguin_delivery_connector import run_loop as rl
 from penguin_delivery_relay import SecretKeys
 
-from no_abilities_connector import NoAbilitiesClient
+from harness import TOKEN_REFUSED
+from no_abilities_connector import NoAbilitiesSession
 from service_fakes import SAM, Bench
-from test_pairing_together import BASE, CONNECTOR, Shop
+from test_pairing_together import CONNECTOR, Shop
 from together.transport import InProcessSession
 
 NEW_KEY = b'n' * 32
@@ -27,8 +27,7 @@ def deployed(shop, keys):
     bench = Bench(store=old.store, clock=old.clock, files=old.files, keys=keys)
     shop.relay_bench, shop.relay = bench, bench.relay
     shop.session = InProcessSession(bench.relay.connector_app)
-    shop.loop.relay._session = shop.session
-    shop.loop.quiet_until = None        # the deploy's random wait is item 7's, tested there
+    shop.loop.session = shop.session
 
 
 @pytest.fixture
@@ -38,12 +37,11 @@ def shop(tmp_path):
 
 def test_a_planned_replacement_renews_the_connectors_token_and_interrupts_nothing(shop):
     old_key = shop.relay_bench.keys.current
-    old_token = shop.loop.relay.token
+    old_token = shop.token
     deployed(shop, SecretKeys(current=NEW_KEY, previous=old_key))
     shop.tick(5)                                  # a sync with the old token, answered
     new_token = cfg.load_config(shop.config_path).token
     assert new_token and new_token != old_token
-    assert shop.loop.relay.token == new_token
     assert shop.relay_bench.log.events('previous_key_used')
     shop.tick(5)                                  # the first sync with the new one
     record = shop.relay_bench.paired_record()
@@ -67,23 +65,21 @@ def test_a_connector_that_lists_no_abilities_keeps_its_token_until_it_restarts(s
     restarts with the current code its next sync gives it the new token. (It is given no job
     either: test_abilities_together.py.)"""
     old_key = shop.relay_bench.keys.current
-    old_token = shop.loop.relay.token
+    old_token = shop.token
     deployed(shop, SecretKeys(current=NEW_KEY, previous=old_key))
-    current_client = shop.loop.relay
-    shop.loop.relay = NoAbilitiesClient(BASE, token=old_token, session=shop.session)
+    shop.loop.session = NoAbilitiesSession(shop.session)
     for _ in range(3):
         shop.tick(5)
-    assert shop.loop.relay.token == old_token
-    assert cfg.load_config(shop.config_path).token == old_token
+    assert shop.token == old_token
     assert {line['status'] for line in shop.relay_bench.log.events('connector_request')} \
         == {200}
     assert [c['connector'] for c in shop.relay.previous_key_connectors()] == [CONNECTOR]
     # Started again with the current code: the new token at its first sync.
-    current_client.token = old_token
-    shop.loop.relay = current_client
+    shop.loop.end()
+    shop.loop = shop.start_connector()
     shop.tick(5)
     new_token = cfg.load_config(shop.config_path).token
-    assert new_token and new_token != old_token and shop.loop.relay.token == new_token
+    assert new_token and new_token != old_token
     shop.tick(5)
     assert shop.relay.previous_key_connectors() == []
 
@@ -91,11 +87,10 @@ def test_a_connector_that_lists_no_abilities_keeps_its_token_until_it_restarts(s
 def test_a_connector_restarted_after_the_renewal_starts_with_the_new_token(shop):
     deployed(shop, SecretKeys(current=NEW_KEY, previous=shop.relay_bench.keys.current))
     shop.tick(5)
-    renewed = shop.loop.relay.token
-    shop.loop.stop()
+    renewed = shop.token
+    shop.loop.end()
     shop.loop = shop.start_connector()
-    shop.loop.relay._session = shop.session
-    assert shop.loop.relay.token == renewed
+    assert shop.token == renewed
     deployed(shop, SecretKeys(current=NEW_KEY))
     shop.tick(5)
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 200
@@ -119,7 +114,7 @@ def test_after_an_emergency_replacement_the_connector_says_it_must_be_paired_aga
     shop.tick(5)
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 401
     said = shop.lines('no longer accepts')
-    assert said == [rl.TOKEN_REFUSED]
+    assert said == [TOKEN_REFUSED]
     new_code = shop.lines('Pairing code:')[-1]
     assert 'NEWC-0DE1' in new_code
     settings = cfg.load_config(shop.config_path)
@@ -130,7 +125,7 @@ def test_after_an_emergency_replacement_the_connector_says_it_must_be_paired_aga
     assert shop.relay.pair_connector(SAM, 'NEWC-0DE1', 'Shop').status == 201
     shop.tick(30)
     shop.tick()
-    assert shop.loop.relay.last_paired['kept'] == [shop.printer_id]
+    assert shop.loop.answer('pair')['kept'] == [shop.printer_id]
     assert shop.printer_object()['state'] == 'free'
     assert shop.relay_bench.connector_record()['token_key'] == \
         hashlib.sha256(NEW_KEY).hexdigest()[:16]

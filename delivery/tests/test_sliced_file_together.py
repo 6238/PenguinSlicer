@@ -1,4 +1,4 @@
-"""Phase 5's item 8 with both halves together: the connector's real RelayClient fetching the
+"""Phase 5's item 8 with both halves together: a connector's process (harness/) fetching the
 sliced file from the contract's Relay, which reads it through the caller's sliced files,
 through an in-process session; the shop is the one of `test_pairing_together.py`."""
 
@@ -34,17 +34,17 @@ class CutOff:
 
 
 def cut_the_first_fetch(shop):
-    original = shop.session.get
+    original = shop.session._send
     fetches = []
 
-    def get(url, **kwargs):
-        response = original(url, **kwargs)
+    def send(method, url, **kwargs):
+        response = original(method, url, **kwargs)
         if '/printer/download/' not in url:
             return response
         fetches.append(url)
         return CutOff(response) if len(fetches) == 1 else response
 
-    shop.session.get = get
+    shop.session._send = send
     return fetches
 
 

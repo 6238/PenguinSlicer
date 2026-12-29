@@ -10,6 +10,8 @@ from pathlib import Path
 
 from . import config
 
+#: The Rust connector's folder: a connector version's code id is git's own hash of it.
+CONNECTOR_FOLDER = "delivery/connector-rust"
 _FULL = re.compile(r"[0-9a-f]{40}")
 
 
@@ -53,6 +55,21 @@ class Git:
         # finding 3).
         out = self._git("diff", "--name-only", "--no-renames", "-z", old, new).stdout
         return [path for path in out.decode("utf-8", "surrogateescape").split("\0") if path]
+
+    def connector_code(self, full):
+        """The code id of the Rust connector at a commit: the first twelve digits of git's hash
+        of its folder. None when the commit has no such folder, or is not known."""
+        if not _FULL.fullmatch(full or ""):
+            return None
+        found = self._git("rev-parse", "--verify", "--quiet", f"{full}:{CONNECTOR_FOLDER}",
+                          check=False).stdout.decode().strip()
+        return found[:12] if _FULL.fullmatch(found) else None
+
+    def connector_commit(self, full):
+        """The commit that last changed the Rust connector's folder, following merges only: on
+        `main`, the merge GitHub built and never the branch's own commit."""
+        return self._git("log", "-1", "--first-parent", "--format=%H", full, "--",
+                         CONNECTOR_FOLDER).stdout.decode().strip()
 
     def export(self, full):
         """The commit's files in a new folder: exactly what the commit holds, nothing of the

@@ -2835,6 +2835,12 @@ to be rewritten later as a single executable, which changes how it is installed.
 - **The connector updates itself.** No person involved; it means a program on a stranger's
   computer that fetches and runs new code, which is a security design of its own.
 
+**The single executable is built** since Wed 2026-12-23: the same printer connector rewritten in Rust,
+for Mac, Windows and Linux, with nothing to install beside it. It reads the settings `connector.py` reads,
+so an administrator moves to it and back by hand without pairing again, and it brings itself up to date at each start.
+[Its own page](connector-rust/README.md) says how. Nobody has used it at a real printer yet, and
+`connector.py` stays the printer connector everyone is told to use until a trial has gone well.
+
 Recommendation: record and show the version, keep the refusal as a rule that is built
 but set to refuse nothing, and leave self-updating to the design of the single
 executable.

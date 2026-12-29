@@ -175,6 +175,10 @@ def _buckets(settings, env, cloudflare, say):
             cloudflare.set_lifecycle(name, want)
             say(f"bucket {name}: rule set, files under {rule['delete_prefix'] or 'every name'} "
                 f"deleted {rule['delete_after_s']} s after they were last stored")
+    # The connector bucket has no such rule: the deploy command clears it up.
+    if config.guard_bucket(env.connector_bucket) not in existing:
+        cloudflare.create_bucket(env.connector_bucket)
+        say(f"bucket {env.connector_bucket}: created")
 
 
 def _rules(rules):

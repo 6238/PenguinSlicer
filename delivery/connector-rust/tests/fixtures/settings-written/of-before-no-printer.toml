@@ -1,0 +1,4 @@
+backend_url = "https://penguinslicer.example"
+connector_id = ""
+token = ""
+printers = []

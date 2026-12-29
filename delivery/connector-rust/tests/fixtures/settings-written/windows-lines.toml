@@ -1,0 +1,4 @@
+backend_url = "http://192.0.2.9:8600"
+connector_id = ""
+token = "t"
+printers = []

@@ -7,7 +7,7 @@ once, and followed by the same printer added again. Each test ends on the table'
 
 import pytest
 
-from orderings import SERIALS, Held, World
+from orderings import SERIALS, World
 from service_fakes import ALEX
 
 TEN_MINUTES = 600
@@ -34,20 +34,18 @@ def gone(world, printer):
 @pytest.mark.parametrize('by', ['remove', 'expiry'])
 def test_forget_while_the_addition_is_checked(tmp_path, by):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     printer = world.tab.add().body['printer']
-    assert world.drive(10, lambda: printer in world.connector.additions.checking())
+    assert world.drive(10, lambda: world.collected(printer))
     if by == 'remove':
         assert world.tab.remove(printer).body == {'removed': True}
     else:
         world.drive(TEN_MINUTES + 10)
     world.drive(10)                               # `forget` reaches it; the check still runs
     # Abandoned at `forget`: no longer in `checking`, so the next sync settles the record.
-    assert printer not in world.connector.additions.checking()
+    assert not world.checking(printer)
     assert world.record(printer)['state'] == 'ended'
-    world.executor.holding = False
-    world.executor.release()                      # the check ends: nothing written
+    world.let_checks_run()                      # the check ends: nothing written
     world.drive(10)
     assert gone(world, printer)
     assert world.access_codes_written() == []
@@ -56,16 +54,14 @@ def test_forget_while_the_addition_is_checked(tmp_path, by):
 
 def test_the_second_of_two_additions_removed_while_it_waits_the_forget_answer_lost(tmp_path):
     world = World(tmp_path).paired()
-    world.executor = Held()
-    world.connector.additions.executor = world.executor
+    world.checks_held = True
     first = world.tab.add(1, SERIALS[0], name='First').body['printer']
     second = world.tab.add(2, SERIALS[1], name='Second').body['printer']
-    assert world.drive(10, lambda: second in world.connector.additions.checking())
+    assert world.drive(10, lambda: world.collected(second))
     world.tab.remove(second)
     world.link.inject('sync', 'late')             # the answer carrying `forget` lost
     world.drive(10)                               # sent again, and taken
-    world.executor.holding = False
-    world.executor.release()
+    world.let_checks_run()
     assert world.drive(60, lambda: gone(world, second)
                        and world.record(first)['state'] == 'added')
     assert list(world.held()) == [first]
@@ -116,7 +112,7 @@ def test_the_gates_grant_at_a_and_the_removals_ending_at_b(tmp_path, first):
     a = world.relay
     b = world.deploy(overlap=True)
     world.route_to(a)
-    a.token = world.connector.relay.token
+    a.token = world.token
     if first == 'grant':
         granted = a.start(job, instance='shop-pc-2').get_json()
         b.relay.remove_printer(ALEX, printer)
@@ -203,7 +199,7 @@ def test_a_job_collected_before_the_removal_is_refused_at_the_gate(world, asked_
     printer = world.added()
     job = world.send().body['delivery']['id']
     # Collected by the connector's sync, played here so that its start is asked only after.
-    world.relay.token = world.connector.relay.token
+    world.relay.token = world.token
     collected = world.relay.sync_body(printers_body(IDLE, printer)).get_json()['jobs']
     assert [j['id'] for j in collected] == [job]
     if asked_of == 'other':

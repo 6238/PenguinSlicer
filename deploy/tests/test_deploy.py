@@ -310,7 +310,7 @@ def test_the_deploy_command_makes_the_check_fail_a_reduced_front_server_once_it_
 
     seen = []
     monkeypatch.setattr(deploy_module, "run_check",
-                        lambda settings, commits, environ, *, whole=False:
+                        lambda settings, commits, environ, *, whole=False, connector=None:
                         seen.append(whole) or 0)
     out = io.StringIO()
     clock = Clock()
@@ -319,6 +319,22 @@ def test_the_deploy_command_makes_the_check_fail_a_reduced_front_server_once_it_
                 found=lambda tool: True, walk=lambda railway: 0, clock=clock,
                 sleep=clock.sleep, settings=SETTINGS) == 0
     assert seen == [whole]
+
+
+def test_the_check_is_given_the_connector_version_to_be_served_and_no_token_of_githubs():
+    seen = []
+
+    def run(argv, env, **kwargs):
+        seen.append((argv[-2:], env))
+        return subprocess.CompletedProcess(argv, 0)
+
+    for connector in ("0123456789ab", "none", None):
+        run_check(SETTINGS, {FRONT: NEW, SLICE: OLD}, {"GH_TOKEN": "t"}, connector=connector,
+                  run=run)
+    assert [words for words, _ in seen] == [["--connector-version", "0123456789ab"],
+                                            ["--connector-version", "none"],
+                                            ["--expect-slice", OLD]]
+    assert all(env == {} for _, env in seen)
 
 
 def test_the_check_is_given_whole_as_a_flag():
@@ -419,7 +435,8 @@ def test_with_the_tokens_the_real_clients_are_made():
                "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "a"}
     railway, cloudflare = _clients("setup", environ)
     assert isinstance(railway, Railway) and isinstance(cloudflare, Cloudflare)
-    assert _clients("deploy", environ)[1] is None
+    assert isinstance(_clients("deploy", environ)[1], Cloudflare)
+    assert _clients("deploy", {"RAILWAY_API_TOKEN": "t"})[1] is None
     assert _clients("r2-calibration", environ)[0] is None
     assert _clients("check-credentials", environ) == (None, None)
 

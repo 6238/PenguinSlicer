@@ -4,6 +4,8 @@
 number under 100,000, else dropped and counted; a class neither Python's nor the connector's is
 `other`; the title is built from what is kept alone."""
 
+from dataclasses import replace
+
 import penguin_delivery_relay
 
 from front_helpers import environ, make_connector
@@ -65,6 +67,23 @@ def test_frames_not_the_connectors_and_lines_out_of_form_are_dropped_and_counted
                                     "penguin_delivery_connector.sync:run_sync"]
     assert "trace" not in event["extra"] and "kind" not in event["extra"]
     assert "PLANTED" not in repr(event) and "Bracket7f3a" not in repr(event)
+
+
+def test_the_rust_connectors_place_is_kept_for_a_module_of_its_own(tmp_path, clock, sentry_sent):
+    served = replace(_packed(tmp_path), known_functions=frozenset({"run_loop:sync"}),
+                     known_classes=frozenset({"Panic"}))
+    _sender, log, _said = routed(tmp_path, clock, connector=served)
+    for trace in ("run_loop:1330", "run_loop:7", "PLANTED:7", "run_loop:unknown:x"):
+        log.write_as("connector", "error", verified=True, connector="c1", level="error",
+                     kind="Panic", trace=trace, message="m")
+        clock.advance(8 * 86400)
+    assert [(event["message"], event["fingerprint"][-1]) for event in sentry_sent] == [
+        ("Printer connector failed: Panic in run_loop line 1330 (printer connector)",
+         "run_loop:1330"),
+        ("Printer connector failed: Panic in run_loop line 7 (printer connector)", "run_loop:7"),
+        *[("Printer connector failed: Panic in unknown (printer connector)", "unknown:unknown")] * 2]
+    assert sentry_sent[0]["extra"]["frames"] == [
+        {"file": "run_loop", "line": 1330, "function": "unknown"}]
 
 
 def test_a_class_neither_pythons_nor_the_connectors_is_other(tmp_path, clock, sentry_sent):
