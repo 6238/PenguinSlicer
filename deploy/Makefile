@@ -1,4 +1,4 @@
-.PHONY: install test coverage setup deploy check check-credentials r2-calibration walk \
+.PHONY: install test coverage release setup deploy check check-credentials r2-calibration walk \
 	connector-debug camera-calibration \
 	sentry-setup sentry-usage sentry-recent sentry-logs sentry-repeating runs requests \
 	failures sentry-resolve sentry-test sentry-hosted-test sentry-workfolder-check \
@@ -29,6 +29,11 @@ coverage:
 # check, which needs `make -C front install` first.
 setup:
 	cd $(CURDIR) && python3 -m penguin_deploy setup $(ARGS)
+
+# One pull request, from open to running and verified (penguin_deploy/release.py): the only way to
+# release. PR=<number>; ARGS=--dry-run looks at everything and changes nothing.
+release:
+	@cd $(CURDIR) && python3 -m penguin_deploy release --pr "$(PR)" $(ARGS)
 
 deploy:
 	cd $(CURDIR) && python3 -m penguin_deploy deploy --commit $(COMMIT) $(ARGS)

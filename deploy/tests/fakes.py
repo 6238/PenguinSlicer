@@ -224,7 +224,11 @@ class FakeRailway:
         key = self._key(name, environment)
         self.ups.append((name, environment, str(folder), message))
         self.deployments.setdefault(key, []).append(
-            {"id": f"dep-{next(self._ids)}", "status": self.deploy_outcome})
+            {"id": f"dep-{next(self._ids)}", "status": self.deploy_outcome,
+             "createdAt": self.now()})
+
+    #: The moment a deployment is made, as Railway gives it (SEEN: `createdAt`, RFC 3339 UTC).
+    now = staticmethod(lambda: "2026-12-05T20:00:00.000Z")
 
 
 class FakeCloudflare:
@@ -307,8 +311,14 @@ class FakeGit:
         #: full id -> (the code id, the commit that last changed the Rust connector's folder);
         #: a commit not named holds no such folder.
         self.connector = {}
+        #: The checkout the commands run from: its commit, and why it cannot be moved forward.
+        self.head = self.problem = None
+        #: (code id, full id) -> the files of the Rust connector's code that differ.
+        self.code_changes = {}
 
     def resolve(self, commit):
+        if commit == "HEAD":
+            return self.head
         for full in self.commits:
             if full.startswith(commit):
                 return full
@@ -316,6 +326,38 @@ class FakeGit:
 
     def on_main(self, full):
         return full in self.main
+
+    #: full id -> the settings file's text there, when it is not the one of today.
+    files = {}
+
+    def file(self, full, path):
+        assert path == "deploy/settings.toml"
+        return self.files.get(full, settings_text())
+
+    #: GitHub's `main`, a commit's name.
+    tip = None
+
+    def main_tip(self):
+        return self.tip
+
+    #: old commit -> what `merged_since` gives of it, `(commit, number, title)` each.
+    merges = {}
+
+    def merged_since(self, old, new):
+        return self.merges.get(old, []) if old in self.commits else None
+
+    def changed_between(self, old, new):
+        assert old == f"{new}^"
+        return sorted(self.commits[new])
+
+    def checkout_problem(self, main):
+        return self.problem
+
+    def forward(self, main):
+        self.head = main
+
+    def connector_code_changes(self, code, full):
+        return self.code_changes.get((code, full), ["src/main.rs", "src/job.rs"])
 
     def changed(self, old, new):
         if old not in self.commits:
@@ -375,7 +417,18 @@ class FakeGitHub:
     the `head_sha` filter giving that commit's run alone, and a pull request's run absent from a
     list asked by `event` and `branch`. BELIEVED (GitHub's
     documentation): 204 to a request for a build,
-    410 for results no longer kept. A new run is listed at once here; at GitHub it may take
+    410 for results no longer kept.
+
+    SEEN too, with this repository's own pull requests on Tue 2026-12-29: a pull request's `state`,
+    `merged`, `mergeable` (null when first asked), `head`, `base` and `merge_commit_sha`; its files;
+    a commit's `check-runs`, each with `status`, `conclusion` and `app`, a check's id being its
+    job's, and only the newest try's listed after a run was asked for again; a job no computer took
+    ending `cancelled` after 15 minutes with GitHub's words in its annotations, `pack` then
+    `skipped` and the run's conclusion `failure`; a job's `run_id`. BELIEVED (GitHub's
+    documentation): 201 to a request to run an ended run's jobs again and 403 while it runs; a merge
+    answering 200, 405 when it cannot be merged and 409 when the head is another.
+
+    A new run is listed at once here; at GitHub it may take
     some seconds (BELIEVED)."""
 
     REPOSITORY = "6238/PenguinSlicer"
@@ -389,6 +442,80 @@ class FakeGitHub:
         self.down = False
         #: Called with each commit asked for, to play what GitHub then does.
         self.on_ask = lambda commit: None
+        self.pulls, self.paths, self.check_runs, self.jobs = {}, {}, {}, {}
+        self.annotations, self.run_of = {}, {}
+        #: The runs asked for again, and what GitHub then does.
+        self.again, self.on_again = [], lambda run: None
+        #: What GitHub does once a pull request is merged; what it answers to a merge it refuses.
+        self.on_merge, self.merge_refused = lambda pull: None, None
+        self._checks = itertools.count(5000)
+
+    NO_COMPUTER = "The job was not acquired by Runner of type hosted even after multiple attempts"
+
+    def add_pull(self, number, head, paths=(), **fields):
+        self.pulls[number] = {"number": number, "state": "open", "merged": False, "draft": False,
+                              "mergeable": True, "mergeable_state": "clean", "merged_at": None,
+                              "merge_commit_sha": None, "head": {"sha": head},
+                              "base": {"ref": "main"}, **fields}
+        self.paths[number] = [path if isinstance(path, dict) else {"filename": path}
+                              for path in paths]
+        return self.pulls[number]
+
+    def add_check(self, commit, name, conclusion="success", *, app="github-actions", run=1,
+                  computer=True):
+        """A check, in place of an earlier one of its name; `conclusion` None while it runs."""
+        number = next(self._checks)
+        checks = self.check_runs.setdefault(commit, [])
+        checks[:] = [each for each in checks if each["name"] != name]
+        checks.append({"id": number, "name": name, "app": {"slug": app}, "conclusion": conclusion,
+                       "status": "completed" if conclusion else "queued"})
+        self.run_of[number] = run
+        self.annotations[number] = [] if computer else [{"message": self.NO_COMPUTER}]
+        return number
+
+    def add_job(self, run, name, conclusion, *, computer=True):
+        number = next(self._checks)
+        self.jobs.setdefault(run["id"], []).append(
+            {"id": number, "name": name, "conclusion": conclusion, "run_id": run["id"]})
+        self.annotations[number] = [] if computer else [{"message": self.NO_COMPUTER}]
+
+    def _beyond_builds(self, method, path, query, body):
+        """What the release command asks of GitHub; None when it is another call."""
+        def page(entries, key=None):
+            start = (int(query["page"]) - 1) * int(query["per_page"])
+            entries = entries[start:start + int(query["per_page"])]
+            return 200, {key: entries} if key else entries
+
+        match path.split("/"):
+            case ["pulls", number]:
+                pull = self.pulls.get(int(number))
+                return (200, pull) if pull else (404, {"message": "Not Found"})
+            case ["pulls", number, "files"]:
+                return page(self.paths[int(number)])
+            case ["pulls", number, "merge"]:
+                pull = self.pulls[int(number)]
+                assert method == "PUT" and body["merge_method"] == "merge"
+                if self.merge_refused:
+                    return self.merge_refused, {"message": "refused by the test"}
+                if body["sha"] != pull["head"]["sha"]:
+                    return 409, {"message": "Head branch was modified. Review and try again."}
+                pull.update(state="closed", merged=True, mergeable=None)
+                self.on_merge(pull)
+                return 200, {"merged": True}
+            case ["commits", commit, "check-runs"]:
+                return page(self.check_runs.get(commit, []), "check_runs")
+            case ["check-runs", number, "annotations"]:
+                return page(self.annotations[int(number)])
+            case ["actions", "jobs", number]:
+                return 200, {"id": int(number), "run_id": self.run_of[int(number)]}
+            case ["actions", "runs", run, "jobs"]:
+                return page(self.jobs.get(int(run), []), "jobs")
+            case ["actions", "runs", run, "rerun-failed-jobs"]:
+                assert method == "POST"
+                self.again.append(int(run))
+                self.on_again(int(run))
+                return 201, {}
+        return None
 
     def add_run(self, commit, *, event="push", status="completed", conclusion="success",
                 files=None, **fields):
@@ -423,8 +550,12 @@ class FakeGitHub:
             return 200, {}, self.zips[int(url[len(self.BLOBS):].split("?")[0])]
         if (headers or {}).get("Authorization") != f"Bearer {self.token}":
             return 401, {}, b'{"message": "Bad credentials"}'
-        path, _, query = url.partition(f"/repos/{self.REPOSITORY}/actions/")[2].partition("?")
+        path, _, query = url.partition(f"/repos/{self.REPOSITORY}/")[2].partition("?")
         query = dict(parse_qsl(query))
+        answered = self._beyond_builds(method, path, query, body)
+        if answered:
+            return answered[0], {}, json.dumps(answered[1]).encode()
+        path = path.removeprefix("actions/")
         if method == "POST":
             assert path == "workflows/connector.yml/dispatches" and body["ref"] == "main"
             self.asked.append(body["inputs"]["commit"])
@@ -933,7 +1064,8 @@ class FakeSentry:
                 continue
             if "is:unresolved" in terms and issue["status"] != "unresolved":
                 continue
-            if not all(issue["tags"].get(k) == v for k, _, v in
+            # SEEN Tue 2026-12-29: `!key:value` leaves out the issues with that tag.
+            if not all((issue["tags"].get(k.lstrip("!")) == v) != k.startswith("!") for k, _, v in
                        (t.partition(":") for t in terms if not t.startswith("is:"))):
                 continue
             found.append({k: v for k, v in issue.items() if k not in ("tags", "lastSeenAt")})
