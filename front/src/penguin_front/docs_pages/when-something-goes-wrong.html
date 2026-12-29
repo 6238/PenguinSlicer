@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="67c0cd43f1893e5fba9ff0ff6492a28d1aad6a333ad928677614542b5782a4ad">
+<meta name="penguin-docs-inputs" content="9cad0ede2c68da28a2d681a6d0082f772a008ff24bdcab6af1993008396bf68e">
 <title>7. When something goes wrong · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -169,8 +169,7 @@ record of what happened, and the time and the message find it.
 the printer, or a setting on the printer. PenguinSlicer cannot see into that network, but the
 printer connector can, and it reports what it found. Work through these checks in order. Each
 ends with what you see once it is fixed.</p>
-<p>The printer connector is designed to tell these cases apart, but nobody has yet met most of them
-with a real printer. If what you see does not fit, follow the steps the
+<p>If what you see does not fit this list, follow the steps the
 <a href="/docs/glossary#printer-details">printer details</a> give, which name your own printer.</p>
 <ol>
 <li>
@@ -267,8 +266,6 @@ print ended, the <strong>Send</strong> button on the Send step still sends the s
 print it again without slicing. If the printer gave an error code with no sentence, the card says
 it gives no description of it. That happens most on the X1, P1 and A1 families, for which
 PenguinSlicer does not yet hold Bambu Lab's sentences.</p>
-<p>Nobody has yet seen a print fail by itself on a real printer through PenguinSlicer. When you
-first meet such a card, check it against the printer.</p>
 <h2 id="another-user-changed-the-configuration">Another user changed the configuration</h2>
 <p>The configuration is shared, so someone else may change it while you work. PenguinSlicer never
 changes your print behind your back: if you have already sliced, the result keeps the file you

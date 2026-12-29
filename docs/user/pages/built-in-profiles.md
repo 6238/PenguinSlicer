@@ -28,7 +28,7 @@ A profile does not name Orca Slicer's print settings directly. It names Layers, 
 
 Choose Thin when the outline must be as true as possible, such as gear teeth, and accept a longer print. Choose Thick for a quick check of shape. In PETG, Thick barely prints faster than Medium, because the flow limit holds the speed down (see [The flow limit](built-in-profiles.md#the-flow-limit)).
 
-On [printer types](glossary.md#printer-type) other than the H2S, PenguinSlicer picks the print settings for each Layers by a rule. Nobody has sliced and checked each one. On a small nozzle Thin can take the same print settings as Medium, because Orca Slicer ships too few to fill all three. The profile's own changes are the same on every printer. Everything below about wall thickness and speed assumes the H2S's 0.6 mm nozzle and its 0.62 mm lines. On another nozzle the same counts of walls and layers give different thicknesses.
+On [printer types](glossary.md#printer-type) other than the H2S, PenguinSlicer picks the print settings for each Layers by a rule. On a small nozzle Thin can take the same print settings as Medium, because Orca Slicer ships too few to fill all three. The profile's own changes are the same on every printer. Everything below about wall thickness and speed assumes the H2S's 0.6 mm nozzle and its 0.62 mm lines. On another nozzle the same counts of walls and layers give different thicknesses.
 
 ### The other built-in filaments
 

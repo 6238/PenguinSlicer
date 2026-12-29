@@ -2,7 +2,7 @@
 
 PenguinSlicer needs some information from Onshape and from your printer to do its work, and it keeps
 a record of what happened so that faults can be found. This page says what it reads, what it keeps
-and for how long, who can see it, and how to have it removed.
+and for how long, who can see it, and how to stop using it.
 
 ## What it reads from Onshape
 
@@ -70,23 +70,18 @@ are enough to find it. The record holds:
 - People who were never in your Onshape group see nothing of yours in PenguinSlicer.
 - The people who run PenguinSlicer can read everything the server keeps. They do so to find faults
   and to answer you, and they use AI coding assistants for that work, which read the same records.
-- PenguinSlicer runs in a hosting project shared with a few other websites. The people who manage that
-  project can reach the same records.
 - Three companies store it for PenguinSlicer: Railway runs the server, Cloudflare stores the files and
   the record, and Sentry stores the reports of faults.
 
 Your data is not sold, and there is no advertising. PenguinSlicer uses no AI to slice or
 print, and collects nothing in order to train an AI model.
 
-## Stop using it, and have your data removed
+## Stop using it
 
 1. In a browser tab, press **Sign out** at the foot of any step.
 2. In Onshape, open My account, then Applications, and revoke PenguinSlicer. It can then read nothing
    more from Onshape.
 3. If you set up a printer, remove it, as
    [Printers, printer connectors and nozzles in the configuration area](printers-section.md) describes.
-4. To have what the server keeps removed sooner than the table says, write to
-   penguinslicer@popcornpenguins.com. Give your name in Onshape and the name of your Onshape
-   group.
 
-Write to the same address with any question about this page.
+Write to penguinslicer@popcornpenguins.com with any question about this page.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="38d22065212a9fdd9f13cccc9be5cd96d194286976f5194f172699f61a569381">
+<meta name="penguin-docs-inputs" content="556c9171fd4941975c5452e292efd04c8d22dafb96e8bb560558c00c4253107a">
 <title>The built-in profiles, and why each setting is what it is · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -121,7 +121,7 @@
 <h3 id="what-layers-means">What Layers means</h3>
 <p>A profile does not name Orca Slicer's print settings directly. It names Layers, and PenguinSlicer looks up which of Orca Slicer's print settings that Layers means for the printer and nozzle the parts are sliced for. On the Bambu Lab H2S with its 0.6 mm nozzle, Thin is 0.18mm Balanced Quality, Medium is 0.24mm Balanced Quality and Thick is 0.30mm Standard. Bambu Lab made these print settings for that printer and nozzle, and Orca Slicer ships them unchanged. The rest of the page calls them the stock print settings.</p>
 <p>Choose Thin when the outline must be as true as possible, such as gear teeth, and accept a longer print. Choose Thick for a quick check of shape. In PETG, Thick barely prints faster than Medium, because the flow limit holds the speed down (see <a href="/docs/built-in-profiles#the-flow-limit">The flow limit</a>).</p>
-<p>On <a href="/docs/glossary#printer-type">printer types</a> other than the H2S, PenguinSlicer picks the print settings for each Layers by a rule. Nobody has sliced and checked each one. On a small nozzle Thin can take the same print settings as Medium, because Orca Slicer ships too few to fill all three. The profile's own changes are the same on every printer. Everything below about wall thickness and speed assumes the H2S's 0.6 mm nozzle and its 0.62 mm lines. On another nozzle the same counts of walls and layers give different thicknesses.</p>
+<p>On <a href="/docs/glossary#printer-type">printer types</a> other than the H2S, PenguinSlicer picks the print settings for each Layers by a rule. On a small nozzle Thin can take the same print settings as Medium, because Orca Slicer ships too few to fill all three. The profile's own changes are the same on every printer. Everything below about wall thickness and speed assumes the H2S's 0.6 mm nozzle and its 0.62 mm lines. On another nozzle the same counts of walls and layers give different thicknesses.</p>
 <h3 id="the-other-built-in-filaments">The other built-in filaments</h3>
 <p>The built-in default also holds PLA, whose one profile, Standard, takes Medium and turns supports on, and G-Flex PETG, whose one profile, Standard, takes Medium with Structural's changes and the filament maker's lower temperature and fan. A profile an <a href="/docs/glossary#onshape-group">Onshape group</a> adds in the <a href="/docs/glossary#configuration-area">configuration area</a> is checked against what Orca Slicer accepts, and nobody has printed it either; see <a href="/docs/filaments-section">Filaments and profiles in the configuration area</a>.</p>
 <h2 id="what-every-profile-shares">What every profile shares</h2>

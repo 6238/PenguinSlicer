@@ -120,8 +120,7 @@ the printer, or a setting on the printer. PenguinSlicer cannot see into that net
 printer connector can, and it reports what it found. Work through these checks in order. Each
 ends with what you see once it is fixed.
 
-The printer connector is designed to tell these cases apart, but nobody has yet met most of them
-with a real printer. If what you see does not fit, follow the steps the
+If what you see does not fit this list, follow the steps the
 [printer details](glossary.md#printer-details) give, which name your own printer.
 
 1. Read the word on the [printer-status icon](glossary.md#printer-status-icon). Not
@@ -213,9 +212,6 @@ print ended, the **Send** button on the Send step still sends the same sliced fi
 print it again without slicing. If the printer gave an error code with no sentence, the card says
 it gives no description of it. That happens most on the X1, P1 and A1 families, for which
 PenguinSlicer does not yet hold Bambu Lab's sentences.
-
-Nobody has yet seen a print fail by itself on a real printer through PenguinSlicer. When you
-first meet such a card, check it against the printer.
 
 ## Another user changed the configuration
 

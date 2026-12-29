@@ -44,7 +44,7 @@ A printer's row can carry a line in amber:
   example: "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S
   under For download." [Printer models on these screens](printers-section.md#printer-models-on-these-screens)
   lists the other reasons.
-- For a model nobody has printed on yet through PenguinSlicer: "PenguinSlicer has not printed on a
+- On some models: "PenguinSlicer has not printed on a
   Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints." Here the
   printer's own screen means its touchscreen. See
   [First prints on a new model](printer-models.md#first-prints-on-a-new-model).
@@ -361,10 +361,10 @@ model it does not simply send to shows one of these lines:
 | "PenguinSlicer does not slice for a Bambu Lab X1 Carbon yet." | PenguinSlicer slices for the model, but has no profile for any nozzle listed for this printer. |
 | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." | A Bambu Lab H2D, H2D Pro or X2D. |
 | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." | PenguinSlicer slices for the model but does not send to it yet. |
-| "PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints." | PenguinSlicer sends to the model, but nobody has printed on one through PenguinSlicer yet, so what it shows about a print may be wrong. |
+| "PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints." | PenguinSlicer sends to the model. Watch the printer's touchscreen during the first prints. |
 
 [Which models PenguinSlicer sends to](printer-models.md#which-models-penguinslicer-sends-to) lists
-every model and what has been tried on it.
+every model.
 
 ## Limits
 

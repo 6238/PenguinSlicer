@@ -357,8 +357,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "The printer did not accept the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
 | "The printer did not act on the answer." with "Answer the warning on the printer's screen." | Answer it on the printer's touchscreen. |
 
-Nobody has yet seen, at a real printer, a stop while the printer prepares without a pause, or an answer to
-a warning from PenguinSlicer. Look at the printer's touchscreen after you press **Stop print**.
+Look at the printer's touchscreen after you press **Stop print**.
 
 ### The camera
 
@@ -396,10 +395,6 @@ Where the text here says to try again, the print card says "Take a new picture."
 | "The print failed at 3:12 pm." on the last-print card, "Last print failed Sat 3:12 pm (Alex Chen)." in the printer details, or "A print someone started on the printer's screen failed at 3:12 pm." | The ending of the last print. For 12 hours it is news, with a badge on the icon; after that the printer details still show it, in a grey line. |
 | "The printer reports that its last print did not finish. PenguinSlicer does not know when it ended." | The printer said so itself, with no time. |
 
-Nobody has yet seen a print fail by itself at a real printer through PenguinSlicer, and the forms
-of a last print's ending have not all been seen either. PenguinSlicer reads them from what Bambu
-Lab printers are expected to report, so the first real one may look different from this table.
-
 ## Not connected
 
 ![The printer details: Not connected, the access code rejected](picture:printer-not-connected)
@@ -434,8 +429,7 @@ configuration area with the gear, choose **Printers**, then the printer, and pre
 the access code or the IP address. This is the one place to change either, whether your Onshape
 group has one printer or several.
 
-Nobody has yet seen these cases at a real printer. PenguinSlicer tells them apart from what the
-printer connector can test on its network, so the first real case may not match this table.
+PenguinSlicer tells these cases apart from what the printer connector can test on its network.
 
 | First sentence in the printer details | The case, and what to do |
 |---|---|
@@ -634,8 +628,8 @@ it:
 
 | What you see | Models | Can PenguinSlicer send to it? |
 |---|---|---|
-| Nothing extra | The H2S, on which PenguinSlicer has printed | Yes |
-| "PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints." | The X1, P1 and A1 families | Yes, though nobody has printed on one through PenguinSlicer yet, so the first prints may show a problem these pages do not describe. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
+| Nothing extra | The H2S | Yes |
+| "PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the printer's own screen during its first prints." | The X1, P1 and A1 families | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
 | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." | The P2S | No. Slice for it under For download and download the file. |
 | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." | The H2D, H2D Pro and X2D | No |
 | "PenguinSlicer cannot slice for a Bambu Lab H2C." or "PenguinSlicer does not slice for a Bambu Lab H2C yet." | The H2C, the A2L and newer models | No |

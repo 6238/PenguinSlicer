@@ -2835,10 +2835,8 @@ to be rewritten later as a single executable, which changes how it is installed.
   computer that fetches and runs new code, which is a security design of its own.
 
 **The single executable is built** since Wed 2026-12-23: the same printer connector rewritten in Rust,
-for Mac, Windows and Linux, with nothing to install beside it. It reads the settings `connector.py` reads,
-so an administrator moves to it and back by hand without pairing again, and it brings itself up to date at each start.
-[Its own page](connector-rust/README.md) says how. It printed at the H2S on Mon 2026-12-28, and is since then
-the only printer connector the documentation names. `connector.py` is still served, for the way back.
+for Mac, Windows and Linux, with nothing to install beside it. It brings itself up to date at each start.
+[Its own page](connector-rust/README.md) says how. It printed at the H2S on Mon 2026-12-28.
 
 Recommendation: record and show the version, keep the refusal as a rule that is built
 but set to refuse nothing, and leave self-updating to the design of the single

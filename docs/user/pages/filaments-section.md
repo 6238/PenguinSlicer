@@ -131,7 +131,7 @@ When you press **Save**, PenguinSlicer checks the profile's changes, then saves 
 says what changed, such as "Changed the settings of Strong of PETG." Everyone in the Onshape group
 sees the profile the next time their page reads the configuration.
 
-Nobody has yet printed with a profile an Onshape group made. PenguinSlicer checks that every value is
+PenguinSlicer checks that every value is
 one Orca Slicer takes, but that is not a print. Look closely at the first parts you print with a new
 profile.
 

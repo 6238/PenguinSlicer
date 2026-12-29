@@ -18,10 +18,8 @@ Shop, after the room, so on these pages Shop is the printer connector and Shop H
 
 ## What you need
 
-- A Bambu Lab printer PenguinSlicer sends to. PenguinSlicer has printed on an H2S. It also
-  sends to the X1, P1 and A1 families, but nobody has yet printed on one of those through
-  PenguinSlicer, so the first print on one may show a problem these pages do not describe:
-  watch the printer during it. PenguinSlicer slices for the P2S but does not send to it yet;
+- A Bambu Lab printer PenguinSlicer sends to: an H2S, or one of the X1, P1 and A1 families.
+  PenguinSlicer slices for the P2S but does not send to it yet;
   the last section of this page says what to do with one. Printers with two nozzles, such as
   the H2D, are not offered.
   [Which models PenguinSlicer sends to](printer-models.md#which-models-penguinslicer-sends-to)
@@ -188,10 +186,6 @@ only starting the printer connector again.
 
 ## Add the printer
 
-PenguinSlicer first printed on an H2S that was set up an earlier way. Nobody has yet added a real
-printer the way this section describes, so if what you see differs from this page, follow the
-message on the screen.
-
 1. In the **Printers** section, under the printer connector Shop, choose the line Add a printer
    to Shop. The screen **Add a printer** opens.
 2. Under **Name**, type how people will know the printer. Sam types Shop H2S.
@@ -212,9 +206,7 @@ it." It also names the nozzle the printer reports, with its size and its flow: s
 [High Flow](glossary.md#high-flow), the faster nozzles some Bambu Lab printers take. For Shop
 H2S it says "It reports a 0.6 mm High Flow nozzle, now in its list of nozzles. Add its other
 nozzles on its screen." Its screen there means the printer's screen in the configuration area,
-which the next section opens, not the printer's touchscreen. For a model nobody has printed on
-yet, a line adds "PenguinSlicer has not printed on a Bambu Lab P1S yet. Watch the printer's own
-screen during its first prints."
+which the next section opens, not the printer's touchscreen.
 
 If the printer could not be added, the panel says what the printer connector found, and what you
 typed stays in the form, so you can correct one field and press **Add printer** again. The

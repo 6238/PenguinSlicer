@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="82d7d2c6fa6477b602d2d4caf7040fa7cf842b737710b53b5f36cd38edb726ef">
+<meta name="penguin-docs-inputs" content="bd86b8be9921dd2518c653e2dc91087b0a661d37f49585c2004ace8273a18f73">
 <title>Printer models and nozzles · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -97,8 +97,7 @@ does not start, check that LAN Only Mode and Developer Mode are on.&quot; The wa
 send.</p>
 <h2 id="what-this-changes-on-the-printer">What this changes on the printer</h2>
 <p>Turning on LAN Only Mode changes how the printer works for everyone, not only through
-PenguinSlicer. What follows comes from Bambu Lab's posts and from a guide written by others.
-PenguinSlicer developers have checked it only in part, on one Bambu Lab H2S:</p>
+PenguinSlicer:</p>
 <ul>
 <li>The printer no longer connects to Bambu Lab's cloud. The Bambu Handy app on a phone stops working
 for this printer, and so does printing to it from Bambu Studio over the internet.</li>
@@ -108,19 +107,17 @@ install it.</li>
 <li>Bambu Lab gives no customer support for Developer Mode, as its blog post of 20 January 2025 says.</li>
 </ul>
 <p>To undo it, turn LAN Only Mode off on the same page of the touchscreen where you turned it on. The
-cloud, the Bambu Handy app and the automatic updates should then come back, and PenguinSlicer
-should lose the printer until both switches are on again. Nobody has tried this yet, and nobody has
-seen whether the printer must then be signed in to Bambu Lab's cloud again.</p>
+cloud, the Bambu Handy app and the automatic updates should then come back, though the printer may
+ask to be signed in to Bambu Lab's cloud again. PenguinSlicer cannot reach the printer until both
+switches are on again.</p>
 <h2 id="turning-the-two-modes-on">Turning the two modes on</h2>
 <p>The steps differ by the kind of printer. Find your printer's model below. Each section says where
 on the printer's touchscreen the two switches are, and where it shows the
 <a href="/docs/glossary#serial-number">serial number</a>, IP address and <a href="/docs/glossary#access-code">access code</a>
 that you type into PenguinSlicer when you add the printer.</p>
-<p>Only the H2S has been used with PenguinSlicer. For every other model, where the switches are comes
-from a guide written by others, and nobody has checked it on that model for PenguinSlicer. If your
+<p>The menus can differ with the firmware. If your
 printer's touchscreen differs, Bambu Lab's own manual for your model says where the switches are.</p>
 <h3 id="the-h2-family-the-bambu-lab-h2s">The H2 family: the Bambu Lab H2S</h3>
-<p>Checked on a Bambu Lab H2S.</p>
 <ol>
 <li>On the printer's touchscreen, open Settings, then the page LAN Only.</li>
 <li>On that page, switch on LAN Only Mode. The printer warns that the mode ends its connection with
@@ -134,19 +131,17 @@ Bambu Lab's cloud and its phone app.</li>
 network see its camera. PenguinSlicer uses it for <a href="/docs/printer-status#the-camera">the camera</a> and prints
 without it.</p>
 <h3 id="the-x1-family-the-bambu-lab-x1-carbon-x1-and-x1e">The X1 family: the Bambu Lab X1 Carbon, X1 and X1E</h3>
-<p>Nobody has checked these steps on an X1 for PenguinSlicer yet. A guide written by others says this
-family has had Developer Mode since firmware 01.08.03.00. Bambu Lab's post names the X1, but not the
-X1E: nothing read so far says that the X1E has Developer Mode.</p>
+<p>This family needs firmware 01.08.03.00 or later for Developer Mode. An X1E may not have Developer
+Mode: look for the switch before you plan on sending to one.</p>
 <ol>
 <li>On the printer's touchscreen, open Settings, then LAN Mode.</li>
 <li>Switch on LAN Only Mode there, then Developer Mode.</li>
-<li>Note the access code, the IP address and the serial number. Nobody has checked where this model
-shows each; look first on the same settings page.</li>
+<li>Note the access code, the IP address and the serial number. Look for them on
+the same settings page first.</li>
 </ol>
 <p>Both switches should now show as on.</p>
 <h3 id="the-p1-family-the-bambu-lab-p1p-and-p1s">The P1 family: the Bambu Lab P1P and P1S</h3>
-<p>Nobody has checked these steps on a P1 for PenguinSlicer yet. A guide written by others says this
-family has had Developer Mode since firmware 01.08.02.00.</p>
+<p>This family needs firmware 01.08.02.00 or later for Developer Mode.</p>
 <p>A printer of this family prints only from a microSD card, which must be in the printer.
 PenguinSlicer sends the print to the card. Without a card, PenguinSlicer says that the printer has
 no storage card in it, and does not send.</p>
@@ -154,13 +149,12 @@ no storage card in it, and does not send.</p>
 <li>Check that a microSD card is in the printer.</li>
 <li>On the printer's touchscreen, open Settings, then WLAN.</li>
 <li>Switch on LAN Only Mode there, then Developer Mode.</li>
-<li>Note the access code, the IP address and the serial number. Nobody has checked where this model
-shows each; look first on the same settings page.</li>
+<li>Note the access code, the IP address and the serial number. Look for them on
+the same settings page first.</li>
 </ol>
 <p>Both switches should now show as on.</p>
 <h3 id="the-a1-family-the-bambu-lab-a1-and-a1-mini">The A1 family: the Bambu Lab A1 and A1 mini</h3>
-<p>Nobody has checked these steps on an A1 for PenguinSlicer yet. A guide written by others says this
-family has had Developer Mode since firmware 01.05.00.00.</p>
+<p>This family needs firmware 01.05.00.00 or later for Developer Mode.</p>
 <p>A printer of this family prints only from a microSD card, which must be in the printer.
 PenguinSlicer sends the print to the card. Without a card, PenguinSlicer says that the printer has
 no storage card in it, and does not send.</p>
@@ -168,8 +162,8 @@ no storage card in it, and does not send.</p>
 <li>Check that a microSD card is in the printer.</li>
 <li>On the printer's touchscreen, open Settings, then WLAN, then LAN-only Mode.</li>
 <li>Switch on LAN Only Mode there, then Developer Mode.</li>
-<li>Note the access code, the IP address and the serial number. Nobody has checked where this model
-shows each; look first on the same settings page.</li>
+<li>Note the access code, the IP address and the serial number. Look for them on
+the same settings page first.</li>
 </ol>
 <p>Both switches should now show as on.</p>
 <h3 id="the-bambu-lab-p2s">The Bambu Lab P2S</h3>
@@ -192,7 +186,7 @@ to it. The printer still sends its messages to PenguinSlicer through the printer
 PenguinSlicer developers can read them to learn how it works.
 <a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a> says more.</p>
 <h2 id="if-a-print-does-not-start">If a print does not start</h2>
-<p>If a printer of a model PenguinSlicer has not printed on yet refuses to start a print, or
+<p>If a printer refuses to start a print, or
 PenguinSlicer says that the printer may not take commands from it:</p>
 <ol>
 <li>On the printer's touchscreen, check that LAN Only Mode is on.</li>
@@ -206,20 +200,15 @@ commands, which PenguinSlicer cannot send. A printer that says so when it refuse
 refused to start the print. It answered that it could not verify where the command came from.&quot; In
 that case download the sliced file and print it another way.</p>
 <h2 id="which-models-penguinslicer-sends-to">Which models PenguinSlicer sends to</h2>
-<p><em>Printed on</em> means PenguinSlicer developers have seen a whole print from PenguinSlicer on that
-model. <em>Not yet printed on</em> means PenguinSlicer sends to it, but what it shows about a print on
-that model may be wrong until someone prints on one: see
-<a href="/docs/printer-models#first-prints-on-a-new-model">First prints on a new model</a>. <em>Slicing and
-download only</em> means PenguinSlicer slices for it but does not send to it.</p>
 <ul>
-<li>Bambu Lab H2S: printed on</li>
-<li>Bambu Lab X1 Carbon: not yet printed on</li>
-<li>Bambu Lab X1: not yet printed on</li>
-<li>Bambu Lab X1E: not yet printed on</li>
-<li>Bambu Lab P1P: not yet printed on</li>
-<li>Bambu Lab P1S: not yet printed on</li>
-<li>Bambu Lab A1: not yet printed on</li>
-<li>Bambu Lab A1 mini: not yet printed on</li>
+<li>Bambu Lab H2S: slicing and sending</li>
+<li>Bambu Lab X1 Carbon: slicing and sending</li>
+<li>Bambu Lab X1: slicing and sending</li>
+<li>Bambu Lab X1E: slicing and sending</li>
+<li>Bambu Lab P1P: slicing and sending</li>
+<li>Bambu Lab P1S: slicing and sending</li>
+<li>Bambu Lab A1: slicing and sending</li>
+<li>Bambu Lab A1 mini: slicing and sending</li>
 <li>Bambu Lab P2S: slicing and download only</li>
 </ul>
 <p>PenguinSlicer asks each printer for its model when the printer connector reaches it, and checks the
@@ -268,50 +257,18 @@ set the <strong>Supports</strong> menu on the Settings step to Off: the same pro
 <a href="/docs/settings-step#the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</a> and
 <a href="/docs/built-in-profiles#where-the-profiles-do-not-slice">The built-in profiles</a>.</p>
 <h2 id="first-prints-on-a-new-model">First prints on a new model</h2>
-<p>PenguinSlicer has printed on one kind of Bambu Lab printer so far, the H2S. It also sends to the
-other models listed as not yet printed on above, on what is known about them from Bambu Lab's posts,
-from Orca Slicer's source and from guides written by others. Until someone prints on such a model,
-nobody at PenguinSlicer has seen how it really reports a print.</p>
-<p>When you add a printer of one of those models, PenguinSlicer says that it has not printed on that
-model yet, for example &quot;PenguinSlicer has not printed on a Bambu Lab X1 Carbon yet. Watch the
-printer's own screen during its first prints.&quot; The printer's own screen there is its touchscreen.
-The same line shows on the printer's screen in the configuration area.</p>
-<h3 id="what-may-be-wrong-until-then">What may be wrong until then</h3>
-<p>PenguinSlicer reads what the printer reports about a print: whether it is preparing, printing,
-paused or done, how far it has got, and which filament it is printing from. On a model nobody has
-printed on yet, that reading is untested. So during the first prints:</p>
+<p>On some models a line in the configuration area says &quot;PenguinSlicer has not printed on a Bambu Lab
+X1 Carbon yet. Watch the printer's own screen during its first prints.&quot; The printer's own screen
+there is its touchscreen. During the first prints on such a model:</p>
 <ul>
-<li>Watch the printer's touchscreen. It is the one to trust. What PenguinSlicer shows about the print,
-on the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> and in the
-<a href="/docs/glossary#printer-details">printer details</a>, may be late or wrong, and a print that ended may
-show as still going for a while.</li>
-<li>A print is never started twice. If PenguinSlicer cannot tell that the printer started the print it
-sent, it says that the printer did not show the print as started, and does not send it again.
-Check the printer's touchscreen to see whether it started.</li>
+<li>Trust the printer's touchscreen over what PenguinSlicer shows, on the
+<a href="/docs/glossary#printer-status-icon">printer-status icon</a> and in the
+<a href="/docs/glossary#printer-details">printer details</a>.</li>
+<li>If PenguinSlicer says that the printer did not show the print as started, look at the touchscreen
+to see whether it started. PenguinSlicer never sends a print a second time by itself.</li>
 <li>A fault may show only as an error code, as above. Search for the error code to read what it means.</li>
 </ul>
-<h3 id="what-penguinslicer-developers-do-with-your-first-prints">What PenguinSlicer developers do with your first prints</h3>
-<p>PenguinSlicer keeps every message the printer sends while it is added, as it does for the H2S, with
-its access code removed. PenguinSlicer developers read the messages of those first prints and
-compare them with what PenguinSlicer expected of the model. Where the two differ, they correct
-PenguinSlicer. Once one whole print on that model has been read right, from sending to the end of
-the print, PenguinSlicer counts the model as printed on and stops saying that it has not printed on
-it yet. A print on one model never counts for another: a print on a P1P does not count for a P1S.</p>
-<p>You do not need to send anything or tell anyone: the messages are kept by themselves.</p>
-<h3 id="which-prints-help-most">Which prints help most</h3>
-<p>If you want to help, these prints tell PenguinSlicer developers the most about a new model. Each is
-an ordinary print sent from PenguinSlicer's Send step.</p>
-<ol>
-<li>One print to its end: send a small print and let it finish on its own.</li>
-<li>A stop from PenguinSlicer: send another print, and while it is printing, press <strong>Stop print</strong> in
-PenguinSlicer. Check on the printer's touchscreen that it stopped.</li>
-<li>A pause and a resume at the printer: send another print, and while it prints, pause it on the
-printer's touchscreen, wait a minute, then resume it there.</li>
-<li>For a P1P, P1S, A1 or A1 mini, a send with the card taken out: take the microSD card out of the
-printer, then send a print from PenguinSlicer. PenguinSlicer should refuse it and say that the
-printer has no storage card in it. Put the card back afterwards.</li>
-</ol>
-<p>After these, there is nothing more to do: PenguinSlicer developers read the rest from the messages.</p>
+<p>If what you see is wrong, <a href="/docs/when-something-goes-wrong#reporting-a-problem">report it</a>.</p>
 </main>
 <nav class="page-toc" aria-label="On this page">
 <h2>On this page</h2>

@@ -6455,11 +6455,8 @@ printer delivery's real relay (`penguin_delivery_relay`, a path dependency of th
 server's project), so the three components above serve the printer's requests as they
 are. Beside them, printer delivery's two processes, each from the repository's root after
 `make -C delivery install` once: the simulated printer, an H2S played on 127.0.0.1, and the
-printer connector, downloaded from the front server as a person downloads it
-([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
-paired with the code it shows, and the simulated printer added to it from the page. The front
-server writes into `connector.py` the address the file was downloaded at, so it needs no
-address of its own for that. Give it a relay key, so that a restart keeps the connector's
+printer connector, run from the checkout,
+paired with the code it shows, and the simulated printer added to it from the page. Give the front server a relay key, so that a restart keeps the connector's
 token (without one, a restart makes every connector pair again):
 
 ```
@@ -6469,10 +6466,8 @@ uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-sli
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
 uv run --directory delivery python -m simulator --scenario nozzle_new_form
-mkdir -p /var/tmp/penguin-connector && cd /var/tmp/penguin-connector
-curl -fLo connector.py http://127.0.0.1:8600/connector.py && chmod +x connector.py
-./connector.py pair
-./connector.py run
+uv run --directory delivery python -m penguin_delivery_connector pair --backend http://127.0.0.1:8600 --home /var/tmp/penguin-connector
+uv run --directory delivery python -m penguin_delivery_connector run --home /var/tmp/penguin-connector
 ```
 
 The scenario `nozzle_new_form` is a whole print whose printer reports its 0.6 mm High Flow
@@ -6488,14 +6483,13 @@ printer prints when it starts: `0930SIM00000001`, `12345678` and `127.0.0.1:1888
 IP address with its two ports, a form the printer connector takes only from a PenguinSlicer
 that is not hosted (a second simulated printer takes `--serial`, other ports and a serial of
 its own). The printer connector checks them at the printer, and `GET /api/printers` then
-lists the printer `free`. Its settings are in `printer-connector/` beside the
-file, its log file in `printer-connector/logs/connector.log`. Each start of the file fetches
-the connector's code from the front server, so a change under `delivery/connector/` reaches
-it at the front server's next start and the connector's next. A plate
+lists the printer `free`. Its settings are in the folder `--home` names,
+its log file in `logs/connector.log` there. A change under `delivery/connector/` reaches it at its
+next start. A plate
 sliced in the wizard is sent from its Send step, and the simulated printer prints each file it
 receives (`--keep-files DIR` also writes each into `DIR`), one status document every three
-seconds (`--step-seconds`). Ctrl-C stops each program; the connector started again from the same
-file needs no pairing again. Without a browser, the development identity's requests are
+seconds (`--step-seconds`). Ctrl-C stops each program; the connector started again with the same
+`--home` needs no pairing again. Without a browser, the development identity's requests are
 made with `curl`:
 
 ```
@@ -6512,8 +6506,8 @@ made at each press and sent again unchanged with each repeat.
 printer-join-2-wizard-browser on Sun 2026-11-29, with the pairing of one printer; the
 commands of `pair` and the scenario as written here are not run by hand): the front server takes `--host` and `--port`,
 and its own address in `PENGUIN_BASE_URL`; the slice service `--port`, which the front server is
-told in `PENGUIN_SLICE_URL`; the connector the front server's address in the `connector.py`
-downloaded from it; the simulated printer its two ports, which are typed in Add a printer as
+told in `PENGUIN_SLICE_URL`; the connector's `pair` the front server's address in `--backend`;
+the simulated printer its two ports, which are typed in Add a printer as
 the IP address's ports (`127.0.0.1:$MQTT,$FTPS`). A second copy on a
 machine where one already runs needs folders of its own, since the defaults
 (`/var/tmp/penguin-slice`, `/var/tmp/penguin-front/state` and `/log`) are the first copy's. From
@@ -6526,15 +6520,11 @@ uv run --project slice python -m penguin_slice serve --work $HERE/slice --port $
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_SLICE_URL=http://127.0.0.1:$SLICE_PORT PENGUIN_BASE_URL=$BASE PENGUIN_STATE_DIR=$HERE/state PENGUIN_LOG_DIR=$HERE/log uv run --project front python -m penguin_front serve --host $HOST --port $PORT
 uv run --directory delivery python -m simulator --scenario nozzle_new_form --mqtt-port $MQTT --ftps-port $FTPS
-mkdir -p $HERE/connector && cd $HERE/connector
-curl -fLo connector.py $BASE/connector.py && chmod +x connector.py
-./connector.py pair
-./connector.py run
+uv run --directory delivery python -m penguin_delivery_connector pair --backend $BASE --home $HERE/connector
+uv run --directory delivery python -m penguin_delivery_connector run --home $HERE/connector
 ```
 
-The front server writes into `connector.py` the address it was downloaded at, here `$BASE`
-(an `http` `$BASE` is not hosted, so any address the front server is reached at would do);
-the connector then talks to that address, which must reach the front server from where the
+The connector talks to `$BASE`, which must reach the front server from where the
 connector runs. A browser opens `$BASE`. `HOST=0.0.0.0` is for a
 machine, such as a container whose ports only its owner's computer reaches, where nobody else
 can reach the port: with the development identity on, anyone who reaches it can pair the

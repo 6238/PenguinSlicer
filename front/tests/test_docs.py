@@ -446,13 +446,13 @@ def _section(markdown, heading):
 
 
 #: Each standing a model of the family table can have, as the page says it.
-STANDING_WORDS = {"seen": "printed on", "believed": "not yet printed on",
+STANDING_WORDS = {"seen": "slicing and sending", "believed": "slicing and sending",
                   "slicing_only": "slicing and download only"}
 MODELS_PAGE = USER / "pages" / "printer-models.md"
 
 
 def test_the_list_of_models_is_the_relays_family_table():
-    # A calibration run that changes a model's standing fails here until the page says the same.
+    # A change of what PenguinSlicer does with a model fails here until the page says the same.
     listed = {}
     for line in _section(MODELS_PAGE.read_text(encoding="utf-8"),
                          "Which models PenguinSlicer sends to"):

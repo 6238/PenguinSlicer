@@ -85,8 +85,8 @@ below still works for you alone. Everyone in an Onshape group shares two things:
   send to it and see whether it is free or printing.
 
 Because of this sharing, a new person has nothing to set up: someone set up the printer once,
-and everyone after them just prints. Everyone has the same rights. Anyone in the Onshape group
-can change the configuration or add a printer.
+and everyone after them just prints. Everyone in the Onshape group has
+the same rights: to change the configuration, add a printer, send a print and stop one.
 
 If you belong to several Onshape groups, a Chrome tab lets you choose which one to use, and
 Onshape's right panel uses the one the open document belongs to.
