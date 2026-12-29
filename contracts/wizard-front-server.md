@@ -2368,6 +2368,12 @@ expected); running the one on this computer." It takes the new code at the first
 system's program is served again. The program at the address itself is whole and of the earlier code,
 so somebody who downloads it has one that works.
 
+The whole request of the released executable, read on Tue 2026-12-29 from one built of the commit of
+`2bfa1dff386e`, is `GET /connector/current`, with no query, `user-agent: penguinslicer-connector/<code id>
+(built <time>)`, `accept: */*` and `host`. Nothing in it names the system, so the front server cannot give
+a system an answer of its own. That executable, run against a front server serving its own system a program
+of an earlier code, behaved as above, both when it was of that earlier code and when it was of another.
+
 | Address | Saved by a browser as | `Content-Type` |
 |---|---|---|
 | `/connector/mac` | `penguinslicer-connector` | `application/octet-stream` |
