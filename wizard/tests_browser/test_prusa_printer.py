@@ -10,7 +10,7 @@ import json
 import pytest
 
 from tests_browser.conftest import DIST, Wizard
-from tests_browser.fake_front_server import EXAMPLES, FakeFrontServer, example
+from tests_browser.fake_front_server import FakeFrontServer, example
 from tests_browser.test_config_printers import row
 from tests_browser.test_panel import no_sideways_scroll, sideways_scroll_at
 from tests_browser.test_print_card import ID, card, printing_status, report, stop_prints, waiting
@@ -21,17 +21,10 @@ from tests_browser.test_settings_prusa import a_prusa_too
 LOOK = "Look at the printer's screen."
 
 
-def prusa_example(name):
-    """An example of a Prusa printer: from the folder of shapes not yet built while it is there,
-    then from its as-built place (the Node fake's prusaExample)."""
-    waiting_there = f"to-be-built/{name}"
-    return example(waiting_there if (EXAMPLES / waiting_there).exists() else name)
-
-
 @pytest.fixture
 def server():
     with FakeFrontServer(DIST, printer=True) as s:
-        s.printers = {**prusa_example("wizard-front/printers-prusa.json"), "additions": []}
+        s.printers = {**example("wizard-front/printers-prusa.json"), "additions": []}
         # every ask of the list is answered with the list as it stands then
         s.script("GET", "/api/printers", *[(200, s.printers)] * 2000)
         yield s
@@ -69,7 +62,7 @@ def test_a_prusa_is_added_once_its_printer_connector_can(page, server):
     adds(server, "Shop", adds={"prusa": "yes"}, connector_os="Windows")
     w.move_until("return document.querySelectorAll('#cfg-body input').length === 4;", 1000)
     assert labels(w) == ["Kind of printer", "Name", "IP address", "Username", "Password"]
-    asked = prusa_example("wizard-front/printer-add-request-prusa.json")
+    asked = example("wizard-front/printer-add-request-prusa.json")
     for i, text in enumerate(["Third MK3S+", *asked["values"].values()]):
         page.locator("#cfg-body input").nth(i).fill(text)
     assert sideways_scroll_at(w, [320, 640]) == {}
@@ -83,7 +76,7 @@ def test_a_prusa_is_added_once_its_printer_connector_can(page, server):
         **server.printers["printers"][0], "id": accepted["printer"], "name": "Third MK3S+", "serial_end": "9A1C"}]
     w.move_until("return document.querySelector('#config').textContent.includes('Third MK3S+ is added.');", 1000)
     # its screen shows the three values
-    server.script("GET", f"/api/printer/printers/{accepted['printer']}/values", (200, prusa_example("wizard-front/printer-values-prusa.json")))
+    server.script("GET", f"/api/printer/printers/{accepted['printer']}/values", (200, example("wizard-front/printer-values-prusa.json")))
     row(w, "Third MK3S+").click()
     w.until("return document.querySelectorAll('#cfg-body .cfg-sec-val').length === 3 "
             "&& [...document.querySelectorAll('#cfg-body .cfg-sec-val')].every((n) => n.textContent);")
@@ -95,7 +88,7 @@ def test_a_prusa_is_added_once_its_printer_connector_can(page, server):
 def test_a_plate_is_sent_to_a_prusa_followed_stopped_and_downloaded(page, server, monkeypatch):
     a_prusa_too(monkeypatch)
     summary = {**example("wizard-front/slice-summary.json")["sliced_file"]["summary"], **{
-        k: v for k, v in prusa_example("sliced-file-prusa.json").items() if k in ("printer_file", "printer_model", "nozzle_flow", "material")}}
+        k: v for k, v in example("sliced-file-prusa.json").items() if k in ("printer_file", "printer_model", "nozzle_flow", "material")}}
     sliced_stream(server, summary=summary)
     server.script("GET", SUMMARY, *[(200, {"sliced_file": {**example("wizard-front/slice-summary.json")["sliced_file"], "summary": summary}})] * 9)
     prusa = server.printers["printers"][0]

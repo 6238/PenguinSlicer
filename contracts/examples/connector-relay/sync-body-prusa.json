@@ -41,7 +41,8 @@
                 "time_printing": 335,
                 "file": {"name": "L_Bracket-20261229-0930-j7d31a9e0.gcode",
                          "display_name": "L_Bracket-20261229-0930-j7d31a9e0.gcode",
-                         "path": "/local", "size": 4120833}},
+                         "path": "/PrusaLink gcodes/L_Bracket-20261229-0930-j7d31a9e0.gcode",
+                         "size": 4120833}},
         "nozzle_diameter": 0.4
       },
       "printer_report_cut": false,

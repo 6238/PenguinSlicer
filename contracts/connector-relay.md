@@ -23,7 +23,7 @@ is a contract like any other, and a change to it follows the rules of
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [A camera picture](#a-camera-picture)
-- [To be built: Prusa printers](#to-be-built-prusa-printers)
+- [Prusa printers](#prusa-printers)
 
 ## Every request
 
@@ -54,15 +54,15 @@ is a contract like any other, and a change to it follows the rules of
   uses a new thing only when the other side has listed its name, read afresh from each
   request or answer, which replaces the last. The names are `camera_picture`, `fault_codes`,
   `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files`,
-  `several_printers`, `warning_answers` and the three of
+  `several_printers`, `warning_answers`, `prusa_link` ([Prusa printers](#prusa-printers)) and the three of
   [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
   (`connection_change`, `connection_value_access_code`, `connection_value_address`), and each
-  side lists all twelve. `several_printers` is the one ability the relay does not wait for: a
+  side lists all thirteen, but that the Python connector does not list `prusa_link`. `several_printers` is the one ability the relay does not wait for: a
   connector that does not list it is given no delivery job and no printer
   ([several printers](#several-printers-and-other-bambu-lab-models)). The relay keeps the
   list a paired connector sent in its last request heard, in memory, and calls the
   connector out of date in the printer object while the relay lists a name the connector
-  did not ([the wizard and the front server](wizard-front-server.md)); a connector not
+  did not, `prusa_link` apart ([the wizard and the front server](wizard-front-server.md)); a connector not
   heard from since the relay started is not called out of date. The front server passes
   the header through unchanged in both directions.
 - **The token.** Pairing gives the connector a token (`POST /printer/connector/pair`), which
@@ -592,7 +592,8 @@ built from one state of its folder, `delivery/connector-rust/`. The files built 
 | `names.json` | `functions`, each `module:function`, and `classes`, its types and the kinds it gives its errors: the names of the source, which the front server keeps when it passes a connector's error to Sentry |
 | `version.json` | The build's report of the other five ([example](examples/connector-relay/connector-version.json)) |
 
-`version.json` holds `format` (1), `code`, `built`, `commit` (the whole commit it was built from)
+`version.json` holds `format` (1), `code`, `built`, `commit` (the whole commit it was built from),
+`abilities` (what its programs list, in alphabetical order; left out by a version of before Tue 2026-12-29)
 and `files`, the size in bytes and the SHA-256 of each of the other five by its name. In the connector
 bucket the files lie under `versions/<code id>/` and `version.json` is written last, so a connector
 version without it counts as absent; one that has it is never written again.
@@ -945,17 +946,21 @@ The route's other answers are those of every route with a token. The connector s
 got through to nobody twice more, then drops it. Its log file's line, sent as the event `note`, says
 what came of each ask (`picture_taken`, `picture_not_taken`), never the picture.
 
-## To be built: Prusa printers
+## Prusa printers
 
 Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md) and
 [its details](../docs/specs/2026-12-29-prusa-printers-design-details.md), which hold the table of old and new
-together and what PrusaLink answers. The connector's side is unit 2's, the relay's unit 3's. Everything not named
-here is as for a Bambu Lab printer.
+together and what PrusaLink answers. Only the Rust connector serves a Prusa. Everything not named here is as for a
+Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/sync-body-prusa.json),
+[sync-answer-prusa.json](examples/connector-relay/sync-answer-prusa.json),
+[printer-values-answer-prusa.json](examples/connector-relay/printer-values-answer-prusa.json),
+[telemetry-prusa.json](examples/connector-relay/telemetry-prusa.json) and
+[ack-start-refused-prusa.json](examples/connector-relay/ack-start-refused-prusa.json).
 
-| Shape | To be built |
+| Shape | For a Prusa |
 |---|---|
 | The ability `prusa_link` | The thirteenth name, listed by the relay and by the Rust connector, never by the Python one. Each side uses everything in this section only with a side that lists it. The relay does not count it when it says whether a connector is out of date |
-| `kind` | `"prusa"` on a printer's entry in the sync body, on an entry of the answer's `printers` and on an addition. Left out: a Bambu Lab printer. A kind the reader does not know: the entry is left alone, with one line in the log |
+| `kind` | `"prusa"` on a printer's entry in the sync body, on an entry of the answer's `printers` and on an addition. Left out: a Bambu Lab printer. A kind the reader does not know: the entry is left alone, with one line `printer_kind_unknown` in the log |
 | To a connector that does not list `prusa_link` | Nothing of a Prusa, in any list of the sync answer (`jobs`, `print_stops`, `remove`, `connection_changes`, `printers`, `forget`, `values_asked`), and nothing that waits for one keeps its sync from being held |
 | To a relay that does not list `prusa_link` | No entry of a Prusa in `printers`, no result and no `checking` of one, no message in telemetry. The connector keeps the printer and its results, and names them once the relay lists the ability |
 | The settling of a removal, and the check of what a new pairing kept | For a Prusa, only by a sync that lists `prusa_link` |
@@ -974,15 +979,4 @@ here is as for a Bambu Lab printer.
 | `printer_messages` | `{"prusalink": {"path", "status", "body"}}`: one of PrusaLink's answers. Never a request, an `Authorization` header or a challenge. The filter's ignored paths begin `prusalink.` |
 | The answer for a printer's values | `values` holds `address`, `username` and `password`, 1,024 bytes as today |
 | `warning_answers`, `pictures_asked` | Never given for a Prusa |
-| A connector version's `version.json` | `abilities`: the names the programs of this version list, in alphabetical order, written by `pack.py` from the source they were built from. Left out: none is known of, and the version is read as lacking every ability this section names. `format` stays 1, and a system in `earlier` counts as lacking it |
-
-### The examples of Prusa printers and their keys
-
-| Example | Keys |
-|---|---|
-| `connector-relay/sync-body-prusa.json` | `boot`, `os`, `hold`, `connection_changes`, `connection_changes[].id`, `connection_changes[].printer`, `connection_changes[].results`, `connection_changes[].existing`, `connection_changes[].serial_end`, `checking`, `printers`, `printers[].printer`, `printers[].kind`, `printers[].state`, `printers[].unrecognised`, `printers[].file`, `printers[].job_name`, `printers[].stage_code`, `printers[].percent`, `printers[].remaining_min`, `printers[].layer`, `printers[].layers`, `printers[].whole`, `printers[].model`, `printers[].found_by`, `printers[].found_age_s`, `printers[].report_age_s`, `printers[].job_progress`, `printers[].printer_report`, `printers[].printer_report.status`, `printers[].printer_report.job`, `printers[].printer_report.nozzle_diameter`, `printers[].printer_report_cut`, `printers[].watching`, `printers[].print_stops_sent`, `printers[].print_stop_answers`, `printers[].warning_answers_sent`, `printers[].warning_answers_held`, `printers[].warning_answer_replies`, `printers[].removed`, `printers[].outage`, `printers[].followed` |
-| `connector-relay/sync-answer-prusa.json` | `jobs`, `jobs[].id`, `jobs[].printer`, `jobs[].download_path`, `jobs[].filename`, `jobs[].created_at`, `jobs[].size`, `jobs[].sha256`, `jobs[].cancel`, `jobs[].start_granted`, `print_stops`, `warning_answers`, `remove`, `remove[].printer`, `remove[].file`, `connection_changes`, `connection_changes[].id`, `connection_changes[].printer`, `connection_changes[].add`, `connection_changes[].kind`, `connection_changes[].values`, `connection_changes[].values.address`, `connection_changes[].values.username`, `connection_changes[].values.password`, `printers`, `printers[].printer`, `printers[].name`, `printers[].kind`, `printers[].printer_family`, `printers[].printer_family.standing`, `printers[].printer_family.start_address`, `printers[].printer_family.upload_folder`, `printers[].printer_family.whole_report_every_s`, `printers[].printer_family.reports`, `forget`, `connector_name`, `model_marks`, `values_asked`, `pictures_asked`, `holds`, `stopping`, `printer_messages`, `printer_messages_filter`, `printer_messages_filter.ignored_paths`, `printer_messages_filter.pass_on_every_s` |
-| `connector-relay/printer-values-answer-prusa.json` | `ask`, `printer`, `values`, `values.address`, `values.username`, `values.password` |
-| `connector-relay/telemetry-prusa.json` | `connector`, `boot`, `platform`, `platform.os`, `platform.os_version`, `platform.machine`, `platform.runtime`, `reports`, `printer_messages`, `printer_messages[].seq`, `printer_messages[].at`, `printer_messages[].bytes`, `printer_messages[].printer`, `printer_messages[].message`, `printer_messages[].message.prusalink`, `printer_messages[].message.prusalink.path`, `printer_messages[].message.prusalink.status`, `printer_messages[].message.prusalink.body` |
-| `connector-relay/ack-start-refused-prusa.json` | `ok`, `error`, `code`, `detail`, `printer_file`, `start_answer`, `start_answer.command`, `start_answer.result`, `start_answer.reason` |
-| `connector-relay/connector-version.json` | `format`, `code`, `built`, `commit`, `abilities`, `files` |
+| A connector version's `version.json` | `abilities`, written by `pack.py` from the source the programs were built from. Left out: the version is read as lacking `prusa_link`. A system in `earlier` counts as lacking it too |

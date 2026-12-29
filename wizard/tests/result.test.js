@@ -13,7 +13,7 @@ import { offersSliceAgain } from '../src/panel/preview-step.js';
 import * as R from '../src/result-sentences.js';
 import * as T from '../src/slicing-sentences.js';
 import { SLICED_FILE_KEEP_S } from '../src/page-constants.js';
-import { errorReport, events, example, prusaExample, steps } from './fakes/front_server.js';
+import { errorReport, events, example, steps } from './fakes/front_server.js';
 import {
   A, B, EVENTS, JOB, S, accepted, doneReport, feedStream, hex, openPage, progress,
 } from './fakes/preview-page.js';
@@ -330,7 +330,7 @@ test('Download of a plate for a printer that takes the G-code: its name without 
   const page = await sliced();
   await page.leave('send');
 
-  page.server.script('GET', SUMMARY, steps.answer(200, { sliced_file: details({ file: 'Bracket.gcode.3mf', summary: prusaExample('sliced-file-prusa.json') }) }));
+  page.server.script('GET', SUMMARY, steps.answer(200, { sliced_file: details({ file: 'Bracket.gcode.3mf', summary: example('sliced-file-prusa.json') }) }));
   assert.equal((await page.result.download()).ok, true);
   assert.deepEqual(page.saved.map((s) => s.name), ['Bracket.gcode']);
   assert.equal(page.notices[0].what, 'Downloaded the sliced file of 3 instances.');

@@ -28,6 +28,5 @@
   "last_ending": null,
   "print_stop": null,
   "printer_lost_at": null,
-  "printer_lost_at_least": null,
-  "address_entered": null
+  "printer_lost_at_least": null
 }

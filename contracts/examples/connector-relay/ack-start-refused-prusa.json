@@ -2,7 +2,7 @@
   "ok": false,
   "error": "The printer refused to start the print.",
   "code": "delivery.start_refused",
-  "detail": "POST /api/v1/files/local answered 409: Cannot print in ATTENTION state.",
+  "detail": "POST /api/v1/files/local answered 409: Printer is not in state to print.",
   "printer_file": "L_Bracket-20261229-0930-j7d31a9e0.gcode",
-  "start_answer": {"command": "prusalink_start", "result": "409", "reason": "Cannot print in ATTENTION state."}
+  "start_answer": {"command": "prusalink_start", "result": "409", "reason": "Printer is not in state to print."}
 }

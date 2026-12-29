@@ -361,6 +361,12 @@ STAGE_2_ANSWERS = {
     ("send", "printer-send-plate-for-another-model.json"): 409,
     ("send", "printer-send-storage-card-missing.json"): 409,
     ("send", "printer-send-storage-card-problem.json"): 409,
+    ("printers", "printers-prusa.json"): 200,
+    ("printer_values", "printer-values-prusa.json"): 200,
+    ("add_printer", "printer-add-connector-lacks-kind.json"): 409,
+    ("add_printer", "printer-username-invalid.json"): 422,
+    ("add_printer", "printer-password-invalid.json"): 422,
+    ("send", "printer-send-connector-lacks-kind.json"): 409,
 }
 #: {(call, file): (status, headers, folder)}: every answer a test may script.
 _ANSWERS = {**{key: (status, headers, EXAMPLES)

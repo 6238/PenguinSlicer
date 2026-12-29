@@ -1,5 +1,5 @@
 """The kinds of printer, and which printer connector can serve each
-(contracts/relay-caller.md, "To be built: Prusa printers";
+(contracts/relay-caller.md, "Prusa printers";
 docs/specs/2026-12-29-prusa-printers-design-details.md, "Printer connectors of different ages").
 
 A printer's `kind` is in its record, left out for a Bambu Lab printer. A Prusa is served only by a

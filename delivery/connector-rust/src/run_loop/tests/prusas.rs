@@ -25,12 +25,10 @@ fn with(printers: Vec<Printer>) -> Arc<World> {
     World::made(Making { settings: paired(printers), ..Making::default() })
 }
 
-/// The contract's example: the one not yet built, or the one as built.
+/// The contract's example.
 fn example(name: &str) -> Value {
-    let built = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/examples/connector-relay");
-    let read = |folder: &str| std::fs::read_to_string(format!("{built}{folder}/{name}"));
-    let text = read("/../to-be-built/connector-relay").or_else(|_| read("")).unwrap();
-    serde_json::from_str(&text).unwrap()
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/examples/connector-relay");
+    serde_json::from_str(&std::fs::read_to_string(format!("{folder}/{name}")).unwrap()).unwrap()
 }
 
 /// PrusaLink's answers in that state of the file of answers, for a print of `file`.

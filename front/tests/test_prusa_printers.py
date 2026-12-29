@@ -1,4 +1,4 @@
-"""A Prusa through the front server (contracts/wizard-front-server.md, "To be built: Prusa
+"""A Prusa through the front server (contracts/wizard-front-server.md, "Prusa
 printers"): the bodies its routes take and refuse, the file its Download gives, what the log
 keeps of it, and what the front server tells the relay of the connector version served. Against
 the stand-in relay, and through the real one for what the two decide together. Every username and
@@ -29,9 +29,7 @@ ABILITIES = ["print_stop", "prusa_link"]
 
 
 def example(name):
-    """The contract's example, in `to-be-built/` or as built."""
-    waiting = EXAMPLES / "to-be-built" / name
-    return json.loads((waiting if waiting.exists() else EXAMPLES / name).read_text())
+    return json.loads((EXAMPLES / name).read_text())
 
 
 ADD = dict(example("wizard-front/printer-add-request-prusa.json"), values=VALUES)

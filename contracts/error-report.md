@@ -229,6 +229,11 @@ printer delivery's details and their examples beside the page's
 holds the access code or the address a user entered, or the access code's length: the
 `detail` names the rule the value broke.
 
+Four codes have a second form for a Prusa, where the first names something of a Bambu Lab printer:
+`delivery.upload_failed`, `delivery.start_timeout`, `delivery.address_invalid` and
+`delivery.model_cannot_be_sent_to`. No field of `delivery.username_invalid` and `delivery.password_invalid`
+holds any part of the value, or its length.
+
 The codes of several printers and other Bambu Lab models, each one the user can act on, with
 the sentences printer delivery writes. A sentence that names a printer, a printer connector or
 the user who removed one has a form without the name for when the name is not known ("This
@@ -265,6 +270,9 @@ keeps reading them from a front server of before.
 | `delivery.storage_card_missing` | Can act on | "<name> has no storage card in it." / "Put a microSD card in the printer, then send again." |
 | `delivery.storage_card_problem` | Can act on | "<name> reports a problem with its storage card." / "Check the card in the printer, then send again." |
 | `delivery.start_refused_unverified` | Can act on | A delivery job's final report: "<name> refused to start the print. It answered that it could not verify where the command came from." / "Check that LAN Only Mode and Developer Mode are on, then send again." |
+| `delivery.connector_lacks_kind` | Can act on | "The printer connector <connector> cannot add a Prusa printer yet." (an addition), "… cannot use a Prusa printer yet." (every other). The `remedy` by the word in the `detail`: `restart` "Restart it on its computer, then add the printer again." (or "then send again.", "then try again."); `not_out` "The printer connector for a Mac that can is not out yet. Choose another printer until it is." (by the system: "a Windows computer", "a Linux computer"); `other_program` "Download the printer connector again and run it in place of this one."; `not_known` "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." |
+| `delivery.username_invalid` | Can act on | "That is not a username PrusaLink can have." / "Type the username that opens the PrusaLink page of the printer." |
+| `delivery.password_invalid` | Can act on | "That is not a password PrusaLink can have." / "Type the password that opens the PrusaLink page of the printer." |
 | `delivery.signed_commands_possible` | Can act on | A printer's warning (`printer_warnings`), never a refusal: "<name> may not take commands from PenguinSlicer.", and on the page "If the print does not start, check that LAN Only Mode and Developer Mode are on." |
 | `delivery.already_paired` | Can act on | Never shown: no relay of now sends it (the pairing routes of a front server of before) |
 | `delivery.unpair_while_printing` | Can act on | Never shown: no relay of now sends it (the pairing routes of a front server of before) |
@@ -468,19 +476,3 @@ the instance's name and the detail is what its code gives.
 service as the slice service reports it, `slice.orca_killed`: the service's words, and what
 went wrong only in the `detail`; the slice service's suite asserts that its report for that
 failure equals the file but for the evidence after the detail's first line.
-
-
-## To be built: Prusa printers
-
-Built by unit 3; the sentences are printer delivery's. `<connector>` and `<name>` have forms without the name, as
-the others do.
-
-| Code | Kind | Note |
-|---|---|---|
-| `delivery.connector_lacks_kind` | Can act on | "The printer connector <connector> cannot add a Prusa printer yet." (an addition), "… cannot use a Prusa printer yet." (every other). The `remedy` by the word in the `detail`: `restart` "Restart it on its computer, then add the printer again."; `not_out` "The printer connector for a Mac that can is not out yet. Choose another printer until it is." (by the system: "a Windows computer", "a Linux computer"); `other_program` "Download the printer connector again and run it in place of this one."; `not_known` "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." |
-| `delivery.username_invalid` | Can act on | "That is not a username PrusaLink can have." / "Type the username that opens the PrusaLink page of the printer." |
-| `delivery.password_invalid` | Can act on | "That is not a password PrusaLink can have." / "Type the password that opens the PrusaLink page of the printer." |
-
-No field of the last two holds any part of the value, or its length. A code there is already keeps its code
-and has a second form for a Prusa where its sentence names a Bambu Lab thing: `delivery.upload_failed`,
-`delivery.start_timeout`, `delivery.address_invalid` and `delivery.model_cannot_be_sent_to`.

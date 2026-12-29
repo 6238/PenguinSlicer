@@ -1,4 +1,4 @@
-"""PrusaLink's report as the relay reads it (contracts/connector-relay.md, "To be built: Prusa
+"""PrusaLink's report as the relay reads it (contracts/connector-relay.md, "Prusa
 printers", `printer_report`): the answers of `GET /api/v1/status` and `GET /api/v1/job`, read by
 one table into the same `Reading` as a Bambu Lab printer's.
 

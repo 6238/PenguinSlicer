@@ -55,7 +55,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The configuration format 2, its history and the catalog](#the-configuration-format-2-its-history-and-the-catalog)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [The user documentation](#the-user-documentation)
-- [To be built: Prusa printers](#to-be-built-prusa-printers)
+- [Prusa printers](#prusa-printers)
 
 ## The requests at a glance
 
@@ -2352,10 +2352,11 @@ a relay, no sign-in, no limit, `Cache-Control: no-store`, `X-Content-Type-Option
 | `code` | The code id of the connector version served, twelve lowercase hexadecimal digits |
 | `built` | Its build time, RFC 3339 UTC to the second |
 | `files` | For each of the five addresses below, by the last part of its path: `size` in bytes and `sha256` in lowercase hexadecimal. A system named in `earlier` has no address here |
+| `abilities` | What the programs of `code` can do, the [abilities](connector-relay.md#every-request) they list, in alphabetical order. Left out when `version.json` names none. The connector does not read it |
 | `earlier` | Only while the program of a system is of an earlier code than `code` (GitHub had no Mac free to build it): by system, `mac`, `windows` or `linux`, its `code` and `built`, and `files` as above for that system's addresses |
 
 ```json
-{"code": "3f9a1c2b7e04", "built": "2026-12-29T06:02:58Z",
+{"code": "3f9a1c2b7e04", "built": "2026-12-29T06:02:58Z", "abilities": ["camera_picture", "…"],
  "files": {"windows": {"size": 1929216, "sha256": "50e7…"}, "linux": {"size": 2097152, "sha256": "acac…"},
            "names.json": {"size": 6120, "sha256": "1b16…"}},
  "earlier": {"mac": {"code": "2bfa1dff386e", "built": "2026-12-29T03:35:19Z",
@@ -3493,24 +3494,24 @@ A note: it goes to the log, never to Sentry, and carries nothing of the picture.
 
 Their sentences are [the error report's](error-report.md#printer-deliverys).
 
-## To be built: Prusa printers
+## Prusa printers
 
 Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md) and
-[its details](../docs/specs/2026-12-29-prusa-printers-design-details.md), built by unit 3. A page or a front server of before
-goes on with a Bambu Lab printer as today.
+[its details](../docs/specs/2026-12-29-prusa-printers-design-details.md). A page or a front server of before them goes on
+with Bambu Lab printers as it did.
 
-| Where | To be built |
+| Where | For a Prusa |
 |---|---|
 | A printer, an addition (`GET /api/printers`) and the printer object | `kind`: `"bambu"` or `"prusa"`. Missing (a front server of before): `"bambu"` |
-| A printer connector (`GET /api/printers`) | `adds`: `{"prusa": <word>}`, whether a Prusa can be added through it ([printers-prusa.json](examples/to-be-built/wizard-front/printers-prusa.json)). Words: `yes`; `restart`, a restart gives it the ability; `not_out`, the program served for its system cannot do it; `other_program`, it is `connector.py`; `not_known`. The order they are decided in is [in the details](../docs/specs/2026-12-29-prusa-printers-design-details.md#what-a-restart-would-bring). Missing: the page shows no kind of printer. A word the page does not know is `not_known` |
-| `POST /api/printer/printers` | `kind`, left out for `bambu`. With `prusa`, `values` holds exactly `address`, `username` and `password` ([printer-add-request-prusa.json](examples/to-be-built/wizard-front/printer-add-request-prusa.json)). Refusals, before any value is looked at: `409 delivery.connector_lacks_kind`; then `422 delivery.address_invalid`, `delivery.username_invalid`, `delivery.password_invalid` |
-| `POST /api/printer/connection-change` | For a Prusa `values` holds one or more of `address`, `username` and `password` ([printer-connection-change-request-prusa.json](examples/to-be-built/wizard-front/printer-connection-change-request-prusa.json)). A key of the other kind is `400 front.bad_request`. `connection_change.results` has the same keys |
-| `GET /api/printer/printers/<id>/values` | For a Prusa `{"address", "username", "password"}` ([printer-values-prusa.json](examples/to-be-built/wizard-front/printer-values-prusa.json)) |
+| A printer connector (`GET /api/printers`) | `adds`: `{"prusa": <word>}`, whether a Prusa can be added through it ([printers-prusa.json](examples/wizard-front/printers-prusa.json)). Words: `yes`; `restart`, a restart gives it the ability; `not_out`, the program served for its system cannot do it; `other_program`, it is `connector.py`; `not_known`. The order they are decided in is [in the details](../docs/specs/2026-12-29-prusa-printers-design-details.md#what-a-restart-would-bring). Missing: the page shows no kind of printer. A word the page does not know is `not_known` |
+| `POST /api/printer/printers` | `kind`, left out for `bambu`. With `prusa`, `values` holds exactly `address`, `username` and `password` ([printer-add-request-prusa.json](examples/wizard-front/printer-add-request-prusa.json)). Refusals, before any value is looked at: `409 delivery.connector_lacks_kind`; then `422 delivery.address_invalid`, `delivery.username_invalid`, `delivery.password_invalid` |
+| `POST /api/printer/connection-change` | For a Prusa `values` holds one or more of `address`, `username` and `password` ([printer-connection-change-request-prusa.json](examples/wizard-front/printer-connection-change-request-prusa.json)). A key of the other kind is `400 front.bad_request`. `connection_change.results` has the same keys |
+| `GET /api/printer/printers/<id>/values` | For a Prusa `{"address", "username", "password"}` ([printer-values-prusa.json](examples/wizard-front/printer-values-prusa.json)) |
 | `outage.case` | Two new words: `connector_lacks_kind`, with the state `offline`, a Prusa whose printer connector was put back to an earlier program (the page takes its text from that connector's `adds`); `prusalink_without_printer`, with `unreachable`. `printer_case` of `printer_case_shown` may name both |
 | `GET /api/slices/<slice>/file?as=printer` | Download asks for it, for every printer. When the summary's `printer_file` is `gcode`: the text of `Metadata/plate_1.gcode`, `Content-Type: text/x.gcode`, offered as `file` without `.3mf`; else the sliced file as without `as`. Without `as` it is always the archive, which the layer preview reads and a page of before gets. A front server of before ignores `as` |
 | The log | No line holds any part of a username or a password; the lines of a request that carried them have them taken out, as an access code is |
 
-**The results of an addition**, the page's sentences, beside those there are:
+**The results of an addition**, with the page's sentences, beside those of a Bambu Lab printer:
 
 | Result | Sentence |
 |---|---|
@@ -3525,8 +3526,8 @@ goes on with a Bambu Lab printer as today.
 
 | Code | Status | On | `retryable` | Example |
 |---|---|---|---|---|
-| `delivery.connector_lacks_kind` | `409` | An addition | false | `printer-add-connector-lacks-kind.json` |
-| `delivery.connector_lacks_kind` | `409` | A send, a value change, the values, a print stop | false | `printer-send-connector-lacks-kind.json` |
-| `delivery.connector_lacks_kind` | (a delivery job's final report) | A job not started when its connector synced without `prusa_link` | false | `printer-delivery-connector-lacks-kind.json` |
-| `delivery.username_invalid` | `422` | An addition, a value change: fewer than 3 or more than 256 characters, a `:` or a quotation mark in it | false | `printer-username-invalid.json` |
-| `delivery.password_invalid` | `422` | An addition, a value change: empty | false | `printer-password-invalid.json` |
+| `delivery.connector_lacks_kind` | `409` | An addition | false | [printer-add-connector-lacks-kind.json](examples/wizard-front/printer-add-connector-lacks-kind.json) |
+| `delivery.connector_lacks_kind` | `409` | A send, a value change, the values, a print stop | false | [printer-send-connector-lacks-kind.json](examples/wizard-front/printer-send-connector-lacks-kind.json) |
+| `delivery.connector_lacks_kind` | (a delivery job's final report) | A job not started when its connector synced without `prusa_link` | false | [printer-delivery-connector-lacks-kind.json](examples/wizard-front/printer-delivery-connector-lacks-kind.json) |
+| `delivery.username_invalid` | `422` | An addition, a value change: fewer than 3 or more than 256 characters, a `:` or a quotation mark in it | false | [printer-username-invalid.json](examples/wizard-front/printer-username-invalid.json) |
+| `delivery.password_invalid` | `422` | An addition, a value change: empty, or more than 256 characters | false | [printer-password-invalid.json](examples/wizard-front/printer-password-invalid.json) |

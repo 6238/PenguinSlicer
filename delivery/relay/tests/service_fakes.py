@@ -57,10 +57,8 @@ IDLE = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': None,
 
 
 def example(name):
-    """An example of the contracts, a shape not yet built (`to-be-built/`) before one as built."""
-    to_be_built = os.path.join(EXAMPLES, 'to-be-built', name)
-    with open(to_be_built if os.path.exists(to_be_built) else os.path.join(EXAMPLES, name),
-              encoding='utf-8') as handle:
+    """An example of the contracts."""
+    with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
         return json.load(handle)
 
 

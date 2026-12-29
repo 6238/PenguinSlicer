@@ -209,9 +209,7 @@ class TestSlicedFile:
                          "printer": "Prusa MK3S+ 0.4 nozzle", "overrides": {},
                          "filament": "Generic PETG @Prusa MK3S+ 0.4 nozzle", "process": "0.20mm Speed @MK3S 0.4"}
         summary = slice_plate_configuration(example_parts(tmp_path).read(configuration), tmp_path / "out").summary
-        to_be_built = CONTRACTS / "examples" / "to-be-built" / "sliced-file-prusa.json"
-        example = json.loads((to_be_built if to_be_built.is_file() else CONTRACTS / "examples" / to_be_built.name)
-                             .read_text())
+        example = json.loads((CONTRACTS / "examples" / "sliced-file-prusa.json").read_text())
         assert list(summary) == list(example)
         same = ("printer_file", "material", "nozzle_diameter_mm", "nozzle_flow", "printer_model", "filament_id",
                 "filament_profile")

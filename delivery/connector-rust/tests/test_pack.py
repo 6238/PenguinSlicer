@@ -19,11 +19,8 @@ EXAMPLES = ROOT.parents[1] / "contracts" / "examples"
 
 
 def example(name):
-    """An example of the contract: the one not yet built first, then the one as built."""
-    for folder in (EXAMPLES / "to-be-built" / "connector-relay", EXAMPLES / "connector-relay"):
-        if (folder / name).exists():
-            return json.loads((folder / name).read_text(encoding="utf-8"))
-    raise FileNotFoundError(name)
+    """An example of the contract."""
+    return json.loads((EXAMPLES / "connector-relay" / name).read_text(encoding="utf-8"))
 
 
 CODE, BUILT, COMMIT = "0123456789ab", "2026-12-23T16:00:00Z", "c" * 40

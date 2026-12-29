@@ -1,5 +1,5 @@
-"""Prusa printers in the relay (contracts/relay-caller.md and connector-relay.md, "To be built:
-Prusa printers"; docs/specs/2026-12-29-prusa-printers-design-details.md): the addition, the send to
+"""Prusa printers in the relay (contracts/relay-caller.md and connector-relay.md, "Prusa
+printers"; docs/specs/2026-12-29-prusa-printers-design-details.md): the addition, the send to
 its end, the connection change, the three values, and what a printer connector that does not list
 `prusa_link` is given and not given.
 
@@ -138,7 +138,6 @@ def test_an_addition_is_given_with_its_kind_and_becomes_the_contracts_record():
     [result] = example('connector-relay/sync-body-prusa.json')['connection_changes']
     answer = sync(bench, entry('idle'), results=[dict(result, printer=PRUSA)])
     kept = example('relay-caller/printer-record-prusa.json')
-    kept.pop('address_entered')                 # left out while unset, as for every printer
     same_shape(record(bench), kept, 'record')
     for key in ('kind', 'state', 'serial_end', 'model', 'nozzle', 'nozzles'):
         assert record(bench)[key] == kept[key], key
@@ -287,7 +286,7 @@ def test_a_start_prusalink_refused_says_what_it_answered(bench):
                       json=example('connector-relay/ack-start-refused-prusa.json'))
     error = bench.relay.delivery(ALEX, job).body['progress']['error']
     assert error['code'] == 'delivery.start_refused'
-    assert 'Cannot print in ATTENTION state.' in error['detail']
+    assert 'Printer is not in state to print.' in error['detail']
     assert not BAMBU_WORDS.search(error['message'] + error['remedy'])
 
 

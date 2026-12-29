@@ -193,7 +193,7 @@ CODES = {
         'That is not an IP address.',
         'Read the IP address on the printer\'s screen under Settings, then LAN Only, and '
         'enter it again.', False),
-    # -- a Prusa printer (contracts/error-report.md, To be built: Prusa printers) -----------
+    # -- a Prusa printer (contracts/error-report.md, Printer delivery's) -----------------
     'delivery.username_invalid': Code(
         'That is not a username PrusaLink can have.',
         'Type the username that opens the PrusaLink page of the printer.', False),
