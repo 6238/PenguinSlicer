@@ -92,9 +92,10 @@ def versions(bucket):
 def _whole(folder, code):
     """Hold the folder's connector version to the start's rule and to `code`."""
     version = connector_versions.load(folder)
-    if version is None or version.code != code:
+    # What is stored is never written again, so one that waits for a system's program stays out.
+    if version is None or version.code != code or version.earlier:
         raise SettingError(connector_versions.SETTING,
-                           f"the folder does not hold the connector version {code}")
+                           f"the folder does not hold the whole connector version {code}")
 
 
 def get(bucket, code, folder):

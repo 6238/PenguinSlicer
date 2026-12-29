@@ -353,6 +353,9 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
                                            "connector_build_time": served.build_time,
                                            "connector_version": served.version
                                            and served.version.code}
+    if served is not None and served.version is not None and served.version.earlier:
+        connector["connector_earlier"] = {system: program.code for system, program
+                                          in served.version.earlier.items()}
     log.write("start", version=app.extensions[EXTENSION]["version"], host=args.host,
               port=int(server.effective_port), threads=settings.threads,
               dev_identity=settings.dev_identity, **connector)

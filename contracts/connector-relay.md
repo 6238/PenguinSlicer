@@ -596,6 +596,12 @@ and `files`, the size in bytes and the SHA-256 of each of the other five by its 
 bucket the files lie under `versions/<code id>/` and `version.json` is written last, so a connector
 version without it counts as absent; one that has it is never written again.
 
+**Without a Mac.** When GitHub had no Mac free, the deploy command gives the front server a folder whose
+`mac` and `mac.zip` are of an earlier code. Its `version.json`, made by the deploy command, then has
+`earlier`: `{"mac": {"code": …, "built": …}}`, and `code` is that of the other files. Such a folder is
+never put in the connector bucket. What the front server then answers is in
+[the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable).
+
 - **The code id** is the first twelve digits of git's hash of the folder at a commit,
   `git rev-parse <commit>:delivery/connector-rust`. It is another number than the code id of the
   connector's wheel, worked out another way; each says which code runs, and neither decides
