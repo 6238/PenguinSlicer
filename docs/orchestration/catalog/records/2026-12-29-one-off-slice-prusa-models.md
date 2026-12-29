@@ -179,11 +179,14 @@ Each printer type and nozzle with every set of its row of the table of layers, i
 
 498 of 498 slices were done.
 
-## Every filament on three Prusa nozzles
+## Every filament on five Prusa nozzles
 
 Run once by hand on the same catalog, on Tue 2026-12-29: every catalog filament that fits, at Medium, on the CORE One
-with a 0.4 mm standard nozzle (291), the MK3S+ with a 0.4 mm nozzle (283) and the MK4S with a 0.4 mm High Flow nozzle
-(283). All 857 slices were done, none with a warning. In each, the G-code's `filament_type` is the filament
+with a 0.4 mm standard nozzle (291), the XL (291), the MK3S+ (283) and the MINI+ (283) with a 0.4 mm nozzle and the MK4S
+with a 0.4 mm High Flow nozzle (283). All 1,431 slices were done, none with a warning. This and the calibration run were
+repeated after the library's filaments were built on the library's own bases, later on the same day.
+
+Read before that, on the CORE One, the MK3S+ and the MK4S: in each, the G-code's `filament_type` is the filament
 profile's word, and the plate's temperatures are the profile's, but on the CORE One, where Orca's start G-code also
 heats the plate to 115 °C to warm the chamber for ABS, ASA and nylon.
 
@@ -195,3 +198,23 @@ G-code is the same with both, with the High Flow one alone and with the standard
 Compared with the commit before the MK3S+ came in (`4be4975b^`): the 393 files of Bambu Lab printers, their filaments
 and their Orca print settings are the same byte for byte, and so are the three default profiles. Their entries in
 `index.json` are equal, but for the field `other_file`, and so are their rows in `layers-table.json`.
+
+## The values of the filaments for Prusa printers
+
+`tests_orca/test_prusa_filament_values.py` compares every filament of every Prusa nozzle with the files of Orca 2.4.2,
+resolved by code of its own: 13,799 filaments and nozzles with a profile of Orca's library, 543 with one of Prusa's. Nothing
+differs but what the design lists. How often each field differs from Orca's file:
+
+| Field | Library | Prusa's own |
+|---|---|---|
+| `filament_extruder_variant` | 13,749 | 543 |
+| `pressure_advance` | 11,695 | |
+| `idle_temperature` | 11,580 | |
+| `filament_start_gcode` | 11,262 | |
+| `enable_pressure_advance` | 10,960 | |
+| `filament_id` | 5,149 | 441 |
+| `filament_max_volumetric_speed`, always the lower | 4,237 | |
+| `chamber_temperature` | 4,086 | |
+| `filament_type` | 2,219 | 52 |
+| `textured_plate_temp_initial_layer` | 1,450 | 543 |
+| `textured_plate_temp` | 1,400 | 543 |

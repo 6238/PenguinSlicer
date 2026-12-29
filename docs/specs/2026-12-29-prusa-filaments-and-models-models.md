@@ -207,7 +207,7 @@ file's `filament used` comments are found in its head or its last 75,000 bytes; 
 - `KIND_NAMES` becomes a list: Bambu Lab, then the models. The model chosen is sent as `model`.
 - "PenguinSlicer cannot send to another Prusa yet." becomes "Choose its model under Kind of printer." This
   is met only with the connector of the morning of Tue 2026-12-29.
-- `defaultNozzle` and the Nozzle field in Settings match a nozzle with no flow by size, as `fittedOf` does,
+- `defaultNozzle` and the Nozzle field in Settings match a Prusa's nozzle with no flow by size, standard first when both flows are listed,
   so a user who lists only 0.4 mm High Flow is not offered 0.4 mm standard as the fitted one.
 
 ## Pairs of versions

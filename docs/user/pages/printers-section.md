@@ -386,7 +386,9 @@ For a Prusa, some of the answers are its own:
 - "The printer at that IP address is not a Prusa MK3S+." with "Choose its model under Kind of
   printer." The printer is not added.
 - "PrusaLink answered, but it has not reached its printer." with "Check that the printer is on and that
-  its cable to the Raspberry Pi is in place, then press Add printer again."
+  its cable to the Raspberry Pi is in place, then press Add printer again." On every model but the MK3S+
+  it says "PrusaLink answered, but it did not say which printer it is." with "Check that the printer has
+  finished starting, then press Add printer again."
 - "This PrusaLink is too old for PenguinSlicer." with "Update PrusaLink to version 0.7 or later, then
   press Add printer again."
 - "That is not a username PrusaLink can have." or "That is not a password PrusaLink can have." for a

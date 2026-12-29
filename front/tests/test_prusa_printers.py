@@ -172,7 +172,15 @@ def test_what_explains_an_untried_prusa_is_in_the_reduced_record():
     assert (sent["bytes"], sent["bytes_sent"], sent["took_ms"], sent["broke"]) == (4120833, 1048576, 2140, None)
     broken = heard(**dict(said, status=None, body=None, upload=dict(upload["upload"], broke="the connection was broken off")))
     assert (broken["said"], broken["broke"]) == (None, "the connection was broken off")
+    named = heard(**dict(said, status=None, body=None, upload=dict(
+        upload["upload"], broke=f"{name} broke off at 192.0.2.160, plantwell.local:8080 and plantwell:8080")))
+    assert named["broke"] == "[file] broke off at [address], [address] and [address]"
+    added = {"component": "relay", "event": "printer_addition", "group": "b" * 24, "printer": "p1", "kind": "prusa",
+             "result": "not_prusalink", "detail": "http://plantwell.local/ answered 404: HTTP/1.1 at 192.0.2.160"}
+    assert record.kept(added)["detail"] == "http://[address]/ answered 404: HTTP/1.1 at [address]"
 
+    lost = heard("/api/v1/job/18", 502, "507: no way to plantwell.local.", method="DELETE")
+    assert lost["said"] == "507: no way to [address]."
     storage = heard("/api/v1/storage", 200, {"storage_list": [
         {"type": "USB", "path": "/usb/", "name": "Plantwell", "available": False, "read_only": False}]})
     assert (storage["event"], storage["storage"]) == (
@@ -188,7 +196,7 @@ def test_what_explains_an_untried_prusa_is_in_the_reduced_record():
     assert heard("/api/v1/job", 401, None) is None
     assert heard("/api/version", 404, "<html>plantwell.local</html>")["said"] is None
     assert heard("/api/v1/info", 200, {"serial": "10589-3742441630007F2K", "hostname": "plantwell"}) is None
-    written = json.dumps([sent, broken, storage, stop]).lower()
+    written = json.dumps([sent, broken, named, lost, storage, stop]).lower()
     assert "plantwell" not in written and "192.0.2" not in written
 
 

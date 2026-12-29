@@ -31,12 +31,78 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @CORE One"
@@ -53,12 +119,78 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @CORE One 0.6"
@@ -75,12 +207,78 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @CORE One 0.8"
@@ -99,12 +297,78 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @CORE One HF 0.4"
@@ -123,12 +387,78 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @CORE One HF 0.5"
@@ -147,12 +477,78 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @CORE One HF 0.6"
@@ -171,12 +567,78 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @CORE One HF 0.8"
@@ -201,12 +663,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @MK4S"
@@ -219,12 +750,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @MK4S 0.6"
@@ -237,12 +837,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @MK4S 0.8"
@@ -256,12 +925,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @MK4S HF0.4"
@@ -275,12 +1013,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @MK4S HF0.5"
@@ -294,12 +1101,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @MK4S HF0.6"
@@ -313,12 +1189,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @MK4S HF0.8"
@@ -331,8 +1276,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -340,14 +1291,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.85"
     ],
     "slow_down_layer_time": [
      "10"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -359,8 +1328,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -368,14 +1343,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.27"
     ],
     "slow_down_layer_time": [
      "10"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -387,8 +1380,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -396,14 +1395,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.17"
     ],
     "slow_down_layer_time": [
      "12"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -415,8 +1432,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -424,14 +1447,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.12"
     ],
     "slow_down_layer_time": [
      "15"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -443,8 +1484,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -452,14 +1499,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.18"
     ],
     "slow_down_layer_time": [
      "10"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -471,8 +1536,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -480,14 +1551,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.052"
     ],
     "slow_down_layer_time": [
      "10"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -499,8 +1588,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -508,14 +1603,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.025"
     ],
     "slow_down_layer_time": [
      "12"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -527,8 +1640,14 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_flow_ratio": [
      "1"
@@ -536,14 +1655,32 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
+    ],
+    "nozzle_temperature_range_high": [
+     "230"
     ],
     "pressure_advance": [
      "0.018"
     ],
     "slow_down_layer_time": [
      "15"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -555,6 +1692,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -564,11 +1707,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -580,6 +1741,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -589,11 +1756,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -605,6 +1790,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -614,11 +1805,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -630,6 +1839,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -639,11 +1854,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -655,6 +1888,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -664,11 +1903,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -680,6 +1937,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -689,11 +1952,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -705,6 +1986,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -714,11 +2001,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -730,6 +2035,12 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
@@ -739,11 +2050,29 @@
     "filament_start_gcode": [
      "; filament start gcode\n"
     ],
+    "hot_plate_temp": [
+     "60"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "60"
+    ],
     "idle_temperature": [
      "0"
     ],
+    "nozzle_temperature_range_high": [
+     "230"
+    ],
     "slow_down_layer_time": [
      "7"
+    ],
+    "temperature_vitrification": [
+     "60"
+    ],
+    "textured_plate_temp": [
+     "60"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "60"
     ]
    }
   },
@@ -775,12 +2104,81 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
     "filament_flow_ratio": [
      "0.95"
     ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "15%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "55"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "55"
+    ],
+    "nozzle_temperature_range_high": [
+     "240"
+    ],
     "renamed_from": "My Generic PLA-CF",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "4"
+    ],
+    "supertack_plate_temp": [
+     "45"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "45"
+    ],
+    "temperature_vitrification": [
+     "45"
+    ],
+    "textured_plate_temp": [
+     "55"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "55"
     ]
    },
    "with": "Prusa Generic PLA @XL"
@@ -789,9 +2187,6 @@
  "shared": {
   "additional_cooling_fan_speed": [
    "70"
-  ],
-  "bed_type": [
-   "Cool Plate"
   ],
   "close_fan_the_first_x_layers": [
    "1"
@@ -828,9 +2223,6 @@
   ],
   "filament_diameter": [
    "1.75"
-  ],
-  "filament_end_gcode": [
-   "; filament end gcode \n"
   ],
   "filament_extruder_variant": [
    "Direct Drive Standard"
@@ -885,21 +2277,12 @@
   "full_fan_speed_layer": [
    "0"
   ],
-  "hot_plate_temp": [
-   "60"
-  ],
-  "hot_plate_temp_initial_layer": [
-   "60"
-  ],
   "inherits": "",
   "nozzle_temperature": [
    "220"
   ],
   "nozzle_temperature_initial_layer": [
    "220"
-  ],
-  "nozzle_temperature_range_high": [
-   "230"
   ],
   "nozzle_temperature_range_low": [
    "190"
@@ -918,15 +2301,6 @@
   ],
   "slow_down_min_speed": [
    "10"
-  ],
-  "temperature_vitrification": [
-   "60"
-  ],
-  "textured_plate_temp": [
-   "60"
-  ],
-  "textured_plate_temp_initial_layer": [
-   "60"
   ],
   "type": "filament"
  },

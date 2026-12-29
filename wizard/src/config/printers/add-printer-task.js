@@ -57,7 +57,7 @@ const RESULT_LINES = {
   },
 };
 // (a Prusa with its own PrusaLink)
-const BUILT_IN_LINES = { rejected: P.ADD_BUILT_IN_REJECTED, address_silent: P.ADD_BUILT_IN_SILENT };
+const BUILT_IN_LINES = { rejected: P.ADD_BUILT_IN_REJECTED, address_silent: P.ADD_BUILT_IN_SILENT, printer_not_told: P.ADD_BUILT_IN_NOT_TOLD };
 const linesOf = ({ kind, model }, result) => (kind === 'prusa' && !hasRaspberryPi(model) && BUILT_IN_LINES[result]) || RESULT_LINES[kind][result];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string' && v !== '';

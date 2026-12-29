@@ -318,9 +318,6 @@
     "filament_start_gcode": [
      "; filament start gcode\n{if  (bed_temperature[current_extruder] >55)||(bed_temperature_initial_layer[current_extruder] >55)}M106 P3 S200\n{elsif(bed_temperature[current_extruder] >50)||(bed_temperature_initial_layer[current_extruder] >50)}M106 P3 S150\n{elsif(bed_temperature[current_extruder] >45)||(bed_temperature_initial_layer[current_extruder] >45)}M106 P3 S50\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
     ],
-    "idle_temperature": [
-     "0"
-    ],
     "pressure_advance": [
      "0.052"
     ]
@@ -328,17 +325,26 @@
   }
  },
  "shared": {
-  "bed_type": [
-   "Cool Plate"
+  "activate_air_filtration": [
+   "0"
+  ],
+  "chamber_temperature": [
+   "0"
   ],
   "close_fan_the_first_x_layers": [
    "3"
+  ],
+  "complete_print_exhaust_fan_speed": [
+   "70"
   ],
   "cool_plate_temp": [
    "0"
   ],
   "cool_plate_temp_initial_layer": [
    "0"
+  ],
+  "during_print_exhaust_fan_speed": [
+   "70"
   ],
   "eng_plate_temp": [
    "110"
@@ -377,6 +383,12 @@
    "0.98"
   ],
   "filament_id": "OEPCB00",
+  "filament_is_support": [
+   "0"
+  ],
+  "filament_long_retractions_when_cut": [
+   "nil"
+  ],
   "filament_minimal_purge_on_wipe_tower": [
    "15"
   ],
@@ -389,6 +401,9 @@
   "filament_retract_when_changing_layer": [
    "nil"
   ],
+  "filament_retraction_distances_when_cut": [
+   "nil"
+  ],
   "filament_retraction_length": [
    "nil"
   ],
@@ -398,8 +413,23 @@
   "filament_retraction_speed": [
    "nil"
   ],
+  "filament_scarf_gap": [
+   "0%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
   "filament_settings_id": [
    ""
+  ],
+  "filament_shrink": [
+   "100%"
   ],
   "filament_soluble": [
    "0"
@@ -417,6 +447,9 @@
    "nil"
   ],
   "filament_z_hop": [
+   "nil"
+  ],
+  "filament_z_hop_types": [
    "nil"
   ],
   "from": "system",
@@ -452,6 +485,9 @@
    "1"
   ],
   "renamed_from": "Elegoo PC",
+  "required_nozzle_HRC": [
+   "3"
+  ],
   "slow_down_for_layer_cooling": [
    "1"
   ],
@@ -461,8 +497,14 @@
   "slow_down_min_speed": [
    "20"
   ],
+  "supertack_plate_temp": [
+   "0"
+  ],
+  "supertack_plate_temp_initial_layer": [
+   "0"
+  ],
   "temperature_vitrification": [
-   "140"
+   "120"
   ],
   "textured_plate_temp": [
    "110"

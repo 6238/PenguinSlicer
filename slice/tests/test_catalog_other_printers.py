@@ -44,8 +44,10 @@ def write_other(root):
             ("Prusa Generic PLA HF", ["One 0.4"], {"filament_type": ["PLA"]}),
             ("Prusa Generic FLEX", ["Two 0.4"], {"filament_type": ["FLEX"]}),
             ("Prusa Generic PA", ["Two 0.4"], {"filament_type": ["PA"], "nozzle_temperature": ["1"]}),
-            ("Prusa Generic PA @Two", ["Two 0.4"], {"filament_type": ["PA"], "nozzle_temperature": ["2"]}),
-            ("Prusament PLA", ["Two 0.4"], {"filament_type": ["PLA-CF"]})):
+            ("Prusa Generic PA @Two", ["Two 0.4"], {
+                "filament_type": ["PA"], "nozzle_temperature": ["2"], "inherits": "fdm_filament_common"}),
+            ("Prusament PLA", ["Two 0.4"], {
+                "filament_type": ["PLA-CF"], "inherits": "Brand PA @base"})):
         _write(other / "filament" / f"{name}.json", filament(name, printers, **{**base, **fields}))
     lib = {"hot_plate_temp": ["60"], "hot_plate_temp_initial_layer": ["65"], "filament_max_volumetric_speed": ["21"],
            "filament_start_gcode": ["M106 P3"], "pressure_advance": ["0.05"], "enable_pressure_advance": ["1"]}
@@ -53,7 +55,14 @@ def write_other(root):
     for name, material, filament_id in (("Maker PLA", "PLA-CF", "LIB01"), ("Generic TPU", "TPU", "LIB02"),
                                         ("Brand PA6 @System", "PA6-CF", "LIB03")):
         _write(library / "filament" / f"{name}.json", filament(
-            name, [], filament_type=[material], filament_vendor=["Brand"], filament_id=filament_id, **lib))
+            name, [], filament_type=[material], filament_vendor=["Brand"], filament_id=filament_id,
+            inherits="fdm_filament_common", **lib))
+    # One base name in both trees, as nine of Prusa's are, and a base only the library has above it.
+    for root, ratio in ((other, "1"), (library, "0.98")):
+        _write(root / "filament" / "base.json", {"name": "fdm_filament_common", "instantiation": "false",
+                                                 "filament_flow_ratio": [ratio]})
+    _write(library / "filament" / "pa.json", {"name": "Brand PA @base", "instantiation": "false",
+                                              "inherits": "fdm_filament_common"})
     _write(other / "process" / "common.json", {"name": "fdm_process_common", "instantiation": "false"})
     one = 'printer_notes=~/.*MODEL_ONE.*/ and nozzle_diameter[0]==0.4'
     for name, height, condition in (("0.10mm SPEED @One", "0.10", one), ("0.20mm SPEED @One", "0.20",
@@ -120,6 +129,13 @@ def test_the_makers_own_filament_profile_wins_and_a_library_one_fits_every_print
         "Maker PLA @One": [FIT_ONE], "Maker PLA @One HF": [marked], "Maker PLA @System": [FIT_TWO],
         "Generic TPU @System": [FIT_ONE, marked], "Brand PA6 @System": [FIT_ONE, marked], "Brand PA6 @Two": [FIT_TWO]}
     assert built["filaments"][f"Generic PA @{TWO}"]["nozzle_temperature"] == ["2"]    # the one named for the printer
+
+
+def test_a_base_name_both_trees_hold_is_each_trees_own(built):
+    ratios = {name: built["filaments"][name].get("filament_flow_ratio") for name in built["other"]}
+    assert ratios["Maker PLA @One"] == ratios["Brand PA6 @System"] == ["0.98"]      # a library profile
+    assert ratios[f"Generic PA @{TWO}"] == ["1"]                                    # one of the maker's
+    assert ratios[f"Prusament PLA @{TWO}"] == ["0.98"]      # the maker's, above it a base of the library's
 
 
 def test_the_makers_own_profile_is_written_for_the_textured_plate_with_the_printers_word(built):

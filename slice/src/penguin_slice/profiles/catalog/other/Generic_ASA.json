@@ -11,6 +11,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -85,6 +88,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "25"
@@ -111,6 +117,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -185,6 +194,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "25"
@@ -211,6 +223,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -285,6 +300,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "25"
@@ -311,6 +329,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -386,6 +407,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -411,6 +435,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -486,6 +513,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -511,6 +541,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -586,6 +619,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "30"
     ],
@@ -611,6 +647,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -686,6 +725,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -711,6 +753,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -786,6 +831,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -811,6 +859,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -886,6 +937,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -911,6 +965,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -984,6 +1041,9 @@
      "270"
     ],
     "nozzle_temperature_initial_layer": [
+     "270"
+    ],
+    "nozzle_temperature_range_high": [
      "270"
     ],
     "overhang_fan_speed": [
@@ -1011,6 +1071,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1085,6 +1148,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "25"
@@ -1111,6 +1177,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1186,6 +1255,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -1211,6 +1283,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1286,6 +1361,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -1311,6 +1389,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1386,6 +1467,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "30"
     ],
@@ -1411,6 +1495,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1486,6 +1573,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -1511,6 +1601,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1586,6 +1679,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -1611,6 +1707,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1686,6 +1785,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "25"
     ],
@@ -1711,6 +1813,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "chamber_temperature": [
      "40"
     ],
@@ -1786,6 +1891,9 @@
     "nozzle_temperature_initial_layer": [
      "270"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "30"
     ],
@@ -1811,6 +1919,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -1882,6 +1993,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -1911,6 +2025,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -1982,6 +2099,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2011,6 +2131,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2082,6 +2205,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2111,6 +2237,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2183,6 +2312,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "80"
     ],
@@ -2211,6 +2343,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2282,6 +2417,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2311,6 +2449,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2382,6 +2523,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2411,6 +2555,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2482,6 +2629,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2511,6 +2661,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2583,6 +2736,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "80"
     ],
@@ -2611,6 +2767,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2679,6 +2838,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2705,6 +2867,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2773,6 +2938,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2799,6 +2967,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2867,6 +3038,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -2893,6 +3067,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -2962,6 +3139,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "80"
     ],
@@ -2987,6 +3167,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -3055,6 +3238,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -3081,6 +3267,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -3149,6 +3338,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -3175,6 +3367,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -3243,6 +3438,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "80"
@@ -3269,6 +3467,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
@@ -3338,6 +3539,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "80"
     ],
@@ -3363,6 +3567,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -3437,6 +3644,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "20"
@@ -3463,6 +3673,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -3537,6 +3750,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "20"
@@ -3563,6 +3779,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -3637,6 +3856,9 @@
     ],
     "nozzle_temperature_initial_layer": [
      "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
     ],
     "overhang_fan_speed": [
      "20"
@@ -3663,6 +3885,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -3738,6 +3963,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "20"
     ],
@@ -3763,6 +3991,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -3838,6 +4069,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "20"
     ],
@@ -3863,6 +4097,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -3938,6 +4175,9 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "20"
     ],
@@ -3963,6 +4203,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -4038,6 +4281,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "20"
     ],
@@ -4063,6 +4309,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -4138,6 +4387,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "20"
     ],
@@ -4163,6 +4415,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -4238,6 +4493,9 @@
     "nozzle_temperature_initial_layer": [
      "265"
     ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
     "overhang_fan_speed": [
      "20"
     ],
@@ -4263,6 +4521,9 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "close_fan_the_first_x_layers": [
      "4"
     ],
@@ -4336,6 +4597,9 @@
      "270"
     ],
     "nozzle_temperature_initial_layer": [
+     "270"
+    ],
+    "nozzle_temperature_range_high": [
      "270"
     ],
     "overhang_fan_speed": [
@@ -4383,17 +4647,29 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
     "close_fan_the_first_x_layers": [
      "3"
     ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
     "cool_plate_temp": [
-     "105"
+     "0"
     ],
     "cool_plate_temp_initial_layer": [
-     "105"
+     "0"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
     ],
     "eng_plate_temp": [
-     "105"
+     "100"
     ],
     "eng_plate_temp_initial_layer": [
      "105"
@@ -4414,22 +4690,46 @@
      "1.04"
     ],
     "filament_end_gcode": [
-     "; filament end gcode \n"
+     "; filament end gcode\n"
     ],
     "filament_extruder_variant": [
      "Direct Drive Standard"
     ],
     "filament_flow_ratio": [
-     "1"
+     "0.926"
+    ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
     ],
     "filament_max_volumetric_speed": [
-     "28.6"
+     "12"
     ],
     "filament_minimal_purge_on_wipe_tower": [
      "15"
     ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
     "filament_retraction_minimum_travel": [
      "nil"
+    ],
+    "filament_scarf_gap": [
+     "0%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
     ],
     "filament_start_gcode": [
      "; Filament gcode\n"
@@ -4437,14 +4737,14 @@
     "filament_vendor": [
      "Generic"
     ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
     "hot_plate_temp": [
-     "105"
+     "100"
     ],
     "hot_plate_temp_initial_layer": [
      "105"
-    ],
-    "idle_temperature": [
-     "0"
     ],
     "nozzle_temperature": [
      "260"
@@ -4452,18 +4752,30 @@
     "nozzle_temperature_initial_layer": [
      "260"
     ],
+    "nozzle_temperature_range_high": [
+     "280"
+    ],
     "overhang_fan_speed": [
      "80"
     ],
     "renamed_from": "My Generic ASA",
+    "required_nozzle_HRC": [
+     "3"
+    ],
     "slow_down_layer_time": [
      "3"
     ],
     "slow_down_min_speed": [
      "10"
     ],
+    "supertack_plate_temp": [
+     "0"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "0"
+    ],
     "textured_plate_temp": [
-     "105"
+     "100"
     ],
     "textured_plate_temp_initial_layer": [
      "105"
@@ -4472,9 +4784,6 @@
   }
  },
  "shared": {
-  "bed_type": [
-   "Cool Plate"
-  ],
   "filament_deretraction_speed": [
    "nil"
   ],
@@ -4520,9 +4829,6 @@
    "0"
   ],
   "inherits": "",
-  "nozzle_temperature_range_high": [
-   "270"
-  ],
   "nozzle_temperature_range_low": [
    "240"
   ],

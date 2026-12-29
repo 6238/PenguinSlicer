@@ -24,7 +24,7 @@ the kind of plastic.
 - Nothing changes for Bambu Lab printers. Their files in the catalog stay as they are, byte for byte.
 - **Checked:** the catalog sliced the sample part with the real Orca 2.4.2 every time: all 107 combinations;
   PETG, PLA and TPU at Thin, Medium and Thick on all 50 of the Prusas; every built-in profile on each 0.4 mm nozzle;
-  and every filament on three nozzles. No printer has printed any of it. The figures are in
+  and every filament on five nozzles. No printer has printed any of it. The figures are in
   [the record](../orchestration/catalog/records/2026-12-29-one-off-slice-prusa-models.md).
 
 ## What each model gets
@@ -143,9 +143,10 @@ the nozzle is wrong, the print asks a standard nozzle for up to three times what
 Two things a user may meet:
 
 - Six filaments ask for a 300 °C nozzle (three Fiberon nylons, Fiberon PET-CF, FILL3D PP and PPCF). Every
-  model but the MK3S+ stops at 290 °C, the MINI+ at 280 °C, and prints at that (believed). They are offered.
-- COEX NYLEX PA6-CF asks for a 60 °C chamber. A CORE One that does not reach it says so on its screen,
-  where the wait can be skipped. It is offered.
+  model but the MK3S+ stops at 290 °C, the MINI+ at 280 °C, and prints at that (believed). Nine more ask for 285 or
+  290 °C, above the MINI+'s limit only. They are offered.
+- Four filaments ask for a 60 °C chamber (Bambu PA6-GF, Bambu PAHT-CF, Bambu Support For PA/PET, COEX NYLEX PA6-CF). A
+  CORE One or CORE One L that does not reach it says so on its screen, where the wait can be skipped. They are offered.
 
 ---
 
@@ -226,6 +227,10 @@ PA, PA-CF and PLA-CF: the one with `@MINIIS` in its name wins.
 for a page open during the deploy. Library: `<alias> @<the end of the Prusa profile's name it takes values from>`
 (`Overture PLA @MK4S HF0.4`), or `<alias> @System` where there is none.
 
+**Where a profile's parents are found**, as Orca 2.4.2 does it (`PresetBundle.cpp`, read): the library is loaded first and
+alone, so a library profile's parents are the library's. A profile of Prusa's finds its parent in Prusa's tree, else in
+the library. Nine bases, such as `fdm_filament_pla`, are in both trees with different values.
+
 **What a library profile takes** (the first decision above) from Prusa's generic of the same material on the
 pair. The material is `filament_type`, else its part before `-` without digits (`PA6-CF` is `PA`):
 `filament_start_gcode`, `enable_pressure_advance` and `pressure_advance` (`0` where Prusa's sets it in G-code),
@@ -261,7 +266,7 @@ profiles, by that profile's name in Orca, which a profile names with `with`. An 
 | Reading it at the start | 0.03 s | 0.1 s |
 | `GET /catalog/offered`, compressed | 10 kB | 44 kB (1.13 MB before compression) |
 
-Measured on an aarch64 Linux machine. `index.json` is 257 kB of the 262 kB a catalog file may have.
+Measured on an aarch64 Linux machine. `index.json` is 257 kB of the 524 kB a catalog file may have.
 `Generic_PETG.json` goes back to its content from before the MK3S+.
 
 ## Differences from what is built
@@ -272,13 +277,15 @@ Measured on an aarch64 Linux machine. `index.json` is 257 kB of the 262 kB a cat
 - `front/reduced_log.py`: the pattern of catalog names admits `Prusament` and the brands new to the catalog.
 - `catalog_calibration.py`: every pair with Generic PLA too, and the built-in profiles on each new model's 0.4 mm nozzle.
 - User pages: the printers' nozzles, filaments that work on both makers' printers.
-- Backlog: High Flow on the MK3.5 and MINI+; the library's filaments on Bambu Lab printers.
+- Backlog: High Flow on the MK3.5 and MINI+; the library's filaments on Bambu Lab printers; the 26 filaments of Bambu Lab
+  printers built on the wrong bases.
 
 ## What a test shows, and where
 
 | Behaviour | Lowest place |
 |---|---|
 | Each form of a condition, an unknown one refused; own before library; what a library profile takes; the words; XL's lines | The flattener's tests, on the small profile tree |
+| Every filament of every Prusa nozzle holds Orca's values but for what is named here | The catalog against the installed Orca's files, worked out a second way (`tests_orca/test_prusa_filament_values.py`) |
 | `other_file` and `with` give the same profile as a flat one | The catalog's tests |
 | Every pair has PETG and PLA, and a row of layers | The committed catalog, read once |
 | Bambu Lab content unchanged | A one-off comparison at the build, with its result in the record |

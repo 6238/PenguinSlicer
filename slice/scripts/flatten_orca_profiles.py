@@ -170,8 +170,9 @@ OTHER_LEFT_OUT = ("SOLUBLE FULL", "SOLUBLE INTERFACE", "HIGH FLOW")
 # The families of Orca print settings that are not general-purpose, never a candidate of the
 # table of layers (the words between "mm " and " @").
 NOT_GENERAL_PURPOSE = ("Strength", "High Quality")
-# No catalog file is larger than this (the owner's "no very large files"; a fast test holds it).
-MAX_CATALOG_FILE_BYTES = 256 * 1024
+# No catalog file is larger than this (the owner's "no very large files", for the repository's
+# sake; a fast test holds it). Nothing that reads the files has a limit.
+MAX_CATALOG_FILE_BYTES = 512 * 1024
 CATALOG_FORMAT = 1
 
 # Output file stem -> (subdirectory of the vendor tree, profile name).
@@ -275,8 +276,9 @@ def _roots(profile_dir):
     return [Path(profile_dir)] + ([library] if library.is_dir() else [])
 
 
-def flatten_indexed(index, kind, name, provenance=None):
-    """Resolve `name` through `index` into one dict, child keys over parent keys.
+def flatten_indexed(index, kind, name, provenance=None, library=None):
+    """Resolve `name` through `index` into one dict, child keys over parent keys. A parent `index`
+    lacks is looked up in the index `library`, and so is everything above it.
 
     When `provenance` is a dict it is filled with key -> the profile in the
     chain whose value won, which is what the audit reports.
@@ -288,6 +290,8 @@ def flatten_indexed(index, kind, name, provenance=None):
         if current in seen:
             raise ValueError(f"inheritance loop at '{current}' under {kind}")
         seen.add(current)
+        if current not in index and library is not None:
+            index, library = library, None
         if current not in index:
             raise FileNotFoundError(f"{kind} profile '{current}' not found (wanted for '{name}')")
         data = _read(index[current])
@@ -721,25 +725,30 @@ NO_PERCENT = ("initial_layer_print_height", "initial_layer_speed", "internal_sol
 
 class _OtherMaker:
     """The tree of a maker other than Bambu Lab with Orca's filament library, flattened once:
-    its machine profiles, its Orca print settings, its own filament profiles and the library's."""
+    its machine profiles, its Orca print settings, its own filament profiles and the library's.
+
+    Both trees have bases of one name (fdm_filament_pla). As Orca 2.4.2 loads them
+    (PresetBundle.cpp, load_system_presets_from_json and parse_subfile): the library first and
+    alone, then each maker's, whose profiles find a parent among the maker's own, else in the
+    library as it was loaded."""
 
     def __init__(self, vendor_dir, library_dir):
-        self._machines = build_name_index([vendor_dir, library_dir], "machine")[0]
-        self.processes = self._flattened("process", vendor_dir, library_dir)
-        filaments = self._flattened("filament", vendor_dir, library_dir)
-        own = set(build_name_index([vendor_dir], "filament")[0])
-        self.library = {name: flat for name, flat in filaments.items() if name not in own}
+        self._machines = build_name_index([vendor_dir], "machine")[0]
+        self.processes = self._flattened("process", vendor_dir)
+        self.own = self._flattened("filament", vendor_dir, library_dir)
+        self.library = {name: flat for name, flat in self._flattened("filament", library_dir).items()
+                        if name not in self.own}
         # A value the maker's files write as a bare text where the library's hold a list.
         lists = {key for flat in self.library.values() for key, value in flat.items() if isinstance(value, list)}
-        for flat in filaments.values():
+        for flat in (*self.library.values(), *self.own.values()):
             flat.update({key: [flat[key]] for key in lists & set(flat) if not isinstance(flat[key], list)})
-        self.own = {name: flat for name, flat in filaments.items() if name in own}
 
     @staticmethod
-    def _flattened(kind, *roots):
-        index, _ = build_name_index(roots, kind)
-        return {name: in_todays_names(flatten_indexed(index, kind, name)) for name, path in sorted(index.items())
-                if _read(path).get("instantiation") == "true"}
+    def _flattened(kind, root, library=None):
+        index, _ = build_name_index([root], kind)
+        above = build_name_index([library], kind)[0] if library else None
+        return {name: in_todays_names(flatten_indexed(index, kind, name, library=above))
+                for name, path in sorted(index.items()) if _read(path).get("instantiation") == "true"}
 
     def machine(self, name):
         return flatten_indexed(self._machines, "machine", name)

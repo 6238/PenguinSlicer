@@ -132,7 +132,11 @@
      "printer": "Prusa MINI+ 0.4 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MINIIS"
   },
   "SUNLU Silk PLA+ @MINIIS 0.25": {
@@ -142,7 +146,11 @@
      "printer": "Prusa MINI+ 0.25 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MINIIS 0.25"
   },
   "SUNLU Silk PLA+ @MINIIS 0.6": {
@@ -152,7 +160,11 @@
      "printer": "Prusa MINI+ 0.6 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MINIIS 0.6"
   },
   "SUNLU Silk PLA+ @MINIIS 0.8": {
@@ -162,7 +174,11 @@
      "printer": "Prusa MINI+ 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MINIIS 0.8"
   },
   "SUNLU Silk PLA+ @MK3.5": {
@@ -172,7 +188,11 @@
      "printer": "Prusa MK3.5 0.4 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK3.5"
   },
   "SUNLU Silk PLA+ @MK3.5 0.25": {
@@ -182,7 +202,11 @@
      "printer": "Prusa MK3.5 0.25 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK3.5 0.25"
   },
   "SUNLU Silk PLA+ @MK3.5 0.6": {
@@ -192,7 +216,11 @@
      "printer": "Prusa MK3.5 0.6 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK3.5 0.6"
   },
   "SUNLU Silk PLA+ @MK3.5 0.8": {
@@ -202,7 +230,11 @@
      "printer": "Prusa MK3.5 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK3.5 0.8"
   },
   "SUNLU Silk PLA+ @MK4": {
@@ -224,7 +256,11 @@
      "printer": "Prusa MK4 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4"
   },
   "SUNLU Silk PLA+ @MK4S": {
@@ -246,7 +282,11 @@
      "printer": "Prusa MK4S 0.5 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4S"
   },
   "SUNLU Silk PLA+ @MK4S 0.6": {
@@ -256,7 +296,11 @@
      "printer": "Prusa MK4S 0.6 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4S 0.6"
   },
   "SUNLU Silk PLA+ @MK4S 0.8": {
@@ -266,7 +310,11 @@
      "printer": "Prusa MK4S 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4S 0.8"
   },
   "SUNLU Silk PLA+ @MK4S HF0.4": {
@@ -277,7 +325,11 @@
      "printer": "Prusa MK4S HF 0.4 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4S HF0.4"
   },
   "SUNLU Silk PLA+ @MK4S HF0.5": {
@@ -288,7 +340,11 @@
      "printer": "Prusa MK4S HF 0.5 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4S HF0.5"
   },
   "SUNLU Silk PLA+ @MK4S HF0.6": {
@@ -299,7 +355,11 @@
      "printer": "Prusa MK4S HF 0.6 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4S HF0.6"
   },
   "SUNLU Silk PLA+ @MK4S HF0.8": {
@@ -310,7 +370,11 @@
      "printer": "Prusa MK4S HF 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @MK4S HF0.8"
   },
   "SUNLU Silk PLA+ @Prusa": {
@@ -332,7 +396,11 @@
      "printer": "Prusa MK3S+ 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA"
   },
   "SUNLU Silk PLA+ @XL": {
@@ -362,19 +430,26 @@
      "printer": "Prusa XL 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic PLA @XL"
   }
  },
  "shared": {
+  "activate_air_filtration": [
+   "0"
+  ],
   "additional_cooling_fan_speed": [
    "70"
   ],
-  "bed_type": [
-   "Cool Plate"
-  ],
   "close_fan_the_first_x_layers": [
    "1"
+  ],
+  "complete_print_exhaust_fan_speed": [
+   "70"
   ],
   "cool_plate_temp": [
    "35"
@@ -383,6 +458,9 @@
    "35"
   ],
   "description": "To make the prints get higher gloss, please dry the filament before use, and set the outer wall speed to be 40 to 60 mm/s when slicing.",
+  "during_print_exhaust_fan_speed": [
+   "70"
+  ],
   "eng_plate_temp": [
    "0"
   ],
@@ -411,7 +489,7 @@
    "1.75"
   ],
   "filament_end_gcode": [
-   "; filament end gcode \n"
+   "; filament end gcode\n"
   ],
   "filament_extruder_variant": [
    "Direct Drive Standard"
@@ -420,6 +498,9 @@
    "0.98"
   ],
   "filament_id": "GFSNL05",
+  "filament_is_support": [
+   "0"
+  ],
   "filament_long_retractions_when_cut": [
    "1"
   ],
@@ -456,8 +537,17 @@
   "filament_scarf_height": [
    "5%"
   ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
   "filament_settings_id": [
    ""
+  ],
+  "filament_shrink": [
+   "100%"
   ],
   "filament_soluble": [
    "0"
@@ -477,15 +567,18 @@
   "filament_z_hop": [
    "nil"
   ],
+  "filament_z_hop_types": [
+   "nil"
+  ],
   "from": "system",
   "full_fan_speed_layer": [
    "0"
   ],
   "hot_plate_temp": [
-   "60"
+   "55"
   ],
   "hot_plate_temp_initial_layer": [
-   "60"
+   "55"
   ],
   "inherits": "",
   "nozzle_temperature": [
@@ -495,7 +588,7 @@
    "230"
   ],
   "nozzle_temperature_range_high": [
-   "230"
+   "240"
   ],
   "nozzle_temperature_range_low": [
    "190"
@@ -508,6 +601,9 @@
   ],
   "reduce_fan_stop_start_freq": [
    "1"
+  ],
+  "required_nozzle_HRC": [
+   "3"
   ],
   "slow_down_for_layer_cooling": [
    "1"
@@ -528,10 +624,10 @@
    "54"
   ],
   "textured_plate_temp": [
-   "60"
+   "55"
   ],
   "textured_plate_temp_initial_layer": [
-   "60"
+   "55"
   ],
   "type": "filament"
  },

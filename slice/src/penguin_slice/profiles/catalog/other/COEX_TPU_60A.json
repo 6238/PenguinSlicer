@@ -120,7 +120,11 @@
      "printer": "Prusa MINI+ 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic TPU @MINIIS"
   },
   "COEX TPU 60A @MK3.5": {
@@ -142,7 +146,11 @@
      "printer": "Prusa MK3.5 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic TPU @MK3.5"
   },
   "COEX TPU 60A @MK4": {
@@ -164,7 +172,11 @@
      "printer": "Prusa MK4 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic TPU @MK4"
   },
   "COEX TPU 60A @MK4S": {
@@ -192,7 +204,11 @@
      "printer": "Prusa MK4S HF 0.5 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic TPU @MK4S"
   },
   "COEX TPU 60A @MK4S 0.6": {
@@ -207,7 +223,11 @@
      "printer": "Prusa MK4S HF 0.6 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic TPU @MK4S 0.6"
   },
   "COEX TPU 60A @MK4S 0.8": {
@@ -222,7 +242,11 @@
      "printer": "Prusa MK4S HF 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic TPU @MK4S 0.8"
   },
   "COEX TPU 60A @Prusa": {
@@ -244,7 +268,11 @@
      "printer": "Prusa MK3S+ 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic TPU"
   },
   "COEX TPU 60A @System": {
@@ -255,14 +283,14 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "enable_pressure_advance": [
      "0"
     ],
     "filament_start_gcode": [
-     "; filament start gcode\n"
-    ],
-    "idle_temperature": [
-     "0"
+     "; Filament gcode\n"
     ]
    }
   },
@@ -293,11 +321,18 @@
      "printer": "Prusa XL 0.8 nozzle"
     }
    ],
-   "settings": {},
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
    "with": "Prusa Generic FLEX @XL"
   }
  },
  "shared": {
+  "activate_air_filtration": [
+   "0"
+  ],
   "additional_cooling_fan_speed": [
    "70"
   ],
@@ -307,15 +342,15 @@
   "bed_temperature_initial_layer": [
    "0"
   ],
-  "bed_type": [
-   "Cool Plate"
-  ],
   "close_fan_the_first_x_layers": [
    "1"
   ],
   "compatible_printers_condition": "",
   "compatible_prints": [],
   "compatible_prints_condition": "",
+  "complete_print_exhaust_fan_speed": [
+   "70"
+  ],
   "cool_plate_temp": [
    "30"
   ],
@@ -324,6 +359,9 @@
   ],
   "disable_fan_first_layers": [
    "1"
+  ],
+  "during_print_exhaust_fan_speed": [
+   "70"
   ],
   "eng_plate_temp": [
    "30"
@@ -353,7 +391,7 @@
    "1.75"
   ],
   "filament_end_gcode": [
-   "; filament end gcode \n"
+   "; filament end gcode\n"
   ],
   "filament_extruder_variant": [
    "Direct Drive Standard"
@@ -362,6 +400,9 @@
    "1"
   ],
   "filament_id": "CX60AB17",
+  "filament_is_support": [
+   "0"
+  ],
   "filament_long_retractions_when_cut": [
    "nil"
   ],
@@ -398,8 +439,23 @@
   "filament_retraction_speed": [
    "20"
   ],
+  "filament_scarf_gap": [
+   "0%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
   "filament_settings_id": [
    ""
+  ],
+  "filament_shrink": [
+   "100%"
   ],
   "filament_soluble": [
    "0"
@@ -417,6 +473,9 @@
    "0"
   ],
   "filament_z_hop": [
+   "nil"
+  ],
+  "filament_z_hop_types": [
    "nil"
   ],
   "from": "system",
@@ -451,6 +510,9 @@
   "reduce_fan_stop_start_freq": [
    "1"
   ],
+  "required_nozzle_HRC": [
+   "3"
+  ],
   "slow_down_for_layer_cooling": [
    "1"
   ],
@@ -459,6 +521,12 @@
   ],
   "slow_down_min_speed": [
    "5"
+  ],
+  "supertack_plate_temp": [
+   "0"
+  ],
+  "supertack_plate_temp_initial_layer": [
+   "0"
   ],
   "temperature_vitrification": [
    "60"

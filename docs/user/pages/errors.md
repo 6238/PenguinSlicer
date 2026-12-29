@@ -564,6 +564,7 @@ And for a Prusa:
 | "What answered at that IP address is not PrusaLink." with "Check the IP address on the printer's screen." | Another device has that IP address. |
 | "The printer at that IP address is not a Prusa MK3S+." with "Choose its model under Kind of printer." | You chose Prusa MK3S+, and the printer is another Prusa. An older printer connector says this. |
 | "PrusaLink answered, but it has not reached its printer." with "Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again." | The Raspberry Pi is on and the printer does not answer it. |
+| "PrusaLink answered, but it did not say which printer it is." with "Check that the printer has finished starting, then press Add printer again." | The same on a Prusa with its own PrusaLink. |
 | "This PrusaLink is too old for PenguinSlicer." with "Update PrusaLink to version 0.7 or later, then press Add printer again." | Prusa's instructions for PrusaLink say how to update it. |
 | "The printer connector Shop cannot add a Prusa printer yet." with "Restart it on its computer, then add the printer again.", or a line in place of the fields such as "Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date." | The printer connector is a version that cannot use a Prusa, or not one of the model it names. [When the printer connector cannot add a Prusa](printers-section.md#when-the-printer-connector-cannot-add-a-prusa) gives every form of the message. |
 

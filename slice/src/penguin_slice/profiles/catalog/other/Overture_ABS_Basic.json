@@ -527,9 +527,6 @@
   "additional_cooling_fan_speed": [
    "0"
   ],
-  "bed_type": [
-   "Cool Plate"
-  ],
   "close_fan_the_first_x_layers": [
    "3"
   ],
@@ -622,8 +619,23 @@
   "filament_retraction_speed": [
    "nil"
   ],
+  "filament_scarf_gap": [
+   "0%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
   "filament_settings_id": [
    "OVERTURE ABS Basic"
+  ],
+  "filament_shrink": [
+   "100%"
   ],
   "filament_soluble": [
    "0"
@@ -689,6 +701,12 @@
   ],
   "slow_down_min_speed": [
    "20"
+  ],
+  "supertack_plate_temp": [
+   "0"
+  ],
+  "supertack_plate_temp_initial_layer": [
+   "0"
   ],
   "temperature_vitrification": [
    "103"

@@ -222,14 +222,17 @@
   }
  },
  "shared": {
+  "activate_air_filtration": [
+   "0"
+  ],
   "bed_temperature": [
    "80"
   ],
   "bed_temperature_initial_layer": [
    "85"
   ],
-  "bed_type": [
-   "Cool Plate"
+  "chamber_temperature": [
+   "0"
   ],
   "close_fan_the_first_x_layers": [
    "3"
@@ -237,6 +240,9 @@
   "compatible_printers_condition": "",
   "compatible_prints": [],
   "compatible_prints_condition": "",
+  "complete_print_exhaust_fan_speed": [
+   "70"
+  ],
   "cool_plate_temp": [
    "60"
   ],
@@ -245,6 +251,9 @@
   ],
   "disable_fan_first_layers": [
    "2"
+  ],
+  "during_print_exhaust_fan_speed": [
+   "70"
   ],
   "enable_pressure_advance": [
    "1"
@@ -277,7 +286,7 @@
    "1.75"
   ],
   "filament_end_gcode": [
-   "; filament end gcode \n"
+   "; filament end gcode\n"
   ],
   "filament_extruder_variant": [
    "Direct Drive Standard"
@@ -286,6 +295,9 @@
    "1"
   ],
   "filament_id": "CXPCTB15",
+  "filament_is_support": [
+   "0"
+  ],
   "filament_long_retractions_when_cut": [
    "nil"
   ],
@@ -322,8 +334,23 @@
   "filament_retraction_speed": [
    "35"
   ],
+  "filament_scarf_gap": [
+   "0%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
   "filament_settings_id": [
    ""
+  ],
+  "filament_shrink": [
+   "100%"
   ],
   "filament_soluble": [
    "0"
@@ -345,6 +372,9 @@
   ],
   "filament_z_hop": [
    "0.4"
+  ],
+  "filament_z_hop_types": [
+   "nil"
   ],
   "from": "system",
   "full_fan_speed_layer": [
@@ -380,6 +410,9 @@
   ],
   "reduce_fan_stop_start_freq": [
    "1"
+  ],
+  "required_nozzle_HRC": [
+   "3"
   ],
   "slow_down_for_layer_cooling": [
    "1"

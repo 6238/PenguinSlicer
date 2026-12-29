@@ -80,8 +80,9 @@ def test_a_connector_of_this_code_and_the_relay_each_hear_the_others_abilities_a
     assert shop.heard.sent, 'the connector made no request'
     for path, headers in shop.heard.sent:
         # The connector's own list, which each side grows in the pull request that builds
-        # what a name names, and so is not always the relay's; `prusa_link` is the Rust one's alone.
-        assert headers[abilities.HEADER].replace('prusa_link,', '') == connector_abilities.write(
+        # what a name names, and so is not always the relay's; `prusa_link` and
+        # `prusa_models` are the Rust one's alone.
+        assert headers[abilities.HEADER].replace('prusa_link,prusa_models,', '') == connector_abilities.write(
             connector_abilities.OURS), path
     for path, listed in shop.heard.answered:
         assert listed == abilities.write(abilities.RELAYS), path

@@ -190,6 +190,7 @@ test('a printer with its own PrusaLink: where its screen shows the login, and no
   const rows = {
     rejected: ['PrusaLink rejected the username or the password.', 'Type the ones the printer\'s screen shows under Settings, Network, PrusaLink, then press Add printer again.'],
     address_silent: ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, that the printer is on, and that PrusaLink is enabled there under Settings, Network, PrusaLink.'],
+    printer_not_told: ['PrusaLink answered, but it did not say which printer it is.', 'Check that the printer has finished starting, then press Add printer again.'],
   };
   for (const [result, lines] of Object.entries(rows)) {
     const context = setUp(shopIs({}));

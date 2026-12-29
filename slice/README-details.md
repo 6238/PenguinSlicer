@@ -1593,6 +1593,11 @@ there once or the check already is.
   `NO_PERCENT` dropped, Orca's default holding; the pattern `zig-zag` as `rectilinear`; `sparse_infill_anchor` as
   `infill_anchor`; `chamber_temperatures` as `chamber_temperature`. A bare text where the library holds a list is
   a list of one.
+- **Parents** are found as Orca does it (`PresetBundle.cpp`, `load_vendor_configs_from_json`, read): a library profile's in the
+  library alone; one of the maker's in the maker's tree, else in the library, with everything above it from there. Nine bases
+  such as `fdm_filament_pla` are in both trees. The Bambu Lab part still looks every name up in the Bambu Lab tree first,
+  which is wrong for 156 profiles of 26 filaments
+  ([the plan](../docs/plans/penguin-slicer-plan.md#bambu-lab-filaments-on-the-wrong-bases)).
 - **Filament profiles.** The maker's own win over the library's of the same catalog filament. `Prusa Generic X` is
   `Generic X`, `Prusa Generic FLEX` is `Generic TPU` (`SAME_FILAMENT`), a `… HF` one is left out, and of two of one
   catalog filament the one named for the printer wins. The names: `<alias> @<our printer profile>`, one a printer
@@ -1607,13 +1612,14 @@ there once or the check already is.
 Tests: `tests/test_catalog_other_printers.py` (a made-up maker's tree beside the made-up BBL tree, and what the
 checked-in catalog holds for each model), `tests/test_profile_check.py` (its limits),
 `tests/test_print_config_flows.py`, `tests/test_contracts.py` (the summary); with the real Orca,
-`tests_orca/test_prusa.py`.
+`tests_orca/test_prusa.py` and `tests_orca/test_prusa_filament_values.py`, which compares every filament of every Prusa
+nozzle with Orca's own files, resolved by code of its own.
 
 **As built from Orca 2.4.2** (Tue 2026-12-29): 17 printer types, 86 printer profiles, 107
 printer types and nozzles (57 of Bambu Lab, 50 of Prusa), 389 catalog filaments (388 of Orca's and the own G-Flex one)
 with 7,783 filament profiles (1 own, 6,315 for Prusa printers), 288 sets of Orca print settings (150 of Bambu Lab);
 skipped: 12 printer profiles, 530 filament profiles, 48 sets. 832 files, 11,577,764 bytes; the largest
-`index.json`, 257,229 bytes of the 262,144 a file may have (its `skipped` list and the fits of the sets), then
+`index.json`, 257,229 bytes of the 524,288 a file may have (its `skipped` list and the fits of the sets), then
 `other/Generic_PETG.json`, 120,910, and `other/Generic_ABS.json`, 115,187; `layers-table.json` 19,553 bytes.
 The Bambu Lab files are those of before the first Prusa, byte for byte.
 

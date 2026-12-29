@@ -91,9 +91,11 @@ Two things can happen at the printer:
 - It prints cooler than the filament asks. Six filaments ask for a nozzle at 300 °C: Fiberon PA6-CF,
   Fiberon PA6-GF, Fiberon PA12-CF, Fiberon PET-CF, FILL3D PP and FILL3D PPCF. Of the Prusa models only the MK3S+ goes that hot. The
   MINI+ stops at 280 °C and the others at 290 °C, and they should then print at that temperature. Nobody has tried it.
+  Nine more ask for 285 or 290 °C, too hot for the MINI+ alone: AliZ PA-CF, Bambu PA-CF, Bambu PPA-CF, COEX NYLEX PA6-CF,
+  DREMC PPA-CF, Elegoo PAHT-CF, Fiberon PETG-ESD, Generic PPA-CF and Generic PPA-GF.
 
-COEX NYLEX PA6-CF asks for a print chamber at 60 °C. A CORE One that does not get that warm says so on
-its screen, where you can skip the wait.
+Four filaments ask for a print chamber at 60 °C: Bambu PA6-GF, Bambu PAHT-CF, Bambu Support For PA/PET and COEX
+NYLEX PA6-CF. A CORE One or CORE One L that does not get that warm says so on its screen, where you can skip the wait.
 
 ## Make a profile
 

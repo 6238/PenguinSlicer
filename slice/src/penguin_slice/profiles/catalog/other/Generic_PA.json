@@ -11,17 +11,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "8"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.55"
@@ -36,17 +42,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "8"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.19"
@@ -61,17 +73,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "8"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.1"
@@ -86,17 +104,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "8"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.07"
@@ -111,17 +135,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "11"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.09"
@@ -136,17 +166,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "11"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.02"
@@ -161,17 +197,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "11"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.012"
@@ -186,17 +228,23 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
     "enable_pressure_advance": [
      "1"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
     ],
     "filament_max_volumetric_speed": [
      "11"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ],
     "pressure_advance": [
      "0.01"
@@ -211,14 +259,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -230,14 +284,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -249,14 +309,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -268,14 +334,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -287,14 +359,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -306,14 +384,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -325,14 +409,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -344,14 +434,20 @@
     }
    ],
    "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ],
-    "nozzle_temperature": [
-     "280"
+    "idle_temperature": [
+     "0"
     ],
-    "nozzle_temperature_initial_layer": [
-     "280"
+    "nozzle_temperature_range_low": [
+     "270"
     ]
    }
   },
@@ -507,23 +603,68 @@
     }
    ],
    "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
     "filament_max_volumetric_speed": [
      "8"
     ],
-    "nozzle_temperature": [
-     "290"
+    "filament_retraction_distances_when_cut": [
+     "nil"
     ],
-    "nozzle_temperature_initial_layer": [
-     "290"
+    "filament_scarf_gap": [
+     "0%"
     ],
-    "renamed_from": "My Generic PA"
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "nozzle_temperature_range_low": [
+     "260"
+    ],
+    "renamed_from": "My Generic PA",
+    "required_nozzle_HRC": [
+     "40"
+    ],
+    "supertack_plate_temp": [
+     "0"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "0"
+    ]
    }
   }
  },
  "shared": {
-  "bed_type": [
-   "Cool Plate"
-  ],
   "close_fan_the_first_x_layers": [
    "3"
   ],
@@ -559,9 +700,6 @@
   ],
   "filament_diameter": [
    "1.75"
-  ],
-  "filament_end_gcode": [
-   "; filament end gcode \n"
   ],
   "filament_extruder_variant": [
    "Direct Drive Standard"
@@ -625,15 +763,15 @@
   "hot_plate_temp_initial_layer": [
    "100"
   ],
-  "idle_temperature": [
-   "0"
-  ],
   "inherits": "",
+  "nozzle_temperature": [
+   "280"
+  ],
+  "nozzle_temperature_initial_layer": [
+   "280"
+  ],
   "nozzle_temperature_range_high": [
    "300"
-  ],
-  "nozzle_temperature_range_low": [
-   "270"
   ],
   "overhang_fan_speed": [
    "30"

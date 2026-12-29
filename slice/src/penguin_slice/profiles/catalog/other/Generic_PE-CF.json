@@ -222,20 +222,29 @@
   }
  },
  "shared": {
+  "activate_air_filtration": [
+   "0"
+  ],
   "additional_cooling_fan_speed": [
    "70"
   ],
-  "bed_type": [
-   "Cool Plate"
+  "chamber_temperature": [
+   "0"
   ],
   "close_fan_the_first_x_layers": [
    "1"
+  ],
+  "complete_print_exhaust_fan_speed": [
+   "70"
   ],
   "cool_plate_temp": [
    "35"
   ],
   "cool_plate_temp_initial_layer": [
    "35"
+  ],
+  "during_print_exhaust_fan_speed": [
+   "70"
   ],
   "eng_plate_temp": [
    "0"
@@ -265,7 +274,7 @@
    "1.75"
   ],
   "filament_end_gcode": [
-   "; filament end gcode \n"
+   "; filament end gcode\n"
   ],
   "filament_extruder_variant": [
    "Direct Drive Standard"
@@ -274,6 +283,12 @@
    "1"
   ],
   "filament_id": "GFP98",
+  "filament_is_support": [
+   "0"
+  ],
+  "filament_long_retractions_when_cut": [
+   "nil"
+  ],
   "filament_max_volumetric_speed": [
    "12"
   ],
@@ -289,6 +304,9 @@
   "filament_retract_when_changing_layer": [
    "nil"
   ],
+  "filament_retraction_distances_when_cut": [
+   "nil"
+  ],
   "filament_retraction_length": [
    "nil"
   ],
@@ -298,8 +316,23 @@
   "filament_retraction_speed": [
    "nil"
   ],
+  "filament_scarf_gap": [
+   "0%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
   "filament_settings_id": [
    ""
+  ],
+  "filament_shrink": [
+   "100%"
   ],
   "filament_soluble": [
    "0"
@@ -320,6 +353,9 @@
    "nil"
   ],
   "filament_z_hop": [
+   "nil"
+  ],
+  "filament_z_hop_types": [
    "nil"
   ],
   "from": "system",
@@ -353,6 +389,9 @@
   ],
   "reduce_fan_stop_start_freq": [
    "1"
+  ],
+  "required_nozzle_HRC": [
+   "3"
   ],
   "slow_down_for_layer_cooling": [
    "1"

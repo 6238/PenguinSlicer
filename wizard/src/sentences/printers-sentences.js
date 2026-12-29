@@ -195,6 +195,7 @@ export const ADD_IT_TO = (connector) => `Add it to ${connector}`;
 // (a printer with its own PrusaLink: the menu is Prusa's firmware's, Settings, Network, PrusaLink)
 export const ADD_BUILT_IN_REJECTED = ['PrusaLink rejected the username or the password.', 'Type the ones the printer\'s screen shows under Settings, Network, PrusaLink, then press Add printer again.'];
 export const ADD_BUILT_IN_SILENT = ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, that the printer is on, and that PrusaLink is enabled there under Settings, Network, PrusaLink.'];
+export const ADD_BUILT_IN_NOT_TOLD = ['PrusaLink answered, but it did not say which printer it is.', 'Check that the printer has finished starting, then press Add printer again.'];
 export const FLOW_NOT_TOLD = (name) => `PrusaLink does not say whether its nozzle is High Flow. If it is, choose ${name} here and add that nozzle.`;
 export const STATED_MODEL = (model) => `The printer says that it is a ${model}.`;
 export const ADD_PRUSA_REJECTED = ['PrusaLink rejected the username or the password.', 'Type the ones that open the PrusaLink page of the printer, then press Add printer again.'];

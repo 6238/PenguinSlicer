@@ -161,6 +161,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "9"
     ]
@@ -175,6 +178,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "9"
     ]
@@ -189,6 +195,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "9"
     ]
@@ -203,6 +212,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "9"
     ]
@@ -217,6 +229,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "8"
     ]
@@ -231,6 +246,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "8"
     ]
@@ -245,6 +263,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "8"
     ]
@@ -259,6 +280,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "8"
     ]
@@ -285,6 +309,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "10"
     ]
@@ -311,6 +338,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "12"
     ]
@@ -325,6 +355,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "13"
     ]
@@ -339,6 +372,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "13"
     ]
@@ -354,6 +390,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "13"
     ]
@@ -369,6 +408,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "13"
     ]
@@ -384,6 +426,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "13"
     ]
@@ -399,6 +444,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "13"
     ]
@@ -425,6 +473,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "8"
     ]
@@ -459,6 +510,9 @@
     }
    ],
    "settings": {
+    "chamber_temperature": [
+     "0"
+    ],
     "filament_max_volumetric_speed": [
      "9"
     ]
@@ -467,8 +521,8 @@
   }
  },
  "shared": {
-  "bed_type": [
-   "Cool Plate"
+  "activate_air_filtration": [
+   "0"
   ],
   "close_fan_the_first_x_layers": [
    "3"
@@ -529,7 +583,7 @@
    "1.75"
   ],
   "filament_end_gcode": [
-   "; filament end gcode \n"
+   "; filament end gcode\n"
   ],
   "filament_extruder_variant": [
    "Direct Drive Standard"
@@ -594,6 +648,18 @@
   ],
   "filament_retraction_speed": [
    "nil"
+  ],
+  "filament_scarf_gap": [
+   "0%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
   ],
   "filament_settings_id": [
    ""

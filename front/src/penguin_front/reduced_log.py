@@ -158,6 +158,7 @@ _QUOTED_ID = re.compile(r"[a-z]?[0-9a-f]{8,64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0
 _CODE_FILE = re.compile(r"[\w./<>-]+\.py|<[\w ]+>")
 _CLOSING = {"'": "'", '"': '"', "“": "”", "‘": "’", "`": "`"}
 _MAC = re.compile(r"(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])")
+_HOST = re.compile(r"(?<![\w.@-])(?:(?:\w(?:[\w-]*\w)?\.)+[A-Za-z][A-Za-z-]*[A-Za-z](?::\d+)?|[A-Za-z][\w-]*:\d{2,5})(?![\w-])")
 _MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _SERIAL = re.compile(r"(?<![0-9A-Za-z])(?=[0-9]*[A-Z])(?=(?:[A-Z]*[0-9]){4})[0-9A-Z]{8,32}(?![0-9A-Za-z])")
 _PATH = re.compile(r"(?<![\w/.:…])/[\w%~+-](?:[^\s'\"“”‘’`,;)]*[^\s'\"“”‘’`,;):.])?")
@@ -185,6 +186,12 @@ def text(value, names=None):
     value = _MAC.sub(_ADDRESS, _MAIL.sub(_ADDRESS, value))
     value = replace_addresses(value)[0]
     return _SERIAL.sub(lambda found: _HIDDEN + found.group(0)[-4:], value)
+
+
+def _without_hosts(value):
+    """`value` with each host name written [address]: a Prusa's address may be typed as one, such as
+    `prusalink.local`. A name of one word is told only by the port after it."""
+    return _HOST.sub(_ADDRESS, value)
 
 
 def _without_quoted(value):
@@ -364,6 +371,7 @@ class _Rules:
     def __init__(self, record, component, event, line):
         self.record = record
         self.component = component
+        self.of_an_addition = event == "printer_addition"
         self.outside = component in ("wizard", "connector") or event == "panel_script_fault"
         self.panel_message = event in ("panel_message_heard", "panel_message_sent")
         self.names = {**_names_in_hand(line), **_names_of_parts(line.get("parts"))}
@@ -455,6 +463,8 @@ class _Rules:
             return when(_CODE) if text(item) == item else _LEFT_OUT
         if key in FREE:
             whole = text(item, self.names)
+            if self.of_an_addition:
+                whole = _without_hosts(whole)
             return whole if self.component == "slice" else \
                 _PATH.sub(lambda found: found.group(0) if ".py" in found.group(0)
                           else self.record.path(found.group(0)), whole)
@@ -534,7 +544,7 @@ def _said_by_prusalink(body, file):
         body = " ".join(body[name] for name in ("title", "text", "message") if isinstance(body.get(name), str))
     if not isinstance(body, str) or "<" in body:
         return None
-    return text(body[:300], _file_names(file))
+    return _without_hosts(text(body[:300], _file_names(file)))
 
 
 class _Printers:
@@ -609,7 +619,7 @@ class _Printers:
             broke = upload.get("broke")
             facts.update({name: upload[name] for name in ("bytes", "bytes_sent", "took_ms")
                           if isinstance(upload.get(name), NUMBERS)},
-                         broke=text(broke, _file_names(file)) if isinstance(broke, str) else None)
+                         broke=_without_hosts(text(broke, _file_names(file))) if isinstance(broke, str) else None)
             return self._line(line, "prusalink_upload", facts)
         if refused:
             key, asked = self._key(line), (method, path, status, facts["said"])
