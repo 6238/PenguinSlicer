@@ -51,7 +51,8 @@ an argument refused), so whatever runs it can tell the owner.
    `--round-s` seconds (10) for at most `--wait-s` (150), then names each joint still broken.
 7. `connector`, with `--connector-version` only: `GET /connector/current` names the connector
    version given, and each of its files is served with the size and SHA-256 said there; or,
-   given `none`, answers `404`.
+   given `none`, answers `404`. The Mac's program is of the earlier code `--connector-mac` names,
+   or, without it, of the same code as the others.
 8. `whole`, with `--whole` only: the front server runs whole, nothing reduced.
 
 The reduced form (the owner's decision of Sat 2026-12-05: production brought up before the
@@ -251,8 +252,9 @@ class Check:
                     (f" with Cache-Control {cache!r}" if asset.status_code == 200 else "")
                     + ", expected 200 with a year's cache"))
 
-    def connector(self, expected):
-        """The connector version `expected`, a code id, or "none"."""
+    def connector(self, expected, mac=None):
+        """The connector version `expected`, a code id, or "none"; `mac` the earlier code the Mac's
+        program is of, None when it is of `expected` too."""
         answer = self.ask("connector", "GET", "/connector/current")
         if answer is None:
             return
@@ -270,6 +272,17 @@ class Check:
             self.say("connector", False, f"GET /connector/current answered {answer.status_code} "
                                          f"naming {code!r:.40}, expected {expected}")
             return
+        try:
+            earlier = {system: each["code"] for system, each in said.get("earlier", {}).items()}
+            for each in said.get("earlier", {}).values():
+                files = {**files, **each["files"]}
+        except (AttributeError, KeyError, TypeError):
+            earlier = "not of its form"
+        if earlier != ({"mac": mac} if mac else {}):
+            self.say("connector", False, f"GET /connector/current names {expected}, with programs of "
+                                         f"an earlier code {earlier!r:.80}, expected "
+                                         + (f"the Mac's of {mac}" if mac else "none"))
+            return
         wrong = []
         for name in (download.address for download in DOWNLOADS):
             file = self.ask("connector", "GET", f"/connector/{name}")
@@ -280,7 +293,8 @@ class Check:
                     "sha256": hashlib.sha256(file.content).hexdigest()}:
                 wrong.append(name)
         self.say("connector", not wrong,
-                 f"GET /connector/current names {expected}; "
+                 f"GET /connector/current names {expected}"
+                 + (f", the Mac's program of the earlier code {mac}; " if mac else "; ")
                  + (f"not served as it says: {', '.join(wrong)}" if wrong
                     else f"its {len(DOWNLOADS)} files are served as it says"))
 
@@ -440,6 +454,9 @@ def parser():
     parse.add_argument("--connector-version",
                        help="the connector version expected, by its code id, or none; not "
                             "looked at when not given")
+    parse.add_argument("--connector-mac",
+                       help="the earlier code id the Mac's program is expected to be of, when it "
+                            "is not of the connector version's")
     parse.add_argument("--wait-s", type=float, default=150)
     parse.add_argument("--round-s", type=float, default=10)
     return parse
@@ -478,7 +495,7 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
                      check.signed_out, check.docs):
             step()
         if args.connector_version is not None:
-            check.connector(args.connector_version)
+            check.connector(args.connector_version, args.connector_mac)
         rounds = max(1, int(args.wait_s // args.round_s) + 1)
         for turn in range(rounds):
             broken, seen, report = _joints(check, args)

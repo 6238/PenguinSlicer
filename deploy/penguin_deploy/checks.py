@@ -3,7 +3,11 @@
 A check passes on GitHub's conclusion `success` and on nothing else: cancelled, timed out, failed,
 missing, still running and unknown are never a pass. A job GitHub gave up on because no computer
 took it is asked for again, at most `AGAIN` times. Every check the commit has must pass, and those
-it should have (`expected`) must be there."""
+it should have (`expected`) must be there.
+
+The one exception (the owner's decision, Mon 2026-12-28): when the Mac jobs of the workflow Connector
+alone had no computer, asked for again `MAC_AGAIN` times, the wait ends without them
+(`Look.lacks_only_macs`). A Mac job that ran and failed is refused as any other."""
 
 from dataclasses import dataclass, field
 
@@ -16,6 +20,9 @@ ALWAYS = (("gitguardian", "GitGuardian Security Checks"),)
 CONNECTOR = tuple(("github-actions", name) for name in (
     "build (mac, macos-15)", "build (windows, windows-2022)", "build (linux, ubuntu-24.04)",
     "harness (macos-15)", "harness (ubuntu-24.04)", "pack"))
+#: Those of them that need a Mac, and the one that is skipped when any other did not succeed.
+MAC_JOBS = frozenset(name for _, name in CONNECTOR if "macos" in name)
+PACK = "pack"
 CONNECTOR_PATHS = (
     "delivery/connector-rust/**", ".github/workflows/connector.yml", "delivery/connector/**",
     "delivery/relay/**", "delivery/simulator/**", "delivery/tests/**", "delivery/together/**",
@@ -27,6 +34,8 @@ SKIPPED_BY_DESIGN = frozenset()
 #: How often GitHub is asked again for jobs no computer took. It gives a job up after 15 minutes
 #: (SEEN Tue 2026-12-29).
 AGAIN = 3
+#: How often when only Macs were missing: three quarters of an hour with the first try.
+MAC_AGAIN = 2
 #: The longest wait for the checks: the first try and three more of 15 minutes, and the work.
 WAIT_S = 90 * 60
 POLL_S = 30
@@ -60,6 +69,19 @@ class Look:
             ("still running", self.running), ("skipped", self.skipped),
             ("missing", self.missing)) if names]
         return "; ".join(said) or None
+
+    def lacks_only_macs(self):
+        """Whether all passed but the Mac jobs, which no computer took, and `pack` for want of them."""
+        return bool(self.no_computer) and MAC_JOBS.issuperset(self.no_computer.values()) \
+            and set(self.skipped) <= {PACK} \
+            and not (self.refused or self.running or self.missing)
+
+    def words(self):
+        """What passed, for a release that goes on with it."""
+        if not self.no_computer:
+            return f"all {len(self.passed)} passed"
+        return (f"{len(self.passed)} passed, and GitHub had no Mac free for "
+                f"{', '.join(self.no_computer.values())}: gone on without")
 
 
 def expected(paths):
@@ -97,9 +119,10 @@ def refuse(seen):
 
 
 def wait(github, commit, wanted, *, say, clock, sleep):
-    """Return once every check passed; `NotPassed` otherwise, the wait's end among the reasons."""
+    """Return once every check passed, or all but Mac jobs that GitHub has no Mac for; `NotPassed`
+    otherwise, the wait's end among the reasons."""
     end, asked, asked_for, missing_since = clock() + WAIT_S, 0, set(), None
-    why = "GitHub did not answer"
+    why, seen = "GitHub did not answer", Look()
     while True:
         try:
             seen = look(github, commit, wanted)
@@ -113,7 +136,10 @@ def wait(github, commit, wanted, *, say, clock, sleep):
             fresh = [each for each in seen.no_computer if each not in asked_for]
             # GitHub takes the request only once the whole run has ended.
             if fresh and not seen.running:
-                if asked == AGAIN:
+                most = MAC_AGAIN if seen.lacks_only_macs() else AGAIN
+                if asked >= most and seen.lacks_only_macs():
+                    return seen
+                if asked >= most:
                     raise NotPassed(f"GitHub had no computer free for "
                                     f"{', '.join(seen.no_computer.values())}, asked for again "
                                     f"{AGAIN} times", "run the same command again later")
@@ -123,7 +149,7 @@ def wait(github, commit, wanted, *, say, clock, sleep):
                 asked_for |= set(fresh)
                 say(f"checks: GitHub had no computer free for "
                     f"{', '.join(seen.no_computer[each] for each in fresh)}; asked for again "
-                    f"({asked} of {AGAIN})")
+                    f"({asked} of {most})")
             if seen.missing and not seen.running and not seen.no_computer:
                 missing_since = clock() if missing_since is None else missing_since
                 if clock() - missing_since >= MISSING_S:
@@ -133,6 +159,8 @@ def wait(github, commit, wanted, *, say, clock, sleep):
             else:
                 missing_since = None
         if clock() >= end:
+            if seen.lacks_only_macs():
+                return seen
             raise NotPassed(f"not passed after {WAIT_S // 60} minutes of waiting ({why})",
                             "run the same command again once they have ended")
         sleep(POLL_S)

@@ -2,6 +2,7 @@
 command against the stand-ins for GitHub, the connector bucket and the download addresses."""
 
 import io
+import json
 import subprocess
 from pathlib import Path
 
@@ -275,6 +276,92 @@ def test_a_build_that_cannot_be_stored_is_not_shipped(world):
     shipping = versions.decide(NEW, OLD, True)
     versions.close()
     assert shipping.code == FIRST and "could not be stored" in shipping.short
+
+
+# A build for which GitHub had no Mac, by the deploy command alone. The release command's tests
+# hold the waiting and the asking again.
+
+def reported(files):
+    report = json.loads(files["version.json"])
+    return report["code"], report.get("earlier", {}).get("mac", {}).get("code")
+
+
+def test_a_build_without_its_mac_ships_with_the_mac_program_served_now(world):
+    world.github.add_run_without_mac(NEW, world.new)
+    shipping = world.go(NEW)
+    assert (shipping.code, shipping.mac, shipping.short) == (SECOND, FIRST, None)
+    [sent] = world.git.sent
+    assert reported(sent) == (SECOND, FIRST) and SECOND not in world.bucket.versions
+    assert sent["windows.exe"] == world.new["windows.exe"] and sent["mac"] == world.old["mac"]
+    # A later deploy of the front server for another reason keeps both, with GitHub silent too.
+    world.hosted.files = sent
+    world.github.down = True
+    assert world.go(AFTER, every_service=True).mac == FIRST
+    assert reported(world.git.sent[-1]) == (SECOND, FIRST)
+    # With nothing changed the front server is not touched for it.
+    world.railway.ups.clear()
+    assert world.go(AFTER).mac == FIRST and world.deployed() == []
+
+
+def test_a_newer_build_without_its_mac_takes_the_mac_program_of_the_one_before(tmp_path):
+    world = World(tmp_path, running=NEW)
+    world.github.add_run_without_mac(NEW, world.new)
+    world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
+    world.go(NEW)
+    world.hosted.files = world.git.sent[-1]
+    world.git.connector = {**CONNECTOR, AFTER: (THIRD, AFTER)}
+    world.github.add_run_without_mac(AFTER, connector_files(THIRD, AFTER))
+    assert world.go(AFTER).mac == FIRST and reported(world.git.sent[-1]) == (THIRD, FIRST)
+
+
+def test_with_the_one_served_unknown_the_mac_program_is_the_newest_of_the_bucket(world):
+    world.github.add_run_without_mac(NEW, world.new)
+    world.hosted.down = True
+    assert world.go(NEW).mac == FIRST
+    # And of none at all, nothing is made up.
+    world.bucket.versions.clear()
+    world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
+    assert "holds none" in stopped_again(world)
+
+
+def test_the_one_served_that_cannot_be_had_gives_way_to_the_newest_of_the_bucket(world):
+    world.github.add_run_without_mac(NEW, world.new)
+    world.bucket.hold(THIRD, connector_files(THIRD, OLD))
+    del world.bucket.versions[FIRST]
+    world.hosted = FakeHosted({**world.old, "linux": b"changed"})
+    assert world.go(NEW).mac == THIRD
+
+
+def stopped_again(world):
+    with pytest.raises(DeployFailed) as why:
+        world.go(NEW, require=True)
+    return str(why.value)
+
+
+def test_programs_github_no_longer_keeps_are_built_whole_again_not_half(world):
+    run = world.github.add_run_without_mac(NEW, world.new)
+    for kept in world.github.artifacts[run["id"]]:
+        kept["expired"] = True
+    assert "no longer keeps the programs for Windows and Linux" in shipped_without(world)
+    world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
+    world.github.on_ask = lambda commit: world.github.add_run(
+        commit, event="workflow_dispatch", head_sha=AFTER, files=world.new)
+    shipping = world.go(NEW, require=True)
+    assert (shipping.code, shipping.mac) == (SECOND, None)
+    assert world.github.asked == [NEW] and world.github.again == []
+
+
+def test_programs_of_another_code_are_never_put_beside_a_mac_program(world):
+    world.github.add_run_without_mac(NEW, connector_files(THIRD, NEW))
+    assert "do not carry the code id" in shipped_without(world)
+
+
+def test_a_mixed_one_nobody_can_read_whole_is_not_shipped_half(world):
+    world.github.add_run_without_mac(NEW, world.new)
+    world.go(NEW)
+    world.hosted = FakeHosted({**world.git.sent[-1], "linux": b"changed"})
+    world.github.down = True
+    assert world.go(AFTER, every_service=True).code == FIRST       # The newest of the bucket.
 
 
 # What is served already.

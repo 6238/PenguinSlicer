@@ -30,6 +30,10 @@ FILES = (*PROGRAMS, "mac.zip", "names.json")
 IN_ZIP = "penguinslicer-connector"
 FORMAT = 1
 MARK = re.compile(rb"penguinslicer-connector code ([0-9a-f]{12})")
+#: The results of one system each, which `pack` joins (.github/workflows/connector.yml).
+OTHERS = {"windows.exe": "system-windows", "linux": "system-linux"}
+#: The mark with the build time behind it, as each program holds them.
+STAMP = re.compile(MARK.pattern + rb" built (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)")
 BUILT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 #: The largest file and the largest results taken (*proposed*): far above the 10 to 15 MB a
 #: connector version is estimated at, and a bound on what is held in memory.
@@ -188,12 +192,32 @@ class GitHub:
         if status not in (200, 204):
             raise GitHubError(f"GitHub answered {status} when asked to build {commit[:12]}")
 
-    def results(self, run):
-        """The zip of the run's own results, held to the digest GitHub gives; `Gone`."""
-        kept = [each for each in self._list(f"actions/runs/{run['id']}/artifacts?per_page=100",
+    def _kept(self, run, name):
+        """The run's results called `name` that GitHub still keeps."""
+        return [each for each in self._list(f"actions/runs/{run['id']}/artifacts?per_page=100",
                                             "artifacts")
-                if each.get("name") == RESULTS and each.get("expired") is False
+                if each.get("name") == name and each.get("expired") is False
                 and type(each.get("id")) is int]
+
+    def keeps_the_others(self, run):
+        """Whether GitHub still keeps what the run built for Windows and for Linux, which is a day:
+        without them a Mac job run again leaves nothing to pack."""
+        return all(self._kept(run, name) for name in OTHERS.values())
+
+    def without_mac(self, run, code):
+        """`({name: bytes}, build time)`: the programs for Windows and Linux of a run whose Mac jobs
+        alone did not run, each of the code id `code`. `Gone`, `NotAccepted`."""
+        files, stamps = {}, set()
+        for name, results in OTHERS.items():
+            files |= _unzipped(self.results(run, results), {name})
+            stamps |= set(STAMP.findall(files[name]))
+        if len(stamps) != 1 or {stamp[0].decode() for stamp in stamps} != {code}:
+            raise NotAccepted(f"its programs for Windows and Linux do not carry the code id {code}")
+        return files, stamps.pop()[1].decode()
+
+    def results(self, run, name=RESULTS):
+        """The zip of the run's own results, held to the digest GitHub gives; `Gone`."""
+        kept = self._kept(run, name)
         if not kept:
             raise Gone
         newest = max(kept, key=lambda each: str(each.get("created_at")))

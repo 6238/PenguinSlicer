@@ -80,6 +80,81 @@ def test_what_is_served_now_is_said_by_address(tmp_path, clock):
         {name: set(file) for name, file in answer.json["files"].items()}
 
 
+# The Mac's program of an earlier code than the others.
+
+EARLIER, EARLIER_BUILT, OLDEST = "ba9876543210", "2026-12-20T16:00:00Z", "aaaaaaaaaaaa"
+#: The word each system's telemetry has for it, and how its program begins.
+ON = {"mac": ("macOS", b"\xca\xfe\xba\xbe"), "windows": ("Windows", b"MZ"),
+      "linux": ("Linux", b"\x7fELF")}
+
+
+def without_mac(folder):
+    marked = {name: start + f" penguinslicer-connector code {code}".encode() for name, start, code
+              in (("mac", ON["mac"][1], EARLIER), ("windows.exe", b"MZ", CODE),
+                  ("linux", b"\x7fELF", CODE))}
+    return make_version(folder, {**FILES, **marked},
+                        earlier={"mac": {"code": EARLIER, "built": EARLIER_BUILT}})
+
+
+def start_of_a_released_connector(client, system, own):
+    """What every connector released so far does at a start, `(the code it then runs, how often it
+    asked)`: update.rs, `fetch_new`, `read_current`, `download` and `try_new`, as of Tue
+    2026-12-29. No word of this may follow a later change of update.rs: those programs stay."""
+    asked = []
+
+    def get(path):
+        asked.append(path)
+        return client.get(f"/connector/{path}")
+
+    for _ in range(2):
+        current = get("current").json
+        if not isinstance(current.get("files", {}).get(system), dict):
+            return own, asked                              # "not of the form expected"
+        if current["code"] == own:
+            return own, asked
+        data = get(system).get_data()
+        if sized(data) == current["files"][system] and data.startswith(ON[system][1]):
+            said = data.rpartition(b"penguinslicer-connector code ")[2].decode()
+            return (said if said == current["code"] else own), asked
+    return own, asked
+
+
+@pytest.mark.parametrize("own", [CODE, EARLIER, OLDEST])
+@pytest.mark.parametrize("system", ON)
+def test_with_an_earlier_mac_program_each_released_connector_goes_on_or_updates_once(
+        tmp_path, clock, system, own):
+    app = app_with(tmp_path, clock, without_mac(tmp_path / "version"))
+    then, asked = start_of_a_released_connector(app.test_client(), system, own)
+    # A Mac's asks once and downloads nothing, whichever code it runs; the others update.
+    assert then == (own if system == "mac" else CODE)
+    assert asked == ["current"] + ([system] if then != own else [])
+    # The front server knows the same of a restart, in its own process.
+    version = app.extensions["penguin_front"]["connector_files"].version
+    brings = version.restart_brings(ON[system][0], own)
+    assert (brings and brings.code) == (then if then != own else None)
+
+
+def test_which_code_each_systems_program_is_of_is_known_and_said(tmp_path, clock):
+    app = app_with(tmp_path, clock, without_mac(tmp_path / "version"))
+    version = app.extensions["penguin_front"]["connector_files"].version
+    assert {system: (each.code, each.built) for system, each in version.programs.items()} == {
+        "mac": (EARLIER, EARLIER_BUILT), "windows": (CODE, BUILT), "linux": (CODE, BUILT)}
+    assert version.restart_brings("Plan 9", OLDEST) is None
+    client = app.test_client()
+    said = client.get("/connector/current").json
+    assert (said["code"], set(said["files"])) == (CODE, {"windows", "linux", "names.json"})
+    assert {name: sized(client.get(f"/connector/{name}").get_data())
+            for name in ("mac", "mac.zip")} == said["earlier"]["mac"]["files"]
+    assert (said["earlier"]["mac"]["code"], said["earlier"]["mac"]["built"]) == (
+        EARLIER, EARLIER_BUILT)
+
+
+def test_with_every_program_of_one_code_a_restart_brings_a_mac_the_new_one(tmp_path):
+    version = load(make_version(tmp_path / "version"))
+    assert version.restart_brings("macOS", EARLIER).code == CODE
+    assert version.restart_brings("macOS", CODE) is None
+
+
 def test_with_no_connector_version_each_address_is_not_found_and_the_wheel_is_served(
         tmp_path, clock):
     # The checkout's own folder, which never holds one.
@@ -121,6 +196,10 @@ def test_its_names_join_the_ones_kept_for_sentry(tmp_path, clock):
                                                              b'"classes": []}'}),
      "names.json is not of its form"),
     (lambda f: make_version(f, files={**FILES, "names.json": b"[]"}), "names.json is not"),
+    *((lambda f, earlier=earlier: make_version(f, earlier=earlier), "not of its form in earlier")
+      for earlier in ([], {"mac": EARLIER}, {"mac": {"code": CODE, "built": BUILT}},
+                      {"amiga": {"code": EARLIER, "built": BUILT}},
+                      {name: {"code": EARLIER, "built": BUILT} for name in ON})),
 ])
 def test_half_a_connector_version_stops_the_start_and_is_named(tmp_path, clock, spoil, named):
     folder = make_version(tmp_path / "version")
@@ -151,12 +230,33 @@ def test_the_contracts_example_of_the_report_is_what_the_folder_takes(tmp_path):
 
 # The deploy check's step, against the front server's own answers.
 
-def step(app, expected):
+def step(app, expected, mac=None):
     out = io.StringIO()
     client = httpx.Client(transport=httpx.WSGITransport(app=app))
     check = deploy_check.Check("http://print.example.org", "1a2b3c4", out, client)
-    check.connector(expected)
+    check.connector(expected, mac)
     return check.failed == [], out.getvalue()
+
+
+def test_the_deploy_check_holds_the_macs_earlier_code_to_the_one_it_is_given(tmp_path, clock):
+    app = app_with(tmp_path, clock, without_mac(tmp_path / "version"))
+    good, said = step(app, CODE, EARLIER)
+    assert good and f"the Mac's program of the earlier code {EARLIER}; its 5 files" in said
+    good, said = step(app, CODE)
+    assert not good and f"{{'mac': '{EARLIER}'}}, expected none" in said
+    whole = app_with(tmp_path, clock, make_version(tmp_path / "whole"))
+    good, said = step(whole, CODE, EARLIER)
+    assert not good and f"expected the Mac's of {EARLIER}" in said
+
+
+def test_the_deploy_check_takes_no_earlier_of_another_form():
+    out = io.StringIO()
+    check = deploy_check.Check("http://print.example.org", "1a2b3c4", out, httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(
+            200, headers={"X-PenguinSlicer-Version": VERSION},
+            json={"code": CODE, "files": {}, "earlier": ["mac"]}))))
+    check.connector(CODE)
+    assert check.failed == ["connector"] and "not of its form" in out.getvalue()
 
 
 def test_the_deploy_check_reads_the_connector_version_it_is_given(tmp_path, clock):

@@ -5820,8 +5820,20 @@ ever reaches the disk. A folder holding only its `README.md` holds none: each ad
 `404 front.no_such_request` and the front server runs. A folder with half of a connector version, or
 one whose sizes, SHA-256 or `names.json` are not what `version.json` says, stops the start with a
 `SettingError` naming the file. The `start` line names the code id served, `connector_version`
-(`null` for none). The functions and classes in `names.json` join those kept in a connector's
-frames for Sentry.
+(`null` for none), and in `connector_earlier` the code of each system whose program is of an earlier
+one. The functions and classes in `names.json` join those kept in a connector's frames for Sentry.
+
+**Which code each system is served, inside the process.** `context()["connector_files"].version` is the
+`connector_versions.Version` served, or None. Its `programs` gives the `Program` (`code`, `built`) for each
+of `mac`, `windows` and `linux`; the Mac's may be of an earlier code than the others
+([the contract](../contracts/wizard-front-server.md#the-printer-connector-as-one-executable)).
+**`version.restart_brings(os, code)`** says whether a restart would bring a newer program on one
+computer: given the `platform.os` of the connector's telemetry (`macOS`, `Windows`, `Linux`) and the code
+id of its `User-Agent`, it answers the `Program` a restart would bring, or None when a restart changes
+nothing. It answers None for every Mac while the Mac's program is of an earlier code, also for one that
+runs a code older still, because no released connector takes a program then. It is about the
+executable alone: `connector.py` takes the wheel at each start, whose code id is
+`connector_files.code_of`.
 
 **The connector bucket.** `python -m penguin_front connector-bucket list`, `get <code id> <folder>`,
 `put <code id> <folder>` and `delete <code id>` (`penguin_front.connector_bucket`) are the deploy

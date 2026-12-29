@@ -7,7 +7,13 @@ deploy command. They are read once, at start, held to the folder's own `version.
 memory, so nothing outside those five files is ever served and a change of the folder changes
 nothing until the next start. A folder with no connector version is right: each address then
 answers "not found", and a Rust connector goes on with the code it has. A folder with half of
-one, or one whose bytes differ from its `version.json`, stops the start."""
+one, or one whose bytes differ from its `version.json`, stops the start.
+
+The program of one system may be of an earlier code than the others (`version.json`'s `earlier`):
+GitHub had no Mac free. It is served at its address, but left out of `files` in the answer of
+`/connector/current`. Every program ever released compares the one `code` there with its own and
+takes its system's file from `files`; with none there it goes on with the code it has, having
+downloaded nothing."""
 
 import hashlib
 import json
@@ -53,21 +59,54 @@ DOWNLOADS = (
 )
 
 
+#: Each system's download addresses, its program first.
+SYSTEMS = {"mac": ("mac", "mac.zip"), "windows": ("windows",), "linux": ("linux",)}
+#: The systems by the word a printer connector's telemetry has for each (`platform.os`).
+REPORTED_AS = {"macOS": "mac", "Windows": "windows", "Linux": "linux"}
+
+
+@dataclass(frozen=True)
+class Program:
+    """Which code a program is of."""
+    code: str
+    built: str
+
+
 @dataclass(frozen=True)
 class Version:
-    """A connector version held in memory: its code id, build time and files by file name."""
+    """A connector version held in memory: its code id, build time and files by file name;
+    `earlier`, the `Program` of each system whose program is of an earlier code."""
     code: str
     built: str
     files: dict
     known_functions: frozenset
     known_classes: frozenset
+    earlier: dict
+
+    @property
+    def programs(self):
+        """The `Program` served now for each of `SYSTEMS`."""
+        return {system: self.earlier.get(system, Program(self.code, self.built))
+                for system in SYSTEMS}
+
+    def restart_brings(self, os, code):
+        """The `Program` that a printer connector running `code` on `os` (a key of `REPORTED_AS`)
+        would have after a restart, or None when a restart changes nothing. A system whose program
+        is of an earlier code takes none, whatever it runs: see `current`."""
+        system = REPORTED_AS.get(os)
+        if system is None or system in self.earlier or code == self.code:
+            return None
+        return self.programs[system]
 
     def current(self):
         """The answer of `/connector/current`."""
-        return {"code": self.code, "built": self.built,
-                "files": {d.address: {"size": len(self.files[d.file]),
-                                      "sha256": _sha256(self.files[d.file])}
-                          for d in DOWNLOADS}}
+        files = {d.address: {"size": len(self.files[d.file]),
+                             "sha256": _sha256(self.files[d.file])} for d in DOWNLOADS}
+        earlier = {system: {"code": program.code, "built": program.built,
+                            "files": {address: files.pop(address) for address in SYSTEMS[system]}}
+                   for system, program in self.earlier.items()}
+        return {"code": self.code, "built": self.built, "files": files,
+                **({"earlier": earlier} if earlier else {})}
 
 
 def _sha256(data):
@@ -97,6 +136,9 @@ def load(folder):
             or not BUILT.fullmatch(str(report.get("built"))) \
             or not isinstance(report.get("files"), dict) or set(report["files"]) != names:
         raise unusable(f"{VERSION_FILE} is not of its form")
+    earlier = _earlier(report.get("earlier", {}), report["code"])
+    if earlier is None:
+        raise unusable(f"{VERSION_FILE} is not of its form in earlier")
     files = {}
     for name in sorted(names):
         try:
@@ -109,7 +151,19 @@ def load(folder):
     if functions is None:
         raise unusable("names.json is not of its form")
     return Version(code=report["code"], built=report["built"], files=files,
-                   known_functions=functions, known_classes=classes)
+                   known_functions=functions, known_classes=classes, earlier=earlier)
+
+
+def _earlier(given, code):
+    """`version.json`'s `earlier` as `Program`s by system, or None."""
+    try:
+        programs = {system: Program(each["code"], each["built"]) for system, each in given.items()}
+        right = set(programs) < set(SYSTEMS) and all(
+            CODE.fullmatch(program.code) and program.code != code
+            and BUILT.fullmatch(program.built) for program in programs.values())
+    except (AttributeError, KeyError, TypeError):
+        right = False
+    return programs if right else None
 
 
 def _names(data):

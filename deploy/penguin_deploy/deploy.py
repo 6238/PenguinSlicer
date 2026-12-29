@@ -163,11 +163,11 @@ def run_credentials_check(settings, environ, *, run=subprocess.run,
     return done.returncode
 
 
-def run_check(settings, commits, environ, *, whole=False, connector=None, run=subprocess.run,
-              front=config.REPOSITORY / "front"):
+def run_check(settings, commits, environ, *, whole=False, connector=None, mac=None,
+              run=subprocess.run, front=config.REPOSITORY / "front"):
     """The deploy check (the front server's `check-deploy`), given the commit each service
     runs, and the connector version to be served (`connector`, a code id or "none"; None asks
-    nothing of it); its status. It asks the hosted address what needs no sign-in, the front server's
+    nothing of it; `mac` the earlier code its Mac program is of, if any); its status. It asks the hosted address what needs no sign-in, the front server's
     report of its joints among it, and is given no credential and no secret: every variable
     of PenguinSlicer's, of the owner's, of Cloudflare's and GitHub's is left out of its environment."""
     child = {k: v for k, v in environ.items()
@@ -177,6 +177,7 @@ def run_check(settings, commits, environ, *, whole=False, connector=None, run=su
     done = run([str(python), "-m", "penguin_front", "check-deploy", "--url",
                 settings.environment.address, "--expect", commits[FRONT],
                 "--expect-slice", commits[SLICE], *(["--whole"] if whole else []),
-                *(["--connector-version", connector] if connector else [])],
+                *(["--connector-version", connector] if connector else []),
+                *(["--connector-mac", mac] if mac else [])],
                env=child, stdout=sys.stdout, stderr=sys.stderr)
     return done.returncode

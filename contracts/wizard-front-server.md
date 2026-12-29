@@ -2351,7 +2351,32 @@ a relay, no sign-in, no limit, `Cache-Control: no-store`, `X-Content-Type-Option
 |---|---|
 | `code` | The code id of the connector version served, twelve lowercase hexadecimal digits |
 | `built` | Its build time, RFC 3339 UTC to the second |
-| `files` | For each of the five addresses below, by the last part of its path: `size` in bytes and `sha256` in lowercase hexadecimal |
+| `files` | For each of the five addresses below, by the last part of its path: `size` in bytes and `sha256` in lowercase hexadecimal. A system named in `earlier` has no address here |
+| `earlier` | Only while the program of a system is of an earlier code than `code` (GitHub had no Mac free to build it): by system, `mac`, `windows` or `linux`, its `code` and `built`, and `files` as above for that system's addresses |
+
+```json
+{"code": "3f9a1c2b7e04", "built": "2026-12-29T06:02:58Z",
+ "files": {"windows": {"size": 1929216, "sha256": "50e7…"}, "linux": {"size": 2097152, "sha256": "acac…"},
+           "names.json": {"size": 6120, "sha256": "1b16…"}},
+ "earlier": {"mac": {"code": "2bfa1dff386e", "built": "2026-12-29T03:35:19Z",
+                     "files": {"mac": {"size": 3604480, "sha256": "62c6…"},
+                               "mac.zip": {"size": 1650213, "sha256": "594e…"}}}}}
+```
+
+**Why a system in `earlier` is left out of `files`.** Every executable released so far compares the
+one `code` with its own, says nothing of its system in the request, and takes its system's file from
+`files`. With its file there it would download a program that is not of `code`, refuse it, and do so at
+every start. With none there it goes on with the code it has after one request, whichever that is, and
+its screen says "Could not update the printer connector (PenguinSlicer's answer was not of the form
+expected); running the one on this computer." It takes the new code at the first start after that
+system's program is served again. The program at the address itself is whole and of the earlier code,
+so somebody who downloads it has one that works.
+
+The whole request of the released executable, read on Tue 2026-12-29 from one built of the commit of
+`2bfa1dff386e`, is `GET /connector/current`, with no query, `user-agent: penguinslicer-connector/<code id>
+(built <time>)`, `accept: */*` and `host`. Nothing in it names the system, so the front server cannot give
+a system an answer of its own. That executable, run against a front server serving its own system a program
+of an earlier code, behaved as above, both when it was of that earlier code and when it was of another.
 
 | Address | Saved by a browser as | `Content-Type` |
 |---|---|---|

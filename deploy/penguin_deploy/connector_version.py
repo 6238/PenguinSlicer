@@ -7,6 +7,10 @@ A deploy is never stopped by the connector unless `--require-connector` asks for
 deploy will ship is in hand before either service is touched, or the deploy stops there. When
 the connector version is the one served and the front server is not deployed, neither GitHub nor
 R2 is asked anything.
+
+When GitHub had no Mac free, and for no other reason, the connector version goes on without its Mac
+program: the Mac's of the one served until now takes its place (`_without_mac`), and the folder says so
+in `earlier`. It is never stored. Each later deploy looks for the whole one again.
 """
 
 import functools
@@ -18,7 +22,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import config, github as github_module, r2_calibration, web
+from . import checks, config, github as github_module, r2_calibration, web
 from .cloudflare import CloudflareError
 from .deploy import DeployFailed
 from .github import Gone, GitHubError, NotAccepted, accepted_files, refusal, sized
@@ -28,6 +32,10 @@ WAIT_S = 30 * 60
 POLL_S = 30
 #: How often a build that no computer at GitHub took is asked for again.
 AGAIN = 3
+#: How often when only Macs were missing, and how long that may take in all: GitHub gives a job up
+#: after 15 minutes, and a build with a Mac took 9 (SEEN Tue 2026-12-29).
+MAC_AGAIN = 1
+MAC_WAIT_S = 45 * 60
 KEPT = 50
 #: The waits before the front server is asked again for what it serves: one lost answer is no
 #: reason to ship another connector version.
@@ -143,17 +151,33 @@ class Shipping:
     """What the deploy does about the connector version: `front` whether it deploys the front
     server for it; `code` the one served once the deploy is done (None for none, or not known);
     `known` whether `code` is known, so that the deploy check can ask for it; `folder` its
-    files, when the front server is deployed with one; `short` why it is not the commit's own."""
+    files, when the front server is deployed with one; `short` why it is not the commit's own;
+    `mac` the earlier code its Mac program is of, None when that is of `code` too."""
     front: bool
     code: str | None
     known: bool = True
     folder: Path | None = None
     short: str | None = None
+    mac: str | None = None
 
     @property
     def expected(self):
         """What the deploy check is told to find, None to ask nothing."""
         return (self.code or "none") if self.known else None
+
+
+def _report(folder):
+    return json.loads((folder / github_module.REPORT).read_bytes())
+
+
+def _mac_of(held):
+    """The earlier code the Mac's program is of, by a folder's report or by `/connector/current`;
+    None when it is of the same code as the others."""
+    return ((held or {}).get("earlier") or {}).get("mac", {}).get("code")
+
+
+def _ships(code, folder, short=None):
+    return Shipping(True, code, folder=folder, short=short, mac=_mac_of(_report(folder)))
 
 
 class ConnectorVersions:
@@ -165,6 +189,8 @@ class ConnectorVersions:
         self._require, self._say, self._clock, self._sleep = require, say, clock, sleep
         self._fetch = fetch
         self._scratch = None
+        #: By code id, the folder of each one found: a release finds it, then deploys it.
+        self._found = {}
         #: What the last `decide` said, read by the deploy command for the check and its status.
         self.shipping = None
 
@@ -187,40 +213,56 @@ class ConnectorVersions:
                 self._say(f"connector version: {full[:12]} has none, so none is served from now on")
             return Shipping(front=answered and served is not None, code=None,
                             known=front_changed or answered)
-        if wanted == served and not front_changed:
+        mac = _mac_of(current)
+        if wanted == served and not front_changed and mac is None:
             self._say(f"connector version {wanted}: served already")
             return Shipping(front=False, code=wanted, known=answered)
         short = None
-        if wanted == served and answered:
+        if wanted == served and answered and mac is None:
             try:
-                return Shipping(True, wanted, folder=self._served_files(current))
+                return _ships(wanted, self._served_files(current))
             except NotHad as exc:
                 short = str(exc)
         try:
-            folder = self._find(wanted, full)
+            found = _ships(wanted, self._find(wanted, full, current))
+            if wanted == served and not front_changed and found.mac:
+                self._say(f"connector version {wanted}: served already, its Mac program of the "
+                          f"earlier code {mac} until GitHub has built the Mac's")
+                return Shipping(front=False, code=wanted, mac=mac)
             self._say(f"connector version {wanted}: found, and shipped with the front server")
-            return Shipping(True, wanted, folder=folder)
+            return found
         except NotHad as exc:
             short = short or str(exc)
         if self._require:
             raise DeployFailed(f"the connector version {wanted} of {full[:12]} cannot be had: "
                                f"{short}. Neither service was touched (--require-connector)")
+        if wanted == served and mac:
+            self._say(f"connector version {wanted}: its Mac program stays of the earlier code {mac}: "
+                      f"{short}")
+            if not front_changed:
+                return Shipping(front=False, code=wanted, mac=mac)
+            try:
+                return _ships(wanted, self._served_files(current))
+            except NotHad as exc:
+                short = str(exc)
         return self._keep(wanted, served, current, front_changed, short)
 
     def compared(self, full, front_commit):
-        """`(wanted, served, changes)`: the commit's connector version, the one served now (that of
-        the commit the front server runs, when it does not say), and the files of its code that
-        differ between them, None when that cannot be told."""
+        """`(wanted, served, changes, mac)`: the commit's connector version, the one served now (that
+        of the commit the front server runs, when it does not say), the files of its code that differ
+        between them, None when that cannot be told, and the earlier code of the Mac program served
+        now, None when it is of `served` too."""
         wanted, current = self._git.connector_code(full), self._current()
         served = self._git.connector_code(front_commit) if current is None else current["code"]
-        if wanted is None or wanted == served:
-            return wanted, served, []
-        return wanted, served, served and self._git.connector_code_changes(served, full)
+        changes = [] if wanted is None or wanted == served else \
+            served and self._git.connector_code_changes(served, full)
+        return wanted, served, changes, _mac_of(current)
 
     def make_ready(self, full):
-        """Have the commit's connector version in the connector bucket, its build waited for.
-        `NotHad` when it cannot be."""
-        self._find(self._git.connector_code(full), full)
+        """Have the commit's connector version at hand, its build waited for: in the connector
+        bucket, or without its Mac program, whose earlier code is then the answer. `NotHad` when it
+        cannot be."""
+        return _mac_of(_report(self._find(self._git.connector_code(full), full, self._current())))
 
     def _keep(self, wanted, served, current, front_changed, short):
         """Go on with the connector version served now. One that cannot be read or had is never
@@ -230,7 +272,7 @@ class ConnectorVersions:
         if not front_changed:
             self._say("the front server is not deployed for it, and goes on serving "
                       f"{(served or 'none') if answered else 'what it serves now'}")
-            return Shipping(False, served, known=answered, short=short)
+            return Shipping(False, served, known=answered, short=short, mac=_mac_of(current))
         if answered and served is None:
             self._say("the front server serves no connector version now, and ships with none")
             return Shipping(True, None, short=short)
@@ -242,13 +284,13 @@ class ConnectorVersions:
                 folder = self._served_files(current or {"code": served})
                 self._say(f"the front server ships with {served}, the connector version "
                           + ("served now" if answered else "of the commit it runs"))
-                return Shipping(True, served, folder=folder, short=short)
+                return _ships(served, folder, short)
             except NotHad as exc:
                 self._say(f"connector version {served} cannot be had either: {exc}")
         try:
             newest, folder = self._newest()
             self._say(f"the front server ships with {newest}, the newest of the connector bucket")
-            return Shipping(True, newest, folder=folder, short=short)
+            return _ships(newest, folder, short)
         except NotHad as exc:
             self._say(f"WARNING: the front server ships with NO connector version, since none can "
                       f"be had: {exc}. The download addresses answer \"not found\" until a later "
@@ -275,8 +317,9 @@ class ConnectorVersions:
         return found
 
     def _current(self):
-        """What `/connector/current` says: its object, `{"code": None}` when the front server
-        serves none, None when it cannot be read."""
+        """What `/connector/current` says: its object, with every address in `files`, those of a Mac
+        program of an earlier code too; `{"code": None}` when the front server serves none, None
+        when it cannot be read."""
         return self._get("current", 1 << 16, self._read_current)
 
     @staticmethod
@@ -286,9 +329,13 @@ class ConnectorVersions:
             return {"code": None} if headers.get(VERSION_HEADER) else None
         try:
             current = json.loads(data) if status == 200 else None
-            files = current["files"]
-            right = CODE.fullmatch(current["code"]) \
-                and github_module.BUILT.fullmatch(current["built"]) \
+            earlier = current.get("earlier", {})
+            files = current["files"] = {**current["files"],
+                                        **(earlier["mac"]["files"] if earlier else {})}
+            right = set(earlier) <= {"mac"} \
+                and all(CODE.fullmatch(each["code"])
+                        and github_module.BUILT.fullmatch(each["built"])
+                        for each in (current, *earlier.values())) \
                 and set(files) == set(ADDRESSES) \
                 and all(type(file["size"]) is int and 0 < file["size"] <= github_module.MAX_FILE
                         and SHA256.fullmatch(file["sha256"]) for file in files.values())
@@ -315,10 +362,16 @@ class ConnectorVersions:
                 raise NotHad(f"{self._address}/connector/{address} does not answer with the file "
                              "it names")
             files[name] = data
-        files[github_module.REPORT] = json.dumps(
-            {"format": github_module.FORMAT, "code": current["code"], "built": current["built"],
-             "files": {name: sized(data) for name, data in files.items()}}).encode()
-        return self._written(files)
+        mac = current.get("earlier", {}).get("mac")
+        return self._reported(files, current["code"], current["built"], mac)
+
+    def _reported(self, files, code, built, mac=None, **more):
+        """The folder of `files` with a report made here; `mac`, the `code` and `built` of a Mac
+        program of an earlier code."""
+        earlier = {"earlier": {"mac": {k: mac[k] for k in ("code", "built")}}} if mac else {}
+        report = {"format": github_module.FORMAT, "code": code, "built": built, **more,
+                  "files": {name: sized(data) for name, data in files.items()}, **earlier}
+        return self._written({**files, github_module.REPORT: json.dumps(report).encode()})
 
     @_stops_no_deploy
     def _newest(self):
@@ -350,14 +403,20 @@ class ConnectorVersions:
         return folder
 
     @_stops_no_deploy
-    def _find(self, code, full):
+    def _find(self, code, full, current):
         """The files of the connector version `code`: from the connector bucket, else from the
-        build GitHub made of it, which is then stored."""
-        try:
-            return self._from_bucket(code)
-        except Absent:
-            pass
-        folder = self._written(self._built(code, full))
+        build GitHub made of it, which is then stored, or used without its Mac program."""
+        if code not in self._found:
+            try:
+                self._found[code] = self._from_bucket(code)
+            except Absent:
+                files, run = self._built(code, full)
+                self._found[code] = self._stored(code, files) if run is None else \
+                    self._without_mac(code, full, run, current)
+        return self._found[code]
+
+    def _stored(self, code, files):
+        folder = self._written(files)
         try:
             self._bucket.put(code, folder)
         except NotHad as exc:
@@ -365,8 +424,50 @@ class ConnectorVersions:
         self._say(f"connector version {code}: taken from GitHub's results, checked and stored")
         return folder
 
+    def _without_mac(self, code, full, run, current):
+        """The programs for Windows and Linux of a build that had no Mac, with the Mac's program
+        served until now."""
+        if current and current["code"] == code:
+            folder = self._served_files(current)            # Made so by an earlier deploy.
+        else:
+            try:
+                files, built = self._github.without_mac(run, code)
+            except Gone:
+                raise NotHad(f"GitHub had no Mac free, and no longer keeps the programs for Windows "
+                             f"and Linux of its build {run['id']}") from None
+            except (GitHubError, NotAccepted) as exc:
+                raise NotHad(str(exc)) from None
+            mac, programs = self._mac_until_now(current)
+            files |= {**programs, "names.json": self._git.connector_names(full)}
+            folder = self._reported(files, code, built, mac, commit=self._git.connector_commit(full))
+        self._say(f"connector version {code}: GitHub had no Mac free, so the Mac's program is of the "
+                  f"earlier code {_mac_of(_report(folder))}")
+        return folder
+
+    def _mac_until_now(self, current):
+        """`(its code and build time, its files)`: the Mac's program served now, else that of the
+        newest whole connector version of the bucket."""
+        folder = None
+        if current and current["code"]:
+            try:
+                folder = self._served_files(current)
+            except NotHad as exc:
+                self._say(f"connector version {current['code']}, served now, cannot be had: {exc}")
+        folder = folder or self._newest()[1]
+        report = _report(folder)
+        return report.get("earlier", {}).get("mac", report), \
+            {name: (folder / name).read_bytes() for name in ("mac", "mac.zip")}
+
+    def _ask_again(self, run, commit, mac_alone):
+        # Past a day a job run again finds nothing of the other systems to pack: a new build then.
+        if mac_alone and not self._github.keeps_the_others(run):
+            self._github.ask_for_build(commit)
+        else:
+            self._github.run_again(run["id"])
+
     def _built(self, code, full):
-        """The files of the accepted build, waited for and asked for with the option only."""
+        """`(files, None)` of the accepted build, waited for and asked for with the option only; or
+        `(None, run)`, a build that lacks its Mac jobs alone, for want of a Mac."""
         try:
             commit = self._git.connector_commit(full)
             if not self._git.on_main(commit):
@@ -375,9 +476,15 @@ class ConnectorVersions:
         except (GitHubError, config.Refused) as exc:
             raise NotHad(str(exc)) from None
         end, asked, said, again = self._clock() + self._wait_s, False, False, set()
+        no_mac = None                                       # The newest run that lacked only Macs.
         while state != "accepted":
+            if state == "no_computer":
+                run, why, mac_alone = found
+                no_mac = run if mac_alone else None
+            if state == "no_computer" and mac_alone and not self._require:
+                return None, run
             if state == "failed" or not self._require:
-                raise NotHad(found[1] if state == "no_computer" else found)
+                raise NotHad(why if state == "no_computer" else found)
             if state == "gone" and not asked:
                 try:
                     self._github.ask_for_build(commit)
@@ -386,19 +493,25 @@ class ConnectorVersions:
                 asked = True
                 self._say(f"connector version {code}: asked GitHub to build {commit[:12]}")
             if state == "no_computer":
-                run, why = found
                 # Its number and its attempt: one asked for again is a moment in being seen so.
                 attempt = (run["id"], run.get("run_attempt"))
+                most = MAC_AGAIN if mac_alone else AGAIN
                 if attempt not in again:
-                    if len(again) == AGAIN:
-                        raise NotHad(f"{why}, asked for again {AGAIN} times")
+                    if len(again) >= most and mac_alone:
+                        return None, run
+                    if len(again) >= most:
+                        raise NotHad(f"{why}, asked for again {most} times")
                     try:
-                        self._github.run_again(run["id"])
+                        self._ask_again(run, commit, mac_alone)
                     except GitHubError as exc:
                         raise NotHad(str(exc)) from None
                     again.add(attempt)
+                    if mac_alone:
+                        end = min(end, self._clock() + MAC_WAIT_S)
                     self._say(f"connector version {code}: {why}; asked for again "
-                              f"({len(again)} of {AGAIN})")
+                              f"({len(again)} of {most})")
+            if self._clock() >= end and no_mac:
+                return None, no_mac
             if self._clock() >= end:
                 raise NotHad(f"no build of it finished in {self._wait_s // 60} minutes of waiting")
             if not said:
@@ -410,13 +523,13 @@ class ConnectorVersions:
             except (GitHubError, config.Refused) as exc:
                 # One silence in half an hour is no reason to stop a wait.
                 self._say(f"connector version {code}: {exc}; asked again")
-        return found
+        return found, None
 
     def _look(self, code, commit):
         """`("accepted", files)`, or a state and its reason: "building"; "failed", the newest
         build failed or gave results refused; "gone", no build has results GitHub still keeps;
-        and "no_computer" with the run and its reason: GitHub had no computer free for a job of
-        the newest build, and nothing else failed."""
+        and "no_computer" with the run, its reason and whether only Macs were missing: GitHub had no
+        computer free for a job of the newest build, and nothing else failed."""
         on_main = {commit: True}
 
         def is_on_main(head):
@@ -435,7 +548,8 @@ class ConnectorVersions:
             elif run.get("conclusion") != "success" and (
                     jobs := self._github.without_a_computer(run["id"])):
                 states.append(("no_computer", (run, f"GitHub had no computer free for "
-                                               f"{', '.join(jobs)} of {name}")))
+                                               f"{', '.join(jobs)} of {name}",
+                                               checks.MAC_JOBS.issuperset(jobs))))
             elif run.get("conclusion") != "success":
                 states.append(("failed", f"{name} did not succeed ({run.get('conclusion')})"))
             else:
