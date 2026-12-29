@@ -1,4 +1,4 @@
-"""The Bambu Lab models and their families (docs/specs/2026-12-15-other-bambu-models-design-details.md,
+"""The printer models and their families (docs/specs/2026-12-15-other-bambu-models-design-details.md,
 "Which models, and the family table").
 
 One table, MODEL_FAMILIES, keyed by family. Each family lists its models, each with its own
@@ -24,6 +24,7 @@ import weakref
 from typing import NamedTuple, Optional
 
 from . import errors
+from . import kinds
 from . import printer_reading as pr
 
 #: The standings a model can have (contracts/wizard-front-server.md, To be built:
@@ -142,6 +143,20 @@ MODEL_FAMILIES = {
         'answers_model_question': Fact(True, 'seen Sun 2026-12-13: the hosted log, get_version, '
                                              'product_name "Bambu Lab H2S"'),
     },
+    'MK3': {
+        'models': {
+            'MK3S+': Fact('believed', 'read: PrusaLink 0.8.1; no print from PenguinSlicer seen'),
+        },
+        'reports': Fact('prusalink', 'read: PrusaLink web/main.py:192, :569 (prusalink_reading)'),
+        'idle_stage': Fact(None, 'read: PrusaLink names no stage'),
+        'needs_storage_card': Fact(False, 'read: PrusaLink keeps the file on its Raspberry Pi'),
+        'start_address': Fact(None, 'none: PrusaLink starts a file by its name'),
+        'upload_folder': Fact(None, 'none: PrusaLink takes the file by its name'),
+        'whole_report_every_s': Fact(None, 'none: every answer is whole'),
+        'screen_place': Fact(None, 'none: no switch to turn on'),
+        'fault_prefixes': Fact((), 'none: PrusaLink names no code'),
+        'answers_model_question': Fact(None, 'none: the connector reads the type itself'),
+    },
 }
 
 #: The models with two nozzles: no family row, neither read for a send nor sent to (the
@@ -175,7 +190,7 @@ def short_model(model) -> Optional[str]:
 def one_form(model) -> Optional[str]:
     """A listed model in the one form ("Bambu Lab H2S"), or None."""
     short = pr.listed_model(model)
-    return pr.MAKER + short if short is not None else None
+    return pr.full_name(short) if short is not None else None
 
 
 def _standing_of(identity):
@@ -240,21 +255,24 @@ def _shown_model(identity):
     """The model as a sentence names it: the one form for a listed model, else the name as
     the printer gave it."""
     if identity.model is not None:
-        return pr.MAKER + identity.model
+        return pr.full_name(identity.model)
     return identity.unlisted
 
 
-def model_refusal(model, serial=None, *, name=None, printer=None) -> Optional[dict]:
+def model_refusal(model, serial=None, *, name=None, printer=None,
+                  kind=kinds.BAMBU) -> Optional[dict]:
     """The error report `delivery.model_cannot_be_sent_to` for a model whose standing refuses
     a send, in the variant that says why, or None for a seen or believed model."""
     identity = pr.model_identity(model, serial)
     standing, variant = _standing_of(identity)
     if standing in SENDABLE:
         return None
+    if kind == kinds.PRUSA:
+        variant = kinds.PRUSA
     shown = _shown_model(identity)
     what = f'is a {shown}' if shown else (
-        f'answers {pr.MAKER}{identity.answer_model} and its serial names '
-        f'{pr.MAKER}{identity.prefix_model}' if identity.disagrees else 'names no model')
+        f'answers {pr.full_name(identity.answer_model)} and its serial names '
+        f'{pr.full_name(identity.prefix_model)}' if identity.disagrees else 'names no model')
     return errors.report_for_code(
         'delivery.model_cannot_be_sent_to', variant=variant, name=name, model=shown,
         detail=f'{variant}: printer {printer or "of the send"} {what}, standing {standing}')
@@ -288,7 +306,8 @@ def send_refusal(printer, plate, reading=None) -> Optional[dict]:
         return None
     model, serial = _record_model(printer)
     name, printer_id = _record_name(printer), printer.get('printer')
-    refusal = model_refusal(model, serial, name=name, printer=printer_id)
+    refusal = model_refusal(model, serial, name=name, printer=printer_id,
+                            kind=kinds.kind_of(printer))
     if refusal is not None:
         return refusal
     identity = pr.model_identity(model, serial)
@@ -406,8 +425,8 @@ def model_seen(printer_id, model, write_line, *, group=None, connector=None,
     where = {'group': group, 'connector': connector, 'printer': printer_id}
     if identity.disagrees:
         _once(write_line, printer_id, 'printer_model_disagrees', **where,
-              answer=pr.MAKER + identity.answer_model,
-              prefix_model=pr.MAKER + identity.prefix_model)
+              answer=pr.full_name(identity.answer_model),
+              prefix_model=pr.full_name(identity.prefix_model))
         return
     if identity.unlisted is not None:
         _once(write_line, printer_id, 'printer_model_unlisted', **where,
@@ -418,7 +437,7 @@ def model_seen(printer_id, model, write_line, *, group=None, connector=None,
     standing, _variant = _standing_of(identity)
     if standing in NOT_YET_SEEN:
         _once(write_line, printer_id, 'printer_model_not_yet_seen', **where,
-              printer_name=printer_name, model=pr.MAKER + identity.model,
+              printer_name=printer_name, model=pr.full_name(identity.model),
               family=family_name(identity.model))
 
 
