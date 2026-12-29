@@ -15,14 +15,15 @@ HEADER = 'X-PenguinSlicer-Abilities'
 RELAYS: tuple[str, ...] = ('camera_picture', 'connection_change',
                            'connection_value_access_code', 'connection_value_address',
                            'fault_codes', 'filament_sources', 'print_stop', 'printer_messages',
-                           'printer_values', 'remove_files', 'several_printers',
+                           'printer_values', 'prusa_link', 'remove_files', 'several_printers',
                            'warning_answers')
 
 #: The ability a connection change needs, and the ability of each connection value
 #: (contracts/connector-relay.md, "A printer that cannot be connected to").
 CONNECTION_CHANGE = 'connection_change'
 CONNECTION_VALUES = {'access_code': 'connection_value_access_code',
-                     'address': 'connection_value_address'}
+                     'address': 'connection_value_address',
+                     **dict.fromkeys(('username', 'password'), 'prusa_link')}
 
 #: The abilities the relay hears from a connector: its own (it reads `print_stop` to give a
 #: print stop only to a connector that can act on it, `remove_files` to name the files to

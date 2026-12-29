@@ -12,11 +12,14 @@ from programs import PenguinSlicer, _Handler
 
 GROUP, PAIRED_AT = "0123456789abcdef01234567", "2026-12-23T16:00:00Z"
 ABILITIES = ("camera_picture,connection_change,connection_value_access_code,connection_value_address,"
-             "fault_codes,filament_sources,print_stop,printer_messages,printer_values,remove_files,"
+             "fault_codes,filament_sources,print_stop,printer_messages,printer_values,prusa_link,remove_files,"
              "several_printers,warning_answers")
 #: Of an H2S, as the relay gives it.
 FAMILY = {"standing": "seen", "start_address": "store", "upload_folder": "",
           "whole_report_every_s": 3, "reports": "whole"}
+#: And of an MK3S+.
+PRUSA_FAMILY = {"standing": "believed", "start_address": None, "upload_folder": None,
+                "whole_report_every_s": None, "reports": "prusalink"}
 
 
 def token(connector):
@@ -130,7 +133,7 @@ class _Relay(_Handler):
             return self.tell({"jobs": [], "printers": server.printers, "holds": True,
                               "stopping": False, "printer_messages": True, "connector_name": "Shop",
                               "model_marks": {"093": "H2S"}, **said})
-        if route == "picture":
+        if route in ("picture", "printer-values"):
             return self.answer(b"", 204)
         if route.endswith("/start"):
             server.granted.append(route.split("/")[1])
@@ -140,5 +143,8 @@ class _Relay(_Handler):
         return self.tell({"error": "no such route"}, 404)
 
     def tell(self, answer, status=200):
-        self.answer(json.dumps(answer).encode(), status, **{
-            "Content-Type": "application/json", "X-PenguinSlicer-Abilities": ABILITIES})
+        self.answer(json.dumps(answer).encode(), status, **{"Content-Type": "application/json"})
+
+    def answer(self, body, status=200, length=None, **headers):
+        """Every answer names the abilities, the sliced file's too."""
+        super().answer(body, status, length, **headers, **{"X-PenguinSlicer-Abilities": ABILITIES})

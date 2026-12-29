@@ -446,7 +446,7 @@ def test_no_count_of_rejections(bench):
         assert (line['group'], line['connector'], line['user_key']) == \
             (GROUP, CONNECTOR, ALEX.user_key)
     expected = fixture('log-line-connection-change.json')['fields']
-    assert set(done[0]) == set(expected) | {'printer'}
+    assert set(done[0]) == set(expected) | {'printer', 'kind'}
     assert done[0]['printer'] == bench.printer_id
 
 

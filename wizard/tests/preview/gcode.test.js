@@ -63,6 +63,14 @@ test('each extrusion after the first layer change is a segment of its layer, typ
   assert.equal(p.layers, 2);
 });
 
+test('the comments of a Prusa\'s G-code, as the real Orca writes them, are read as a Bambu Lab printer\'s are', () => {
+  const forms = [['; FEATURE: ', ';TYPE:'], ['; LINE_WIDTH: ', ';WIDTH:'], ['; CHANGE_LAYER', ';LAYER_CHANGE'],
+    ['; Z_HEIGHT: ', ';Z:'], ['; LAYER_HEIGHT: ', ';HEIGHT:'], ['; WIPE_', ';WIPE_']];
+  const prusa = LAYERS.map((line) => forms.reduce((l, [ours, theirs]) => l.replace(ours, theirs), line));
+  assert.ok(prusa.includes(';LAYER_CHANGE') && !prusa.some((line) => line.startsWith('; ')));
+  assert.deepEqual(parseGcode(gcode(prusa)), parseGcode(gcode(LAYERS)));
+});
+
 test('the four groups have the guide\'s colours and names, in its order', () => {
   assert.deepEqual(GROUPS, ['walls', 'infill', 'surfaces', 'supports']);
   assert.deepEqual(GROUP_COLOURS, [0x2b5c9e, 0xe0912f, 0x2f9e7a, 0x9a8fb8]);

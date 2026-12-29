@@ -12,8 +12,8 @@ export const GROUP_COLOURS = [0x2b5c9e, 0xe0912f, 0x2f9e7a, 0x9a8fb8];
 export const GROUP_NAMES = ['Walls', 'Infill', 'Top and bottom surfaces', 'Supports, brim and raft'];
 const WALLS = 0, INFILL = 1, SURFACES = 2, SUPPORTS = 3;
 
-// Orca's line types, as its "; FEATURE:" comments name them, in their groups. A type Orca adds
-// later and this list does not know is drawn as a wall, the group every part has.
+// Orca's line types, as its "; FEATURE:" (or ";TYPE:") comments name them, in their groups. A type
+// Orca adds later and this list does not know is drawn as a wall, the group every part has.
 const FEATURE_GROUP = {
   'Outer wall': WALLS, 'Inner wall': WALLS, 'Overhang wall': WALLS,
   'Sparse infill': INFILL, 'Internal solid infill': INFILL, 'Gap infill': INFILL, 'Internal Bridge': INFILL,
@@ -98,8 +98,15 @@ function startsWith(bytes, i, end, prefix) {
   return true;
 }
 const enc = (s) => new TextEncoder().encode(s);
-const C_FEATURE = enc('; FEATURE: '), C_WIDTH = enc('; LINE_WIDTH: '), C_LAYER = enc('; CHANGE_LAYER');
-const C_ZH = enc('; Z_HEIGHT: '), C_LH = enc('; LAYER_HEIGHT: ');
+// Where the value of the line's comment begins when it is one of `forms`, else 0.
+function commentAt(bytes, i, end, forms) {
+  const form = forms.find((f) => startsWith(bytes, i, end, f));
+  return form ? i + form.length : 0;
+}
+// Each comment as Orca writes it for a Bambu Lab printer, then for another maker's.
+const C_FEATURE = [enc('; FEATURE: '), enc(';TYPE:')], C_WIDTH = [enc('; LINE_WIDTH: '), enc(';WIDTH:')];
+const C_LAYER = [enc('; CHANGE_LAYER'), enc(';LAYER_CHANGE')];
+const C_ZH = [enc('; Z_HEIGHT: '), enc(';Z:')], C_LH = [enc('; LAYER_HEIGHT: '), enc(';HEIGHT:')];
 
 // Every extrusion of the G-code as a straight segment. Options:
 //   arcTolerance: the most a chord of a G2/G3 arc may stray from the arc, in mm (0.02).
@@ -163,25 +170,26 @@ export function parseGcode(bytes, { arcTolerance = 0.02, mergeTolerance = 0.01, 
     lines++;
     const c = bytes[i];
     if (c === SEMI) {
-      if (startsWith(bytes, i, lineEnd, C_FEATURE)) {
+      let at;
+      if ((at = commentAt(bytes, i, lineEnd, C_FEATURE))) {
         flush();
-        const feature = decoder.decode(bytes.subarray(i + C_FEATURE.length, lineEnd)).trim();
+        const feature = decoder.decode(bytes.subarray(at, lineEnd)).trim();
         featureId = features.indexOf(feature);
         if (featureId < 0) { features.push(feature); featureId = features.length - 1; }
         group = groupOf(feature);
-      } else if (startsWith(bytes, i, lineEnd, C_WIDTH)) {
-        const w = readNumber(bytes, i + C_WIDTH.length, lineEnd);
+      } else if ((at = commentAt(bytes, i, lineEnd, C_WIDTH))) {
+        const w = readNumber(bytes, at, lineEnd);
         if (w > 0 && w !== width) { flush(); width = w; }
-      } else if (startsWith(bytes, i, lineEnd, C_LAYER)) {
+      } else if ((at = commentAt(bytes, i, lineEnd, C_LAYER))) {
         flush();
         layer++;
         layerStart.push(X0.n); layerZ.push(pendingZ); layerHeight.push(pendingH);
-      } else if (startsWith(bytes, i, lineEnd, C_ZH)) {
-        pendingZ = readNumber(bytes, i + C_ZH.length, lineEnd);
+      } else if ((at = commentAt(bytes, i, lineEnd, C_ZH))) {
+        pendingZ = readNumber(bytes, at, lineEnd);
         if (!(pendingZ >= 0)) damaged(bytes, i, lineEnd, lines, 'a layer\'s height is not a number of millimetres, zero or more');
         if (layer >= 0) layerZ[layer] = pendingZ;
-      } else if (startsWith(bytes, i, lineEnd, C_LH)) {
-        pendingH = readNumber(bytes, i + C_LH.length, lineEnd);
+      } else if ((at = commentAt(bytes, i, lineEnd, C_LH))) {
+        pendingH = readNumber(bytes, at, lineEnd);
         if (!(pendingH > 0)) damaged(bytes, i, lineEnd, lines, 'a layer\'s thickness is not a number of millimetres above zero');
         if (layer >= 0) layerHeight[layer] = pendingH;
       }

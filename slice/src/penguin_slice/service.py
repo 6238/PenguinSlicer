@@ -75,7 +75,8 @@ PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances",
                               "process", "overrides", "filament_overrides", "local_time")
 PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
-# The sliced file's summary, as contracts/sliced-file.md lists it.
+# The sliced file's summary, as contracts/sliced-file.md lists it, but for `printer_file` after
+# `file`, which only a printer whose catalog entry has it gets.
 SUMMARY_FIELDS = ("file", "instances", "print_time_s", "filament_m", "filament_g", "layer_count", "warnings",
                   "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "printer_model", "filament_id",
                   "filament_profile")
@@ -664,7 +665,9 @@ def slice_plate_configuration(configuration, out_dir, *, stop=None, on_progress=
             raise _unwritable(exc) from None
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    summary = {"file": configuration.delivered_name, "instances": len(configuration.instances), **result.summary(),
+    printer_file = (load_catalog().printer(configuration.printer) or {}).get("printer_file")
+    summary = {"file": configuration.delivered_name, **({"printer_file": printer_file} if printer_file else {}),
+               "instances": len(configuration.instances), **result.summary(),
                "part_warnings": configuration.part_warnings(),
                **(result.plate_needs if result.plate_needs is not None else plate_needs(configuration.profiles))}
     return SlicedFile(path=final, summary=summary, peak_rss_kb=result.peak_rss_kb, wall_s=result.wall_s,

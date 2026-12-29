@@ -233,12 +233,22 @@ impl Ports {
 
 /// Where a printer is and how to log in there. The serial number is what its certificate must
 /// name before the access code is sent. `Debug` shows neither.
-#[derive(Clone, PartialEq, Eq)]
+///
+/// A Prusa has a username beside its password, which is `access_code`; `ports.mqtt` is the port of its
+/// PrusaLink, and `serial` is what PrusaLink told when it was added.
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Place {
     pub host: String,
     pub ports: Ports,
     pub serial: String,
     pub access_code: String,
+    pub username: Option<String>,
+}
+
+impl Place {
+    pub fn is_prusa(&self) -> bool {
+        self.username.is_some()
+    }
 }
 
 impl fmt::Debug for Place {
@@ -408,12 +418,14 @@ pub enum Sent {
     /// It was handed over and may still go: it did not leave within
     /// `printer_values::PUBLISH_LIMIT_S`, or something failed on the way. Why, in one line.
     MayHaveLeft(String),
+    /// A Prusa's PrusaLink answered it: the status, and its own words.
+    Answered { ok: bool, status: u16, text: String },
 }
 
 impl Sent {
     /// It left. What a stop and a light count as sent.
     pub fn left(&self) -> bool {
-        *self == Self::Left
+        matches!(self, Self::Left | Self::Answered { .. })
     }
 
     /// It left or may have. What a start and a warning answer count as sent: neither is ever
@@ -522,11 +534,28 @@ pub enum Checked {
     AddressOtherSerial,
     /// The device is the printer, and gave no login or no status.
     NotAccepting,
+    /// Something answered at a Prusa's address, not as PrusaLink does.
+    NotPrusalink,
+    /// PrusaLink is there, for a printer PenguinSlicer does not send to.
+    OtherModel,
+    /// PrusaLink is there, and has not read its printer's type and serial number.
+    PrinterNotTold,
+    /// A PrusaLink that takes no file by `PUT`.
+    PrusalinkTooOld,
 }
 
 impl Checked {
-    pub const ALL: [Self; 5] =
-        [Self::Applied, Self::Rejected, Self::AddressSilent, Self::AddressOtherSerial, Self::NotAccepting];
+    pub const ALL: [Self; 9] = [
+        Self::Applied,
+        Self::Rejected,
+        Self::AddressSilent,
+        Self::AddressOtherSerial,
+        Self::NotAccepting,
+        Self::NotPrusalink,
+        Self::OtherModel,
+        Self::PrinterNotTold,
+        Self::PrusalinkTooOld,
+    ];
 
     pub fn word(self) -> &'static str {
         match self {
@@ -535,6 +564,10 @@ impl Checked {
             Self::AddressSilent => "address_silent",
             Self::AddressOtherSerial => "address_other_serial",
             Self::NotAccepting => "not_accepting",
+            Self::NotPrusalink => "not_prusalink",
+            Self::OtherModel => "other_model",
+            Self::PrinterNotTold => "printer_not_told",
+            Self::PrusalinkTooOld => "prusalink_too_old",
         }
     }
 
@@ -546,6 +579,9 @@ impl Checked {
 pub trait CheckPrinter: Send + Sync {
     /// Connect to a printer not held yet, log in and wait for a first status.
     fn check(&self, place: &Place) -> Checked;
+
+    /// Ask a Prusa's PrusaLink what it is, and its printer's serial number when that is `Applied`.
+    fn check_prusa(&self, place: &Place) -> (Checked, String);
 }
 
 // -- work -------------------------------------------------------------------------------------
@@ -706,7 +742,13 @@ mod tests {
     #[test]
     fn a_place_shows_no_secret() {
         let ports = Ports { mqtt: Some(1), ftps: None };
-        let place = Place { host: "here".into(), ports, serial: "SERIAL".into(), access_code: "CODE".into() };
+        let place = Place {
+            host: "here".into(),
+            ports,
+            serial: "SERIAL".into(),
+            access_code: "CODE".into(),
+            username: None,
+        };
         let shown = format!("{place:?}");
         assert!(shown.contains("here") && !shown.contains("SERIAL") && !shown.contains("CODE"));
     }
@@ -720,9 +762,10 @@ mod tests {
 
     #[test]
     fn what_counts_as_sent() {
-        let sent = [Sent::No, Sent::Left, Sent::MayHaveLeft("late".into())];
-        assert_eq!(sent.each_ref().map(Sent::left), [false, true, false]);
-        assert_eq!(sent.each_ref().map(Sent::handed_over), [false, true, true]);
+        let answered = Sent::Answered { ok: false, status: 409, text: String::new() };
+        let sent = [Sent::No, Sent::Left, Sent::MayHaveLeft("late".into()), answered];
+        assert_eq!(sent.each_ref().map(Sent::left), [false, true, false, true]);
+        assert_eq!(sent.each_ref().map(Sent::handed_over), [false, true, true, true]);
     }
 
     #[test]

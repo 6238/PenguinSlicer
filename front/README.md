@@ -1364,8 +1364,8 @@ everything it writes.
   something: pair a printer connector with the code it shows and a name, rename it, remove
   it, add a printer to a printer connector with its name, serial number, IP address and
   access code, change a printer's name or its nozzles, and remove a printer. One more fetches
-  a printer's serial number, IP address and access code for its screen in the Printers
-  section: the relay asks the printer connector, and the answer is never kept, never kept by
+  a printer's serial number, IP address and access code (a Prusa's IP address, username and
+  password) for its screen in the Printers section: the relay asks the printer connector, and the answer is never kept, never kept by
   the browser either, and never asked again by itself. A send names the printer it goes to.
 - **Each request checked before the relay sees it.** A request of any other shape is refused
   with a message saying what was wrong, never repeating a value the user typed: a field
@@ -1417,6 +1417,15 @@ everything it writes.
   models says how to get each model ready, which models PenguinSlicer sends to, and what first
   prints on a new model show. A test holds its list of models equal to printer delivery's own
   table of models ([The documentation site](#the-documentation-site)).
+
+### Prusa printers
+
+Built on Tue 2026-12-29 ([the design](../docs/specs/2026-12-29-prusa-printers-design.md)). A Prusa MK3S+
+is added, sent to and followed by the same requests as a Bambu Lab printer. The front server does three
+things for it. It checks the username and the password that come in place of the serial number and the
+access code, and keeps them out of everything it writes. It gives a download as the plain G-code the
+printer itself reads, taken out of the stored sliced file. And it tells the relay what the printer
+connectors it hands out can do, so that the page can say whether a restart would help.
 
 ### A printer that cannot be connected to
 

@@ -1,0 +1,9 @@
+{
+  "description": "The print is gone with no ending: PrusaLink leaves ATTENTION for IDLE without one.",
+  "marked": "read",
+  "print": [
+    {"state": "printing", "progress": 40.0},
+    {"state": "attention_in_a_print"},
+    {"state": "idle"}
+  ]
+}

@@ -13,6 +13,7 @@ use base64::prelude::{BASE64_STANDARD, Engine};
 use penguinslicer_connector::camera_reader::{self, Camera, Cancel};
 use penguinslicer_connector::connection_check::{self, PrinterCheck};
 use penguinslicer_connector::connections::port::Connections;
+use penguinslicer_connector::connections::prusalink::PrusaLinkPort;
 use penguinslicer_connector::connections::{Waits, secure};
 use penguinslicer_connector::limits;
 use penguinslicer_connector::ports::{
@@ -43,6 +44,7 @@ fn place(given: &Value) -> Place {
         ports: Ports { mqtt: port(given, "mqtt"), ftps: port(given, "ftps") },
         serial: text(given, "serial"),
         access_code: text(given, "access_code"),
+        username: given["username"].as_str().map(str::to_owned),
     }
 }
 
@@ -55,6 +57,9 @@ fn waits(given: &Value) -> Waits {
         ("publish_s", &mut waits.publish_s),
         ("taken_s", &mut waits.taken_s),
         ("file_silence_s", &mut waits.file_silence_s),
+        ("answer_s", &mut waits.answer_s),
+        ("look_s", &mut waits.look_s),
+        ("look_printing_s", &mut waits.look_printing_s),
         ("reconnect_second_s", &mut waits.reconnect_second_s),
     ] {
         *field = given[name].as_f64().unwrap_or(*field);
@@ -132,7 +137,7 @@ impl Clock for HandClock {
 }
 
 struct Program {
-    port: Arc<Connections>,
+    port: Arc<dyn PrinterPort>,
     waits: Waits,
     /// The clock of the pictures that are `timed`: a new one for each.
     timed: Mutex<Arc<HandClock>>,
@@ -219,6 +224,7 @@ impl Program {
                 Sent::No => json!(["no"]),
                 Sent::Left => json!(["left"]),
                 Sent::MayHaveLeft(why) => json!(["may_have_left", why]),
+                Sent::Answered { ok, status, text } => json!(["answered", ok, status, text]),
             },
             Some("upload") => self.upload(given),
             Some("delete") => {
@@ -238,7 +244,12 @@ impl Program {
             Some("check_addition") => {
                 let limit_s = given["limit_s"].as_f64().unwrap_or(60.0);
                 let check = PrinterCheck { waits: self.waits, certificate_s: 60.0, first_status_s: limit_s };
-                json!(format!("{:?}", check.check(&place(given))))
+                let place = place(given);
+                if place.is_prusa() {
+                    let (found, serial) = check.check_prusa(&place);
+                    return json!([found.word(), serial]);
+                }
+                json!(format!("{:?}", check.check(&place)))
             }
             Some("certificate") => {
                 let port = port(given, "port").unwrap_or_default();
@@ -256,7 +267,11 @@ fn main() {
     let given: Value = std::env::args().nth(1).map_or(Value::Null, |given| given.parse().expect("JSON"));
     let waits = waits(&given);
     let on_fault = Arc::new(|_: &str, said: &str| say(&json!({"event": "fault", "said": said})));
-    let port = Arc::new(Connections::new(waits, on_fault));
+    let port: Arc<dyn PrinterPort> = if given["prusa"] == true {
+        Arc::new(PrusaLinkPort::new(waits, on_fault))
+    } else {
+        Arc::new(Connections::new(waits, on_fault))
+    };
     let program = Arc::new(Program {
         port,
         waits,

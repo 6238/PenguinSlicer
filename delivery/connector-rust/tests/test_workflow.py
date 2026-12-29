@@ -128,7 +128,8 @@ def faults(text):
 CLIMBS = re.compile(r'"(/?(?:\.\./)+[\w./-]+)"')
 #: What the Python tests here and `harness.sh` take from outside the folder.
 TAKEN = {"delivery/connector/tests/fixtures/printer-values.json", "delivery/tests/harness/wire.py",
-         "delivery/simulator/printer.py", "delivery/relay/tests/fixtures/telemetry/events.json",
+         "delivery/simulator/printer.py", "delivery/simulator/prusalink.py",
+         "delivery/relay/tests/fixtures/telemetry/events.json",
          "delivery/together/stand_in.py", "delivery/pyproject.toml", "delivery/uv.lock",
          "delivery/tests/ported_from_python.toml"}
 

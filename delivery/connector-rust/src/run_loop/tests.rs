@@ -9,6 +9,7 @@ mod evidence;
 mod jobs;
 mod pairing;
 mod pictures;
+mod prusas;
 mod sleeps;
 mod syncs;
 mod threads;
@@ -64,7 +65,7 @@ type OnStart = Box<dyn Fn(&str) -> Sent + Send>;
 /// A printer that repeats its status before each pass and in each wait.
 pub struct Machine {
     pub port: Arc<FakePort>,
-    /// The `print` of its status; none while it is quiet.
+    /// The `print` of its status, or a Prusa's messages; none while it is quiet.
     pub status: Mutex<Option<Value>>,
     /// What a start command does to it, by the file's name.
     pub on_start: Mutex<OnStart>,
@@ -306,8 +307,11 @@ impl World {
     fn reports(&self) {
         for machine in self.all_machines() {
             let status = lock(&machine.status).clone();
-            if let Some(status) = status {
-                machine.port.reports(&json!({ "print": status }));
+            match status {
+                // A Prusa's: each a whole message.
+                Some(Value::Array(messages)) => messages.iter().for_each(|said| machine.port.reports(said)),
+                Some(status) => machine.port.reports(&json!({ "print": status })),
+                None => {}
             }
         }
     }

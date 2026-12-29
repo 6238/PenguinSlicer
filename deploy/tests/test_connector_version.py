@@ -298,6 +298,9 @@ def test_a_build_without_its_mac_ships_with_the_mac_program_served_now(world):
     world.github.down = True
     assert world.go(AFTER, every_service=True).mac == FIRST
     assert reported(world.git.sent[-1]) == (SECOND, FIRST)
+    # Both say what the programs can do, by which the relay tells what a restart would bring.
+    assert [json.loads(files["version.json"])["abilities"] for files in (sent, world.git.sent[-1])] == [
+        ["print_stop", "prusa_link"]] * 2
     # With nothing changed the front server is not touched for it.
     world.railway.ups.clear()
     assert world.go(AFTER).mac == FIRST and world.deployed() == []

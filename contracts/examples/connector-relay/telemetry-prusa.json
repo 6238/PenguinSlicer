@@ -1,0 +1,13 @@
+{
+  "connector": "d3f8a61c09b27e450",
+  "boot": "b71c0e2a",
+  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "Rust 1.92.0"},
+  "reports": [],
+  "printer_messages": [
+    {"seq": 7, "at": "2026-12-29T17:31:04.118Z", "bytes": 192, "printer": "p6c3e0a9d4f17b285",
+     "message": {"prusalink": {"path": "/api/v1/status", "status": 200,
+                               "body": {"printer": {"state": "ATTENTION",
+                                                    "status_printer": {"ok": true, "message": "OK"}},
+                                        "job": {"id": 17, "progress": 40.0, "time_remaining": 1500}}}}}
+  ]
+}

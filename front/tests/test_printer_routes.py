@@ -47,7 +47,7 @@ ROUTES = {
     "add_printer": ("POST", "/api/printer/printers",
                     dict(example("printer-add-request.json"), values=VALUES),
                     {"connector": CONNECTOR, "name": "Garage H2S", "values": VALUES,
-                     "addition": ADDITION}),
+                     "addition": ADDITION, "kind": "bambu"}),
     "update_printer": ("PATCH", f"/api/printer/printers/{PRINTER}",
                        example("printer-update-request.json"),
                        {"printer": PRINTER, "save": SAVE, "name": "Garage H2S",

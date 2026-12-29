@@ -42,6 +42,9 @@ pub enum Login {
     Accepted,
     Refused,
     Silent,
+    /// What answers is no PrusaLink, or that of another printer.
+    NotPrusaLink,
+    OtherPrusa,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -179,6 +182,8 @@ impl Network for FakeNetwork {
             Login::Accepted => Ok(()),
             Login::Refused => Err(Failure::AccessCode(format!("Not authorized ({})", place.access_code))),
             Login::Silent => Err(Failure::Io(ErrorKind::TimedOut.into())),
+            Login::NotPrusaLink => Err(Failure::NotPrusaLink("a page".into())),
+            Login::OtherPrusa => Err(Failure::OtherPrusa("9C31".into())),
         }
     }
 }

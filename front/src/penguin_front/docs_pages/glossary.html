@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="d70927b7af323a46b3827e2cea4c7733c4d4282e2752b34d3f2bf423be144e32">
+<meta name="penguin-docs-inputs" content="a065c8a88adf95d73a945079af6c7f7f4dcd254323145e82e8e38de0d68093e7">
 <title>Words PenguinSlicer uses · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -98,7 +98,7 @@ PenguinSlicer can update the built-in default without undoing them. See
 <h2 id="catalog">catalog</h2>
 <p>The catalog is PenguinSlicer's list of the filaments it can slice with and the
 <a href="/docs/glossary#printer-type">printer types</a> and nozzles it can slice for, taken from the profiles
-Orca Slicer ships for Bambu Lab printers. You pick from it when you add a filament or a printer type
+Orca Slicer ships for Bambu Lab printers and for the Prusa MK3S+. You pick from it when you add a filament or a printer type
 for download. See <a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
 <h2 id="configuration">configuration</h2>
 <p>The configuration is what everyone in one <a href="/docs/glossary#onshape-group">Onshape group</a> shares: its
@@ -112,7 +112,7 @@ at the end of the Config line, the second line at the top of the panel. See
 <a href="/docs/configuration-area">The configuration area and the History</a>.</p>
 <h2 id="connection-check">connection check</h2>
 <p>The connection check is a test the <a href="/docs/glossary#printer-connector">printer connector</a> runs in its
-window when you type its <code>status</code> command. It tries six steps in turn, from reaching the
+window for a Bambu Lab printer when you type its <code>status</code> command. It tries six steps in turn, from reaching the
 printer on the network to logging in with the access code, and says the first one that fails. See
 <a href="/docs/printer-connector#the-connection-check">The printer connector</a>.</p>
 <h2 id="developer-mode">Developer Mode</h2>
@@ -132,8 +132,8 @@ one or more <a href="/docs/glossary#profile">profiles</a>. Two entries can be ma
 for example for two brands of PETG that need different settings. See
 <a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
 <h2 id="filament-source">filament source</h2>
-<p>A filament source is where a printer feeds filament from: its external spool, or one slot of an AMS
-unit. You choose one under <strong>Print from</strong> on the Send step, from the sources the printer reports. See
+<p>A filament source is where a Bambu Lab printer feeds filament from: its external spool, or one slot of
+an AMS unit. You choose one under <strong>Print from</strong> on the Send step, from the sources the printer reports. See
 <a href="/docs/send-step#print-from">The Send step and the print card</a>.</p>
 <h2 id="for-download">For download</h2>
 <p>For download is the list, in the configuration area's Printers section, of the
@@ -178,8 +178,7 @@ not let you move on yet, such as Parts first: and the reason, and, while Penguin
 slow or cannot be reached, that the page is trying again. See
 <a href="/docs/when-something-goes-wrong#the-line-under-the-step-tabs">When something goes wrong</a>.</p>
 <h2 id="model">model</h2>
-<p>A model, in PenguinSlicer, is the kind of Bambu Lab printer that a printer reports being, such as
-the Bambu Lab H2S. PenguinSlicer asks each printer for its model, and the model decides whether
+<p>A model, in PenguinSlicer, is what a printer reports being, such as a Bambu Lab H2S or a Prusa MK3S+. PenguinSlicer asks each printer for its model, and the model decides whether
 PenguinSlicer sends to it. See <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Printer models and nozzles</a>.</p>
 <h2 id="not-connected">Not connected</h2>
 <p>Not connected is what the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> says when
@@ -220,16 +219,17 @@ group sees it there, with the name of whoever sent the print. See
 <h2 id="printer-connector">printer connector</h2>
 <p>The printer connector is a small program that runs on a computer on the same network as your
 printers. It passes each print from PenguinSlicer to the printer and reports back what the printer is
-doing. It exists because a Bambu Lab printer in LAN Only Mode takes commands only from its own
-network. See <a href="/docs/printer-connector">The printer connector</a>.</p>
+doing. It exists because your printers take commands only from their own network, and PenguinSlicer
+runs on the internet. See <a href="/docs/printer-connector">The printer connector</a>.</p>
 <h2 id="printer-details">printer details</h2>
 <p>The printer details are the box that opens from the
 <a href="/docs/glossary#printer-status-icon">printer-status icon</a>. They show what each printer is doing, how its
 last print ended, and, when PenguinSlicer cannot connect to it, what to do. See
 <a href="/docs/printer-status#the-printer-details">The printer-status icon and the printer details</a>.</p>
 <h2 id="printer-type">printer type</h2>
-<p>A printer type is a Bambu Lab printer model as PenguinSlicer slices for it, such as the Bambu Lab
-X1 Carbon: its build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 9.
+<p>A printer type is a printer model as PenguinSlicer slices for it, such as the Bambu Lab X1 Carbon: its
+build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 10: nine from Bambu Lab
+and the Prusa MK3S+.
 Every printer you add is of one printer type, and parts are sliced for a printer type and one of its
 nozzles. Under <a href="/docs/glossary#for-download">For download</a> you can list a printer type with no printer
 behind it, to slice for a printer PenguinSlicer does not send to. See
@@ -241,8 +241,9 @@ parts are for, or with several printers how many are free, and opens the
 <a href="/docs/glossary#printer-details">printer details</a>. See
 <a href="/docs/printer-status">The printer-status icon and the printer details</a>.</p>
 <h2 id="printers-touchscreen">printer's touchscreen</h2>
-<p>The printer's touchscreen is the screen on the printer itself, where you turn on LAN Only Mode and
-Developer Mode and read the access code, IP address and serial number. It is not the printer's
+<p>The printer's touchscreen is the screen on a Bambu Lab printer itself, where you turn on LAN Only Mode
+and Developer Mode and read the access code, IP address and serial number. A Prusa MK3S+ has a screen
+with a knob, which these pages call the printer's own screen. It is not the printer's
 screen in the configuration area, which is PenguinSlicer's page for that printer. See
 <a href="/docs/printer-models#turning-the-two-modes-on">Printer models and nozzles</a>.</p>
 <h2 id="profile">profile</h2>
@@ -250,12 +251,18 @@ screen in the configuration area, which is PenguinSlicer's page for that printer
 <a href="/docs/glossary#layers">Layers</a>, and the settings it changes from Orca Slicer's own. You choose one on the
 Settings step, and anyone in the Onshape group can add or change profiles in the configuration area.
 See <a href="/docs/filaments-section#a-profiles-screen">Filaments and profiles</a>.</p>
+<h2 id="prusalink">PrusaLink</h2>
+<p>PrusaLink is Prusa's own program for printing over the network. On a Prusa MK3S+ it runs on a Raspberry
+Pi, a small computer attached to the printer, and shows a page you open in a browser with a username and
+a password. PenguinSlicer sends prints to a Prusa through it. See
+<a href="/docs/set-up-a-printer#a-prusa-mk3s">Set up a printer</a>.</p>
 <h2 id="put-back">Put back</h2>
 <p>Put back is the button in the <a href="/docs/glossary#history">History</a> that makes the configuration what it
 was after an earlier save. It undoes later saves without erasing them, so they can be put back in
 turn. See <a href="/docs/configuration-area#put-back">The configuration area and the History</a>.</p>
 <h2 id="serial-number">serial number</h2>
-<p>The serial number is the code a Bambu Lab printer shows on its touchscreen to name that one printer.
+<p>The serial number is the code that names one printer. A Bambu Lab printer shows it on its touchscreen,
+and you type it when you add the printer. For a Prusa the printer connector reads it from PrusaLink.
 PenguinSlicer uses it to check that the printer at an IP address is the right one, and on its screens
 shows only the last 4 characters. See
 <a href="/docs/printer-models#turning-the-two-modes-on">Printer models and nozzles</a>.</p>
@@ -268,8 +275,8 @@ and settings you have, started on the Preview step. Its result is a
 everyone who uses PenguinSlicer. When it is busy or restarting, your slice waits. See
 <a href="/docs/preview-step#waiting-for-the-slicer">The Preview step</a>.</p>
 <h2 id="sliced-file">sliced file</h2>
-<p>The sliced file is the result of a <a href="/docs/glossary#slice">slice</a>: the file a Bambu Lab printer prints
-from. PenguinSlicer keeps it for two hours after the slice ends or after its last print ends,
+<p>The sliced file is the result of a <a href="/docs/glossary#slice">slice</a>: the file a printer prints from. For a
+Prusa MK3S+ you download it as a <code>.gcode</code> file. PenguinSlicer keeps it for two hours after the slice ends or after its last print ends,
 whichever is later, so you can send it or download it. See <a href="/docs/limits">Limits and figures</a>.</p>
 <h2 id="slicing-card">slicing card</h2>
 <p>The slicing card is the card on the Preview step that shows a slice as it runs: its stage, the time
@@ -326,6 +333,7 @@ panel. See <a href="/docs/layout-step#view-tips">The Layout step</a>.</p>
 <li class="docs-nav"><a href="/docs/glossary#printer-status-icon">printer-status icon</a></li>
 <li class="docs-nav"><a href="/docs/glossary#printers-touchscreen">printer's touchscreen</a></li>
 <li class="docs-nav"><a href="/docs/glossary#profile">profile</a></li>
+<li class="docs-nav"><a href="/docs/glossary#prusalink">PrusaLink</a></li>
 <li class="docs-nav"><a href="/docs/glossary#put-back">Put back</a></li>
 <li class="docs-nav"><a href="/docs/glossary#serial-number">serial number</a></li>
 <li class="docs-nav"><a href="/docs/glossary#slice">slice</a></li>

@@ -5,6 +5,7 @@ stuck is ended by test_support/stuck_watch.py, which counts the time in which no
 not the time that a busy computer takes: on Linux, since it reads /proc. On Mac and Windows only the build
 workflow's own limit ends one."""
 
+import faulthandler
 import os
 import random
 import signal
@@ -56,6 +57,7 @@ class Watch:
                 pass
 
     def stuck(self, *_):
+        faulthandler.dump_traceback()  # of every thread: what is waited for may stand in another
         self.end_all()
         raise Stuck(f"{self.test} is stuck: the line that begins STUCK says how that was decided")
 

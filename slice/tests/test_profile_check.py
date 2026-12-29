@@ -9,6 +9,7 @@ import pytest
 
 from helpers import CONTRACTS
 from penguin_slice import profile_check
+from penguin_slice.catalog import load_catalog
 from penguin_slice.errors import error_report
 from penguin_slice.profile_check import FilamentOverrideError, check_profiles, filament_problems, override_problems
 from profile_catalog import A1, H2S_06, small_catalog
@@ -203,6 +204,13 @@ class TestTheCheckOfProfiles:
         assert [(p["report"]["code"], p["setting"], p["limit"]) for p in answer] == [
             ("slice.bad_overrides", "layer_height", None),            # follows the nozzle: not a profile's
             ("slice.setting_past_printer_limit", "layer_height", "0.28")]
+
+    def test_the_prusas_own_limits_as_the_built_catalog_holds_them(self):
+        answer = check_profiles(request([("Prusa MK3S+ 0.4 nozzle", "standard")],
+                                        overrides={"default_acceleration": "2500", "layer_height": "0.35"}), load_catalog())
+        assert [(p["setting"], p["value"], p["limit"]) for p in answer
+                if p["report"]["code"] == "slice.setting_past_printer_limit"] == [
+            ("default_acceleration", "2500", "2000"), ("layer_height", "0.35", "0.3")]
 
     def test_a_percentage_is_not_held_to_a_limit(self, catalog):
         assert check_profiles(request([(A1, "standard")], overrides={"sparse_infill_acceleration": "150%"}),

@@ -57,6 +57,7 @@ IDLE = {'state': 'idle', 'file': '', 'percent': None, 'remaining_min': None,
 
 
 def example(name):
+    """An example of the contracts."""
     with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
         return json.load(handle)
 

@@ -40,9 +40,10 @@ def test_the_printers_list_has_the_contracts_shape():
     body = bench.relay.printers(SAM).body
     expected = example('wizard-front/printers.json')
     assert set(body) == set(expected)
-    same_shape(body['connectors'][0], expected['connectors'][0], 'connector')
+    same_shape(body['connectors'][0], dict(expected['connectors'][0], adds={'prusa': 'yes'}),
+               'connector')
     printer = body['printers'][0]
-    assert set(printer) == set(expected['printers'][1])
+    assert set(printer) == set(expected['printers'][1]) | {'kind'}
     assert (printer['id'], printer['name'], printer['printer_connector']) == (
         bench.printer_id, 'Shop H2S', {'id': CONNECTOR, 'name': 'Shop'})
     assert 'address' not in printer

@@ -127,5 +127,6 @@ def build(root, **kwargs):
     from flatten_orca_profiles import build_catalog
     bbl, library = write_tree(root)
     kwargs.setdefault("two_nozzle_models", TWO)
+    kwargs.setdefault("other_printers", ())
     kwargs.setdefault("orca_version", ORCA_VERSION)
     return build_catalog(bbl, library, **kwargs)

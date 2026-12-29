@@ -1,0 +1,7 @@
+{
+  "code": "delivery.connector_lacks_kind",
+  "message": "The printer connector Alex's house cannot use a Prusa printer yet.",
+  "remedy": "The printer connector for a Mac that can is not out yet. Choose another printer until it is.",
+  "retryable": false,
+  "detail": "not_out: connector d81c4e0a7b2f9d365 lists no prusa_link"
+}

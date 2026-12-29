@@ -690,7 +690,7 @@ Every request it sends, the fetch of a sliced file and telemetry included, lists
 abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `camera_picture`, `connection_change`,
 `connection_value_access_code`, `connection_value_address`, `fault_codes`,
 `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files` and
-`several_printers`, written by
+`several_printers`, the Rust connector's also `prusa_link`, written by
 `abilities.write`, alphabetical and joined by commas), and `RelayClient` reads the relay's
 list from every answer, whatever its status (`abilities.parse`: a name not in `abilities.OURS`
 dropped, 512 characters read, no header meaning none), into `RelayClient.relays_abilities`,
@@ -2169,6 +2169,32 @@ AMS slot emptied (the checklist's "a slot run out"); no test shows a defect. The
 reports the answer's model even when it and the serial's marks disagree, and no several-printers
 sync names the serial, so a disagreement reaches no page and no line.
 
+## A Prusa printer
+
+Built Tue 2026-12-29 from [its design's details](../docs/specs/2026-12-29-prusa-printers-design-details.md).
+Implements [A Prusa printer](README.md#a-prusa-printer). Contracts: "Prusa printers" in
+[the connector and the relay](../contracts/connector-relay.md) and in
+[the relay and its caller](../contracts/relay-caller.md). The Python connector has none of it.
+
+- **`relay/penguin_delivery_relay/kinds.py`**: the kind of a printer's record (`kind`, left out for a
+  Bambu Lab one), the ability `prusa_link`, the word of `adds` (`adds_word`) and the report
+  `delivery.connector_lacks_kind` (`lacks_kind`). What a restart would bring is asked of the caller
+  (`program_abilities`), which reads it from the connector version it serves.
+- **`relay/penguin_delivery_relay/prusalink_reading.py`**: PrusaLink's answers read by one table,
+  `STATES`, into the same `Reading` as a Bambu Lab printer's, each row with its mark. A calibration
+  run changes a row.
+- **The connector's half** is in [connector-rust/](connector-rust/README.md#a-prusa-printer).
+- **`tests/fixtures/prusalink-answers.json`** holds PrusaLink's answers once, for the relay's tests,
+  the connector's and the simulated PrusaLink.
+- **The simulated PrusaLink**: `python -m simulator.prusalink --scenario whole_print --port 18080`,
+  its behaviours and their marks at the top of `simulator/prusalink.py`.
+- **The connector as released** knows no Prusa: `tests/test_released_rust_connector.py` runs the one
+  of commit `3717e64c` against the relay of now, built once in a checkout by
+  `make -C delivery released-connector COMMIT=3717e64c`.
+
+*Tests:* `relay/tests/test_relay_prusa.py`, `simulator/tests/test_prusalink.py`,
+`tests/test_released_rust_connector.py`, and joined, `together/tests/test_browser_prusa.py`.
+
 ## Restarts and cleanup
 
 **A restarted connector** has nothing in memory. The relay re-offers the job it holds, with
@@ -2593,6 +2619,8 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.printer_unknown` | `connection_change`, `send`, `update_printer` and `printer_values`: the `printer` named is no printer `added` of the Onshape group (no record, or one not `added` and not removed by a user; `404`). "This printer is no longer in this Onshape group.", "Choose another printer." | no |
 | `delivery.connection_change_unavailable` | `connection_change`: the connector, heard since the relay started, did not list `connection_change` and the ability of every value given in its last request (`409`); `detail` names what it listed and what the change needs. "This printer connector is too old to take changes from this page.", "Restart it on its computer, then enter the change again." | no |
 | `delivery.access_code_invalid` | `connection_change` and `add_printer`: an access code that is not 4 to 32 characters, each `!` to `~` (`422`); `detail` names the rule, never the value or its length. "That is not an access code.", "Read the access code on the printer's screen under Settings, then LAN Only, and enter it again." | no |
+| `delivery.username_invalid` | `connection_change` and `add_printer` of a Prusa: a username that is not 3 to 256 characters with no colon and no quotation mark (`422`); `detail` is one word (`too_short`, `too_long`, `character`). "That is not a username PrusaLink can have.", "Type the username that opens the PrusaLink page of the printer." | no |
+| `delivery.password_invalid` | `connection_change` and `add_printer` of a Prusa: an empty password, or one over 256 characters (`422`); `detail` is one word (`empty`, `too_long`). "That is not a password PrusaLink can have.", "Type the password that opens the PrusaLink page of the printer." | no |
 | `delivery.address_invalid` | `connection_change` and `add_printer`: an address that is neither an IPv4 address in dotted form, an IPv6 address without a zone (`%`, which the connector does not read), a host name of 1 to 253 letters, digits, dots and hyphens (a text of digits and dots only is an IPv4 address or nothing), nor such a host followed by `:mqtt,ftps`, each port 1 to 65535 (`422`); `detail` names the rule. "That is not an IP address.", "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again." | no |
 | `delivery.connector_name_taken` | `pair_connector`, `rename_connector`: a name another printer connector `paired` of the Onshape group has, compared trimmed and case folded (`409`). "Another printer connector of this Onshape group is named <name>.", "Choose another name." | no |
 | `delivery.printer_name_taken` | `add_printer`, `update_printer`: a name another printer `adding` or `added` of the Onshape group has (`409`). "Another printer of this Onshape group is named <name>.", "Choose another name." | no |
@@ -2613,6 +2641,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.too_many_printers` | `add_printer`: past the 10 printers `adding` or `added` of a printer connector (`409`) | no |
 | `delivery.too_many_connectors` | `pair_connector`: past the 20 printer connectors `paired` of an Onshape group (`409`) | no |
 | `delivery.printer_not_named` | `send` without `printer` while the Onshape group has several printers `added` (`409`) | no |
+| `delivery.connector_lacks_kind` | A Prusa and a printer connector that does not list `prusa_link` (`409`): `add_printer`, `send`, `connection_change`, `stop_print` and `printer_values`, and the final report of a delivery job not yet past the start gate. Its sentence is chosen by what was asked and by the word of `adds` (`kinds.py`); the default: "The printer connector Shop cannot use a Prusa printer yet.", "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." | no |
 | `delivery.connector_needs_restart` | The final report of a delivery job not yet past the start gate whose connector syncs without `several_printers`, and a send to such a connector's printer (`409`). "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update.", "Restart the printer connector on its computer, then send again."; and, variant `values`, `printer_values` at once for a connector without `printer_values` (`409`, its line's `outcome` `needs_restart`): "The printer connector Shop needs a restart to take PenguinSlicer's update.", "Restart it on its computer, then try again." | no |
 | `delivery.model_cannot_be_sent_to` | `send` and `for_plate`: a printer whose model's standing is not `seen` or `believed` (`409`); its sentence by why (`errors.VARIANTS`: `model_not_known`, `model_disagrees`, `two_nozzles`, `slicing_only`, `not_in_catalog`) ([Refusals at Send](#refusals-at-send)) | no |
 | `delivery.plate_for_another_model` | `send` and `for_plate`: the plate's `printer_model` and the printer's model both known and different, compared in the one form (`409`) | no |

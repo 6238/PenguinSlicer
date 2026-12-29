@@ -3,7 +3,7 @@ objects of its calls and the exceptions they and the caller's store raise. Nothi
 does any work."""
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 from .deliveries import END_SETTLE_SECONDS, STALE_AFTER_SECONDS
 
@@ -192,6 +192,10 @@ class RelaySettings:
     #: answer (printer_values.py), then `504 delivery.values_no_answer`. The front server
     #: does not set it; the relay's suite moves the fake clock past it.
     values_wait_s: float = 15.0
+    #: What a program of the connector version served can do, for the word of `adds` (kinds.py):
+    #: given a computer's system as a connector reports it, the abilities of the program a
+    #: restart would give a connector there, or None when no connector version is served.
+    program_abilities: Callable = lambda system: None
     #: Camera pictures (camera_pictures.py): a user's asks a minute; how long one of the page's
     #: fetches waits for a picture being taken; how long an ask waits for its connector (a
     #: connector following a print syncs every 10 s, then has 15 s for the picture); and how

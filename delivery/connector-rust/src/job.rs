@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::file_removal;
 use crate::planted;
 use crate::ports::*;
-use crate::print_names::{reports_file, safe_file_name, strip_job_suffix, suffixed_name};
+use crate::print_names::{prusa_name, reports_file, safe_file_name, strip_job_suffix, suffixed_name};
 use crate::print_sighting::{for_a_person, is_going};
 use crate::printer_link::{BeforeStart, Picture, Slot, State, quoted, slot_look};
 use crate::printer_run::{PrinterRun, Progress, io_fault, is_fresh, one_line};
@@ -27,7 +27,7 @@ use crate::start_hold::{Outcome, StartHold, Started};
 use crate::start_record::Phase;
 use crate::system::{fault_of, said};
 use crate::telemetry::{fields, round};
-use crate::{limits, paths, printer_values, python_json, retrying};
+use crate::{limits, paths, printer_values, python_json, retrying, sliced_file};
 
 /// CHOICE: the start gate's yes is good for this long from the ask. Far above the time PenguinSlicer has to
 /// answer: only a sleep of the computer passes it.
@@ -238,7 +238,7 @@ impl JobRun<'_> {
         let filename = self.given["filename"].as_str();
         let filename = filename.ok_or_else(|| Ended::Broken("the job names no file".into()))?;
         // The name comes from PenguinSlicer: it is made safe before it is one on the printer or here.
-        let name = &suffixed_name(&safe_file_name(filename), self.job);
+        let name = &self.name_on_the_printer(filename, self.job);
         let granted = self.given["start_granted"] == true;
         let granted_age_s = age(&self.given["start_granted_age_s"]);
 
@@ -282,14 +282,45 @@ impl JobRun<'_> {
         };
 
         self.await_free_printer(None)?; // 3
+        let sliced = self.run.shared.downloads.join(suffixed_name(&safe_file_name(filename), self.job));
         let file = self.run.shared.downloads.join(name);
-        let taken = self.download(&file).and_then(|()| self.upload(&file, name)); // 4 and 5
+        // 4 and 5
+        let taken = self
+            .download(&sliced)
+            .and_then(|()| self.unpack(&sliced, &file))
+            .and_then(|()| self.upload(&file, name));
         // It is PenguinSlicer's, not this computer's: it goes as soon as the printer has it.
-        let _ = paths::remove(&file);
+        let _ = (paths::remove(&sliced), paths::remove(&file));
         taken?;
         self.before_start(name, source)?;
         self.gate(name)?; // 6
         self.start(name, source) // 7
+    }
+
+    /// The name a job's file has on this printer. A Prusa is sent the G-code alone.
+    fn name_on_the_printer(&self, filename: &str, job: &str) -> String {
+        let name = safe_file_name(filename);
+        let name = if self.run.is_prusa() { prusa_name(&name) } else { name };
+        suffixed_name(&name, job)
+    }
+
+    /// Take the G-code out of the sliced file for a Prusa. A Bambu Lab printer takes the file as it is.
+    fn unpack(&self, sliced: &Path, file: &Path) -> Step {
+        if sliced == file {
+            return Ok(());
+        }
+        match sliced_file::take_gcode(sliced, file) {
+            Ok(size) => {
+                self.note("gcode_unpacked", "took the G-code out of the sliced file", json!({"bytes": size}));
+                let _ = paths::remove(sliced);
+                Ok(())
+            }
+            Err(error) => {
+                let why = one_line(&error.to_string());
+                let reason = "could not take the G-code out of the sliced file";
+                self.end(failure("delivery.job_failed", reason, why))
+            }
+        }
     }
 
     // -- a start of before ------------------------------------------------------------------------------
@@ -320,7 +351,7 @@ impl JobRun<'_> {
         if id == self.job || self.run.run_loop().has_acknowledged(id) {
             return;
         }
-        let name = suffixed_name(&safe_file_name(filename), id);
+        let name = self.name_on_the_printer(filename, id);
         let hold = self.run.state().hold.clone();
         let age_s = age(&previous["age_s"]);
         let settled = age_s.is_some_and(|age_s| age_s >= self.run.shared.timing.start_settle_seconds);
@@ -911,8 +942,8 @@ impl JobRun<'_> {
         let sent = catch_unwind(AssertUnwindSafe(|| run.link.start(name, source)))
             .unwrap_or_else(|panic| Sent::MayHaveLeft(said(&*panic)));
         let refused = match &sent {
-            Sent::Left => false,
-            Sent::No => true,
+            Sent::Left | Sent::Answered { ok: true, .. } => false,
+            Sent::No | Sent::Answered { ok: false, .. } => true,
             Sent::MayHaveLeft(_) if shared.planted.has(planted::RAISED_START_IS_REFUSED) => true,
             Sent::MayHaveLeft(why) => {
                 // The printer's own report decides. It is never sent twice.
@@ -932,7 +963,13 @@ impl JobRun<'_> {
             let path = run.state().start_note.clone();
             let _ = paths::remove(&path);
             let reason = "the printer refused the print start command";
-            return self.end(failure("delivery.start_refused", reason, None));
+            let detail = match sent {
+                Sent::Answered { status, text, .. } => {
+                    Some(format!("POST /api/v1/files/local answered {status}: {text}"))
+                }
+                _ => None,
+            };
+            return self.end(failure("delivery.start_refused", reason, detail));
         }
         if let Err(error) = run.note_start(&of, Phase::Sent) {
             // The note that says `sending` stays, and holds the printer all the same.

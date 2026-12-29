@@ -37,6 +37,9 @@ shows how its last print ended.
 | A grey dot and … | Not heard from | A printer is set up and nothing has been heard from it yet: for a few seconds after PenguinSlicer restarts or after a printer is added, and while the page cannot ask (for example after a sign-in failed). |
 | No printer, grey | No printer | Your Onshape group has no printer PenguinSlicer can send to. |
 
+A Prusa MK3S+ never shows Preparing: it shows Printing from the time it starts. It shows Waiting when the
+print is paused, too.
+
 A printer whose nozzle is not known reads Nozzle not known, grey, and is never counted free: the
 parts cannot be checked against its nozzle.
 
@@ -48,19 +51,20 @@ printer connector changed networks, a different device is at the printer's IP ad
 case has its own text in the printer details: what PenguinSlicer saw, when the printer was last
 connected, numbered steps of what to do, and what you see once it is fixed. Under them, in grey,
 Troubleshooting details give the tries and what the printer connector found on the network, for
-whoever is fixing the problem.
+whoever is fixing the problem. A Prusa has no Troubleshooting details.
 
 When a step asks you to change the printer's access code or IP address, you enter it on the printer's
 screen in the [configuration area](glossary.md#configuration-area): open the configuration area with
 the gear in the header, then the Printers section, then the printer
 ([A printer's screen](printers-section.md#a-printers-screen)). You read the access code and IP address
-themselves on the printer's touchscreen.
+themselves on the printer's touchscreen. For a Prusa you enter its IP address, username or password in
+the same place.
 
 [Errors and warnings](errors.md#not-connected) gives every case with its text, and
 [When something goes wrong](when-something-goes-wrong.md#troubleshooting-the-printer-connector)
 walks through fixing them in order.
 
-If the printer's IP address changed and the printer connector found it again by its
+If a Bambu Lab printer's IP address changed and the printer connector found it again by its
 [serial number](glossary.md#serial-number), the details say so first, for 24 hours, for example "The
 printer's IP address changed from 192.0.2.40 to 192.0.2.57 at 2:16 pm. PenguinSlicer found the printer
 by its serial number and reconnected."
@@ -209,8 +213,8 @@ you press it. Prints work as before.
   says so when someone presses the button.
 
 PenguinSlicer can read the camera of the H2S and of other models whose camera works the same way. The
-P1 and A1 families have a camera of another kind, so those printers have no **Show the camera**
-button. A failed picture never affects a print, and Send works the same without the camera.
+P1 and A1 families have a camera of another kind, and PenguinSlicer reads no camera of a Prusa, so those
+printers have no **Show the camera** button. A failed picture never affects a print, and Send works the same without the camera.
 
 Pictures have been taken through PenguinSlicer from a real H2S, and from no other model yet. [Errors and warnings](errors.md#the-camera) lists the messages.
 

@@ -15,6 +15,7 @@ import secrets
 from dataclasses import dataclass, field
 from typing import Optional
 
+from . import kinds
 from . import outage as og
 
 #: A connection change's id: `c` and sixteen lowercase hexadecimal digits.
@@ -23,9 +24,12 @@ CHANGE_ID_RE = re.compile(r'c[0-9a-f]{16}')
 PRINTER_ID_RE = re.compile(r'p[0-9a-f]{16}')
 #: The connection values, in the order a change names them.
 VALUES = ('access_code', 'address')
+#: The connection values of a Prusa, and every value a change can hold.
+PRUSA_VALUES = kinds.VALUES[kinds.PRUSA]
+ALL_VALUES = ('access_code',) + PRUSA_VALUES
 #: The results a connector reports for a value; `pending` is the one that is not final.
 RESULTS = ('applied', 'rejected', 'pending', 'address_silent', 'address_other_serial',
-           'not_this_printer')
+           'not_this_printer', 'not_prusalink')
 PENDING = 'pending'
 #: The states of a change, and the ones it has ended in.
 SENDING, COLLECTED, DONE = 'sending', 'collected', 'done'
@@ -42,6 +46,12 @@ DIGITS_AND_DOTS_RE = re.compile(r'[0-9.]+')
 #: additions._WITH_PORTS reads the same form).
 WITH_PORTS_RE = re.compile(r'(?P<host>[A-Za-z0-9.-]{1,253}):(?P<mqtt>[0-9]{1,5}),'
                            r'(?P<ftps>[0-9]{1,5})')
+
+
+#: A Prusa's address with PrusaLink's port.
+WITH_PORT_RE = re.compile(r'(?P<host>[A-Za-z0-9.-]{1,253}):(?P<port>[0-9]{1,5})')
+#: PrusaLink's own rule for a username (0.8.1), and the most characters of either value taken.
+MIN_USERNAME_CHARS, MAX_PRUSA_CHARS = 3, 256
 
 
 def new_id():
@@ -80,6 +90,48 @@ def address_refusal(value):
             'a host name of letters, digits, dots and hyphens')
 
 
+def prusa_address_refusal(value):
+    """The rule a Prusa's address broke, in words that hold neither the value nor its length;
+    None when it is an address `address_refusal` takes, with `:<port>` after an IPv4 address or
+    a host name when PrusaLink is not on port 80."""
+    if not isinstance(value, str) or ',' in value:
+        return 'the IP address is not one'
+    with_port = WITH_PORT_RE.fullmatch(value)
+    if with_port is not None and 0 < int(with_port['port']) < 65536:
+        value = with_port['host']
+    return address_refusal(value)
+
+
+def username_refusal(value):
+    """The rule a PrusaLink username broke, in one word; None when it is one."""
+    if not isinstance(value, str) or len(value) < MIN_USERNAME_CHARS:
+        return 'too_short'
+    if len(value) > MAX_PRUSA_CHARS:
+        return 'too_long'
+    if ':' in value or '"' in value or not value.isprintable():
+        return 'character'
+    return None
+
+
+def password_refusal(value):
+    """The rule a PrusaLink password broke, in one word; None when it is one."""
+    if not isinstance(value, str) or not value:
+        return 'empty'
+    return 'too_long' if len(value) > MAX_PRUSA_CHARS else None
+
+
+def prusa_refusal(values):
+    """(code, detail) refusing the typed values of a Prusa, the first wrong of those given in
+    the order of PRUSA_VALUES, or None."""
+    for name, refusal, code in (('address', prusa_address_refusal, 'delivery.address_invalid'),
+                                ('username', username_refusal, 'delivery.username_invalid'),
+                                ('password', password_refusal, 'delivery.password_invalid')):
+        why = refusal(values[name]) if name in values else None
+        if why is not None:
+            return code, why
+    return None
+
+
 @dataclass
 class Change:
     """One connection change of one printer, in the relay's memory."""
@@ -88,7 +140,7 @@ class Change:
     printer: str                    # the printer's id
     connector: str
     serial: Optional[str]           # the paired printer's serial number, as last known
-    names: tuple                    # the values' names, in VALUES' order
+    names: tuple                    # the values' names, in the order of VALUES or PRUSA_VALUES
     values: Optional[dict] = field(repr=False)
     by: dict = field(default_factory=dict)      # {"user_key", "name"}
     asked_at: float = 0.0
@@ -132,7 +184,7 @@ def read_report(value):
         return None
     results = value.get('results')
     results = results if isinstance(results, dict) else {}
-    kept = {name: og.choice(results.get(name), RESULTS) for name in VALUES if name in results}
+    kept = {name: og.choice(results.get(name), RESULTS) for name in ALL_VALUES if name in results}
     return change_id, kept, og.serial_end(value.get('other_serial_end'))
 
 

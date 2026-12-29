@@ -6,6 +6,8 @@ pub mod announcements;
 pub mod certificate;
 pub mod file_port;
 pub mod port;
+pub mod prusalink;
+pub mod prusalink_http;
 pub mod secure;
 pub mod status_port;
 
@@ -20,6 +22,7 @@ use crate::limits::limit;
 use crate::ports::{ConnectReason, Hear, PortName, PrinterEvent};
 use crate::printer_values as values;
 use crate::system::OnFault;
+use crate::timing::Timing;
 use secure::Secure;
 
 /// CHOICE, the connection check's as well: the longest a login may take to be answered.
@@ -33,6 +36,11 @@ pub struct Waits {
     /// To reach the status port and make its connection secure.
     pub connect_s: f64,
     pub login_s: f64,
+    /// For a Prusa's PrusaLink to answer a request.
+    pub answer_s: f64,
+    /// Between two looks at a Prusa's PrusaLink, and while a print of ours goes on there.
+    pub look_s: f64,
+    pub look_printing_s: f64,
     /// The silence after which the status port is asked whether it is there, and then the time
     /// it has to answer.
     pub keep_alive_s: f64,
@@ -47,11 +55,21 @@ pub struct Waits {
     pub reconnect_second_s: f64,
 }
 
+impl Waits {
+    pub fn new(timing: &Timing) -> Self {
+        let (look_s, look_printing_s) = (timing.prusa_look_seconds, timing.prusa_printing_look_seconds);
+        Self { look_s, look_printing_s, ..Self::default() }
+    }
+}
+
 impl Default for Waits {
     fn default() -> Self {
         Self {
             connect_s: values::CONNECT_LIMIT_S,
             login_s: LOGIN_LIMIT_S,
+            answer_s: LOGIN_LIMIT_S,
+            look_s: Timing::default().prusa_look_seconds,
+            look_printing_s: Timing::default().prusa_printing_look_seconds,
             keep_alive_s: values::KEEP_ALIVE_S.into(),
             publish_s: values::PUBLISH_LIMIT_S,
             taken_s: values::PUBLISH_LIMIT_S,
@@ -77,6 +95,10 @@ pub enum Failure {
     AccessCode(String),
     /// It answered the login, or a request, with another no.
     TurnedDown(String),
+    /// What answers at a Prusa's address is not PrusaLink.
+    NotPrusaLink(String),
+    /// PrusaLink at that address tells of another printer: the last four characters of its serial number.
+    OtherPrusa(String),
 }
 
 impl Failure {
@@ -86,7 +108,7 @@ impl Failure {
             Self::Name(_) => ConnectReason::Name,
             Self::Tls(_) | Self::OtherSerial(_) => ConnectReason::Tls,
             Self::AccessCode(_) => ConnectReason::AccessCode,
-            Self::TurnedDown(_) => ConnectReason::Other,
+            Self::TurnedDown(_) | Self::NotPrusaLink(_) | Self::OtherPrusa(_) => ConnectReason::Other,
             Self::Io(error) => match error.kind() {
                 Kind::TimedOut | Kind::WouldBlock => ConnectReason::Timeout,
                 Kind::ConnectionRefused => ConnectReason::Refused,
@@ -101,8 +123,13 @@ impl Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::Name(text) | Self::Tls(text) | Self::AccessCode(text) | Self::TurnedDown(text) => {
-                f.write_str(text)
+            Self::Name(text)
+            | Self::Tls(text)
+            | Self::AccessCode(text)
+            | Self::TurnedDown(text)
+            | Self::NotPrusaLink(text) => f.write_str(text),
+            Self::OtherPrusa(end) => {
+                write!(f, "PrusaLink tells of another printer, whose serial number ends in {end}")
             }
             Self::Io(error) => f.write_str(&in_words(error)),
             Self::OtherSerial(end) => {

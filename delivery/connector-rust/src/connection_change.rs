@@ -9,12 +9,16 @@
 //!
 //! The values are secrets. None is shown, noted or sent back, and they are forgotten once every result is
 //! final.
+//!
+//! A Prusa's values, its address, username and password, are a login only together: those given are tried
+//! at once, the others as they are.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value, json};
 
+use crate::additions::{is_password, is_username};
 use crate::ports::{Clock, Tell};
 use crate::telemetry::fields;
 
@@ -26,15 +30,20 @@ const KEPT_S: f64 = 600.0;
 pub enum Part {
     Address,
     AccessCode,
+    /// A Prusa's.
+    Username,
+    Password,
 }
 
 impl Part {
-    const ALL: [Self; 2] = [Self::Address, Self::AccessCode];
+    const ALL: [Self; 4] = [Self::Address, Self::AccessCode, Self::Username, Self::Password];
 
     pub fn word(self) -> &'static str {
         match self {
             Self::Address => "address",
             Self::AccessCode => "access_code",
+            Self::Username => "username",
+            Self::Password => "password",
         }
     }
 
@@ -50,6 +59,8 @@ impl Part {
             Self::AccessCode => {
                 (4..=32).contains(&value.len()) && value.bytes().all(|own| own.is_ascii_graphic())
             }
+            Self::Username => is_username(value),
+            Self::Password => is_password(value),
         }
     }
 }
@@ -65,6 +76,8 @@ pub enum Outcome {
     AddressSilent,
     /// The device there is another printer: the last four characters of its serial number.
     AddressOtherSerial(String),
+    /// What answers at a Prusa's address is not PrusaLink.
+    NotPrusalink,
     NotThisPrinter,
 }
 
@@ -76,6 +89,7 @@ impl Outcome {
             Self::Pending => "pending",
             Self::AddressSilent => "address_silent",
             Self::AddressOtherSerial(_) => "address_other_serial",
+            Self::NotPrusalink => "not_prusalink",
             Self::NotThisPrinter => "not_this_printer",
         }
     }
@@ -219,7 +233,7 @@ impl Changes {
         let Some((id, printer, values)) = read(change) else { return self.not_read(change) };
         let now = self.clock.now();
         // Before anything else, for another printer's too.
-        for (_, code) in values.iter().filter(|(part, _)| *part == Part::AccessCode) {
+        for (_, code) in values.iter().filter(|(part, _)| matches!(part, Part::AccessCode | Part::Password)) {
             self.tell.add_secret(code);
         }
         let same = |name: &str| name.trim().to_uppercase();
@@ -314,6 +328,21 @@ impl Changes {
         change.tried.push(part);
         let found = Try { change: id.clone(), part, value };
         state.in_hand = Some(found.change.clone());
+        Some(found)
+    }
+
+    /// Every value to try now, for a Prusa, whose values are tried together.
+    pub fn next_together(&self, printer_answered: bool) -> Option<Vec<Try>> {
+        let mut state = self.state();
+        let (id, change) = state.current()?;
+        let pending =
+            |part: Part| printer_answered && change.results.contains(&(part, Some(Outcome::Pending)));
+        let due = |part: Part| !change.tried.contains(&part) || pending(part);
+        let values = change.values.iter().filter(|(part, _)| due(*part)).cloned();
+        let found: Vec<_> = values.map(|(part, value)| Try { change: id.clone(), part, value }).collect();
+        change.tried.extend(found.iter().map(|one| one.part));
+        let id = found.first()?.change.clone();
+        state.in_hand = Some(id);
         Some(found)
     }
 

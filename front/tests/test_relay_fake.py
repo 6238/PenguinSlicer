@@ -220,7 +220,7 @@ def test_the_answers_mapped_are_the_printer_files_a_relay_call_answers():
     assert (own | bodies).isdisjoint(files)
     # The examples of several printers and of camera pictures are answered from the
     # stand-in's own table of them (relay_fake.STAGE_2_ANSWERS), never from these rows.
-    several = set(re.findall(r"^\| \[([\w.-]+)\]\([^)]+\) \| .+ \| (?:stage 2|camera pictures) \|$",
+    several = set(re.findall(r"^\| \[([\w.-]+)\]\([^)]+\) \| .+ \| (?:stage 2|camera pictures|Prusa printers) \|$",
                              (EXAMPLES / "README.md").read_text(), re.M))
     assert several.isdisjoint(files)
     printer_files = {p.name for p in EXAMPLES.glob("printer-*.json")}

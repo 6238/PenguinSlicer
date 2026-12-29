@@ -549,7 +549,7 @@ examples are in [Examples](#examples); the format 2 table's is
 `{"printers": [{"printer", "nozzle_flow"}], "filaments": [<alias>], "process_names": [<Orca print settings>]}`.
 `printers` and `filaments` are required (either may be empty); `process_names` is optional,
 left out meaning none. Bounds, the route's own and above the configuration's limits: at most as
-many printer types and nozzles as the catalog holds (57 at Orca 2.4.2, the figure the build
+many printer types and nozzles as the catalog holds (58 at Orca 2.4.2, the figure the build
 writes), at most 100 aliases, at most 100 names in `process_names`, each name at most 120
 characters; past them, a field not listed or a value of the wrong type is `400
 slice.bad_request`. `process_names` is the front server's own, sent only by its conversion of a
@@ -562,7 +562,7 @@ on. A name past these bounds is never sent: the conversion reads it as lost.
 |---|---|
 | `format` | `1` |
 | `orca_version` | The catalog's Orca version |
-| `filaments` | For each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered` (false when the offered list names it), `profiles`, each with `name` (the filament profile) and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `"no_high_flow_form": true` where the filament has no form for that flow. The fits are every printer type and nozzle of the catalog the profile fits, whatever `printers` asked (Generic PETG: 57, 12 marked); a reader that wants the printer types it asked for picks them out |
+| `filaments` | For each alias asked that the catalog holds: `alias`, `vendor`, `material`, `offered` (false when the offered list names it), `profiles`, each with `name` (the filament profile) and `fits` as `[{"printer", "nozzle_flow"}]`, a fit carrying `"no_high_flow_form": true` where the filament has no form for that flow. The fits are every printer type and nozzle of the catalog the profile fits, whatever `printers` asked (Generic PETG: 58, 12 marked); a reader that wants the printer types it asked for picks them out |
 | `layers` | For each printer type and nozzle asked that the catalog holds, under its printer profile's name, that printer profile's row of the table of layers: `thin`, `medium`, `thick` (each the name of Orca print settings), `thin_as_medium`, `thick_as_medium` (booleans). The flow chooses nothing: one row serves both flows |
 | `processes` | Each set of Orca print settings the rows name: `name`, `layer_height` (number, millimetres, resolved through `inherits`), `fits` as above, `standard_speeds_on_high_flow` (true when the set holds another speed for the High Flow nozzle, which Orca 2.4.2 does not use) |
 | `named_processes` | For each name of `process_names` the catalog holds, the same fields as `processes`; `[]` when none was asked |
@@ -629,3 +629,15 @@ nothing: the same functions the slice path runs. Every report carries `where` `{
 
 Its codes, `slice.bad_filament_overrides`, `slice.unknown_filament` and
 `slice.setting_past_printer_limit`, are in [Error codes](#error-codes).
+
+## The Prusa MK3S+ in the catalog
+
+The catalog holds one printer type and nozzle that is not Bambu Lab's, `Prusa MK3S+ 0.4 nozzle`, of the model
+`Prusa MK3S+`:
+
+- its `nozzle_flow` is `standard` only, and the slice service's default flow for a plate that names none is `standard` where
+  the printer has no High Flow nozzle;
+- "Generic PETG" has a filament profile for it, `Generic PETG @Prusa MK3S+ 0.4 nozzle`, and no other catalog
+  filament fits it;
+- its row of the table of layers is `0.15mm Quality`, `0.20mm Speed` and `0.30mm Draft`, each with Orca's suffix for the printer;
+- its name holds a `+`: a query that carries it writes `%2B`.

@@ -5,7 +5,8 @@
 // what changed, carrying the press's save identifier, then, when one was typed, one connection
 // change (POST /api/printer/connection-change) under the same press.
 //
-// The three values (the whole serial number, the IP address and the access code) are fetched
+// The printer's values (the whole serial number, the IP address and the access code, or a Prusa's IP
+// address, username and password) are fetched
 // once each time the screen opens, with GET /api/printer/printers/<id>/values, never again after
 // its own Save, and never retried but by Try again. They live in this module's memory only, never
 // in the browser's storage, a report or a line, and go when the screen closes (drop()) or the
@@ -37,8 +38,11 @@ import {
   printerNamesTaken, printerTitleLine, sameNozzle, sizesFor, twoConnectorLines, unsupportedLine,
 } from './printers-model.js';
 import { supported } from '../../printer-choice.js';
+import { VALUE_KEYS, addsPrusa, asSent, kindOf, lacksPrusa } from '../../printer-kind.js';
+import { nozzlesOf } from '../../printer-type.js';
 
-export const KEYS = ['access_code', 'address'];
+// The values that can be changed, in the order of their fields, and those the fetch answers.
+export const KEYS = { bambu: ['access_code', 'address'], prusa: VALUE_KEYS.prusa };
 // The fetch's one attempt waits past the relay's own wait for the printer connector's answer
 // (RelaySettings.values_wait_s, 15 s), so that its 504 arrives rather than the page's timeout.
 export const VALUES_ATTEMPT_S = 30;
@@ -47,12 +51,18 @@ const GONE_CODES = new Set(['delivery.printer_unknown', 'delivery.printer_was_re
 const NAME_CODES = new Set(['delivery.printer_name_taken', 'delivery.name_invalid']);
 // A change's result or state after which the field keeps what was typed (the table's "Stays
 // dirty"); `applied` and `pending` leave it clean.
-const STAYS_DIRTY_RESULTS = new Set(['rejected', 'address_silent', 'address_other_serial', 'not_this_printer']);
+const STAYS_DIRTY_RESULTS = new Set(['rejected', 'address_silent', 'address_other_serial', 'not_prusalink', 'not_this_printer']);
 const STAYS_DIRTY_STATES = new Set(['not_collected', 'forgotten', 'too_old']);
+
+// The refusals of the fetch that are states of the printer connector.
+const WHY_NO_VALUES = {
+  'delivery.connector_offline': 'not_connected', 'delivery.connector_needs_restart': 'needs_restart', 'delivery.connector_lacks_kind': 'lacks_kind',
+};
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const plainNozzle = (n) => ({ diameter_mm: n.diameter_mm, flow: n.flow });
 const valuesPath = (id) => `/api/printer/printers/${id}/values`;
+const NO_VALUES = { serial: null, address: null, access_code: null, username: null, password: null };
 
 export function createPrinterForm({ api, store, clock, printerId, printersList = null, offsetMin, fill }) {
   const listeners = new Set();
@@ -61,13 +71,16 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
   const recordNow = () => (listNow()?.printers ?? []).find((p) => p.id === printerId) ?? null;
   const connectorOf = (record) => (listNow()?.connectors ?? []).find((c) => record && c.id === record.printer_connector?.id) ?? null;
 
+  const kind = kindOf(recordNow());
+  const keys = KEYS[kind];
+  const nothingTyped = () => Object.fromEntries(keys.map((k) => [k, null]));
   let base = null;                 // {name, nozzles} as last written or read
-  let draft = null;                // {name, nozzles: [{diameter_mm, flow, was}], access_code, address}
+  let draft = null;                // {name, nozzles: [{diameter_mm, flow, was}], and each of `keys`}
   let gone = false;
   let busy = false;
   let formError = null;            // a refusal of the PATCH that names no field
   let nameRefusal = null;          // a refusal of the PATCH about the name: {text, name}
-  let values = { state: 'asking', serial: null, address: null, access_code: null };
+  let values = { ...NO_VALUES, state: 'asking' };
   let fetchSeq = 0;
   // this tab's connection change: {id, key, keys, address, savedAt, missing, resent}; the values
   // typed and sent, kept until the first result (`pending`), and each field's refusal
@@ -76,7 +89,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
   let keepTimer = null;
   let changeEnded = Promise.resolve(null);
   let endChange = () => {};      // resolves `changeEnded`
-  const refusals = { access_code: null, address: null };
+  const refusals = nothingTyped();
   let group = store.get().group;
 
   function rebase(record) {
@@ -84,16 +97,15 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     draft = {
       name: record.name,
       nozzles: base.nozzles.map((n) => ({ ...n, was: true })),
-      access_code: draft ? draft.access_code : null,
-      address: draft ? draft.address : null,
+      ...Object.fromEntries(keys.map((k) => [k, draft ? draft[k] : null])),
     };
   }
 
   const nameDirty = () => draft.name.trim() !== base.name;
   const nozzlesDirty = () => draft.nozzles.length !== base.nozzles.length
     || draft.nozzles.some((n, i) => !sameNozzle(n, base.nozzles[i]));
-  const typed = (key) => draft[key] !== null && draft[key].trim() !== '';
-  const dirty = () => Boolean(draft) && !gone && (nameDirty() || nozzlesDirty() || KEYS.some(typed));
+  const typed = (key) => draft[key] !== null && asSent(key, draft[key]) !== '';
+  const dirty = () => Boolean(draft) && !gone && (nameDirty() || nozzlesDirty() || keys.some(typed));
 
   function nameText() {
     if (!draft) return null;
@@ -115,22 +127,20 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
   async function fetchValues() {
     fetchSeq += 1;
     const seq = fetchSeq;
-    values = { state: 'asking', serial: null, address: null, access_code: null };
+    values = { ...NO_VALUES, state: 'asking' };
     tell();
     const answer = await api.get(valuesPath(printerId), { single: true, timeoutS: VALUES_ATTEMPT_S });
     if (seq !== fetchSeq) return;
-    if (answer.ok && isObject(answer.body) && ['serial', 'address', 'access_code'].every((k) => typeof answer.body[k] === 'string')) {
-      values = { state: 'shown', serial: answer.body.serial, address: answer.body.address, access_code: answer.body.access_code };
-    } else if (!answer.ok && answer.report && answer.report.code === 'delivery.connector_offline') {
-      values = { state: 'not_connected', serial: null, address: null, access_code: null };
-    } else if (!answer.ok && answer.report && answer.report.code === 'delivery.connector_needs_restart') {
-      values = { state: 'needs_restart', serial: null, address: null, access_code: null };
-    } else if (!answer.ok && answer.report && GONE_CODES.has(answer.report.code)) {
-      gone = true;
-      values = { state: 'no_answer', serial: null, address: null, access_code: null };
+    const code = !answer.ok && answer.report ? answer.report.code : null;
+    if (answer.ok && isObject(answer.body) && VALUE_KEYS[kind].every((k) => typeof answer.body[k] === 'string')) {
+      values = { ...NO_VALUES, state: 'shown' };
+      for (const k of VALUE_KEYS[kind]) values[k] = answer.body[k];
+    } else if (WHY_NO_VALUES[code]) {
+      values = { ...NO_VALUES, state: WHY_NO_VALUES[code] };
     } else {
       // no answer within the wait, a front server stopped while it waited, any other failure
-      values = { state: 'no_answer', serial: null, address: null, access_code: null };
+      if (GONE_CODES.has(code)) gone = true;
+      values = { ...NO_VALUES, state: 'no_answer' };
     }
     tell();
   }
@@ -208,7 +218,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
 
   async function sendChange(record) {
     const sent = {};
-    for (const key of KEYS) if (typed(key)) sent[key] = draft[key].trim();
+    for (const key of keys) if (typed(key)) sent[key] = asSent(key, draft[key]);
     const answer = await api.post(CHANGE_PATH, { json: { printer: printerId, values: sent } });
     if (answer.ok) {
       const change = changeOf(isObject(answer.body) ? answer.body.printer : null);
@@ -263,7 +273,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
         const nozzles = isObject(answer.body) && Array.isArray(answer.body.nozzles) ? answer.body.nozzles.map(plainNozzle) : draft.nozzles.map(plainNozzle);
         rebase({ name: now, nozzles });
       }
-      if (KEYS.some(typed)) {
+      if (keys.some(typed)) {
         const sent = await sendChange(record);
         if (sent.gone) return { ok: false, lines, gone: true };
         if (!sent.ok) return { ok: false, lines, report: sent.report };
@@ -279,8 +289,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
   function revert() {
     const record = recordNow();
     if (record) rebase(record);
-    draft.access_code = null;
-    draft.address = null;
+    Object.assign(draft, nothingTyped());
     formError = null;
     nameRefusal = null;
     tell();
@@ -295,10 +304,10 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
 
   function drop() {
     fetchSeq += 1;
-    values = { state: 'asking', serial: null, address: null, access_code: null };
+    values = { ...NO_VALUES, state: 'asking' };
     forgetPending();
     mine = null;
-    if (draft) { draft.access_code = null; draft.address = null; }
+    if (draft) Object.assign(draft, nothingTyped());
     tell();
   }
 
@@ -319,7 +328,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     if (notSupported) notes.push({ text: notSupported, amber: true });
     for (const text of twoConnectorLines(record, listNow()?.printers ?? [])) notes.push({ text, amber: true });
     const fields = {};
-    for (const key of KEYS) {
+    for (const key of keys) {
       const line = lineFor(key, record);
       const open = draft[key] !== null;
       fields[key] = {
@@ -330,6 +339,8 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
         line,
       };
     }
+    // PrusaLink refuses the username and the password together: said once, under the last of the two
+    if (fields.username?.line && fields.username.line.text === fields.password.line?.text) fields.username.line = null;
     const fitted = fittedOf(record, { catalogPrinters, connector: connectorName, connected: isConnected(record) });
     let marked = false;
     const rows = draft.nozzles.map((n, i) => {
@@ -343,6 +354,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     });
     return {
       gone: false,
+      kind,
       name: record.name,
       connectorName,
       title: record.name,
@@ -350,12 +362,16 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
       notes,
       draftName: draft.name,
       nameProblem: nameText(),
-      values: { state: values.state, serial: values.state === 'shown' ? values.serial : null },
+      values: {
+        state: values.state, serial: values.state === 'shown' ? values.serial : null,
+        ...(values.state === 'lacks_kind' ? { lacks: lacksPrusa(P.CANNOT_USE_PRUSA, connector ?? { name: connectorName }, addsPrusa(connector)) } : {}),
+      },
       fields,
       nozzles: isSupported ? {
         line: fitted.line,
         rows,
-        canAdd: !draft.nozzles.some((n) => !n.was) && draft.nozzles.length < NOZZLES_MAX && sizesFor(catalogPrinters, record.model).length > 0,
+        // (a printer type with one nozzle has no other to add)
+        canAdd: !draft.nozzles.some((n) => !n.was) && draft.nozzles.length < NOZZLES_MAX && nozzlesOf(catalogPrinters, record.model).length > 1,
       } : null,
       busy,
       formError,
@@ -418,6 +434,8 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
       return;
     }
     if (!dirty() && !busy) rebase(record);
+    // the printer connector can use the printer now: its values are asked for by themselves
+    if (values.state === 'lacks_kind' && addsPrusa(connectorOf(record)) === 'yes') fetchValues();
     answered(record);
     tell();
   });
@@ -425,9 +443,9 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
   return {
     model,
     setName(text) { draft.name = String(text ?? ''); tell(); },
-    openField(key) { if (KEYS.includes(key)) { draft[key] = ''; refusals[key] = null; tell(); } },
-    closeField(key) { if (KEYS.includes(key)) { draft[key] = null; refusals[key] = null; tell(); } },
-    type(key, text) { if (KEYS.includes(key) && draft[key] !== null) { draft[key] = String(text ?? ''); tell(); } },
+    openField(key) { if (keys.includes(key)) { draft[key] = ''; refusals[key] = null; tell(); } },
+    closeField(key) { if (keys.includes(key)) { draft[key] = null; refusals[key] = null; tell(); } },
+    type(key, text) { if (keys.includes(key) && draft[key] !== null) { draft[key] = String(text ?? ''); tell(); } },
     addNozzle,
     setNozzle,
     removeNozzle,
@@ -442,8 +460,8 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     close() { drop(); unsubscribe(); },
     // Whether the form holds any of the three values or a typed value, for the tests of its
     // memory: never the values themselves.
-    holdsValues: () => values.serial !== null || values.address !== null || values.access_code !== null
-      || Object.keys(pending).length > 0 || Boolean(draft && (draft.access_code || draft.address)),
+    holdsValues: () => Object.keys(NO_VALUES).some((k) => values[k] !== null)
+      || Object.keys(pending).length > 0 || Boolean(draft && keys.some((k) => draft[k])),
     get group() { return group; },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };

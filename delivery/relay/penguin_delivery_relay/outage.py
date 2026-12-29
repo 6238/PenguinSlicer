@@ -18,11 +18,13 @@ import unicodedata
 #: The cases a connector decides (the design's table, `connector_offline` being the relay's).
 CASES = ('access_code_rejected', 'connected_no_status', 'connector_computer_moved',
          'other_device', 'blocked_on_computer', 'printer_not_accepting', 'no_answer',
-         'not_known')
+         'not_known', 'prusalink_without_printer')
 #: The relay's own case, whenever the printer object's state is `offline`.
 CONNECTOR_OFFLINE = 'connector_offline'
 #: The relay's own case for a printer whose connector synced without `several_printers`.
 CONNECTOR_NEEDS_RESTART = 'connector_needs_restart'
+#: The relay's own case for a Prusa whose connector synced without `prusa_link`.
+CONNECTOR_LACKS_KIND = 'connector_lacks_kind'
 #: The case of an `unreachable` snapshot that says none (a connector of before).
 NOT_KNOWN = 'not_known'
 REASONS = ('timeout', 'refused', 'tls', 'access_code', 'no_route', 'name', 'other')
@@ -196,11 +198,11 @@ def listed_followed(shown):
     return None if shown is None else {'age_s': shown['age_s']}
 
 
-def needs_restart_object():
-    """The outage of a printer whose connector synced without `several_printers`: the case
-    `connector_needs_restart`, every other key null."""
+def connector_case(case):
+    """The outage of a printer its connector cannot serve as it is: the relay's own `case`,
+    every other key null."""
     shown = dict.fromkeys(OBJECT_KEYS)
-    shown['case'] = CONNECTOR_NEEDS_RESTART
+    shown['case'] = case
     return shown
 
 

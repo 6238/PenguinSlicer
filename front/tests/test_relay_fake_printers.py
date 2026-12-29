@@ -64,7 +64,8 @@ def test_each_new_call_answers_its_first_success_by_default(relay, call):
     assert relay.calls == [(call, {k: v for k, v in CALLS[call].items()}
                             | ({"plate": None} if call == "printers" else {})
                             | ({"nozzles_added": None, "nozzles_removed": None}
-                               if call == "update_printer" else {}))]
+                               if call == "update_printer" else {})
+                            | ({"kind": "bambu"} if call == "add_printer" else {}))]
 
 
 @pytest.mark.parametrize("call, file", sorted(relay_fake.STAGE_2_ANSWERS))

@@ -40,8 +40,11 @@ MERGEABLE_S = (2, 4, 8, 16)
 QUIET_S = 10 * 60
 #: How old the slice service's newest line may be: the log runs a minute or two behind.
 LOG_LATE_S = 5 * 60
-#: A Bambu printer's states in which it prints nothing (`gcode_state`).
+#: A Bambu printer's states in which it prints nothing (`gcode_state`), and a Prusa's
+#: (`printer.state` of PrusaLink's answer about its printer).
 NOT_PRINTING = {"IDLE", "FINISH", "FAILED"}
+PRUSA_NOT_PRINTING = {"IDLE", "READY", "BUSY", "FINISHED", "STOPPED", "ERROR"}
+PRUSALINK_STATUS = "/api/v1/status"
 #: Printer connectors heard this long before the front server's start should be heard after it.
 HEARD_BEFORE_S = 10 * 60
 HEARD_WAIT_S = 10 * 60
@@ -86,6 +89,30 @@ def container_settings(text, name):
             [held["environment"].get(key) for key in ("address", "state_bucket", "log_bucket")])
 
 
+def printer_state(line):
+    """What the printer of a line `printer_message` or `printer_state` does, as a Bambu printer's
+    state, or None when the line does not tell. A Prusa that prints nothing is `IDLE`: one whose
+    PrusaLink answers without its printer, and one that asks something with no print, too."""
+    if line.get("event") == "printer_state":                      # Of the reduced record.
+        if "prusalink_status" not in line:
+            return line.get("gcode_state")
+        status, state, job = (line.get(f"prusalink_{name}") for name in ("status", "state", "job"))
+    else:
+        message = line.get("message")
+        message = message if isinstance(message, dict) else {}
+        said = message.get("prusalink")
+        if not isinstance(said, dict):
+            report = message.get("print")
+            return report.get("gcode_state") if isinstance(report, dict) else None
+        if said.get("path") != PRUSALINK_STATUS:
+            return None
+        body = said.get("body") if isinstance(said.get("body"), dict) else {}
+        status, state, job = said.get("status"), (body.get("printer") or {}).get("state"), body.get("job")
+    if status != 200 or state in PRUSA_NOT_PRINTING or (state == "ATTENTION" and not job):
+        return "IDLE"
+    return state
+
+
 def busy(lines, now):
     """Who slices, sends or prints, by the log's newest lines: a list of reasons, empty when nobody
     does. What cannot be told is a reason too."""
@@ -97,9 +124,7 @@ def busy(lines, now):
         elif event in ("printer_message", "printer_state"):    # Whole, or of the reduced record.
             printer = (line.get("connector"), line.get("printer"))
             heard.add(printer)
-            message = line.get("message")
-            report = message.get("print") if isinstance(message, dict) else line
-            state = report.get("gcode_state") if isinstance(report, dict) else None
+            state = printer_state(line)
             if state is not None:
                 states[printer] = state
         elif event == "delivery_stage":

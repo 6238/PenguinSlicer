@@ -7,6 +7,7 @@ import re
 
 from . import errors
 from . import faults
+from .printer_reading import PRUSA_MODELS
 
 CAMERA, BED, FAILING = 'camera', 'bed', 'failing'
 TRY_AGAIN, IGNORE = 'try_again', 'ignore'
@@ -84,6 +85,8 @@ def at_the_printer(code, stop_offered, model):
     bed warning on a model of ANSWERABLE_MODELS, that it can be ignored there too (on Fri 2026-12-18 a
     resume alone brought the same warning back); and Stop print, when the print can be stopped
     from here. `code` is the fault's, as shown (`0500-8072`) or None; `model` the short form."""
+    if model in PRUSA_MODELS:
+        return errors.LOOK_AT_THE_PRINTER
     text = errors.AT_THE_PRINTER
     if model in ANSWERABLE_MODELS and isinstance(code, str) \
             and warning_set(code.replace('-', '')) in (CAMERA, BED):

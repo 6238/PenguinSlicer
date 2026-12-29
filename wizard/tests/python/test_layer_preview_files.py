@@ -25,7 +25,7 @@ def listed():
 
 def test_the_readme_lists_every_sliced_file_and_each_has_its_size_and_hash():
     assert sorted(listed()) == sorted(p.name.removesuffix(".gcode.3mf") for p in SLICED.glob("*.gcode.3mf"))
-    assert sorted(listed()) == ["pair-supports", "spacer-1"]
+    assert sorted(listed()) == ["pair-supports", "spacer-1", "spacer-1-prusa"]
     for name, (size, sha256) in listed().items():
         data = (SLICED / f"{name}.gcode.3mf").read_bytes()
         assert len(data) == size, name

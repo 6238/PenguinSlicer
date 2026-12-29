@@ -402,6 +402,7 @@ mod tests {
                 ports,
                 serial: "S1".into(),
                 access_code: "73915820".into(),
+                username: None,
             };
             (id == PRINTER).then(|| Held { place, lamp: held.clone() })
         };

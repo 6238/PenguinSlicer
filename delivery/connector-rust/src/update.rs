@@ -265,11 +265,14 @@ fn not_as_expected() -> Reason {
     "PenguinSlicer's answer was not of the form expected".to_owned()
 }
 
-/// `GET /connector/current` for this system; None for anything of another form.
+/// `GET /connector/current` for this system; None for anything of another form. A system whose program is
+/// of an earlier connector version than the others' has it under `earlier`, with that version's code.
 fn read_current(body: &[u8]) -> Option<Current> {
     let answer: Value = serde_json::from_slice(body).ok()?;
-    let code = answer.get("code")?.as_str().filter(|code| version::is_code_id(code))?;
-    let file = answer.get("files")?.get(SYSTEM)?;
+    let earlier = || answer.get("earlier")?.get(SYSTEM);
+    let own = if answer.get("files")?.get(SYSTEM).is_some() { &answer } else { earlier()? };
+    let code = own.get("code")?.as_str().filter(|code| version::is_code_id(code))?;
+    let file = own.get("files")?.get(SYSTEM)?;
     let size = file.get("size")?.as_u64().filter(|size| (1..=MAX_PROGRAM).contains(size))?;
     let sha256 = file
         .get("sha256")?
@@ -476,6 +479,18 @@ mod tests {
             assert_eq!(read(&wrong), None, "{wrong}");
         }
         assert_eq!(read_current(b"<!doctype html><title>Sign in</title>"), None);
+
+        // GitHub had no Mac free: that system's program is of an earlier connector version.
+        let mut without = right.clone();
+        without["files"] = json!({"another": {"size": 9, "sha256": "b".repeat(64)}});
+        without["earlier"] = json!({SYSTEM: {"code": "ba9876543210", "built": "2026-12-20T16:00:00Z",
+                                             "files": right["files"]}});
+        assert_eq!(
+            read(&without).unwrap(),
+            Current { code: "ba9876543210".to_owned(), ..read(&right).unwrap() }
+        );
+        without["earlier"][SYSTEM]["code"] = json!(7);
+        assert_eq!(read(&without), None);
     }
 
     #[test]

@@ -169,6 +169,10 @@ If what you see does not fit this list, follow the steps the
    A line under the field then says the printer is connected at the new address, such as "Shop
    H2S is connected at 192.0.2.41."
 
+   For a Prusa, check that both the printer and its Raspberry Pi are on. The printer connector does
+   not look for a Prusa at a new IP address, so compare the one on the printer's own screen with the
+   one in the **Printers** section, and change it in the same way.
+
 5. If the printer rejected the access code, someone changed it on the printer's touchscreen.
    Read it there, under Settings, then LAN Only on an H2S. Then, in the **Printers** section,
    choose the printer, press **Change** beside the access code, type it, and press **Save**. A
@@ -177,13 +181,23 @@ If what you see does not fit this list, follow the steps the
    The printer connector must be running to take the change; if it is offline, PenguinSlicer
    keeps trying to hand the change over for 10 minutes.
 
+   For a Prusa, the details say "PrusaLink rejected the username or the password." Open the PrusaLink
+   page of the printer in a browser to find the ones that work, and change them in the same place.
+
+   If they say "PrusaLink answers, but the printer does not.", the Raspberry Pi is on and the printer is
+   not answering it. Check that the printer is on and that its cable to the Raspberry Pi is in place.
+
 6. If the printer connector needs a restart to take PenguinSlicer's update, it was started
    before an update it needs. Restart it as
    [After the update: getting your printer back](run-the-printer-connector.md#after-the-update-getting-your-printer-back)
    says. It keeps its pairing and its printers. The icon then shows the printer's state again.
 
+   If the details say that the printer connector cannot use a Prusa printer yet, they also say whether
+   a restart helps. Where the new version is not out yet for that kind of computer, wait and look
+   again later.
+
 7. If a print does not start, or the Send step warns in amber that the printer may not take
-   commands from PenguinSlicer, check the two modes. On the printer's touchscreen, check that
+   commands from PenguinSlicer, check the two modes of a Bambu Lab printer. On its touchscreen, check that
    [LAN Only Mode](glossary.md#lan-only-mode) and [Developer Mode](glossary.md#developer-mode)
    are both on, then send again. A firmware update can turn Developer Mode off. If both are on
    and the print still does not start, the printer may take only commands signed by Bambu Lab,
@@ -192,15 +206,16 @@ If what you see does not fit this list, follow the steps the
    menus.
 
 8. If none of this explains it, ask the printer connector. On its computer, run
-   [the check](run-the-printer-connector.md#check-that-it-is-running). For each printer, it runs
+   [the check](run-the-printer-connector.md#check-that-it-is-running). For each Bambu Lab printer, it runs
    six steps of a connection check and ends with a line that begins with `printer:`, saying in
    one sentence what is in the way and what to do, or that all six steps passed. On a Mac, one
    answer is that macOS is blocking the printer connector from the local network: turn on the
    Local Network switch for the terminal app in System Settings, as page 2 describes, then
    restart the printer connector. Once all is well, the line reads
-   `printer: answering; all six steps of the connection check passed`.
+   `printer: answering; all six steps of the connection check passed`. For a Prusa there is only that
+   last line, and it reads `printer: answering; PrusaLink took the username and password`.
 
-The printer details can show ten different texts for Not connected, from a computer that changed
+The printer details can show many different texts for Not connected, from a computer that changed
 networks to a different device at the printer's address.
 [Not connected](errors.md#not-connected) gives each one, with what it means and what to do.
 
@@ -214,7 +229,7 @@ the stages the printer was seen in.
 Look at the printer before anything else: its touchscreen and its build plate tell you more than
 any message. Clear the build plate and fix what the printer reported. For two hours after the
 print ended, the **Send** button on the Send step still sends the same sliced file, so you can
-print it again without slicing. If the printer gave an error code with no sentence, the card says
+print it again without slicing. If a Bambu Lab printer gave an error code with no sentence, the card says
 it gives no description of it. That happens most on the X1, P1 and A1 families, for which
 PenguinSlicer does not yet hold Bambu Lab's sentences.
 
