@@ -612,10 +612,8 @@ class Pick:
         if status == 402:
             self.refuse("onshape.allowance_spent", why)
         if status == 429:
-            given = answer.headers.get("Retry-After", "")
-            wait = given if given.isdigit() and 1 <= int(given) <= 300 else "5"
-            self.refuse("onshape.asked_too_often", f"{why} with Retry-After {given or 'none'}",
-                        headers={"Retry-After": wait})
+            # One that says how long is refused in `Onshape.ask`, with its wait.
+            self.refuse("onshape.asked_too_often", f"{why} and did not say how long to wait")
         if status >= 500:
             self.refuse("onshape.unreachable", why)
         if status == 403 or (status == 404 and step in ("kind", "parts", "definition")):
@@ -911,6 +909,8 @@ class Pick:
                 self.line["second_route"]["failed_step"] = step
                 self.too_long(f"waiting to try the {step} call again")
             self.ctx["onshape_pause"](wait)
+        if answer.status == 429:
+            self.refuse_status(step, answer)
         if not 200 <= answer.status < 300:
             self.route_failed(step, f"it answered {answer.status}")
         body = None if answer.too_large else answer.json()

@@ -99,7 +99,7 @@ def _figure(seconds):
 
 #: The small scripts of `open/` without which the Connect page and the small window's last
 #: page do nothing inside Onshape's panel: a hosted front server does not start without them.
-OPEN_NEEDED = ("connect.js", "window-end.js")
+OPEN_NEEDED = ("connect.js", "window-end.js", "again-at.js")
 
 
 def load_pages(folder, version, printer_poll_s=None, retry_first_wait_s=None,

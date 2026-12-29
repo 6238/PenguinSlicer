@@ -88,7 +88,7 @@ class OnshapeStandIn:
         self.refuse_approval = False
         self.refuse_codes = False
         #: A status the next call of the interface answers instead (once), as `(status,
-        #: body)`; for a refusal or a failure of Onshape's.
+        #: body[, headers])`; for a refusal or a failure of Onshape's.
         self.next_call = None
         #: A status the next token exchange answers instead (once).
         self.next_exchange = None
@@ -225,9 +225,9 @@ class OnshapeStandIn:
                 "basic": standin._basic_ok(request.headers.get("Authorization", "")),
                 "fields": sorted(form)})
             if standin.next_exchange is not None:
-                status, body = standin.next_exchange
+                status, body, *headers = standin.next_exchange
                 standin.next_exchange = None
-                return jsonify(body), status
+                return jsonify(body), status, *headers
             # SEEN (PenguinCAM, at `https://cad.onshape.com/oauth/token`, the front server's
             # default): the client authenticates with HTTP Basic, and the form holds
             # `grant_type`, `code` and `redirect_uri`; the OAuth guide asks that the
@@ -256,9 +256,9 @@ class OnshapeStandIn:
         def signed(answer):
             standin.calls.append((request.method, request.path))
             if standin.next_call is not None:
-                status, body = standin.next_call
+                status, body, *headers = standin.next_call
                 standin.next_call = None
-                return jsonify(body), status
+                return jsonify(body), status, *headers
             # SEEN (the OAuth guide): `Authorization: Bearer <access token>`, and 401 for one
             # that is not valid.
             bearer = request.headers.get("Authorization", "")

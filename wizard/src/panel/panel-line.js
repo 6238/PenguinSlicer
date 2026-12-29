@@ -5,14 +5,22 @@
 // - lasting: the retry messages, from the retry board, until a request is answered.
 // When both apply, the lasting use is shown and the passing one is not.
 import { PANEL_LINE_PASSING_S } from '../page-constants.js';
+import { moment } from '../outage-model.js';
+import { ONSHAPE_WAIT, ONSHAPE_WAIT_UNTIL } from '../../../onshape/src/onshape-sentences.js';
 import { SERVER_SLOW, SERVER_UNREACHABLE, STOP, TRY_AGAIN, TRY_NOW } from '../sentences.js';
 
 // The amber line's links, while the wait before the next attempt is longer than 15 s (the board's
 // `long`): Try now makes the attempt at once; Stop ends the retries of everything waiting.
 const LONG_WAIT_LINKS = [{ id: 'now', label: TRY_NOW }, { id: 'stop', label: STOP }];
 
-// What the line shows, from the retry board's state and the passing text (or null).
-export function lineContent(boardState, passing) {
+// What the line shows, from the retry board's state and the passing text (or null). `now` is the
+// clock's time of day, for the moment a long wait ends: the first whole minute after it.
+export function lineContent(boardState, passing, now) {
+  if (boardState.kind === 'onshape_wait') {
+    const text = boardState.seconds !== null ? ONSHAPE_WAIT(boardState.seconds)
+      : ONSHAPE_WAIT_UNTIL(moment(Math.ceil(boardState.at / 60_000) * 60_000, { now }).at);
+    return { kind: 'slow', text, links: [] };
+  }
   if (boardState.kind === 'slow') return { kind: 'slow', text: SERVER_SLOW(boardState.seconds), links: boardState.long ? LONG_WAIT_LINKS : [] };
   if (boardState.kind === 'unreachable') return { kind: 'unreachable', text: SERVER_UNREACHABLE, action: TRY_AGAIN };
   if (passing) return { kind: 'passing', text: passing };
@@ -30,7 +38,7 @@ export function createPanelLine({ board, clock, show }) {
   let shown = { kind: 'none' };
 
   function update() {
-    const now = lineContent(board.state(), passing);
+    const now = lineContent(board.state(), passing, clock.now());
     if (!same(now, shown)) {
       shown = now;
       show(now);

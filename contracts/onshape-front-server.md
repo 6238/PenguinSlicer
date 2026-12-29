@@ -310,7 +310,7 @@ name is used when it did not. `where.part` carries the name when there is one.
 | `onshape.path_not_followed` | `422` | The pick's occurrence path, read, does not lead to an instance of a part in an Assembly's definition (or, on [the second route](#the-second-route-for-an-assembly), in the sub-assembly's), the definition asked again once; an instance a pattern made is followed to its seed's. Clicking again cannot help. The pick's line `walk` says where the walk stopped: `matched` (the leading ids matched), `types` (each matched instance's `type`), `occurrences` (how many the definition lists), `unmatched_in_occurrences` (whether any occurrence's path holds the first id not matched), `unmatched_letter`, `level_letters` (the first letters of the ids at the level where it stopped, counted) and `level_patterns`; no id | false | "PenguinSlicer cannot yet read this kind of part in an assembly." | "Open the part's own Part Studio in Onshape and click the part there." |
 | `onshape.part_too_detailed` | `413` | The STL passed 7,864,320 bytes; the front server stopped reading | false | "`<name>` is too detailed to print here: it is larger than 7.5 MB, so it was not added." Without a name: "The part you clicked is too detailed to print here: it is larger than 7.5 MB, so it was not added." | "Simplify the part in Onshape, then click it again." |
 | `onshape.unreachable` | `503` | Onshape did not answer a call: no connection, a time-out of one call, or a status of 500 or above (but to an Assembly's definition, which takes [the second route](#the-second-route-for-an-assembly)) | true | "Onshape did not answer while exporting `<name>`." Without a name: "Onshape did not answer while PenguinSlicer looked up the part you clicked." | "Wait a moment, then click the part again." |
-| `onshape.asked_too_often` | `429` | Onshape answered `429`. The answer carries `Retry-After`: Onshape's own when it is 1 to 300 whole seconds, else `5` | true | "Onshape asked PenguinSlicer to wait before it exports more parts." | "The part is asked for again by itself in a moment." |
+| `onshape.asked_too_often` | `429` | Onshape answered `429`, or a wait it asked for lasts ([Onshape asking to wait](#onshape-asking-to-wait)). `Retry-After` is the whole seconds left of the wait, whatever its length; there is none when Onshape gave none | true | "Onshape asked PenguinSlicer to wait." | "Wait a moment, then try again." |
 | `onshape.still_reading` | `503` | Not a failure: the pick is still being read after 90 seconds ([Still reading](#still-reading)); `Retry-After` `1`. The page sends the same pick again, quietly, never shows it and does not count it among its three tries | true | "PenguinSlicer is still reading the part you clicked from Onshape." | "It is asked for again by itself." |
 | `onshape.took_too_long` | `504` | The calls of the pick together passed 60 seconds (300 on the second route), or the bill of materials' tries were spent | true | "Onshape took too long to export `<name>`, so it was not added." Without a name: "Onshape took too long to answer about the part you clicked, so it was not added." | "Click the part again." |
 | `onshape.document_not_readable` | `403` | Onshape answered `403`, or `404` to a call that reads the element (its kind, its parts, its definition) | false | "Onshape did not let PenguinSlicer read this document." | "Check that the document is shared with you in Onshape, then click the part again." |
@@ -323,7 +323,7 @@ name is used when it did not. `where.part` carries the name when there is one.
 - **Quiet retries.** The page retries `onshape.unreachable` and `onshape.asked_too_often`
   quietly, as it does the codes of
   [Retrying](wizard-front-server.md#retrying-and-why-every-request-is-safe-to-repeat), and
-  not before a `Retry-After` has passed. Every other code is shown as a notification, the
+  not before a `Retry-After` has passed, however long. Every other code is shown as a notification, the
   arriving row removed, and is not sent again by the page by itself;
   `onshape.took_too_long` above all, since a retry would pay for the export twice.
 - **Onshape answering not authorised (`401`)** is not a refusal of its own: the front
@@ -333,6 +333,25 @@ name is used when it did not. `where.part` carries the name when there is one.
 - **The units call never fails a pick.** Any failure of it but `402` gives millimetres,
   with the reason in the pick's line.
 - Each code has an example: `examples/onshape-front/pick-<the code's name with hyphens>.json`.
+
+### Onshape asking to wait
+
+A `429` of Onshape's with a `Retry-After`, in seconds or as a date, asks PenguinSlicer to wait. It is
+followed whatever its length: until it has passed the front server makes no call and no renewal
+for that user, and answers whatever would need one `429` `onshape.asked_too_often` with the
+seconds left in `Retry-After`. That holds for a pick, for `GET /api/me` and for a sign-in
+([its pages](wizard-front-server.md#get-signincallback--onshapes-return)). No request is held
+open meanwhile.
+
+The page sends the request again by itself when the wait is over, and says so under the step
+tabs from the start: "Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in 12 s.", or,
+more than 60 seconds ahead, "Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself
+at 3:45 pm.", the time in the browser's time zone. Such an answer counts among the request's three
+tries. After the third the pick ends with "Onshape asked PenguinSlicer to wait." and "Click the
+part again after 3:45 pm."
+
+A `429` with no wait that can be read is `onshape.asked_too_often` without `Retry-After`, and
+follows the ordinary retry policy.
 
 ## `POST /api/onshape/lines` — the page's lines
 
@@ -458,8 +477,9 @@ without a sign-in.
 `front.no_such_request` for a name the folder does not hold. **Signed in:** not needed.
 **Group:** none. **Repeat:** safe. **Phase:** 4.
 
-Three names are fixed: `connect.js`, `window-end.js` and `open.css`. The two scripts are
-modules and may import other modules of the same folder by relative name, and nothing
+Four names are fixed: `connect.js`, `window-end.js`, `again-at.js`, the script of the
+[failed sign-in page](wizard-front-server.md#get-signincallback--onshapes-return) when Onshape
+asked PenguinSlicer to wait, and `open.css`. The three scripts are modules and may import other modules of the same folder by relative name, and nothing
 else.
 
 ### The Connect page
@@ -575,6 +595,10 @@ Continue to go back to Onshape.", followed by
 report>}`, addressed to the page's own origin and no other, then closes the window 300
 milliseconds later, or, when the page has `#window-end-continue`, at its press. A window it cannot close stays, showing the sentences.
 
+When Onshape asked PenguinSlicer to wait, the remedy's paragraph is
+`<p id="again-at" data-wait-s="<seconds>">`, and `window-end.js` writes "Sign in again after 3:45
+pm." in its place and in the report it sends. With no opener to tell, that window stays open.
+
 ## What the front server writes into a page
 
 Beside the version's tag and the tags of
@@ -674,7 +698,8 @@ the module that makes every request) as arguments and reaches nothing by itself.
 | `onshape-lines.js` | `everySecondsOf(content)` | The seconds between batches from [the page's tag](#what-the-front-server-writes-into-a-page), else 2 |
 | `onshape-panel.js` | `createOnshapePanel({ context, post, listen, api, clock, lines, hash, badAnswer, repeat })` | The exchange with Onshape's page and the picks. `post(message, targetOrigin)` and `listen(handler)` are the window's seam, the handler given `{ data, origin, fromParent }`, `fromParent` whether the message came from the embedding window. `badAnswer(path, status, text)`, optional, is the wizard's maker of `wizard.bad_answer`. `repeat(click)`, optional, is the wizard's memory of clicks: given a click's memory, true when it raised the part that click brought before, and then nothing is sent. It gives `{ start(), enterParts(), leaveParts(), subscribe(listener), pending(), idle(), pageLeft() }` |
 | `onshape-panel.js` | `clickOf(context, pick)` | A click's memory, as text: the panel context's document, workspace or version, element and configuration with the pick's `selectionId`, `occurrencePath` and `workspaceMicroversionId`. Two clicks that say the same have the same memory; `null` when the pick has no `selectionId` or no `workspaceMicroversionId`, so that such a click is always exported |
-| `onshape-sentences.js` | `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `NOT_ANSWERED`, `WINDOW_BLOCKED`, `CONNECT`, `SIGN_IN_WITH_ONSHAPE` | The Onshape integration's sentences the page itself writes: "Click a part in Onshape."; "Arriving from Onshape…"; `{ message: "PenguinSlicer was opened without a document.", remedy: "Close this panel and open it from a Part Studio or an Assembly in Onshape." }`; `NOT_ANSWERED(name)`, a pick whose three tries are spent, "Onshape did not answer about <name>, so it was not added." (the part's name when the report named it, else "the part you clicked") and "Click the part again later."; the blocked window's two; the Connect button's word; the failed trip's button, "Sign in with Onshape" |
+| `onshape-sentences.js` | `CLICK_A_PART`, `ARRIVING`, `NO_DOCUMENT`, `NOT_ANSWERED`, `WINDOW_BLOCKED`, `CONNECT`, `SIGN_IN_WITH_ONSHAPE`, `ONSHAPE_WAIT`, `ONSHAPE_WAIT_UNTIL` | The Onshape integration's sentences the page itself writes: "Click a part in Onshape."; "Arriving from Onshape…"; `{ message: "PenguinSlicer was opened without a document.", remedy: "Close this panel and open it from a Part Studio or an Assembly in Onshape." }`; `NOT_ANSWERED(name)`, a pick whose three tries are spent, "Onshape did not answer about <name>, so it was not added." (the part's name when the report named it, else "the part you clicked") and "Click the part again later."; the blocked window's two; the Connect button's word; the failed trip's button, "Sign in with Onshape"; and while Onshape has asked PenguinSlicer to wait, "Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in <seconds> s.", or, more than 60 seconds ahead, "Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself at 3:45 pm.", in the browser's time zone |
+| `open/again-at-page.js` | `timeFrom(ms, now)`, `showAgainAt({ doc, now })` | The time from which something works again, "3:45 pm" or "Sat 3:45 pm", in the browser's time zone; and the sentence "Sign in again after <time>." written on a page of a failed sign-in that Onshape asked to wait with, for `open/again-at.js` and `open/window-end.js` |
 | `open/connect-trip.js` | `createConnectTrip({ open, listen, clock, whoIsSignedIn, record, pageId, origin, restricted })` | The trip by Connect, for the Connect page's script and for the wizard's home in Onshape's panel alike: `{ press(), subscribe(listener) }`, the listener told `{ outcome: 'signed_in' }`, `{ outcome: 'failed', report, withheld }` or `{ outcome: 'blocked' }`. `withheld`, true or absent, is a trip that signed in and left the panel signed out; `restricted()`, optional, is whether the browser said it keeps the cookies from the panel. `press()` calls `open(address)` before anything else. `pageId` goes into the window's address; `origin` is the front server's own, the only origin a window's message is heard from; `listen`'s handler is given `{ data, origin, source }` |
 | `open/connect-trip.js` | `WINDOW_NAME`, `WINDOW_FEATURES` | The small window's name, `penguinslicer_signin`, and its size, 520 by 720 |
 | `open/open-page.js` | `openedFields({ win, doc, context, home })`, `pageIdOf(content, makeOne)`, `faultText(error)`, `createWidthLine({ clock, readWidth, record })` | The fields of the line `opened`; the page id from its tag, else one of the page's own; an error's text for `script_fault`; the line `width`, at most once in 5 seconds |

@@ -45,7 +45,8 @@ with what to do. Since every try costs calls against Onshape's yearly allowance,
 tried at most three times when it fails after reaching the server, whatever the failure; then
 its row goes and the panel says
 that Onshape did not answer about the part, naming it when its name is known, and to click it
-again later.
+again later. When Onshape asks PenguinSlicer to wait, the panel waits that long, says so with the
+time in the user's own time zone, and asks again by itself.
 
 ## How it is built, and why
 

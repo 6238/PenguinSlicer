@@ -55,6 +55,11 @@ request again by itself, waiting a little longer each time, and says nothing at 
 
 ![The line under the step tabs while a request is tried again](picture:panel-line-retrying)
 
+When Onshape asks PenguinSlicer to wait, the line says that from the start, in amber: "Onshape asked
+PenguinSlicer to wait. PenguinSlicer asks again in 12 s." For a wait of more than a minute it names
+the time in your time zone: "Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself
+at 3:45 pm." Nothing is needed from you.
+
 The reason for the quiet first 20 seconds is that almost every pause is over by then, and a
 message for each would teach people to ignore messages. Your work is safe while the line shows:
 your parts, layout and settings are in the browser, and everything that needs no server, such as

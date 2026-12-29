@@ -1323,14 +1323,18 @@ only that row. It counts among the parts still arriving, so the Preview step wai
 it as it waits for an upload. A click that cannot become a part removes its row and says
 why in a notification, in the Onshape integration's words: what was clicked and what to
 do, such as "Only a solid part can be printed. Click a solid part in Onshape." When
-Onshape does not answer, or asks PenguinSlicer to wait, the page asks again by itself, as
+Onshape does not answer, the page asks again by itself, as
 it does for any request, and the arriving row says "Taking longer than usual; still
 trying…" from the first failure, as a part being uploaded does; but since each try costs
 calls to Onshape, a click is tried at most three times. When the three tries are spent the
 row goes and a notification, in the Onshape integration's words, names the part when its
 name is known and says that Onshape did not answer and to click the part again later
 ("Onshape did not answer about Shooter Hood Rib, so it was not added." with "Click the
-part again later."). When Onshape takes too long for one part, the page says so and does
+part again later."). When Onshape asks PenguinSlicer to wait, the page waits as long as
+Onshape says and then asks again by itself. The panel line says so from the start, counting
+down a wait of up to a minute ("Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in
+12 s.") and naming the time of a longer one ("PenguinSlicer asks again by itself at 3:45 pm.").
+When Onshape takes too long for one part, the page says so and does
 not ask again by itself.
 
 **The sign-in is checked when the panel opens.** The page asks Onshape's page for a click

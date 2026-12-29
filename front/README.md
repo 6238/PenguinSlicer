@@ -571,6 +571,10 @@ decides. Every id is checked for Onshape's form before it reaches an address.
   server makes that request once and tells the page Onshape did not answer; the page
   decides whether to try again, at most three times in all. A click that fails in the front
   server never multiplies its own calls to Onshape.
+- **Onshape may ask PenguinSlicer to wait.** The front server then calls Onshape for that user no
+  sooner than Onshape said, however long that is, and answers at once how long is left. That holds
+  for a click, for renewing the sign-in and for a new sign-in. The page asks again by itself when
+  the wait is over.
 - **Units.** A document whose length is in inches gives a part in inches, exported in
   inches; every other answer, and a failure of that call, gives millimetres, with the
   reason in the log. The export always names its units, since Onshape's own default is
@@ -2517,6 +2521,7 @@ These are the front server's own.
 | The cookie is missing, unreadable or thirty days past its last use | Nothing, if they are signed in to Onshape: the page makes the trip to Onshape by itself and returns to the same step. The first time in a browser, Onshape's approval page; inside the panel, the Connect button | Nothing, or approve, or press Connect |
 | Onshape refused the sign-in, the user refused Onshape's request, or the returned value was not the one sent | In place of the step: that PenguinSlicer could not sign them in with Onshape, what is specific, and that their work is kept in the browser, with the button Sign in with Onshape | Try again |
 | Onshape did not answer during a sign-in | The same, saying that Onshape did not answer | Try again |
+| Onshape asked PenguinSlicer to wait during a sign-in | The same, saying so, with the time, in the user's own time zone, from which signing in works again | Sign in again then |
 | The browser keeps the cookie from Onshape's panel and refuses to give it | In the panel: "Your browser does not let PenguinSlicer sign in inside Onshape.", with a link that opens PenguinSlicer in its own tab | Use the tab, or allow cookies from other sites for Onshape |
 | The request names no Onshape group, or one the user is not in even after their groups were read again | "You are not in that Onshape group." and "Choose one of your own Onshape groups and try again." The page then takes the first of the user's Onshape groups by itself and says so | Outside Onshape, choose another Onshape group in the header |
 | A changing request without the wizard's mark | Nothing, in honest use; this is the refusal of another site's attempt | Nothing |

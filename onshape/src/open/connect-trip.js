@@ -33,7 +33,7 @@ const noAnswerReport = () => ({ code: 'onshape.no_answer', ...NO_ANSWER, retryab
 //   listen(handler) the window's message events: handler({data, origin, source})
 //   clock           the clock seam
 //   whoIsSignedIn() resolves to {outcome: 'signed_in', me}, {outcome: 'not_signed_in', report}
-//                   or {outcome: 'no_answer'}: GET /api/me, without the panel's user
+//                   or {outcome: 'no_answer'}, which may have a report too: GET /api/me, without the panel's user
 //   record(kind, fields)  a line of the page's (signin_window, signin_check)
 //   pageId          the page id, named in the trip's address
 //   origin          the front server's own origin, the only one a message is heard from
@@ -76,7 +76,7 @@ export function createConnectTrip({ open, listen, clock, whoIsSignedIn, record, 
         record('signin_window', { state: 'closed', ms: ms(t) });
         const answer = await check(t, 'closed');
         if (t.ended) return;
-        const report = t.heardReport ?? (answer.outcome === 'not_signed_in' ? answer.report : noAnswerReport());
+        const report = t.heardReport ?? answer.report ?? noAnswerReport();
         const withheld = answer.outcome === 'not_signed_in' && !t.heardReport && (t.heardSignedIn || restricted());
         finish(t, { outcome: 'failed', report, ...(withheld ? { withheld } : {}) });
         return;

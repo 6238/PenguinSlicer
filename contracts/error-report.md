@@ -199,7 +199,7 @@ sentences are in
 | `onshape.pick_unreadable` | Can act on | The user clicks again; it is also a fault to fix, which its line says |
 | `onshape.still_reading` | Can act on | Nothing: the page sends the same pick again by itself and never shows it |
 | `onshape.path_not_followed` | Can act on | The user clicks the part in its own Part Studio; clicking again in the assembly cannot help. It is also a fault to fix, which the pick's line `walk` says |
-| `onshape.unreachable`, `onshape.asked_too_often` | Can act on | Onshape's, not PenguinSlicer's: a quiet retry first |
+| `onshape.unreachable`, `onshape.asked_too_often` | Can act on | Onshape's, not PenguinSlicer's: a quiet retry first, after the wait Onshape asked for |
 | `onshape.took_too_long` | Can act on | `retryable` true, and never retried by the page by itself |
 | `onshape.allowance_spent` | The service's | The year's allowance of calls to Onshape is spent; said only in the `detail` |
 

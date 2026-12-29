@@ -1067,6 +1067,14 @@ its rule numbers are cited below.
   moment the answer arrived; one the page cannot read is ignored. When it holds the next
   attempt past the 300 seconds, no attempt is left to count down to: the request waits for
   Try again at once, and from `RETRY_QUIET_S` the line is the red one.
+- **Onshape asking to wait** (`ASKED_TO_WAIT`, `onshape.asked_too_often` with a `Retry-After`) is
+  apart from the 300 seconds: `board.waitForOnshape(entry, at)` holds the request, unsent, until
+  then, whatever the length, and neither another request's answer, Try now nor Stop ends it; it is
+  then counted afresh, but for its three tries. The board's state is `onshape_wait` from the first
+  failure, with `seconds` in the last `RETRY_MAX_WAIT_S` and `null` before, and `at`; a server
+  that is slow or lost is shown before it (`serverLost`), and a slicing card does not take it for
+  a lost server. The third such answer is given to the caller with `triesSpent` and
+  `retryAfterS`.
 - **The attempt time covers the body by its silence, not its length:** `ATTEMPT_TIMEOUT_S`
   (`UPLOAD_ATTEMPT_TIMEOUT_S`) runs from sending until the headers arrive, and then starts
   afresh each time bytes of the body arrive (the transport seam's `text(onProgress)` and
@@ -1461,7 +1469,8 @@ run with the real front server is unit JOIN's).
   `extraHeaders`. `/api/onshape/lines` names the current group too, once there is one: the
   front server keeps the page's lines by it.
 - **Quiet retries** gain `front.sign_in_renewing`, `onshape.unreachable` and
-  `onshape.asked_too_often` (`src/retry.js`); a `Retry-After` holds the next attempt as before.
+  `onshape.asked_too_often` (`src/retry.js`); a `Retry-After` holds the next attempt, that of
+  `onshape.asked_too_often` whatever its length ([Retrying](#retrying)).
   `onshape.took_too_long` and every other `onshape.*` code are shown and not sent again. A
   request that spends a call to Onshape is tried at most three times, every attempt the front
   server received counting ([Retrying](#retrying), rule 5).

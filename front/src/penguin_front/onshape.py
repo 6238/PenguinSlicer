@@ -16,14 +16,21 @@ OpenAPI description at https://cad.onshape.com/api/openapi, read Sat 2026-12-05)
 stand-in for Onshape (`tests/onshape_standin.py`) says which behaviours were seen and which
 are only believed.
 
+When Onshape answers `429` with a `Retry-After`, that is the time it asks PenguinSlicer to
+wait, whatever its length: the call ends `onshape.asked_too_often` with the wait, and until it
+has passed no call and no renewal is made for that user (`AskedWaits`, in memory).
+
 No secret and no token is ever written to a line: a line names the endpoint, the status and
 the user key.
 """
 
 import base64
 import json
+import math
 import re
 import threading
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
 import httpx
@@ -93,14 +100,65 @@ class OnshapeUnreachable(Exception):
     """Onshape did not answer: no connection, a time-out (`timed_out`), or, at a sign-in, an
     answer of 429 or 5xx."""
 
-    def __init__(self, what, why, status=None, timed_out=False, bad_location=False):
+    def __init__(self, what, why, status=None, timed_out=False, bad_location=False,
+                 wait_s=None):
         super().__init__(f"{what}: {why}")
+        #: The seconds Onshape asked to wait, from a `429` with a `Retry-After`; else None.
+        self.wait_s = wait_s
         self.what = what
         self.status = status
         self.timed_out = timed_out
         #: Onshape answered a redirect whose `Location` the HTTP client refused to read: an
         #: answer, not a silence, which the export refuses as `onshape.export_failed`.
         self.bad_location = bad_location
+
+
+def wait_given(value, now):
+    """The whole seconds a `Retry-After` asks for, a count of seconds or an HTTP date read
+    against `now`; None when it is absent, past or cannot be read."""
+    value = (value or "").strip()
+    if value.isascii() and value.isdigit():
+        return int(value) or None if len(value) <= 9 else None
+    try:
+        at = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    left = math.ceil((at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp() - now)
+    return left if left > 0 else None
+
+
+def asked_to_wait(wait_s, why):
+    """The refusal of a request while Onshape has asked PenguinSlicer to wait."""
+    from .errors import FrontError
+    return FrontError("onshape.asked_too_often", why, headers={"Retry-After": str(wait_s)})
+
+
+class AskedWaits:
+    """Until when Onshape asked PenguinSlicer to wait, for each user, in memory only."""
+
+    #: The most users held, the oldest dropped first.
+    HELD = 10_000
+
+    def __init__(self, clock):
+        self._clock = clock
+        self._until = {}
+        self._lock = threading.Lock()
+
+    def note(self, user_key, wait_s):
+        with self._lock:
+            self._until[user_key] = max(self._until.pop(user_key, 0), self._clock.now() + wait_s)
+            while len(self._until) > self.HELD:
+                del self._until[next(iter(self._until))]
+
+    def left(self, user_key):
+        """The whole seconds left of the user's wait, or None when there is none."""
+        with self._lock:
+            until = self._until.get(user_key)
+            left = 0 if until is None else math.ceil(until - self._clock.now())
+            if left <= 0:
+                self._until.pop(user_key, None)
+                return None
+            return left
 
 
 #: The most of an answer's body an `onshape_answer` line holds, as text.
@@ -248,6 +306,7 @@ class Onshape:
         self._log = log
         self.recorder = recorder
         self._timeout_s = timeout_s
+        self.waits = AskedWaits(clock)
         from .retrying import (GUARD_ONSHAPE_PER_PAGE, GUARD_ONSHAPE_PER_USER,
                                GUARD_USER_LATCH_S, LoopGuard)
         # the loop guard on the calls of one user and of one page (retrying.LoopGuard)
@@ -287,6 +346,7 @@ class Onshape:
         except OnshapeUnreachable as exc:
             self._log.write("onshape_token", status=exc.status, ms=self._ms_since(started),
                             grant="authorization_code", detail=str(exc))
+            self._told_to_wait(exc.wait_s, str(exc), None)
             raise
         body = _json(answer)
         if self.recorder is not None:
@@ -305,7 +365,22 @@ class Onshape:
                 "expires_in": expires if isinstance(expires, int) and
                 not isinstance(expires, bool) else 3600}
 
-    def renew(self, refresh, access=None):
+    def _told_to_wait(self, wait_s, why, user_key):
+        """Raises the refusal when Onshape asked to wait `wait_s`, remembered for the user."""
+        if wait_s is None:
+            return
+        if user_key:
+            self.waits.note(user_key, wait_s)
+        raise asked_to_wait(wait_s, f"{why} with Retry-After {wait_s} s")
+
+    def _still_waiting(self, user_key):
+        """Raises the refusal while the user's wait lasts: no call is made."""
+        left = self.waits.left(user_key) if user_key else None
+        if left is not None:
+            raise asked_to_wait(left, f"Onshape asked to wait; {left} s are left, and no call "
+                                      "was made")
+
+    def renew(self, refresh, access=None, user_key=None):
         """New tokens for the renewal token `refresh` (`grant_type=refresh_token`, phase 4):
         {"access", "refresh", "expires_in"}, as `exchange` gives. The request is PenguinCAM's
         `refresh_access_token`, seen working in production, in every respect: a `POST` to
@@ -315,6 +390,7 @@ class Onshape:
         access token `access` and the client's secret hidden. Writes one `onshape_token` line with
         `grant` `refresh_token`; not a call of the yearly allowance (BELIEVED: Onshape's
         limits page counts calls to its interface)."""
+        self._still_waiting(user_key)
         basic = base64.b64encode(f"{self._client_id}:{self._client_secret}".encode()).decode()
         started = self._clock.now()
         try:
@@ -324,6 +400,7 @@ class Onshape:
         except OnshapeUnreachable as exc:
             self._log.write("onshape_token", status=exc.status, ms=self._ms_since(started),
                             grant="refresh_token", detail=str(exc))
+            self._told_to_wait(exc.wait_s, str(exc), user_key)
             raise
         body = _json(answer)
         self._log.write("onshape_token", status=answer.status_code,
@@ -353,7 +430,7 @@ class Onshape:
 
     def _guarded(self, step, user_key, page_id):
         """The loop guard: past its ceiling for the user or the page, the call is refused,
-        unmade, `onshape.asked_too_often`, and the first refusal of a trip writes one
+        unmade, `front.too_many_requests`, and the first refusal of a trip writes one
         `loop_guard_tripped` line."""
         from datetime import datetime, timezone
 
@@ -374,8 +451,8 @@ class Onshape:
                                 **({"user_key": user_key} if user_key else {}),
                                 **({"page_id": page_id} if page_id else {}))
             wait = 300 if check.until is None else \
-                max(1, min(300, round(check.until - self._clock.now())))
-            raise FrontError("onshape.asked_too_often",
+                max(1, round(check.until - self._clock.now()))
+            raise FrontError("front.too_many_requests",
                              f"the loop guard stopped calls to Onshape from this {scope} "
                              f"until {until}",
                              headers={"Retry-After": str(wait)})
@@ -387,9 +464,11 @@ class Onshape:
         absolute address. The user's access token goes with it when `authorised`. Gives an
         `Answer` whatever the status, reading at most `max_bytes` of the body
         (`MAX_JSON_BYTES` unless given; past it, `too_large`); raises `OnshapeUnreachable` only when Onshape did not answer (no
-        connection, a time-out). Writes one `onshape_call` line, which is how the year's
+        connection, a time-out), and `onshape.asked_too_often` when it asked to wait or a wait
+        it asked for lasts. Writes one `onshape_call` line, which is how the year's
         calls are counted, and with `keep_answer` one `onshape_answer` line holding the answer
         (but an STL's bytes: a `200` of `export` or `download`)."""
+        self._still_waiting(user_key)
         self._guarded(step, user_key, page_id)
         url = target if "://" in target else self.api_url + target
         endpoint = self.endpoint_of(url)
@@ -432,6 +511,9 @@ class Onshape:
                             **{k: v for k, v in line.items() if k in ("hop", "page_id",
                                                                       "pick_number")},
                             endpoint=endpoint, status=answer.status, user_key=user_key)
+        if answer.status == 429:
+            self._told_to_wait(wait_given(answer.headers.get("Retry-After"), self._clock.now()),
+                               f"{endpoint}: Onshape answered 429", user_key)
         return answer
 
     def call(self, path, tokens, *, user_key=None, query=None, step=None):
@@ -481,8 +563,10 @@ class Onshape:
             raise OnshapeUnreachable(what, f"no answer from Onshape: {type(exc).__name__}") \
                 from None
         if answer.status_code == 429 or answer.status_code >= 500:
-            raise OnshapeUnreachable(what, f"Onshape answered {answer.status_code}",
-                                     answer.status_code)
+            raise OnshapeUnreachable(
+                what, f"Onshape answered {answer.status_code}", answer.status_code,
+                wait_s=wait_given(answer.headers.get("Retry-After"), self._clock.now())
+                if answer.status_code == 429 else None)
         return answer
 
     def _ms_since(self, started):

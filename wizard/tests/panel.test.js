@@ -104,6 +104,12 @@ test('the panel line shows nothing, the passing use, or the lasting use', () => 
   assert.deepEqual(lineContent({ kind: 'slow', seconds: 9, long: false }, null).links, []);
   assert.deepEqual(lineContent({ kind: 'slow', seconds: 0, long: false }, null),
     { kind: 'slow', text: 'The server is being slow. Your browser is retrying now.', links: [] });
+  const now = new Date(2026, 11, 29, 14, 30).getTime();
+  const waiting = (seconds, at) => lineContent({ kind: 'onshape_wait', seconds, at }, null, now);
+  assert.deepEqual(waiting(12, now + 12_000),
+    { kind: 'slow', text: 'Onshape asked PenguinSlicer to wait. PenguinSlicer asks again in 12 s.', links: [] });
+  assert.equal(waiting(null, now + 74.5 * 60_000).text, 'Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself at 3:45 pm.');
+  assert.equal(waiting(null, now + 86_400_000).text, 'Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself on Wed 2:30 pm.');
   assert.deepEqual(lineContent({ kind: 'unreachable' }, null),
     { kind: 'unreachable', text: 'The server could not be reached.', action: 'Try again' });
 });

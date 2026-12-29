@@ -162,14 +162,10 @@ def test_onshape_not_answering_before_a_name_is_known_is_unreachable_unnamed(cli
     assert "where" not in report
 
 
-@pytest.mark.parametrize("given, sent", [("12", "12"), ("1", "1"), ("300", "300"),
-                                         ("301", "5"), ("0", "5"), ("soon", "5"), (None, "5")])
-def test_onshape_asking_to_wait_is_asked_too_often_with_its_wait(client, onshape, given, sent):
-    onshape.plan("parts", 429, {"message": "Too many"},
-                 headers={} if given is None else {"Retry-After": given})
-    answer = post_pick(client)
-    assert_example(answer, "asked-too-often", 429)
-    assert answer.headers["Retry-After"] == sent
+def test_onshape_asking_to_wait_is_asked_too_often(client, onshape):
+    """Its wait, and what waits: test_onshape_waits.py."""
+    onshape.plan("parts", 429, {"message": "Too many"}, headers={"Retry-After": "12"})
+    assert_example(post_pick(client), "asked-too-often", 429)
 
 
 def test_calls_passing_60_seconds_together_took_too_long(client, onshape, clock):
