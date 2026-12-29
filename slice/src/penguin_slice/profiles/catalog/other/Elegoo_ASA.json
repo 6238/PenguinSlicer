@@ -1,0 +1,626 @@
+{
+ "alias": "Elegoo ASA",
+ "format": 1,
+ "material": "ASA",
+ "profiles": {
+  "Elegoo ASA @CORE One": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ASA @CORE One"
+  },
+  "Elegoo ASA @CORE One 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ASA @CORE One 0.6"
+  },
+  "Elegoo ASA @CORE One 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ASA @CORE One 0.8"
+  },
+  "Elegoo ASA @CORE One HF 0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "26"
+    ]
+   },
+   "with": "Prusa Generic ASA @CORE One HF 0.4"
+  },
+  "Elegoo ASA @CORE One HF 0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "27"
+    ]
+   },
+   "with": "Prusa Generic ASA @CORE One HF 0.5"
+  },
+  "Elegoo ASA @CORE One HF 0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "28.6"
+    ]
+   },
+   "with": "Prusa Generic ASA @CORE One HF 0.6"
+  },
+  "Elegoo ASA @CORE One HF 0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "28.6"
+    ]
+   },
+   "with": "Prusa Generic ASA @CORE One HF 0.8"
+  },
+  "Elegoo ASA @MINIIS": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ASA @MINIIS"
+  },
+  "Elegoo ASA @MINIIS 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ASA @MINIIS 0.25"
+  },
+  "Elegoo ASA @MINIIS 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ASA @MINIIS 0.6"
+  },
+  "Elegoo ASA @MINIIS 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ASA @MINIIS 0.8"
+  },
+  "Elegoo ASA @MK3.5": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "11"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK3.5"
+  },
+  "Elegoo ASA @MK3.5 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "11"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK3.5 0.25"
+  },
+  "Elegoo ASA @MK3.5 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "11"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK3.5 0.6"
+  },
+  "Elegoo ASA @MK3.5 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "11"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK3.5 0.8"
+  },
+  "Elegoo ASA @MK4": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "12"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4"
+  },
+  "Elegoo ASA @MK4S": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4S"
+  },
+  "Elegoo ASA @MK4S 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4S 0.6"
+  },
+  "Elegoo ASA @MK4S 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4S 0.8"
+  },
+  "Elegoo ASA @MK4S HF0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "26"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4S HF0.4"
+  },
+  "Elegoo ASA @MK4S HF0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "27"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4S HF0.5"
+  },
+  "Elegoo ASA @MK4S HF0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "28.6"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4S HF0.6"
+  },
+  "Elegoo ASA @MK4S HF0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "28.6"
+    ]
+   },
+   "with": "Prusa Generic ASA @MK4S HF0.8"
+  },
+  "Elegoo ASA @Prusa": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "11"
+    ]
+   },
+   "with": "Prusa Generic ASA"
+  },
+  "Elegoo ASA @System": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "28.6"
+    ],
+    "filament_start_gcode": [
+     "; Filament start gcode\n"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "pressure_advance": [
+     "0.04"
+    ]
+   }
+  }
+ },
+ "shared": {
+  "bed_type": [
+   "Cool Plate"
+  ],
+  "close_fan_the_first_x_layers": [
+   "3"
+  ],
+  "cool_plate_temp": [
+   "105"
+  ],
+  "cool_plate_temp_initial_layer": [
+   "105"
+  ],
+  "eng_plate_temp": [
+   "90"
+  ],
+  "eng_plate_temp_initial_layer": [
+   "90"
+  ],
+  "fan_cooling_layer_time": [
+   "35"
+  ],
+  "fan_max_speed": [
+   "80"
+  ],
+  "fan_min_speed": [
+   "10"
+  ],
+  "filament_cost": [
+   "20"
+  ],
+  "filament_density": [
+   "1.1"
+  ],
+  "filament_deretraction_speed": [
+   "nil"
+  ],
+  "filament_diameter": [
+   "1.75"
+  ],
+  "filament_end_gcode": [
+   "; filament end gcode \n"
+  ],
+  "filament_extruder_variant": [
+   "Direct Drive Standard"
+  ],
+  "filament_flow_ratio": [
+   "0.98"
+  ],
+  "filament_id": "OEASAB00",
+  "filament_minimal_purge_on_wipe_tower": [
+   "15"
+  ],
+  "filament_retract_before_wipe": [
+   "nil"
+  ],
+  "filament_retract_restart_extra": [
+   "nil"
+  ],
+  "filament_retract_when_changing_layer": [
+   "nil"
+  ],
+  "filament_retraction_length": [
+   "nil"
+  ],
+  "filament_retraction_minimum_travel": [
+   "nil"
+  ],
+  "filament_retraction_speed": [
+   "nil"
+  ],
+  "filament_settings_id": [
+   ""
+  ],
+  "filament_soluble": [
+   "0"
+  ],
+  "filament_type": [
+   "ASA"
+  ],
+  "filament_vendor": [
+   "Elegoo"
+  ],
+  "filament_wipe": [
+   "nil"
+  ],
+  "filament_wipe_distance": [
+   "nil"
+  ],
+  "filament_z_hop": [
+   "nil"
+  ],
+  "from": "system",
+  "full_fan_speed_layer": [
+   "0"
+  ],
+  "hot_plate_temp": [
+   "90"
+  ],
+  "hot_plate_temp_initial_layer": [
+   "90"
+  ],
+  "inherits": "",
+  "nozzle_temperature": [
+   "270"
+  ],
+  "nozzle_temperature_initial_layer": [
+   "270"
+  ],
+  "nozzle_temperature_range_high": [
+   "270"
+  ],
+  "nozzle_temperature_range_low": [
+   "240"
+  ],
+  "overhang_fan_speed": [
+   "80"
+  ],
+  "overhang_fan_threshold": [
+   "25%"
+  ],
+  "reduce_fan_stop_start_freq": [
+   "1"
+  ],
+  "renamed_from": "Elegoo ASA",
+  "slow_down_for_layer_cooling": [
+   "1"
+  ],
+  "slow_down_layer_time": [
+   "3"
+  ],
+  "slow_down_min_speed": [
+   "20"
+  ],
+  "temperature_vitrification": [
+   "100"
+  ],
+  "textured_plate_temp": [
+   "90"
+  ],
+  "textured_plate_temp_initial_layer": [
+   "90"
+  ],
+  "type": "filament"
+ },
+ "vendor": "Elegoo"
+}

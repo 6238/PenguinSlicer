@@ -157,6 +157,21 @@ MODEL_FAMILIES = {
         'fault_prefixes': Fact((), 'none: PrusaLink names no code'),
         'answers_model_question': Fact(None, 'none: the connector reads the type itself'),
     },
+    # Those with PrusaLink in their own firmware.
+    'Prusa': {
+        'models': {name: Fact('believed', 'read: Prusa-Firmware-Buddy 9.2.0; no print from '
+                                          'PenguinSlicer seen')
+                   for name in pr.PRUSA_MODELS if name != 'MK3S+'},
+        'reports': Fact('prusalink', 'read: lib/WUI/nhttp/status_renderer.cpp'),
+        'idle_stage': Fact(None, 'read: PrusaLink names no stage'),
+        'needs_storage_card': Fact(False, 'read: it prints from the USB drive its file is sent to'),
+        'start_address': Fact(None, 'none: PrusaLink starts a file by its name'),
+        'upload_folder': Fact(None, 'none: PrusaLink takes the file by its name'),
+        'whole_report_every_s': Fact(None, 'none: every answer is whole'),
+        'screen_place': Fact(None, 'none: no switch to turn on'),
+        'fault_prefixes': Fact((), 'none: PrusaLink names no code'),
+        'answers_model_question': Fact(None, 'none: a person chose the model'),
+    },
 }
 
 #: The models with two nozzles: no family row, neither read for a send nor sent to (the

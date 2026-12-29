@@ -45,6 +45,7 @@ import math
 import re
 
 from flask import Response, g, request
+from penguin_delivery_relay import PRUSA_MODELS
 
 from . import asking, sliced, streams
 from .answers import json_body
@@ -680,15 +681,18 @@ def connector_remove(connector):
 
 @acts_for_group
 def printer_add():
-    """`POST /api/printer/printers`: `{"connector", "name", "kind"?, "values", "addition"}`,
-    `values` the three of the kind (`ADDITION_VALUES`), which is `bambu` when left out. The
+    """`POST /api/printer/printers`: `{"connector", "name", "kind"?, "model"?, "values",
+    "addition"}`, `values` the three of the kind (`ADDITION_VALUES`), which is `bambu` when left
+    out, `model` of a Prusa alone, one of the relay's (a page of before names none). The
     three values are held for the rest of the request (`_hold`), so that no line and nothing
     sent to Sentry carries them."""
     who = asker()
-    body = _fields(json_body(), ("connector", "name", "values", "addition"), ("kind",))
+    body = _fields(json_body(), ("connector", "name", "values", "addition"), ("kind", "model"))
     kind = body.get("kind", "bambu")
     if not (isinstance(kind, str) and kind in ADDITION_VALUES):
         raise FrontError("front.bad_request", "the body's 'kind' is no kind of printer")
+    if "model" in body and not (kind == "prusa" and body["model"] in PRUSA_MODELS):
+        raise FrontError("front.bad_request", "the body's 'model' is no model of that kind to choose")
     values, names = body["values"], ADDITION_VALUES[kind]
     if not (isinstance(values, dict) and values.keys() == set(names)):
         raise FrontError("front.bad_request",
@@ -698,7 +702,7 @@ def printer_add():
     connector = _id(body["connector"], CONNECTOR_ID, "body's 'connector'")
     addition = _id(body["addition"], ADDITION_ID, "body's 'addition'")
     return answered(call("add_printer", who, connector, _text(body, "name"), dict(values),
-                         addition, kind=kind))
+                         addition, kind=kind, **({"model": body["model"]} if "model" in body else {})))
 
 
 @acts_for_group

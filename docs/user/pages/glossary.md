@@ -39,7 +39,7 @@ PenguinSlicer can update the built-in default without undoing them. See
 
 The catalog is PenguinSlicer's list of the filaments it can slice with and the
 [printer types](glossary.md#printer-type) and nozzles it can slice for, taken from the profiles
-Orca Slicer ships for Bambu Lab printers and for the Prusa MK3S+. You pick from it when you add a filament or a printer type
+Orca Slicer ships for Bambu Lab and Prusa printers. You pick from it when you add a filament or a printer type
 for download. See [Filaments and profiles](filaments-section.md#a-filaments-section).
 
 ## configuration
@@ -100,8 +100,8 @@ and printed another way. See [Printers, printer connectors and nozzles](printers
 
 ## High Flow
 
-High Flow is a kind of Bambu Lab nozzle that melts plastic faster than the standard nozzle of the
-same size. Some settings take a different value on a High Flow nozzle, so PenguinSlicer counts the
+High Flow is a kind of nozzle that melts plastic faster than the standard nozzle of the
+same size. Bambu Lab and Prusa make them, for some of their models. Some settings take a different value on a High Flow nozzle, so PenguinSlicer counts the
 kind of nozzle as part of what it slices for. See
 [Printer models and nozzles](printer-models.md#nozzle-sizes-and-flows).
 
@@ -153,7 +153,7 @@ slow or cannot be reached, that the page is trying again. See
 
 ## model
 
-A model, in PenguinSlicer, is what a printer reports being, such as a Bambu Lab H2S or a Prusa MK3S+. PenguinSlicer asks each printer for its model, and the model decides whether
+A model, in PenguinSlicer, is the kind of printer a printer is, such as a Bambu Lab H2S or a Prusa MK4S. PenguinSlicer asks a Bambu Lab printer for its model, and you choose a Prusa's when you add it. The model decides whether
 PenguinSlicer sends to it. See [Printer models and nozzles](printer-models.md#which-models-penguinslicer-sends-to).
 
 ## Not connected
@@ -225,8 +225,8 @@ last print ended, and, when PenguinSlicer cannot connect to it, what to do. See
 ## printer type
 
 A printer type is a printer model as PenguinSlicer slices for it, such as the Bambu Lab X1 Carbon: its
-build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 10: nine from Bambu Lab
-and the Prusa MK3S+.
+build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 17: nine from Bambu Lab
+and eight from Prusa.
 Every printer you add is of one printer type, and parts are sliced for a printer type and one of its
 nozzles. Under [For download](glossary.md#for-download) you can list a printer type with no printer
 behind it, to slice for a printer PenguinSlicer does not send to. See
@@ -243,8 +243,8 @@ parts are for, or with several printers how many are free, and opens the
 ## printer's touchscreen
 
 The printer's touchscreen is the screen on a Bambu Lab printer itself, where you turn on LAN Only Mode
-and Developer Mode and read the access code, IP address and serial number. A Prusa MK3S+ has a screen
-with a knob, which these pages call the printer's own screen. It is not the printer's
+and Developer Mode and read the access code, IP address and serial number. A Prusa has a screen
+too, which these pages call the printer's own screen. It is not the printer's
 screen in the configuration area, which is PenguinSlicer's page for that printer. See
 [Printer models and nozzles](printer-models.md#turning-the-two-modes-on).
 
@@ -258,8 +258,8 @@ See [Filaments and profiles](filaments-section.md#a-profiles-screen).
 ## PrusaLink
 
 PrusaLink is Prusa's own program for printing over the network. On a Prusa MK3S+ it runs on a Raspberry
-Pi, a small computer attached to the printer, and shows a page you open in a browser with a username and
-a password. PenguinSlicer sends prints to a Prusa through it. See
+Pi, a small computer attached to the printer. The other Prusa models PenguinSlicer sends to have it inside them. It
+shows a page you open in a browser with a username and a password. PenguinSlicer sends prints to a Prusa through it. See
 [Set up a printer](set-up-a-printer.md#a-prusa-mk3s).
 
 ## Put back
@@ -291,7 +291,7 @@ everyone who uses PenguinSlicer. When it is busy or restarting, your slice waits
 ## sliced file
 
 The sliced file is the result of a [slice](glossary.md#slice): the file a printer prints from. For a
-Prusa MK3S+ you download it as a `.gcode` file. PenguinSlicer keeps it for two hours after the slice ends or after its last print ends,
+Prusa you download it as a `.gcode` file. PenguinSlicer keeps it for two hours after the slice ends or after its last print ends,
 whichever is later, so you can send it or download it. See [Limits and figures](limits.md).
 
 ## slicing card

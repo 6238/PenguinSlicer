@@ -201,7 +201,7 @@ CODES = {
         'That is not a password PrusaLink can have.',
         'Type the password that opens the PrusaLink page of the printer.', False),
     'delivery.connector_lacks_kind': Code(
-        '[The printer connector {name}|The printer connector] cannot use a Prusa printer yet.',
+        '[The printer connector {name}|The printer connector] cannot use a [{model}|Prusa printer] yet.',
         'Restart it on its computer. If that does not help, the printer connector that can is '
         'not out yet for that computer.', False),
     # A failure of the service: the service's words (contracts/error-report.md).
@@ -402,12 +402,12 @@ def _lacks_kind():
     """The sentences of `delivery.connector_lacks_kind`, by `<what was asked>:<the word of
     adds>` (kinds.py)."""
     who = '[The printer connector {name}|The printer connector]'
-    use = f'{who} cannot use a Prusa printer yet.'
+    use = f'{who} cannot use a [{{model}}|Prusa printer] yet.'
     job = ('The print did not start, because [the printer connector {name}|the printer '
-           'connector] cannot use a Prusa printer yet.')
+           'connector] cannot use a [{model}|Prusa printer] yet.')
     forms = {}
     for said, message, again in (
-            ('add', f'{who} cannot add a Prusa printer yet.', 'add the printer again'),
+            ('add', f'{who} cannot add a [{{model}}|Prusa printer] yet.', 'add the printer again'),
             ('send', use, 'send again'), ('job', job, 'send again'), ('use', use, 'try again')):
         for word, remedy in (
                 ('restart', f'Restart it on its computer, then {again}.'),
@@ -484,6 +484,14 @@ VARIANTS = {
                   'Check that the printer and its Raspberry Pi are on, that the Raspberry Pi is '
                   'connected to the same network as the computer running the printer connector, '
                   'and that its storage has room, then send the print again.'),
+        # A Prusa with its own PrusaLink (kinds.failure_variant).
+        'prusa_built_in': (CODES['delivery.upload_failed'].message,
+                           'Check that the printer is on and connected to the same network as the '
+                           'computer running the printer connector, and that the USB drive in it has '
+                           'room, then send the print again.'),
+        'prusa_no_room': ('The printer could not store the file.',
+                          'Check that a USB drive is in the printer and has room, then send the print '
+                          'again.'),
     },
     'delivery.start_timeout': {
         'prusa': (CODES['delivery.start_timeout'].message,
@@ -681,8 +689,10 @@ def report_for_code(code, *, detail='', variant=None, **fields):
     if definition is None:
         detail = f'code {code!r} from the connector; {detail}' if code else detail
         code, definition = FALLBACK, CODES[FALLBACK]
-    message, remedy = VARIANTS.get(code, {}).get(variant, (definition.message,
-                                                           definition.remedy))
+    forms = VARIANTS.get(code, {})
+    if variant not in forms and isinstance(variant, str):
+        variant = variant.partition('_')[0]             # `prusa_built_in` as `prusa`
+    message, remedy = forms.get(variant, (definition.message, definition.remedy))
     values = {k: v for k, v in fields.items() if v is not None}
     if not isinstance(detail, str):
         detail = reason_text(detail, MAX_DETAIL_CHARS) or ''

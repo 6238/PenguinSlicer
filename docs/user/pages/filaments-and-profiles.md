@@ -9,11 +9,11 @@ a change to the configuration that went wrong. You need nothing new: everything 
 
 The configuration your Onshape group shares holds filaments, and each filament holds profiles:
 
-- A filament is a material. Each one is made from a filament in PenguinSlicer's catalog. The
-  catalog holds the filament profiles Orca Slicer ships for Bambu Lab printers, such as Generic
-  PETG and Bambu PLA Basic, and one for the Prusa MK3S+, Generic PETG. The filament sets the
-  temperatures, the cooling and how fast the filament can be pushed. On a Prusa MK3S+ you print
-  with PETG and G-Flex PETG, or with a filament you add from Generic PETG.
+- A filament is a material. Each one is made from a filament in PenguinSlicer's catalog, which
+  comes from the filament profiles Orca Slicer ships for Bambu Lab and Prusa printers, such as
+  Generic PETG and Bambu PLA Basic. The filament sets the temperatures, the cooling and how fast
+  the filament can be pushed. [Filaments on a Prusa](filaments-and-profiles.md#filaments-on-a-prusa)
+  says which ones work on both makers' printers.
 - A profile is how to print with that filament for one kind of part: its layers, and any
   settings it changes from Orca Slicer's own, such as more walls or more infill. Those settings
   are the profile's [advanced settings](glossary.md#advanced-settings), the same full list of
@@ -66,6 +66,34 @@ Rename it under **This filament**, then press **Save**.
 ![A filament's section](picture:filament-section)
 
 A configuration holds at most 20 filaments.
+
+## Filaments on a Prusa
+
+A Prusa prints with 283 of the catalog's filaments, and with 291 if it is an XL, a CORE One or a
+CORE One L. The eight more are Prusa's own Prusament filaments.
+
+Of the filaments for Bambu Lab printers, 136 also work on a Prusa, among them Generic PETG, Generic PLA,
+Generic TPU and Bambu PLA Basic. With one of these you can switch between a Bambu Lab printer and a Prusa and
+keep your profile and your changes. A filament that Orca Slicer has settings for on one maker's printers
+only is greyed on the other's, as "Not for this printer".
+
+For a brand's filament on a Prusa, the temperatures and the cooling are the brand's, as Orca Slicer has
+them. The start commands, the limit on how fast plastic is melted, and
+the setting that keeps corners sharp come from Prusa's own settings for the same plastic, where there are any.
+
+Two things can happen at the printer:
+
+- It asks about the filament. A Prusa other than the MK3S+ compares the plastic named in the print
+  with the filament loaded in it. If they differ, it asks on its own screen before it prints. It has no name for some
+  plastics, so for these 12 filaments it asks at every print: Bambu PET-CF, Elegoo PET-CF, Fiberon
+  PET-CF, COEX PCTG PRIME, FDplast SBS, Generic CoPE, Generic EVA, Generic PCTG, Generic PE, Generic PE-CF,
+  Generic PHA and Generic SBS. If the right filament is loaded, choose Print there.
+- It prints cooler than the filament asks. Six filaments ask for a nozzle at 300 °C: Fiberon PA6-CF,
+  Fiberon PA6-GF, Fiberon PA12-CF, Fiberon PET-CF, FILL3D PP and FILL3D PPCF. Of the Prusa models only the MK3S+ goes that hot. The
+  MINI+ stops at 280 °C and the others at 290 °C, and they should then print at that temperature. Nobody has tried it.
+
+COEX NYLEX PA6-CF asks for a print chamber at 60 °C. A CORE One that does not get that warm says so on
+its screen, where you can skip the wait.
 
 ## Make a profile
 

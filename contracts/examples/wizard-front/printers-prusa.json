@@ -25,6 +25,7 @@
       "printer_notice": null,
       "printer_connector": {"id": "d3f8a61c09b27e450", "name": "Shop"},
       "model": "Prusa MK3S+",
+      "stated_model": null,
       "nozzles": [{"diameter_mm": 0.4, "flow": "standard"}],
       "revision": 2,
       "model_standing": "believed",
@@ -43,7 +44,7 @@
       "connector_os": "macOS",
       "paired": {"by": {"name": "Sam Rivera", "you": false}, "at": "2026-12-16T20:02:11Z"},
       "connector": {"code_of": "2bfa1dff386e", "build_time": "2026-12-24T06:51:36Z", "outdated": false},
-      "adds": {"prusa": "not_out"}
+      "adds": {"prusa": "not_out", "prusa_models": "not_out"}
     },
     {
       "id": "d3f8a61c09b27e450",
@@ -55,7 +56,7 @@
       "connector_os": "Windows",
       "paired": {"by": {"name": "Alex Chen", "you": true}, "at": "2026-11-28T18:12:30Z"},
       "connector": {"code_of": "3f9a1c2b7e04", "build_time": "2026-12-29T16:20:11Z", "outdated": false},
-      "adds": {"prusa": "yes"}
+      "adds": {"prusa": "yes", "prusa_models": "yes"}
     }
   ],
   "additions": [

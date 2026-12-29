@@ -4,7 +4,9 @@
   "hold": false,
   "connection_changes": [
     {"id": "c2d9f4a60b83e71c5", "printer": "p6c3e0a9d4f17b285",
-     "results": {"add": "applied"}, "existing": null, "serial_end": "7F2K"}
+     "results": {"add": "applied"}, "existing": null, "serial_end": "7F2K",
+     "version": {"api": "2.0.0", "server": "0.8.1", "original": "PrusaLink I3MK3S", "text": "PrusaLink 0.8.1",
+     "firmware": "3.14.1-8237", "sdk": "0.8.1", "capabilities": {"upload-by-put": true}}}
   ],
   "checking": [],
   "printers": [
@@ -27,6 +29,8 @@
       "report_age_s": 0,
       "job_progress": {"id": "j7d31a9e0", "stage": "starting", "start_sent": true},
       "printer_report": {
+        "version": {"api": "2.0.0", "server": "0.8.1", "original": "PrusaLink I3MK3S", "text": "PrusaLink 0.8.1",
+                "firmware": "3.14.1-8237", "sdk": "0.8.1", "capabilities": {"upload-by-put": true}},
         "status": {
           "storage": [{"path": "/local", "name": "PrusaLink gcodes", "read_only": false,
                        "free_space": 21474836480},

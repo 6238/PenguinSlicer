@@ -125,6 +125,7 @@ const NOZZLE_ROWS = [
   ['a printer: its fitted nozzle, the catalog holding it', printer('p1', 'A', { nozzle: HF6, nozzles: [STD4] }), HF6],
   ['not connected: its fitted nozzle still', printer('p1', 'A', { state: 'offline', nozzle: HF6, nozzles: [STD4] }), HF6],
   ['a fitted nozzle with no flow reads as standard', printer('p1', 'A', { nozzle: { diameter_mm: 0.6, flow: null }, nozzles: [STD4] }), { diameter_mm: 0.6, flow: 'standard' }],
+  ['a fitted nozzle with no flow: the listed one of its size', printer('p1', 'A', { nozzle: { diameter_mm: 0.6, flow: null }, nozzles: [STD4, HF6] }), HF6],
   ['a fitted nozzle the catalog lacks: the first of its list it holds', printer('p1', 'A', { model: 'Bambu Lab A1', nozzle: HF6, nozzles: [HF6, STD4] }), STD4],
   ['no fitted nozzle: the first of its list', printer('p1', 'A', { nozzle: null, nozzles: [HF6, STD4] }), HF6],
   ['an empty list: the first of the catalog\'s', printer('p1', 'A', { model: 'Bambu Lab P1S', nozzle: null, nozzles: [] }), STD4],

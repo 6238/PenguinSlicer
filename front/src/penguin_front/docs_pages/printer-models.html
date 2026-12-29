@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="ea010a105d2792cd3197bef8101eac3e088c6253508f2dcd66843a511675ec40">
+<meta name="penguin-docs-inputs" content="90b87ac86dcfbd17421701e969a632ba1511b9720002d728c4fef86f919877b3">
 <title>Printer models and nozzles · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -69,8 +69,8 @@
 <main class="docs">
 <p class="docs-crumb">Reference · Printers</p>
 <h1 id="printer-models-and-nozzles">Printer models and nozzles</h1>
-<p>PenguinSlicer slices for Bambu Lab printers with one nozzle and for the Prusa MK3S+. It sends prints
-to the Prusa and to most of the Bambu Lab printers through the
+<p>PenguinSlicer slices for Bambu Lab printers with one nozzle and for eight Prusa models. It sends prints
+to all the Prusas and to most of the Bambu Lab printers through the
 <a href="/docs/glossary#printer-connector">printer connector</a>, a small program on a computer on the same network
 as the printer.</p>
 <p>A Bambu Lab printer needs two switches turned on at the printer, and three values from its
@@ -78,8 +78,9 @@ touchscreen to add it. Read
 <a href="/docs/printer-models#what-this-changes-on-the-printer">What this changes on the printer</a> before
 you turn anything on. The change is easy to undo, but while it is on, the printer works differently
 for everyone who uses it, not only through PenguinSlicer.</p>
-<p>A Prusa needs neither switch. <a href="/docs/printer-models#the-prusa-mk3s">The Prusa MK3S+</a> says what it needs
-and what PenguinSlicer does not offer for it.</p>
+<p>A Prusa needs neither switch.
+<a href="/docs/printer-models#what-works-on-a-prusa-and-what-does-not">What works on a Prusa and what does not</a> says
+what PenguinSlicer offers for it.</p>
 <h2 id="what-penguinslicer-needs">What PenguinSlicer needs</h2>
 <p>PenguinSlicer reaches a Bambu Lab printer only when two switches on the printer's touchscreen are
 both on:</p>
@@ -196,16 +197,40 @@ which on this printer runs on a Raspberry Pi attached to it. Nothing has to be s
 the printer you type its IP address and the username and password that open its PrusaLink page in a
 browser. <a href="/docs/set-up-a-printer#a-prusa-mk3s">Get the printer ready</a> says where to find them. An MK3S
 works too, and PenguinSlicer calls it a Prusa MK3S+.</p>
-<p>What you can do with it:</p>
+<p>While this printer waits for someone, PrusaLink does not take a stop. Stop the print on the printer's
+own screen then.</p>
+<h3 id="the-prusa-mk35-mk4-mk4s-mini-xl-core-one-and-core-one-l">The Prusa MK3.5, MK4, MK4S, MINI+, XL, CORE One and CORE One L</h3>
+<p>These printers have PrusaLink in their own firmware, so they need no Raspberry Pi. The printer's own
+screen shows the username and the password under Settings, Network, PrusaLink.
+<a href="/docs/set-up-a-printer#a-prusa-with-its-own-prusalink">Get the printer ready</a> has the steps.</p>
+<p>Four things to know about them:</p>
 <ul>
-<li>Print with PETG and G-Flex PETG, with all their built-in profiles, on its 0.4 mm standard nozzle.
-The plate is 250 × 210 mm, and a part can be up to 210 mm tall.
-<a href="/docs/built-in-profiles#on-a-prusa-mk3s">On a Prusa MK3S+</a> gives the layer heights and temperatures.</li>
+<li>A USB drive must be in the printer. The print is stored on it. Without one, PenguinSlicer says &quot;The
+printer could not store the file.&quot;</li>
+<li>You choose the model. If the printer says that it is another one, PenguinSlicer shows, for example,
+&quot;The printer says that it is a Prusa MK4.&quot; and goes on with the model you chose. To correct it,
+remove the printer and add it again. Older firmware does not say which model it is.</li>
+<li>PrusaLink tells the size of the nozzle and not its flow. PenguinSlicer lists a standard nozzle of
+that size when you add the printer. If an MK4S, CORE One or CORE One L has a
+<a href="/docs/glossary#high-flow">High Flow</a> nozzle, add that nozzle to
+<a href="/docs/printers-section#the-nozzles">its list</a> and remove the standard one.</li>
+<li>The printer may ask before it prints. It compares the file with its own model, nozzle and filament.
+When something differs, its screen asks whether to print. The print card meanwhile says &quot;Look at the
+printer's screen.&quot;</li>
+</ul>
+<p>Some models are added under another name: an MK3.5S as MK3.5, an MK3.9 as MK4, an MK3.9S as MK4S, a MINI
+as MINI+, and an XL+ as XL. An XL prints with one tool: it asks at its screen which one. PenguinSlicer does
+not slice for the INDX versions of the CORE One and CORE One L, the Pro HT90 or the iX.</p>
+<h3 id="what-works-on-a-prusa-and-what-does-not">What works on a Prusa and what does not</h3>
+<p>What you can do with every Prusa in the list below:</p>
+<ul>
+<li>Print with PETG, PLA, G-Flex PETG and many more filaments
+(<a href="/docs/filaments-and-profiles#filaments-on-a-prusa">Filaments on a Prusa</a>), on any of its nozzles.</li>
 <li>Send a print, follow it with its percentage and time left, and stop it.</li>
 <li>Have it on the same printer connector as Bambu Lab printers, and switch between them on the
 Settings step.</li>
-<li>Download the <a href="/docs/glossary#sliced-file">sliced file</a>, which for this printer ends in <code>.gcode</code>, and
-print it from the printer's SD card.</li>
+<li>Download the <a href="/docs/glossary#sliced-file">sliced file</a>, which for a Prusa ends in <code>.gcode</code>, and
+print it from the printer's SD card or USB drive.</li>
 </ul>
 <p>What works differently from a Bambu Lab printer:</p>
 <ul>
@@ -213,18 +238,14 @@ print it from the printer's SD card.</li>
 PrusaLink does not report them.</li>
 <li>When the printer waits for someone, for example to change filament, the print card says &quot;Look at the
 printer's screen.&quot; It cannot say what the printer asks.</li>
-<li>While the printer waits for someone, PrusaLink does not take a stop. Stop the print on the
-printer's own screen then.</li>
 </ul>
-<p>What PenguinSlicer does not offer for it:</p>
+<p>What PenguinSlicer does not offer for a Prusa:</p>
 <ul>
-<li>PLA and other filaments, other nozzle sizes, and the multi-material unit;</li>
+<li>the multi-material unit: a print has one filament;</li>
 <li>pictures from a camera, and answering a warning from the print card;</li>
 <li>finding the printer again when its IP address changes. Type the new one on
 <a href="/docs/printers-section#changing-a-prusas-ip-address-username-or-password">the printer's screen in the configuration area</a>.</li>
 </ul>
-<p>PenguinSlicer does not send to other Prusa models yet. If you try to add one, it says &quot;The printer at
-that IP address is not a Prusa MK3S+.&quot;</p>
 <h2 id="if-a-print-does-not-start">If a print does not start</h2>
 <p>If a Bambu Lab printer refuses to start a print, or
 PenguinSlicer says that the printer may not take commands from it:</p>
@@ -253,9 +274,16 @@ while the printer is free.</p>
 <li>Bambu Lab A1 mini: slicing and sending</li>
 <li>Bambu Lab P2S: slicing and download only</li>
 <li>Prusa MK3S+: slicing and sending</li>
+<li>Prusa MK3.5: slicing and sending</li>
+<li>Prusa MK4: slicing and sending</li>
+<li>Prusa MK4S: slicing and sending</li>
+<li>Prusa MINI+: slicing and sending</li>
+<li>Prusa XL: slicing and sending</li>
+<li>Prusa CORE One: slicing and sending</li>
+<li>Prusa CORE One L: slicing and sending</li>
 </ul>
-<p>PenguinSlicer asks each printer for its model when the printer connector reaches it. For a Bambu Lab
-printer it also checks the answer against the serial number. Until the printer has answered, PenguinSlicer does not send to
+<p>PenguinSlicer asks each Bambu Lab printer for its model when the printer connector reaches it. It
+also checks the answer against the serial number. A Prusa is the model you chose when you added it. Until the printer has answered, PenguinSlicer does not send to
 it, and says &quot;Shop H2S has not told PenguinSlicer which Bambu Lab model it is.&quot; When the two
 disagree, it says &quot;PenguinSlicer cannot tell which Bambu Lab model Shop H2S is.&quot; and does not send
 either. The model also decides what you can slice for: the Settings step offers a printer's model
@@ -275,8 +303,44 @@ yet.&quot; Nor does PenguinSlicer slice for the Bambu Lab H2C, the A2L, or model
 standard, or <a href="/docs/glossary#high-flow">High Flow</a>, which melts plastic faster. The 0.2 mm nozzle comes
 in standard only. PenguinSlicer slices for one size and flow at a time, because both change the
 result: the line widths and layer heights follow the size, and some filament settings, such as the
-nozzle temperature, take a different value on a High Flow nozzle. For the Prusa MK3S+ there is one
-choice, 0.4 mm standard.</p>
+nozzle temperature, take a different value on a High Flow nozzle.</p>
+<p>For a Prusa, PenguinSlicer slices for these nozzles, in millimetres:</p>
+<div class="table-wrap">
+<table>
+<colgroup><col><col><col></colgroup>
+<thead>
+<tr>
+<th class="cell-short">Model</th>
+<th class="cell-mid">Standard</th>
+<th class="cell-short">High Flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-short">MK3S+, MK3.5, MK4, MINI+</td>
+<td class="cell-mid">0.25, 0.4, 0.6, 0.8</td>
+<td class="cell-short">none</td>
+</tr>
+<tr>
+<td class="cell-short">MK4S, CORE One</td>
+<td class="cell-mid">0.25, 0.3, 0.4, 0.5, 0.6, 0.8</td>
+<td class="cell-short">0.4, 0.5, 0.6, 0.8</td>
+</tr>
+<tr>
+<td class="cell-short">CORE One L</td>
+<td class="cell-mid">0.4, 0.5, 0.6, 0.8</td>
+<td class="cell-short">0.4, 0.5, 0.6, 0.8</td>
+</tr>
+<tr>
+<td class="cell-short">XL, with one tool</td>
+<td class="cell-mid">0.25, 0.3, 0.4, 0.5, 0.6, 0.8</td>
+<td class="cell-short">none</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>If an MK3.5 or MINI+ has a High Flow nozzle, choose standard. It prints more slowly than the nozzle could,
+because Orca Slicer has no printer profile for that nozzle.</p>
 <ul>
 <li>In the configuration area, each printer lists the nozzles you
 have for it, up to 8. See <a href="/docs/printers-section#the-nozzles">Printers, printer connectors and nozzles</a>.</li>
@@ -301,7 +365,7 @@ set the <strong>Supports</strong> menu on the Settings step to Off: the same pro
 <a href="/docs/settings-step#the-h2ss-08-mm-nozzle">The H2S's 0.8 mm nozzle</a> and
 <a href="/docs/built-in-profiles#where-the-profiles-do-not-slice">The built-in profiles</a>.</p>
 <h2 id="first-prints-on-a-new-model">First prints on a new model</h2>
-<p>For the X1, P1 and A1 families and the Prusa MK3S+, a line in the configuration area says &quot;Watch the
+<p>For the X1, P1 and A1 families and every Prusa, a line in the configuration area says &quot;Watch the
 printer's own screen during the first prints.&quot; That is the screen on the printer itself. During the
 first prints on such a model:</p>
 <ul>

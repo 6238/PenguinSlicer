@@ -3,9 +3,9 @@ with a simulated H2S and a simulated PrusaLink. The page adds the Prusa beside t
 goes from the H2S to it, and it is sent, followed and stopped.
 
 What only this shows: that the real printer connector takes the G-code out of the sliced file the real
-slice service stored, that the relay and the connector agree on `prusa_link` from an addition to a stop,
-and that the page's printer types, the slice service's catalog and the relay's models name the MK3S+
-alike. Only the Rust connector can (`make -C together test CONNECTOR=<path>`)."""
+slice service stored, that the relay and the connector agree on `prusa_link` and `prusa_models` from an addition to a stop,
+and that the page's printer types, the slice service's catalog and the relay's models name each model
+alike: once for an MK3S+, whose PrusaLink runs beside it, and once for a printer with its own. Only the Rust connector can (`make -C together test CONNECTOR=<path>`)."""
 
 import io
 import json
@@ -25,9 +25,9 @@ pytestmark = [pytest.mark.skipif(not PROGRAM, reason="the run was given no execu
 AT_12_PERCENT = 2
 
 
-@pytest.fixture
-def prusa(tmp_path):
-    printer = SimulatedPrusa(tmp_path / "prusa")
+@pytest.fixture(params=["MK3S+", "MK4S"])
+def prusa(tmp_path, request):
+    printer = SimulatedPrusa(tmp_path / "prusa", request.param)
     try:
         yield printer.start()
     finally:
@@ -37,16 +37,18 @@ def prusa(tmp_path):
 def test_a_prusa_is_added_and_a_petg_plate_goes_from_the_h2s_to_it_printed_and_stopped(
         wizard, wizard_front, wizard_connector, simulated_printer, prusa):
     w = wizard()
+    model, name = f"Prusa {prusa.model}", f"Bench {prusa.model}"
     pair_and_add(w, wizard_front, wizard_connector, simulated_printer, name="Bench H2S")
     open_printers(w)
-    prusa_id = add_in_the_printers_section(w, wizard_front, "Shop", prusa, "Bench MK3S+", kind="Prusa MK3S+")
+    prusa_id = add_in_the_printers_section(w, wizard_front, "Shop", prusa, name, kind=model)
     close_printers(w)
     w.add_parts([CLAMP_PLATE])
     w.next("settings")
     w.until("return document.querySelector('#p-printer .pick-label')?.textContent === 'Bench H2S';", what="the H2S chosen")
     w.page.click("#p-printer")
-    w.page.locator("#p-printer ~ .pick-list .pick-item", has_text="Bench MK3S+").first.click()
-    w.until("return (document.querySelector('#p-orca-line')?.textContent ?? '').includes('MK3S');", what="the Prusa's print settings")
+    w.page.locator("#p-printer ~ .pick-list .pick-item", has_text=name).first.click()
+    w.until("return (document.querySelector('#p-orca-line')?.textContent ?? '').includes(arg);",
+            arg=prusa.model.rstrip("+"), what="the Prusa's print settings")
     assert w.page.locator("#p-filament .pick-label").inner_text() == "PETG"
     w.next("layout")
     w.layout_settled(1)
@@ -54,7 +56,7 @@ def test_a_prusa_is_added_and_a_petg_plate_goes_from_the_h2s_to_it_printed_and_s
     w.next("preview")
     details = w.sliced()
     w.next("send")
-    assert w.page.locator("#btn-do").inner_text() == "Send to Bench MK3S+"
+    assert w.page.locator("#btn-do").inner_text() == f"Send to {name}"
 
     prusa.hold_print(AT_12_PERCENT)
     press_send(w)
@@ -87,6 +89,8 @@ def test_a_prusa_is_added_and_a_petg_plate_goes_from_the_h2s_to_it_printed_and_s
     lines = wizard_front.gathered()
     [send] = [line for line in lines if (line["component"], line["event"]) == ("relay", "send")]
     assert (send["printer"], send["kind"]) == (prusa_id, "prusa")
+    said = [line for line in lines if (line["component"], line["event"]) == ("relay", "prusa_stated")]
+    assert [(line["model"], line["stated_model"]) for line in said] == [(model, model)]
     texts = [*map(json.dumps, lines), *wizard_connector.screen()]
     assert not [text for text in texts if prusa.password in text or prusa.serial in text], \
         "a password or a serial number in the log folder or on the connector's screen"

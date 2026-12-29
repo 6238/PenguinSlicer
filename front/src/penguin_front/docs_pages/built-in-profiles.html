@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="3d33c156bf2e117a3aaede6390bd1e0f4eb401ced9e77585c9369222bc35762c">
+<meta name="penguin-docs-inputs" content="aedd7e0e59adf8589c166b1c1dbe8cf451cc184685dc76965190f255e3f7bfdf">
 <title>The built-in profiles, and why each setting is what it is · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -123,10 +123,10 @@
 <p>Choose Thin when the outline must be as true as possible, such as gear teeth, and accept a longer print. Choose Thick for a quick check of shape. In PETG, Thick barely prints faster than Medium, because the flow limit holds the speed down (see <a href="/docs/built-in-profiles#the-flow-limit">The flow limit</a>).</p>
 <p>On <a href="/docs/glossary#printer-type">printer types</a> other than the H2S, PenguinSlicer picks the print settings for each Layers by a rule. On a small nozzle Thin can take the same print settings as Medium, because Orca Slicer ships too few to fill all three. The profile's own changes are the same on every printer. Everything below about wall thickness and speed assumes the H2S's 0.6 mm nozzle and its 0.62 mm lines. On another nozzle the same counts of walls and layers give different thicknesses.</p>
 <h3 id="on-a-prusa-mk3s">On a Prusa MK3S+</h3>
-<p>The four PETG profiles and G-Flex PETG also slice for the Prusa MK3S+ with its 0.4 mm nozzle, with the same changes. What they start from is different:</p>
+<p>Every built-in profile also slices for the Prusa MK3S+, with the same changes. What they start from is different. With a 0.4 mm nozzle it is:</p>
 <div class="table-wrap">
 <table>
-<colgroup><col><col class="w50"><col class="w40"></colgroup>
+<colgroup><col><col class="w55"><col class="w40"></colgroup>
 <thead>
 <tr>
 <th class="cell-short">Layers</th>
@@ -142,7 +142,7 @@
 </tr>
 <tr>
 <td class="cell-short">Medium</td>
-<td class="cell-mid">Structural, Mount, and G-Flex PETG's Standard</td>
+<td class="cell-mid">Structural, Mount, and Standard of PLA and of G-Flex PETG</td>
 <td class="cell-mid">0.20mm Speed</td>
 </tr>
 <tr>
@@ -158,6 +158,55 @@
 <li>Pulley prints its outer wall at 60 mm/s, as on every printer. That is slow for an H2S but faster than the 25 mm/s Orca Slicer's own settings use on this printer at these layers. If the teeth do not come out true, lower Outer wall, under Speed, in advanced settings.</li>
 <li>PETG prints at 240 °C, and at 230 °C for the first layer. G-Flex PETG prints at 230 °C throughout. The build plate is at 85 °C.</li>
 </ul>
+<h3 id="on-the-other-prusa-models">On the other Prusa models</h3>
+<p>Every built-in profile also slices for the Prusa MK3.5, MK4, MK4S, MINI+, XL, CORE One and CORE One L, on every
+nozzle PenguinSlicer offers for them. The temperatures and speeds are Orca Slicer's own for each model. With a
+0.4 mm nozzle the layers are these, in millimetres:</p>
+<div class="table-wrap">
+<table>
+<colgroup><col><col><col><col></colgroup>
+<thead>
+<tr>
+<th class="cell-mid">Model</th>
+<th class="cell-short">Thin</th>
+<th class="cell-short">Medium</th>
+<th class="cell-short">Thick</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-mid">MK3.5, MINI+</td>
+<td class="cell-short">0.10</td>
+<td class="cell-short">0.15</td>
+<td class="cell-short">0.20</td>
+</tr>
+<tr>
+<td class="cell-mid">MK4</td>
+<td class="cell-short">0.16</td>
+<td class="cell-short">0.20</td>
+<td class="cell-short">0.24</td>
+</tr>
+<tr>
+<td class="cell-mid">MK4S, CORE One, CORE One L</td>
+<td class="cell-short">0.10</td>
+<td class="cell-short">0.15</td>
+<td class="cell-short">0.20</td>
+</tr>
+<tr>
+<td class="cell-mid">MK4S, CORE One, CORE One L with a <a href="/docs/glossary#high-flow">High Flow</a> nozzle</td>
+<td class="cell-short">0.15</td>
+<td class="cell-short">0.20</td>
+<td class="cell-short">0.25</td>
+</tr>
+<tr>
+<td class="cell-mid">XL</td>
+<td class="cell-short">0.15</td>
+<td class="cell-short">0.20</td>
+<td class="cell-short">0.25</td>
+</tr>
+</tbody>
+</table>
+</div>
 <h3 id="the-other-built-in-filaments">The other built-in filaments</h3>
 <p>The built-in default also holds PLA, whose one profile, Standard, takes Medium and turns supports on, and G-Flex PETG, whose one profile, Standard, takes Medium with Structural's changes and the filament maker's lower temperature and fan. A profile an <a href="/docs/glossary#onshape-group">Onshape group</a> adds in the <a href="/docs/glossary#configuration-area">configuration area</a> is checked against what Orca Slicer accepts, and nobody has printed it either; see <a href="/docs/filaments-section">Filaments and profiles in the configuration area</a>.</p>
 <h2 id="what-every-profile-shares">What every profile shares</h2>

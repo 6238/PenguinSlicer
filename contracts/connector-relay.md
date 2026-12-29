@@ -54,15 +54,15 @@ is a contract like any other, and a change to it follows the rules of
   uses a new thing only when the other side has listed its name, read afresh from each
   request or answer, which replaces the last. The names are `camera_picture`, `fault_codes`,
   `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files`,
-  `several_printers`, `warning_answers`, `prusa_link` ([Prusa printers](#prusa-printers)) and the three of
+  `several_printers`, `warning_answers`, `prusa_link` and `prusa_models` ([Prusa printers](#prusa-printers)) and the three of
   [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
   (`connection_change`, `connection_value_access_code`, `connection_value_address`), and each
-  side lists all thirteen, but that the Python connector does not list `prusa_link`. `several_printers` is the one ability the relay does not wait for: a
+  side lists all fourteen, but that the Python connector lists neither `prusa_link` nor `prusa_models`. `several_printers` is the one ability the relay does not wait for: a
   connector that does not list it is given no delivery job and no printer
   ([several printers](#several-printers-and-other-bambu-lab-models)). The relay keeps the
   list a paired connector sent in its last request heard, in memory, and calls the
   connector out of date in the printer object while the relay lists a name the connector
-  did not, `prusa_link` apart ([the wizard and the front server](wizard-front-server.md)); a connector not
+  did not, `prusa_link` and `prusa_models` apart ([the wizard and the front server](wizard-front-server.md)); a connector not
   heard from since the relay started is not called out of date. The front server passes
   the header through unchanged in both directions.
 - **The token.** Pairing gives the connector a token (`POST /printer/connector/pair`), which
@@ -950,7 +950,9 @@ what came of each ask (`picture_taken`, `picture_not_taken`), never the picture.
 
 Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md) and
 [its details](../docs/specs/2026-12-29-prusa-printers-design-details.md), which hold the table of old and new
-together and what PrusaLink answers. Only the Rust connector serves a Prusa. Everything not named here is as for a
+together and what PrusaLink answers, and by
+[the design of more Prusa models](../docs/specs/2026-12-29-prusa-filaments-and-models-models.md), for those with
+PrusaLink in their own firmware. Only the Rust connector serves a Prusa. Everything not named here is as for a
 Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/sync-body-prusa.json),
 [sync-answer-prusa.json](examples/connector-relay/sync-answer-prusa.json),
 [printer-values-answer-prusa.json](examples/connector-relay/printer-values-answer-prusa.json),
@@ -960,23 +962,25 @@ Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/syn
 | Shape | For a Prusa |
 |---|---|
 | The ability `prusa_link` | The thirteenth name, listed by the relay and by the Rust connector, never by the Python one. Each side uses everything in this section only with a side that lists it. The relay does not count it when it says whether a connector is out of date |
+| The ability `prusa_models` | The fourteenth name: every Prusa with its own PrusaLink, beside the MK3S+. A connector that lists only `prusa_link` is given an MK3S+ as before and nothing of another, as a connector without `prusa_link` is given nothing of any. The relay does not count it when it says whether a connector is out of date |
+| `model` on an addition | The model the person chose, in the short form (`MK4S`), only to a connector that lists `prusa_models`. With it any PrusaLink is taken, whichever model was chosen, and what it says of itself goes back in `version`. Left out (a relay of before): an MK3S+, whose PrusaLink must say type `I3MK3S` |
 | `kind` | `"prusa"` on a printer's entry in the sync body, on an entry of the answer's `printers` and on an addition. Left out: a Bambu Lab printer. A kind the reader does not know: the entry is left alone, with one line `printer_kind_unknown` in the log |
 | To a connector that does not list `prusa_link` | Nothing of a Prusa, in any list of the sync answer (`jobs`, `print_stops`, `remove`, `connection_changes`, `printers`, `forget`, `values_asked`), and nothing that waits for one keeps its sync from being held |
 | To a relay that does not list `prusa_link` | No entry of a Prusa in `printers`, no result and no `checking` of one, no message in telemetry. The connector keeps the printer and its results, and names them once the relay lists the ability |
 | The settling of a removal, and the check of what a new pairing kept | For a Prusa, only by a sync that lists `prusa_link` |
 | A Prusa's values | `address` (an IP address or a host name, with `:<port>` when it is not 80; the port from a PenguinSlicer whose address is `https` too), `username`, `password`. No serial number. A connection change holds one or more of them, and those it does not hold stay |
 | A change's `results` | A key for each value it held: `applied`, `rejected` (`username` and `password` together: PrusaLink refused them), `pending`, `address_silent`, `address_other_serial`, `not_prusalink` |
-| An addition's result | `applied`, `rejected`, `address_silent`, `already_added` (the serial number PrusaLink tells is one this connector holds), and four new ones: `not_prusalink` (something else answered), `other_model` (its type is not `I3MK3S`), `printer_not_told` (PrusaLink has not read its printer: it has no serial number or type yet), `prusalink_too_old` (no upload by `PUT`). With `applied`, `serial_end`: the last 4 characters of the serial number, upper case, which the relay writes into the printer record |
+| An addition's result | `applied`, `rejected`, `address_silent`, `already_added` (the serial number PrusaLink tells is one this connector holds), and four new ones: `not_prusalink` (something else answered), `other_model` (an addition without `model`, or a connector without `prusa_models`: the type is not `I3MK3S`), `printer_not_told` (PrusaLink has not read its printer: it has no serial number or type yet), `prusalink_too_old` (no upload by `PUT`). With `applied`, `serial_end`: the last 4 characters of the serial number, upper case, which the relay writes into the printer record. `version`: PrusaLink's answer to `GET /api/version` without `hostname`, when it gave one. `detail`: with `address_silent` or `not_prusalink`, why, in the connector's words |
 | The addition's time | 15 seconds, as today |
 | `printer_family` | `{"standing", "start_address": null, "upload_folder": null, "whole_report_every_s": null, "reports": "prusalink"}`. No key is new; `prusalink` is a new word of `reports` |
-| `printer_report` | `{"status": <the answer of GET /api/v1/status>, "job": <that of GET /api/v1/job, or null>, "nozzle_diameter": <number or null>}`, as heard, without `name`, `hostname` and `serial` anywhere. `null` until PrusaLink answered |
-| A printer's entry | `model` `MK3S+`; `layer` and `layers` 0; `stage_code` `null`; `whole` `true` with a report; `percent` whole; `remaining_min` rounded up to whole minutes. `state` by [the table of states](../docs/specs/2026-12-29-prusa-printers-design-details.md#the-printer-connector) |
+| `printer_report` | `{"version": <that of GET /api/version>, "status": <the answer of GET /api/v1/status>, "job": <that of GET /api/v1/job, or null>, "nozzle_diameter": <number or null>}`, as heard, without `name`, `hostname` and `serial` anywhere. `null` until PrusaLink answered |
+| A printer's entry | `model` the one of its addition, in the short form, which the relay does not read: it goes by its record; `layer` and `layers` 0; `stage_code` `null`; `whole` `true` with a report; `percent` whole; `remaining_min` rounded up to whole minutes. `state` by [the table of states](../docs/specs/2026-12-29-prusa-printers-design-details.md#the-printer-connector) |
 | `outage` | The keys there are. `ports.status_port` is PrusaLink's port, `ports.file_port` is `not_read`. One new case, `prusalink_without_printer`: PrusaLink answers and its printer does not |
 | `jobs` | As they are: `filename`, `size` and `sha256` are the sliced file's. The connector takes `Metadata/plate_1.gcode` out of it and sends that, named `<the filename without .gcode.3mf>-<job id>.gcode` |
 | `remove` | The names ending in `.gcode` that the connector gave |
 | The acknowledgement | `start_answer` is `{"command": "prusalink_start", "result": <the status PrusaLink answered, as text>, "reason": <its title or text>}`. A start refused is `delivery.start_refused`; an upload refused `delivery.upload_failed`, the status in the `detail` |
 | `print_stop_answers` | `sequence_id` `null`, and `answers` one `{"result": "SUCCESS" or "FAIL", "reason": <the status PrusaLink answered, and its text>}` for each answer to the stop |
-| `printer_messages` | `{"prusalink": {"path", "status", "body"}}`: one of PrusaLink's answers. Never a request, an `Authorization` header or a challenge. The filter's ignored paths begin `prusalink.` |
+| `printer_messages` | `{"prusalink": {"method", "path", "status", "body"}}`: one of PrusaLink's answers, those to the upload, the start and the stop too. Of an upload `status` is `null` when none came, and `upload` has `bytes`, `bytes_sent`, `took_ms` and `broke` (how the connection ended, or `null`). After a refused upload the connector asks `GET /api/v1/storage` and passes that on. Never a request, an `Authorization` header or a challenge. The filter's ignored paths begin `prusalink.` |
 | The answer for a printer's values | `values` holds `address`, `username` and `password`, 1,024 bytes as today |
 | `warning_answers`, `pictures_asked` | Never given for a Prusa |
 | A connector version's `version.json` | `abilities`, written by `pack.py` from the source the programs were built from. Left out: the version is read as lacking `prusa_link`. A system in `earlier` counts as lacking it too |

@@ -9,7 +9,7 @@ import re
 import pytest
 
 from simulator import prusalink
-from simulator.prusalink import ANSWERS, FILES, JOB, REPLIES, SimulatedPrusaLink, md5
+from simulator.prusalink import ANSWERS, FILES, JOB, REPLIES, BuiltInPrusaLink, SimulatedPrusaLink, md5
 
 NAME = 'part-j01234567.gcode'
 SEND = {'Content-Type': 'text/x.gcode', 'Overwrite': '?1'}
@@ -37,6 +37,11 @@ class Asker:
         return answer.status, json.loads(data) if is_json and data else None, given
 
     def _signature(self, method, path, password):
+        if 'qop' not in self.challenge:
+            who, what = md5(f'maker:{self.challenge["realm"]}:{password}'), md5(f'{method}:{path}')
+            return (f'Digest username="maker", realm="{self.challenge["realm"]}", '
+                    f'nonce="{self.challenge["nonce"]}", uri="{path}", '
+                    f'response="{md5(who + ":" + self.challenge["nonce"] + ":" + what)}"')
         nonce, self.answered = self.challenge['nonce'], self.answered + 1
         who = md5(md5(f'{self.link.username}:{self.challenge["realm"]}:{password}') + f':{nonce}:c')
         proof = md5(f'{who}:{nonce}:{self.answered:08x}:c:auth:{md5(f"{method}:{path}")}')
@@ -164,3 +169,41 @@ def test_every_scenario_is_of_states_there_are():
         scenario = prusalink.load_scenario(name)
         assert scenario['marked'] in ('read', 'believed', 'seen')
         assert all(step['state'] in prusalink.STATES for step in scenario['print']), name
+
+
+# -- the one in a printer's own firmware -------------------------------------------------------------
+
+@pytest.fixture
+def built_in(clock):
+    with BuiltInPrusaLink(model='CORE One', clock=clock) as link:
+        asker = Asker(link)
+        assert 'qop' not in asker.ask('GET', '/api/version')[2]
+        yield link, asker
+
+
+def test_the_built_in_one_names_its_model_and_keeps_an_ending_on_its_screen(built_in, clock):
+    link, asker = built_in
+    version = asker.ask('GET', '/api/version')[1]
+    assert version['printer'] == '7.1.0' and 'original' not in version
+    usb = link.files_at
+    assert asker.ask('PUT', usb + NAME, b'G28\n', **SEND)[0] == 201
+    assert asker.ask('PUT', FILES + NAME, b'G28\n', **SEND)[0] == 403
+    assert asker.ask('POST', usb + NAME)[0] == 204
+    file = asker.ask('GET', JOB)[1]['file']
+    assert file['display_name'] == NAME and file['name'] != NAME
+    link.set_state('attention_in_a_print')
+    assert asker.ask('DELETE', f'{JOB}/{link._job["id"]}')[0] == 204
+    clock.now += 200
+    assert asker.status()['printer']['state'] == 'STOPPED'
+    assert asker.ask('POST', usb + NAME)[0] == 204
+    link.set_state('finished')
+    assert asker.ask('DELETE', usb + NAME)[0] == 204
+    assert asker.status()['printer']['state'] == 'IDLE'
+
+
+def test_the_built_in_one_without_a_usb_drive_or_with_a_name_too_long(built_in):
+    link, asker = built_in
+    assert asker.ask('PUT', link.files_at + 'x' * 99, b'G28\n', **SEND)[0] == 414
+    link.drive = False
+    assert asker.ask('PUT', link.files_at + NAME, b'G28\n', **SEND)[0] == 507
+    assert asker.ask('GET', '/api/v1/storage')[1]['storage_list'][0]['available'] is False

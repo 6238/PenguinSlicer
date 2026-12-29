@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="a065c8a88adf95d73a945079af6c7f7f4dcd254323145e82e8e38de0d68093e7">
+<meta name="penguin-docs-inputs" content="4fb9b30842b0f38420f97ecb1595a59d582ed821d22d1a9da156c88762f9f4e6">
 <title>Words PenguinSlicer uses · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -98,7 +98,7 @@ PenguinSlicer can update the built-in default without undoing them. See
 <h2 id="catalog">catalog</h2>
 <p>The catalog is PenguinSlicer's list of the filaments it can slice with and the
 <a href="/docs/glossary#printer-type">printer types</a> and nozzles it can slice for, taken from the profiles
-Orca Slicer ships for Bambu Lab printers and for the Prusa MK3S+. You pick from it when you add a filament or a printer type
+Orca Slicer ships for Bambu Lab and Prusa printers. You pick from it when you add a filament or a printer type
 for download. See <a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
 <h2 id="configuration">configuration</h2>
 <p>The configuration is what everyone in one <a href="/docs/glossary#onshape-group">Onshape group</a> shares: its
@@ -141,8 +141,8 @@ an AMS unit. You choose one under <strong>Print from</strong> on the Send step, 
 PenguinSlicer sends to, such as a Bambu Lab P2S. Parts sliced for one of them can only be downloaded
 and printed another way. See <a href="/docs/printers-section#for-download">Printers, printer connectors and nozzles</a>.</p>
 <h2 id="high-flow">High Flow</h2>
-<p>High Flow is a kind of Bambu Lab nozzle that melts plastic faster than the standard nozzle of the
-same size. Some settings take a different value on a High Flow nozzle, so PenguinSlicer counts the
+<p>High Flow is a kind of nozzle that melts plastic faster than the standard nozzle of the
+same size. Bambu Lab and Prusa make them, for some of their models. Some settings take a different value on a High Flow nozzle, so PenguinSlicer counts the
 kind of nozzle as part of what it slices for. See
 <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a>.</p>
 <h2 id="history">History</h2>
@@ -178,7 +178,7 @@ not let you move on yet, such as Parts first: and the reason, and, while Penguin
 slow or cannot be reached, that the page is trying again. See
 <a href="/docs/when-something-goes-wrong#the-line-under-the-step-tabs">When something goes wrong</a>.</p>
 <h2 id="model">model</h2>
-<p>A model, in PenguinSlicer, is what a printer reports being, such as a Bambu Lab H2S or a Prusa MK3S+. PenguinSlicer asks each printer for its model, and the model decides whether
+<p>A model, in PenguinSlicer, is the kind of printer a printer is, such as a Bambu Lab H2S or a Prusa MK4S. PenguinSlicer asks a Bambu Lab printer for its model, and you choose a Prusa's when you add it. The model decides whether
 PenguinSlicer sends to it. See <a href="/docs/printer-models#which-models-penguinslicer-sends-to">Printer models and nozzles</a>.</p>
 <h2 id="not-connected">Not connected</h2>
 <p>Not connected is what the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> says when
@@ -228,8 +228,8 @@ last print ended, and, when PenguinSlicer cannot connect to it, what to do. See
 <a href="/docs/printer-status#the-printer-details">The printer-status icon and the printer details</a>.</p>
 <h2 id="printer-type">printer type</h2>
 <p>A printer type is a printer model as PenguinSlicer slices for it, such as the Bambu Lab X1 Carbon: its
-build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 10: nine from Bambu Lab
-and the Prusa MK3S+.
+build volume and the Orca Slicer profiles for its nozzles. PenguinSlicer offers 17: nine from Bambu Lab
+and eight from Prusa.
 Every printer you add is of one printer type, and parts are sliced for a printer type and one of its
 nozzles. Under <a href="/docs/glossary#for-download">For download</a> you can list a printer type with no printer
 behind it, to slice for a printer PenguinSlicer does not send to. See
@@ -242,8 +242,8 @@ parts are for, or with several printers how many are free, and opens the
 <a href="/docs/printer-status">The printer-status icon and the printer details</a>.</p>
 <h2 id="printers-touchscreen">printer's touchscreen</h2>
 <p>The printer's touchscreen is the screen on a Bambu Lab printer itself, where you turn on LAN Only Mode
-and Developer Mode and read the access code, IP address and serial number. A Prusa MK3S+ has a screen
-with a knob, which these pages call the printer's own screen. It is not the printer's
+and Developer Mode and read the access code, IP address and serial number. A Prusa has a screen
+too, which these pages call the printer's own screen. It is not the printer's
 screen in the configuration area, which is PenguinSlicer's page for that printer. See
 <a href="/docs/printer-models#turning-the-two-modes-on">Printer models and nozzles</a>.</p>
 <h2 id="profile">profile</h2>
@@ -253,8 +253,8 @@ Settings step, and anyone in the Onshape group can add or change profiles in the
 See <a href="/docs/filaments-section#a-profiles-screen">Filaments and profiles</a>.</p>
 <h2 id="prusalink">PrusaLink</h2>
 <p>PrusaLink is Prusa's own program for printing over the network. On a Prusa MK3S+ it runs on a Raspberry
-Pi, a small computer attached to the printer, and shows a page you open in a browser with a username and
-a password. PenguinSlicer sends prints to a Prusa through it. See
+Pi, a small computer attached to the printer. The other Prusa models PenguinSlicer sends to have it inside them. It
+shows a page you open in a browser with a username and a password. PenguinSlicer sends prints to a Prusa through it. See
 <a href="/docs/set-up-a-printer#a-prusa-mk3s">Set up a printer</a>.</p>
 <h2 id="put-back">Put back</h2>
 <p>Put back is the button in the <a href="/docs/glossary#history">History</a> that makes the configuration what it
@@ -276,7 +276,7 @@ everyone who uses PenguinSlicer. When it is busy or restarting, your slice waits
 <a href="/docs/preview-step#waiting-for-the-slicer">The Preview step</a>.</p>
 <h2 id="sliced-file">sliced file</h2>
 <p>The sliced file is the result of a <a href="/docs/glossary#slice">slice</a>: the file a printer prints from. For a
-Prusa MK3S+ you download it as a <code>.gcode</code> file. PenguinSlicer keeps it for two hours after the slice ends or after its last print ends,
+Prusa you download it as a <code>.gcode</code> file. PenguinSlicer keeps it for two hours after the slice ends or after its last print ends,
 whichever is later, so you can send it or download it. See <a href="/docs/limits">Limits and figures</a>.</p>
 <h2 id="slicing-card">slicing card</h2>
 <p>The slicing card is the card on the Preview step that shows a slice as it runs: its stage, the time

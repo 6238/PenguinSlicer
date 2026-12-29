@@ -409,7 +409,7 @@ send to a model PenguinSlicer does not send to, a sliced file for another printe
 nozzle other than the one fitted
 ([sending to other Bambu Lab models](specs/2026-12-15-other-bambu-models-design.md)).
 
-A Prusa MK3S+ is added the same way, with the username and password of its PrusaLink page in place of
+A Prusa is added the same way, with its model chosen by the user and the username and password of its PrusaLink page in place of
 the serial number and the access code, under a printer connector that says it can serve one
 ([Prusa printers](specs/2026-12-29-prusa-printers-design.md), built Tue 2026-12-29). Its sliced file is
 stored like any other; the printer connector takes the G-code out of it.

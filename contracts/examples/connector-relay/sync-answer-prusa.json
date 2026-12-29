@@ -19,7 +19,7 @@
   ],
   "connection_changes": [
     {"id": "c2d9f4a60b83e71c5", "printer": "p3b8f1d7a2c90e465", "add": true, "kind": "prusa",
-     "values": {"address": "192.168.1.60", "username": "maker", "password": "[password]"}}
+     "model": "MK4S", "values": {"address": "192.168.1.60", "username": "maker", "password": "[password]"}}
   ],
   "printers": [
     {"printer": "p6c3e0a9d4f17b285", "name": "Bench MK3S+", "kind": "prusa",

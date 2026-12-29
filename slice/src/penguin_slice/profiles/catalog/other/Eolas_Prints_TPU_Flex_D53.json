@@ -1,0 +1,498 @@
+{
+ "alias": "Eolas Prints TPU Flex D53",
+ "format": 1,
+ "material": "TPU",
+ "profiles": {
+  "Eolas Prints TPU Flex D53 @CORE One": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "2.5"
+    ]
+   },
+   "with": "Prusa Generic TPU @CORE One"
+  },
+  "Eolas Prints TPU Flex D53 @CORE One 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "3.5"
+    ]
+   },
+   "with": "Prusa Generic TPU @CORE One 0.6"
+  },
+  "Eolas Prints TPU Flex D53 @CORE One 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "7.5"
+    ]
+   },
+   "with": "Prusa Generic TPU @CORE One 0.8"
+  },
+  "Eolas Prints TPU Flex D53 @MINIIS": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "1.35"
+    ]
+   },
+   "with": "Prusa Generic TPU @MINIIS"
+  },
+  "Eolas Prints TPU Flex D53 @MK3.5": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "1.8"
+    ]
+   },
+   "with": "Prusa Generic TPU @MK3.5"
+  },
+  "Eolas Prints TPU Flex D53 @MK4": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "3.2"
+    ]
+   },
+   "with": "Prusa Generic TPU @MK4"
+  },
+  "Eolas Prints TPU Flex D53 @MK4S": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "3"
+    ]
+   },
+   "with": "Prusa Generic TPU @MK4S"
+  },
+  "Eolas Prints TPU Flex D53 @MK4S 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "6"
+    ]
+   },
+   "with": "Prusa Generic TPU @MK4S 0.6"
+  },
+  "Eolas Prints TPU Flex D53 @MK4S 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "8"
+    ]
+   },
+   "with": "Prusa Generic TPU @MK4S 0.8"
+  },
+  "Eolas Prints TPU Flex D53 @Prusa": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "3.2"
+    ]
+   },
+   "with": "Prusa Generic TPU"
+  },
+  "Eolas Prints TPU Flex D53 @System": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "8"
+    ],
+    "filament_start_gcode": [
+     "; filament start gcode\n"
+    ],
+    "idle_temperature": [
+     "0"
+    ]
+   }
+  },
+  "Eolas Prints TPU Flex D53 @XL": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "2.5"
+    ]
+   },
+   "with": "Prusa Generic FLEX @XL"
+  }
+ },
+ "shared": {
+  "additional_cooling_fan_speed": [
+   "70"
+  ],
+  "bed_type": [
+   "Cool Plate"
+  ],
+  "close_fan_the_first_x_layers": [
+   "1"
+  ],
+  "cool_plate_temp": [
+   "30"
+  ],
+  "cool_plate_temp_initial_layer": [
+   "30"
+  ],
+  "eng_plate_temp": [
+   "30"
+  ],
+  "eng_plate_temp_initial_layer": [
+   "30"
+  ],
+  "fan_cooling_layer_time": [
+   "100"
+  ],
+  "fan_max_speed": [
+   "100"
+  ],
+  "fan_min_speed": [
+   "100"
+  ],
+  "filament_color": [
+   "#4d9398"
+  ],
+  "filament_cost": [
+   "38.50"
+  ],
+  "filament_density": [
+   "1.17"
+  ],
+  "filament_deretraction_speed": [
+   "nil"
+  ],
+  "filament_diameter": [
+   "1.75"
+  ],
+  "filament_end_gcode": [
+   "; filament end gcode \n"
+  ],
+  "filament_extruder_variant": [
+   "Direct Drive Standard"
+  ],
+  "filament_flow_ratio": [
+   "1"
+  ],
+  "filament_id": "GFSEP014",
+  "filament_minimal_purge_on_wipe_tower": [
+   "15"
+  ],
+  "filament_retract_before_wipe": [
+   "nil"
+  ],
+  "filament_retract_restart_extra": [
+   "nil"
+  ],
+  "filament_retract_when_changing_layer": [
+   "nil"
+  ],
+  "filament_retraction_length": [
+   "0.4"
+  ],
+  "filament_retraction_minimum_travel": [
+   "nil"
+  ],
+  "filament_retraction_speed": [
+   "nil"
+  ],
+  "filament_settings_id": [
+   ""
+  ],
+  "filament_soluble": [
+   "0"
+  ],
+  "filament_spool_weight": [
+   "1000"
+  ],
+  "filament_type": [
+   "FLEX"
+  ],
+  "filament_vendor": [
+   "Eolas Prints"
+  ],
+  "filament_wipe": [
+   "nil"
+  ],
+  "filament_wipe_distance": [
+   "nil"
+  ],
+  "filament_z_hop": [
+   "nil"
+  ],
+  "from": "system",
+  "full_fan_speed_layer": [
+   "0"
+  ],
+  "hot_plate_temp": [
+   "45"
+  ],
+  "hot_plate_temp_initial_layer": [
+   "50"
+  ],
+  "inherits": "",
+  "nozzle_temperature": [
+   "220"
+  ],
+  "nozzle_temperature_initial_layer": [
+   "225"
+  ],
+  "nozzle_temperature_range_high": [
+   "235"
+  ],
+  "nozzle_temperature_range_low": [
+   "205"
+  ],
+  "overhang_fan_speed": [
+   "100"
+  ],
+  "overhang_fan_threshold": [
+   "95%"
+  ],
+  "reduce_fan_stop_start_freq": [
+   "1"
+  ],
+  "slow_down_for_layer_cooling": [
+   "1"
+  ],
+  "slow_down_layer_time": [
+   "8"
+  ],
+  "slow_down_min_speed": [
+   "10"
+  ],
+  "temperature_vitrification": [
+   "60"
+  ],
+  "textured_plate_temp": [
+   "45"
+  ],
+  "textured_plate_temp_initial_layer": [
+   "50"
+  ],
+  "type": "filament"
+ },
+ "vendor": "Eolas Prints"
+}

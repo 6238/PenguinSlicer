@@ -1,13 +1,16 @@
 """The profile catalog as the slice service holds it: Orca's printer profiles of every
-single-nozzle Bambu Lab model and of the Prusa MK3S+ with the flows each is built for, its filament profiles grouped
-by catalog filament, its Orca print settings, the offered list and the table of layers
+single-nozzle Bambu Lab model and of eight Prusa models with the flows each is built for, its
+filament profiles grouped by catalog filament, its Orca print settings, the offered list and the table of layers
 (the wider profile catalog's details, "How it is stored", "The offered list"; the profiles
 design's "The table of layers").
 
 The catalog is written by scripts/flatten_orca_profiles.py into profiles/catalog/:
 `index.json`, one file for each printer type in `printer/` and each catalog filament in
 `filament/` (a `shared` part and each profile's own settings), and one flattened file for each
-set of Orca print settings in `process/`. Beside it, profiles/offered.json names what is not
+set of Orca print settings in `process/`. The filament profiles for the printers of other makers
+than Bambu Lab are in files of their own, one for each catalog filament in `other/`, where a
+profile's `with` names the values it shares with others in `other-with.json`: beside the Bambu
+Lab ones they would leave little to share. Read, a catalog filament holds both. Beside it, profiles/offered.json names what is not
 offered and what the build leaves out, and profiles/layers-table.json holds a row of three Orca
 print settings for each printer profile.
 
@@ -35,6 +38,8 @@ PROFILES_DIR = PKG / "profiles"
 CATALOG_DIR = PROFILES_DIR / "catalog"
 OFFERED_PATH = PROFILES_DIR / "offered.json"
 LAYERS_PATH = PROFILES_DIR / "layers-table.json"
+#: The values that filament profiles for other makers' printers share, by the name `with` gives.
+OTHER_WITH_FILE = "other-with.json"
 
 #: The two flows, in the words of the sliced file's summary, and Orca's word for each in a
 #: variant string ("Direct Drive High Flow").
@@ -158,6 +163,30 @@ def _read_json(path):
         raise CatalogError(f"{path}: {type(exc).__name__}: {exc}"[:500]) from None
 
 
+def _catalog_filaments(directory, index):
+    """{alias: {alias, vendor, material, profiles}} of every catalog filament of `index`, each
+    profile its `fits` and the `parts` it is assembled from, later ones over earlier ones; one
+    for a printer of another maker also `material`, the catalog's word for its plastic, its own
+    `filament_type` being the printer's."""
+    taken = _read_json(directory / OTHER_WITH_FILE)["profiles"] if any(
+        "other_file" in entry for entry in index["aliases"]) else {}
+    filaments = {}
+    for entry in index["aliases"]:
+        read = [_read_json(directory / entry[field]) for field in ("file", "other_file") if field in entry]
+        profiles = {}
+        for data, other in zip(read, ["file" not in entry, True]):
+            for name, held in data["profiles"].items():
+                parts = [data["shared"], held["settings"]]
+                profiles[name] = {"fits": held["fits"], "parts": parts}
+                if other:
+                    parts += [taken[held["with"]]] if "with" in held else []
+                    parts.append({"name": name, "compatible_printers": [fit["printer"] for fit in held["fits"]]})
+                    profiles[name]["material"] = read[0]["material"]
+        filaments[entry["alias"]] = {**{field: read[0][field] for field in ("alias", "vendor", "material")},
+                                     "profiles": profiles}
+    return filaments
+
+
 def _fit(printer, flow, **extra):
     return {"printer": printer, "nozzle_flow": flow, **extra}
 
@@ -205,7 +234,7 @@ def _assembled_file(kind, profile):
 class Catalog:
     """The catalog's files, by kind and name, with the offered list and the table of layers."""
 
-    def __init__(self, directory, index, printer_files, filament_files, process_files, offered, layers):
+    def __init__(self, directory, index, printer_files, filaments, process_files, offered, layers):
         self.directory = Path(directory)
         self.index = index
         self.orca_version = index.get("orca_version")
@@ -213,9 +242,9 @@ class Catalog:
         self.layers = layers
         self._printers = {entry["name"]: entry for entry in index["printers"]}
         self._printer_files = printer_files                   # model -> {model, shared, profiles}
-        self._filament_files = filament_files                 # alias -> {alias, vendor, material, shared, profiles}
+        self._catalog_filaments = filaments                   # alias -> {alias, vendor, material, profiles}
         self._filaments = {}                                  # filament profile -> alias
-        for alias, data in filament_files.items():
+        for alias, data in filaments.items():
             for name in data["profiles"]:
                 self._filaments[name] = alias
         self._processes = {entry["name"]: entry for entry in index["processes"]}
@@ -229,7 +258,7 @@ class Catalog:
         self.pairs = [(name, flow) for name, entry in self._printers.items() for flow in entry["nozzle_flows"]]
 
     def _all_fits(self):
-        for data in self._filament_files.values():
+        for data in self._catalog_filaments.values():
             for name, profile in data["profiles"].items():
                 yield name, profile["fits"]
         for name, entry in self._processes.items():
@@ -247,9 +276,7 @@ class Catalog:
                 data = printer_files.get(entry["file"]) or _read_json(directory / entry["file"])
                 printer_files[entry["file"]] = data
             printer_files = {data["model"]: data for data in printer_files.values()}
-            filament_files = {}
-            for entry in index["aliases"]:
-                filament_files[entry["alias"]] = _read_json(directory / entry["file"])
+            filaments = _catalog_filaments(directory, index)
             process_files = {entry["name"]: _read_json(directory / entry["file"]) for entry in index["processes"]}
         except (KeyError, TypeError) as exc:
             raise CatalogError(f"{directory / 'index.json'}: not a catalog index ({type(exc).__name__}: {exc})") \
@@ -257,10 +284,10 @@ class Catalog:
         offered = _read_json(offered_path)
         layers = _read_json(layers_path)
         pairs = [(e["name"], flow) for e in index["printers"] for flow in e["nozzle_flows"]]
-        problems = offered_problems(offered, pairs, filament_files, process_files)
+        problems = offered_problems(offered, pairs, filaments, process_files)
         if problems:
             raise CatalogError(f"{offered_path}: " + "; ".join(problems[:20]))
-        return cls(directory, index, printer_files, filament_files, process_files, offered, layers)
+        return cls(directory, index, printer_files, filaments, process_files, offered, layers)
 
     # --- Printers
 
@@ -316,7 +343,7 @@ class Catalog:
     def fit_entries(self, name):
         """The fits of a filament profile or Orca print settings, as the catalog lists them."""
         if name in self._filaments:
-            return self._filament_files[self._filaments[name]]["profiles"][name]["fits"]
+            return self._catalog_filaments[self._filaments[name]]["profiles"][name]["fits"]
         return self._processes[name]["fits"]
 
     def compatible(self, kind, name, printer):
@@ -327,17 +354,26 @@ class Catalog:
         return any(p == printer for p, _flow in self._fits.get(name, ()))
 
     def filament_profile(self, name):
-        data = self._filament_files[self._filaments[name]]
-        return {**data["shared"], **data["profiles"][name]["settings"]}
+        profile = {}
+        for part in self._catalog_filaments[self._filaments[name]]["profiles"][name]["parts"]:
+            profile.update(part)
+        return profile
+
+    def filament_material(self, name):
+        """The plastic of a filament profile as a user reads it (TPU, PLA-CF), else None. The
+        profile's own `filament_type` is the word for the printer, which a Prusa's differs in."""
+        if not self.has_filament(name):
+            return None
+        return self._catalog_filaments[self._filaments[name]]["profiles"][name].get("material")
 
     def process_profile(self, name):
         return self._process_files[name]
 
     def aliases(self):
-        return list(self._filament_files)
+        return list(self._catalog_filaments)
 
     def alias(self, alias):
-        return self._filament_files.get(alias) if isinstance(alias, str) else None
+        return self._catalog_filaments.get(alias) if isinstance(alias, str) else None
 
     def process_entry(self, name):
         return self._processes.get(name) if isinstance(name, str) else None

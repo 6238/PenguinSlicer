@@ -37,8 +37,9 @@ MAX_NAME_CHARS = 40
 MIN_SERIAL_CHARS, MAX_SERIAL_CHARS = 8, 32
 MAX_NOZZLES = 8
 #: The nozzle sizes the relay accepts in a printer's list; which flows a printer type has is
-#: the page's, from the catalog.
-NOZZLE_DIAMETERS = (0.2, 0.4, 0.6, 0.8)
+#: the page's, from the catalog. Bambu Lab's are 0.2, 0.4, 0.6 and 0.8, Prusa's the other three
+#: and all of those but 0.2.
+NOZZLE_DIAMETERS = (0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8)
 FLOWS = ('standard', 'high_flow')
 
 #: The states of each record.

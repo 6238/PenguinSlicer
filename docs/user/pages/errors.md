@@ -73,7 +73,7 @@ are:
 | `"Bracket: The file for this part is a text STL; the slicer needs a binary STL."` with "Export the part again as a binary STL and add it again." | Export it again as a binary STL. |
 | `"Bracket: this part is too small to print (0.1 x 0.2 x 0.3 mm)."` or `"Bracket: this part is flat: it is 0 mm thick, too thin to print."` with `"Check the part's units and size, and add it again."` | Often millimetres were read as inches or the other way round. Check the units switch above the upload area. |
 | `"Bracket: this part has no surface: every triangle in its file is a line or a point."` or `"Bracket: this part is loose triangles that enclose nothing, so there is nothing to print."` with `"Make the part a closed solid in CAD, export it again and add it again."` | The part has no inside: it is a surface, not a solid. |
-| `"Bracket: this part is 900 x 40 x 20 mm, larger than any printer here can print in any orientation (the largest prints 340 x 320 x 340 mm)."` with `"Check the part's units, or split the part in CAD so each piece fits, and add the pieces."` | The part fits no printer, however it is turned. If the file was read in inches, the remedy adds "STL files are being read in inches." |
+| `"Bracket: this part is 900 x 40 x 20 mm, larger than any printer here can print in any orientation (the largest prints 360 x 360 x 360 mm)."` with `"Check the part's units, or split the part in CAD so each piece fits, and add the pieces."` | The part fits no printer, however it is turned. If the file was read in inches, the remedy adds "STL files are being read in inches." |
 | "This part is too detailed to print here: it is larger than 7.5 MB." with `"Export the part again at a coarser resolution, or simplify it, and add it again."` | The file is over the size limit. |
 
 "This browser sent parts or plates faster than the server takes them." with "Your work is kept; it
@@ -329,6 +329,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "Shop H2S refused to start the print. It answered that it could not verify where the command came from." with "Check that LAN Only Mode and Developer Mode are on, then send again." | See [If a print does not start](printer-models.md#if-a-print-does-not-start). |
 | "The printer did not show the print as started within 60 seconds." with "Look at the printer before sending again, because the part may be printing already. If it is not, check that LAN Only Mode and Developer Mode are on." | The part may be printing already, so look before you send again. For a Prusa, the message leaves the two modes out. |
 | "The printer started a different file instead of this print." with "Look at the printer: stop the other print if nobody meant to start it, then send this one again." | Another file started on the printer instead of this one. |
+| "The printer could not store the file." with "Check that a USB drive is in the printer and has room, then send the print again." | A Prusa with its own PrusaLink has no USB drive in it, or the drive is full. |
 | "The printer connector could not send the print to the printer." with "Send the print again. If it fails twice, check the computer running the printer connector." | The printer connector failed for a reason it did not name. |
 | "This printer connector is out of date. PenguinSlicer did not let it start the print." with "Restart the printer connector to update it, then send the print again." | The printer connector takes PenguinSlicer's update when it restarts. |
 | "Alex Chen removed Shop H2S before the print started." with "Choose another printer, then send again." | Another user removed the printer. |
@@ -350,7 +351,7 @@ where it cannot tell whether a print started, it says so and leaves the decision
 | "This printer connector is out of date and cannot stop a print from PenguinSlicer." with "Stop the print on the printer's screen. Restart the printer connector to update it, so that later prints can be stopped from PenguinSlicer." | Stop it on the printer's touchscreen this time. |
 | "The print could not be stopped from here." with "Stop it on the printer's screen." | The printer connector did not pass the stop on within a minute. |
 | "The printer did not stop." with "Stop the print on the printer's screen." | Stop it on the printer's touchscreen. |
-| "The printer refused to stop the print." with "The print can be stopped on the printer's screen." | Stop it at the printer. A Prusa refuses while it waits for a person, such as for a change of filament. |
+| "The printer refused to stop the print." with "The print can be stopped on the printer's screen." | Stop it at the printer. A Prusa MK3S+ refuses while it waits for a person, such as for a change of filament. |
 | "Alex Chen removed Shop H2S before the stop reached it." with "Stop the print on the printer's screen." | Another user removed the printer. |
 | "The printer is no longer waiting on this warning." with "Look at what the printer shows now." | Someone answered the warning first, or the printer moved on. Your answer was not sent. |
 | "The answer did not reach the printer." with "Answer again, or answer the warning on the printer's screen." | The printer connector could not pass the answer on, or had no recent word from the printer. Nothing was sent. |
@@ -449,20 +450,21 @@ PenguinSlicer tells these cases apart from what the printer connector can test o
 The sentences name your own printer and printer connector where the table shows Shop H2S and Shop.
 
 A Prusa has these of its own. The other cases read as in the table above, but their steps name the
-Raspberry Pi in place of a touchscreen. In the examples the printer is named Bench MK3S. Its IP address, username and password are
+Prusa's own screen, and on an MK3S+ its Raspberry Pi. In the examples the printer is an MK3S+ named Bench MK3S. The
+other models have no Raspberry Pi, and their steps name the printer alone. Its IP address, username and password are
 changed on [its screen in the configuration area](printers-section.md#changing-a-prusas-ip-address-username-or-password).
 
 | First sentence in the printer details | The case, and what to do |
 |---|---|
 | "PrusaLink answers, but the printer does not." | The Raspberry Pi is on and the printer does not answer it. "Check that the printer is on and that its cable to the Raspberry Pi is in place." |
-| "PrusaLink answers, but it is not reporting what the printer is doing." | Check the same two things. |
-| "PrusaLink rejected the username or the password." | Someone changed them in PrusaLink. Find the ones that open the PrusaLink page of the printer in a browser, and change them in PenguinSlicer. |
+| "PrusaLink answers, but it is not reporting what the printer is doing." | On an MK3S+, check the same two things. On the other models, "Look at the printer's own screen." |
+| "PrusaLink rejected the username or the password." | Someone changed them in PrusaLink. Find the ones that open the PrusaLink page of the printer in a browser, or read them on the printer's own screen, under Settings, Network, PrusaLink, on every model but the MK3S+. Then change them in PenguinSlicer. |
 | "What answers at the IP address of Bench MK3S is not PrusaLink." | Another device has that IP address now. Read the IP address on the printer's own screen and change it in PenguinSlicer. |
-| "PrusaLink did not answer at the IP address of Bench MK3S." | Something is at that IP address, and PrusaLink does not answer there. Check that the printer and its Raspberry Pi are on. Then compare the IP address on the printer's own screen with the one in PenguinSlicer. |
+| "PrusaLink did not answer at the IP address of Bench MK3S." | Something is at that IP address, and PrusaLink does not answer there. Check that the printer and its Raspberry Pi are on; on the other models, also that PrusaLink is enabled on the printer's own screen. Then compare the IP address there with the one in PenguinSlicer. |
 | "The device at the IP address of Bench MK3S has a different hardware address than before." | Another device may have that IP address now, or the Raspberry Pi was replaced. Compare the IP address on the printer's own screen with the one in PenguinSlicer. |
 | "A different printer is at the IP address of Bench MK3S." | Another printer with PrusaLink has that IP address now. Change it the same way. If the printer is gone, or its main board was replaced, remove the printer and add the one you have. |
 | "PenguinSlicer cannot connect to Shop H2S.", with your printer's name | Check that the printer and its Raspberry Pi are on. Then compare the IP address on the printer's own screen with the one in PenguinSlicer: the printer connector does not look for a Prusa at a new one. |
-| "Shop cannot use a Prusa printer yet. Restart it on its computer: it then brings itself up to date." | The printer connector runs, but this version of it cannot use a Prusa. The text says whether a restart helps, or whether the version for that kind of computer is not out yet. Bambu Lab printers on it go on working. |
+| "Shop cannot use a Prusa printer yet. Restart it on its computer: it then brings itself up to date." | The printer connector runs, but this version of it cannot use a Prusa, or not one of that model: then the text names the model. The text says whether a restart helps, or whether the version for that kind of computer is not out yet. Bambu Lab printers on it go on working. |
 
 Under
 **Troubleshooting details**, the printer details list what the printer connector tried, such as
@@ -557,13 +559,13 @@ And for a Prusa:
 
 | What you see | What it means and what to do |
 |---|---|
-| "PrusaLink rejected the username or the password." with "Type the ones that open the PrusaLink page of the printer, then press Add printer again." | See [where to find them](set-up-a-printer.md#a-prusa-mk3s). |
-| "Nothing answered at that IP address within 15 seconds." with "Check the IP address on the printer's screen, and that the printer and its Raspberry Pi are on." | The Raspberry Pi is off, or the address is wrong. |
+| "PrusaLink rejected the username or the password." with "Type the ones that open the PrusaLink page of the printer, then press Add printer again." | See where to find them on [an MK3S+](set-up-a-printer.md#a-prusa-mk3s) and on [the other models](set-up-a-printer.md#a-prusa-with-its-own-prusalink), where the second sentence is "Type the ones the printer's screen shows under Settings, Network, PrusaLink, then press Add printer again." |
+| "Nothing answered at that IP address within 15 seconds." with "Check the IP address on the printer's screen, and that the printer and its Raspberry Pi are on." | The Raspberry Pi is off, or the address is wrong. On the other models the second sentence is "Check the IP address on the printer's screen, that the printer is on, and that PrusaLink is enabled there under Settings, Network, PrusaLink." |
 | "What answered at that IP address is not PrusaLink." with "Check the IP address on the printer's screen." | Another device has that IP address. |
-| "The printer at that IP address is not a Prusa MK3S+." with "PenguinSlicer cannot send to another Prusa yet." | PenguinSlicer does not add other Prusa models. |
+| "The printer at that IP address is not a Prusa MK3S+." with "Choose its model under Kind of printer." | You chose Prusa MK3S+, and the printer is another Prusa. An older printer connector says this. |
 | "PrusaLink answered, but it has not reached its printer." with "Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again." | The Raspberry Pi is on and the printer does not answer it. |
 | "This PrusaLink is too old for PenguinSlicer." with "Update PrusaLink to version 0.7 or later, then press Add printer again." | Prusa's instructions for PrusaLink say how to update it. |
-| "The printer connector Shop cannot add a Prusa printer yet." with "Restart it on its computer, then add the printer again.", or a line in place of the fields such as "Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date." | The printer connector is a version that cannot use a Prusa. [When the printer connector cannot add a Prusa](printers-section.md#when-the-printer-connector-cannot-add-a-prusa) gives every form of the message. |
+| "The printer connector Shop cannot add a Prusa printer yet." with "Restart it on its computer, then add the printer again.", or a line in place of the fields such as "Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date." | The printer connector is a version that cannot use a Prusa, or not one of the model it names. [When the printer connector cannot add a Prusa](printers-section.md#when-the-printer-connector-cannot-add-a-prusa) gives every form of the message. |
 
 See [Add a printer](printers-section.md#add-a-printer) for the whole task.
 
@@ -667,7 +669,7 @@ it:
 | What you see | Models | Can PenguinSlicer send to it? |
 |---|---|---|
 | Nothing extra | The H2S | Yes |
-| "Watch the printer's own screen during the first prints." | The X1, P1 and A1 families, and the Prusa MK3S+ | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
+| "Watch the printer's own screen during the first prints." | The X1, P1 and A1 families, and every Prusa | Yes. Watch the first prints. See [First prints on a new model](printer-models.md#first-prints-on-a-new-model). |
 | "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download." | The P2S | No. Slice for it under For download and download the file. |
 | "PenguinSlicer cannot slice for or send to a printer with two nozzles yet." | The H2D, H2D Pro and X2D | No |
 | "PenguinSlicer cannot slice for a Bambu Lab H2C." or "PenguinSlicer does not slice for a Bambu Lab H2C yet." | The H2C, the A2L and newer models | No |

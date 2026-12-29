@@ -100,11 +100,14 @@ class TestChooseProfiles:
                                       ("processes", "name", "name")):
             assert index[list_name], list_name
             for entry in index[list_name]:
-                data = json.loads((print_config.CATALOG_DIR / entry["file"]).read_text())
-                if field is None:
-                    assert entry[key] in data["profiles"] and data["model"] == entry["model"]
-                else:
-                    assert data[field] == entry[key]
+                files = [entry[name] for name in ("file", "other_file") if name in entry]
+                assert files, entry
+                for file in files:
+                    data = json.loads((print_config.CATALOG_DIR / file).read_text())
+                    if field is None:
+                        assert entry[key] in data["profiles"] and data["model"] == entry["model"]
+                    else:
+                        assert data[field] == entry[key]
 
 
 class TestOverrides:
@@ -216,11 +219,11 @@ class TestPlateNeeds:
         assert written["GFG99"] == "Generic PETG"
 
     def test_every_filled_petg_profile_reports_a_material_other_than_petg(self, catalog):
-        """The relay compares materials only (a spool of the plate's material and another
-        profile is a match), so a carbon- or glass-filled PETG must not say plain `PETG`."""
+        """For a Bambu Lab printer the relay compares materials only (a spool of the plate's
+        material and another profile is a match), so a carbon- or glass-filled PETG must not say plain `PETG`."""
         filled = {}
         for name in catalog.filament_names():
-            if "PETG" in name.upper() and any(f in name.upper() for f in ("-CF", "-GF", " CF", " GF")):
+            if catalog.filament_material(name) is None and "PETG" in name.upper() and any(f in name.upper() for f in ("-CF", "-GF", " CF", " GF")):
                 filled[name] = catalog.filament_profile(name)["filament_type"][0]
         assert "Bambu PETG-CF @BBL H2S" in filled and "Generic PETG-CF @BBL H2S" in filled
         assert {name: material for name, material in filled.items() if material == "PETG"} == {}

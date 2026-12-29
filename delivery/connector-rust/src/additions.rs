@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 
 use crate::connections::prusalink::serial_end;
-use crate::ports::{CheckPrinter, Checked, Place, Ports, Runner, Tell};
+use crate::ports::{CheckPrinter, Checked, Place, Ports, PrusaCheck, Runner, Tell};
 use crate::python_json;
 use crate::settings::{self, MAX_PRINTERS, Printer, is_id};
 use crate::settings_writer::{Key, SettingsWriter};
@@ -35,6 +35,8 @@ struct Addition {
     id: String,
     printer: String,
     place: Place,
+    /// The model of a Prusa a person chose. None from a PenguinSlicer that knows the MK3S+ alone.
+    model: Option<String>,
     /// The token it came under.
     token: String,
 }
@@ -91,6 +93,11 @@ pub(crate) fn is_password(text: &str) -> bool {
     (1..=256).contains(&text.len()) && !text.chars().any(char::is_control)
 }
 
+/// A model's name as PenguinSlicer has it, without `Prusa`: `MK4S`, `CORE One`.
+fn is_model(text: &str) -> bool {
+    within(text, 1..=40, |byte| byte.is_ascii_alphanumeric() || matches!(byte, b' ' | b'+' | b'-' | b'.'))
+}
+
 fn read_prusa(values: &Value) -> Option<Place> {
     let (host, ports) = read_prusa_address(values["address"].as_str()?)?;
     let username = values["username"].as_str().filter(|text| is_username(text))?.to_owned();
@@ -108,7 +115,11 @@ fn read(change: &Value, ports_allowed: bool) -> Option<Addition> {
     let printer = text(&change["printer"]).filter(|id| is_id('p', id))?;
     match change["kind"].as_str() {
         Some("prusa") => {
-            return Some(Addition { id, printer, place: read_prusa(values)?, token: String::new() });
+            let model = match &change["model"] {
+                Value::Null => None,
+                given => Some(text(given).filter(|own| is_model(own))?),
+            };
+            return Some(Addition { id, printer, place: read_prusa(values)?, model, token: String::new() });
         }
         None if change["kind"].is_null() => {}
         _ => return None,
@@ -119,11 +130,21 @@ fn read(change: &Value, ports_allowed: bool) -> Option<Addition> {
     let (host, ports) = read_address(values["address"].as_str()?)?;
     let ports = if ports_allowed { ports } else { Ports::default() };
     let place = Place { host, ports, serial, access_code, username: None };
-    Some(Addition { id, printer, place, token: String::new() })
+    Some(Addition { id, printer, place, model: None, token: String::new() })
 }
 
 fn same_serial(one: &str, other: &str) -> bool {
     one.trim().to_uppercase() == other.trim().to_uppercase()
+}
+
+/// What a Prusa's result says beside its word.
+#[derive(Default)]
+struct Told {
+    serial_end: Option<String>,
+    /// PrusaLink's answer about itself.
+    version: Value,
+    /// Why there was none.
+    detail: String,
 }
 
 type OnAdded = Box<dyn Fn(Key) + Send + Sync>;
@@ -209,7 +230,7 @@ impl Additions {
         let (id, printer) = (addition.id.clone(), addition.printer.clone());
         let held = self.around.writer.with_id(&printer);
         if let Some((_, held)) = held.filter(|(_, held)| addition.is_held_as(held)) {
-            return self.applied(&addition, &held.printer_serial);
+            return self.applied(&addition, &held.printer_serial, Value::Null);
         }
         if addition.place.is_prusa() {
             self.state().prusas.insert(id.clone());
@@ -321,18 +342,22 @@ impl Additions {
             let text = format!("the check of the addition {id} failed: {}", said(&*panic));
             self.note("addition_check_failed", &text, about.clone());
         };
+        let mut version = Value::Null;
         // A Prusa's serial number is what PrusaLink tells, so it is asked before anything else.
         if place.is_prusa() {
-            let asked = catch_unwind(AssertUnwindSafe(|| self.around.check.check_prusa(&place)));
-            let (found, serial) = asked.unwrap_or_else(|panic| {
+            let any_model = addition.model.is_some();
+            let asked = catch_unwind(AssertUnwindSafe(|| self.around.check.check_prusa(&place, any_model)));
+            let PrusaCheck { found, serial, version: told, detail } = asked.unwrap_or_else(|panic| {
                 breaks(panic);
-                (Checked::AddressSilent, String::new())
+                PrusaCheck::of(Checked::AddressSilent)
             });
+            version = told;
             if self.is_gone(addition) {
                 return dropped();
             }
             if found != Checked::Applied {
-                return self.report(id, printer, found.word(), None);
+                let more = Told { version, detail, ..Told::default() };
+                return self.report_with(id, printer, found.word(), None, more);
             }
             place.serial = serial;
         }
@@ -358,7 +383,8 @@ impl Additions {
         if found != Checked::Applied {
             return self.report(id, printer, found.word(), None);
         }
-        let model = if place.is_prusa() { settings::PRUSA_MODEL } else { "" };
+        let of_before = if place.is_prusa() { settings::PRUSA_MODEL } else { "" };
+        let model = addition.model.as_deref().unwrap_or(of_before);
         let Place { host, ports, serial, access_code, username } = place;
         let entry = Printer {
             printer: printer.clone(),
@@ -388,31 +414,31 @@ impl Additions {
             return self.note("addition_not_written", &text, about);
         };
         let serial = self.around.writer.printer(key).unwrap_or_default().printer_serial;
-        self.applied(addition, &serial);
+        self.applied(addition, &serial, version);
         (self.around.on_added)(key);
     }
 
-    fn applied(&self, addition: &Addition, serial: &str) {
-        let end = addition.place.is_prusa().then(|| serial_end(serial));
-        self.report_with(&addition.id, &addition.printer, Checked::Applied.word(), None, end);
+    fn applied(&self, addition: &Addition, serial: &str, version: Value) {
+        let serial_end = addition.place.is_prusa().then(|| serial_end(serial));
+        let more = Told { serial_end, version, ..Told::default() };
+        self.report_with(&addition.id, &addition.printer, Checked::Applied.word(), None, more);
     }
 
     fn report(&self, id: &str, printer: &str, result: &str, existing: Option<&str>) {
-        self.report_with(id, printer, result, existing, None);
+        self.report_with(id, printer, result, existing, Told::default());
     }
 
-    fn report_with(
-        &self,
-        id: &str,
-        printer: &str,
-        result: &str,
-        existing: Option<&str>,
-        serial_end: Option<String>,
-    ) {
+    fn report_with(&self, id: &str, printer: &str, result: &str, existing: Option<&str>, more: Told) {
         let mut report =
             json!({"id": id, "printer": printer, "results": {"add": result}, "existing": existing});
-        if let Some(end) = serial_end {
+        if let Some(end) = more.serial_end {
             report["serial_end"] = end.into();
+        }
+        if more.version.is_object() {
+            report["version"] = more.version;
+        }
+        if !more.detail.is_empty() {
+            report["detail"] = more.detail.into();
         }
         {
             let mut state = self.state();
@@ -433,7 +459,7 @@ impl Additions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fakes::{FakeClock, FakeRunner, FakeTell, Told};
+    use crate::fakes::{self, FakeClock, FakeRunner, FakeTell};
     use crate::settings::{Pairing, Settings};
 
     const P1: &str = "p2179899153f1b1a3";
@@ -462,9 +488,16 @@ mod tests {
             self.finds
         }
 
-        fn check_prusa(&self, place: &Place) -> (Checked, String) {
+        /// An MK4S, which only will do when the addition names a model.
+        fn check_prusa(&self, place: &Place, any_model: bool) -> PrusaCheck {
             let found = self.check(place);
-            (found, if found == Checked::Applied { "czpx4720x004xc34242".into() } else { String::new() })
+            let applied = found == Checked::Applied;
+            PrusaCheck {
+                serial: if applied { "czpx4720x004xc34242".into() } else { String::new() },
+                version: if any_model { json!({"printer": "1.4.1"}) } else { Value::Null },
+                detail: if applied { String::new() } else { "why".into() },
+                ..PrusaCheck::of(found)
+            }
         }
     }
 
@@ -563,7 +596,7 @@ mod tests {
         let kit = Made::default().kit();
         let news = kit.additions.news();
         kit.additions.given(&first());
-        assert_eq!(kit.tell.told()[0], Told::Secret(CODE.into()));
+        assert_eq!(kit.tell.told()[0], fakes::Told::Secret(CODE.into()));
         assert_eq!(kit.additions.checking(true), [P2]);
         assert_ne!(kit.additions.news(), news);
         kit.additions.work();
@@ -599,7 +632,7 @@ mod tests {
     fn a_prusa_is_added_by_what_its_prusalink_tells() {
         let kit = Made::default().kit();
         kit.does(&a_prusa("prusalink.local:8080"));
-        assert_eq!(kit.tell.told()[0], Told::Secret(LOGIN.1.into()));
+        assert_eq!(kit.tell.told()[0], fakes::Told::Secret(LOGIN.1.into()));
         let mut applied = result(P2, "applied");
         applied["serial_end"] = "4242".into();
         assert_eq!(kit.results(), [applied.clone()]);
@@ -639,6 +672,22 @@ mod tests {
         assert_eq!((kit.additions.checking(false).len(), kit.additions.checking(true).len()), (0, 1));
     }
 
+    #[test]
+    fn a_prusa_is_added_as_the_model_a_person_chose() {
+        let mut chosen = a_prusa("192.0.2.60");
+        chosen["model"] = "CORE One L".into();
+        let kit = Made::default().kit();
+        kit.does(&chosen);
+        assert_eq!(kit.writer.with_id(P2).unwrap().1.printer_model, "CORE One L");
+        assert_eq!(kit.results()[0]["version"], json!({"printer": "1.4.1"}));
+        for wrong in [json!(""), json!(4), json!("a\nb")] {
+            chosen["model"] = wrong;
+            let kit = Made::default().kit();
+            kit.does(&chosen);
+            assert_eq!(kit.checks(), 0);
+        }
+    }
+
     fn held_as_prusa() -> Printer {
         held(P1, "CZPX4720X004XC34242", false)
     }
@@ -649,7 +698,9 @@ mod tests {
         for finds in [Rejected, AddressSilent, NotPrusalink, OtherModel, PrinterNotTold, PrusalinkTooOld] {
             let kit = Made { finds, ..Made::default() }.kit();
             kit.does(&a_prusa("192.0.2.60"));
-            assert_eq!(kit.results(), [result(P2, finds.word())]);
+            let mut told = result(P2, finds.word());
+            told["detail"] = "why".into();
+            assert_eq!(kit.results(), [told]);
             assert!(kit.writer.printers().is_empty() && kit.added.lock().unwrap().is_empty());
         }
         let kit = Made::default().kit();
@@ -784,7 +835,7 @@ mod tests {
         ];
         bad.iter().for_each(|change| kit.does(change));
         assert!(kit.additions.checking(true).is_empty() && kit.checks() == 0);
-        assert!(!kit.tell.told().contains(&Told::Secret(CODE.into())));
+        assert!(!kit.tell.told().contains(&fakes::Told::Secret(CODE.into())));
         // Once for each shape.
         assert_eq!(kit.tell.noted("addition_unread").len(), 2);
     }

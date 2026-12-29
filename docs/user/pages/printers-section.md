@@ -10,8 +10,8 @@ Two screens are easy to mix up. The printer's touchscreen is the screen on the p
 where you read its [serial number](glossary.md#serial-number), IP address and
 [access code](glossary.md#access-code). The printer's screen in the configuration area is
 PenguinSlicer's page for that printer, described below. Where one of PenguinSlicer's messages says
-the printer's screen, it means the touchscreen. A Prusa MK3S+ has a screen with a knob instead, and
-there you read only its IP address.
+the printer's screen, it means the touchscreen. A Prusa has a screen of its own too: on an
+MK3S+ you read only its IP address there, and on the other models the username and password as well.
 
 <!-- covers: screens config:printers/list config:printers/printer config:printers/connector config:printers/pair config:printers/add config:printers/add_download -->
 
@@ -45,7 +45,7 @@ A printer's row can carry a line in amber:
   example: "PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S
   under For download." [Printer models on these screens](printers-section.md#printer-models-on-these-screens)
   lists the other reasons.
-- For the X1, P1 and A1 families and the Prusa MK3S+: "Watch the printer's own screen during the first
+- For the X1, P1 and A1 families and every Prusa: "Watch the printer's own screen during the first
   prints." Here the printer's own screen is the one on the printer itself. See
   [First prints on a new model](printer-models.md#first-prints-on-a-new-model).
 - Two printers of the same model on two printer connectors, whose serial numbers end the same way:
@@ -109,10 +109,11 @@ Change them here when the printer has a new IP address, or when someone set a ne
 PrusaLink. PenguinSlicer does not look for a Prusa whose IP address changed, so this is the way to
 bring it back.
 
-1. Read the new IP address on the printer's own screen. It shows there when the printer has been idle
-   for half a minute.
+1. Read the new IP address on the printer's own screen. An MK3S+ shows it when it has been idle for
+   half a minute, the other models under Settings, Network.
 2. Press **Change** beside the value that is no longer right, and type the new one. The username and
-   the password are the ones that open the PrusaLink page of the printer in a browser.
+   the password are the ones that open the PrusaLink page of the printer in a browser. Every model but the MK3S+
+   shows them under Settings, Network, PrusaLink.
 3. Press **Save**.
 
 A line under the field then says how it went, as in the list below for a Bambu Lab printer.
@@ -160,8 +161,10 @@ While the field is open the note says "PenguinSlicer passes it to Shop and does 
 printer's listed nozzles, and PenguinSlicer slices for the one you choose there.
 
 - **Add a nozzle** adds a row. A printer lists at most 8 nozzles.
-- The sizes are 0.2, 0.4, 0.6 and 0.8 mm, each standard or [High Flow](glossary.md#high-flow),
-  except 0.2 mm, which is standard only. A Prusa MK3S+ has one, 0.4 mm standard.
+- The menus offer the sizes PenguinSlicer slices for on that model, each standard, or
+  [High Flow](glossary.md#high-flow) where the model has it. A Bambu Lab printer has 0.2,
+  0.4, 0.6 and 0.8 mm, and a Prusa has others too
+  ([Nozzle sizes and flows](printer-models.md#nozzle-sizes-and-flows)).
 - **Remove** takes a row away. It is off on the last row: "A printer has at least one nozzle."
 - PenguinSlicer refuses the same size and flow twice, as in "Shop H2S already has a 0.4 mm standard
   nozzle."
@@ -265,8 +268,8 @@ What can go wrong:
 has its own button for it, naming the printer connector, and the screen's line says, for example,
 "A new printer on Shop".
 
-The first field, **Kind of printer**, is Bambu Lab or Prusa MK3S+. Bambu Lab is chosen when the screen
-opens. The other fields follow from it.
+The first field, **Kind of printer**, is Bambu Lab or one of eight Prusa models. Bambu Lab is
+chosen when the screen opens. The other fields follow from it.
 
 ### A Bambu Lab printer's fields
 
@@ -290,14 +293,18 @@ The fields, each read from the printer's touchscreen but the name:
 - **IP address**: the one the printer's own screen shows. If you reach PrusaLink by a name, such as
   `prusalink.local`, you can type that name instead.
 - **Username** and **Password**: the ones that open the PrusaLink page of the printer in a browser.
-  [Get the printer ready](set-up-a-printer.md#a-prusa-mk3s) says where to find them.
+  On every model but the MK3S+ the printer's own screen shows them.
+  Get the printer ready says where to find them, for [an MK3S+](set-up-a-printer.md#a-prusa-mk3s) and for
+  [the other models](set-up-a-printer.md#a-prusa-with-its-own-prusalink).
 
 There is no serial number to type: the printer connector reads it from PrusaLink.
 
 ### When the printer connector cannot add a Prusa
 
-If the printer connector was started before PenguinSlicer could send to a Prusa, choosing Prusa MK3S+
-shows a message in place of the fields. It says whether a restart helps:
+If the printer connector was started before PenguinSlicer could send to a Prusa, choosing a Prusa
+shows a message in place of the fields. A printer connector that can add an MK3S+ and is too old for the
+other models shows it for those, with the model's name, as in "Shop cannot add a Prusa MK4S yet." It says
+whether a restart helps:
 
 - "Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to
   date." See [Restart it](run-the-printer-connector.md#restart-it).
@@ -330,8 +337,14 @@ You then see "Bench H2S is added. Everyone in Quillmont Makers can now send to i
 reports its nozzle adds, for example, "It reports a 0.6 mm High Flow nozzle, now in its list of
 nozzles. Add its other nozzles on its screen." Its screen there is the printer's screen in the
 configuration area. A Bambu Lab printer of a model PenguinSlicer cannot send to, and a
-printer of the X1, P1 or A1 family or a Prusa MK3S+, is added too, and the message gives that model's line after the name (see
+printer of the X1, P1 or A1 family or a Prusa, is added too, and the message gives that model's line after the name (see
 [Printer models on these screens](printers-section.md#printer-models-on-these-screens)).
+
+A Prusa can add two lines of its own. "PrusaLink does not say whether its nozzle is High Flow. If it is,
+choose Shop MK4S here and add that nozzle." comes for a model that can have such a nozzle. "The printer
+says that it is a Prusa MK4." comes when that is not the model you chose, and stays on the printer's
+screen in the configuration area. PenguinSlicer goes on with the model you chose. If the printer is right, remove it
+and add it again under that model.
 
 If the printer could not be added, the screen says what the printer connector found and what to do.
 In these messages, the printer's screen is its touchscreen:
@@ -361,13 +374,17 @@ In these messages, the printer's screen is its touchscreen:
 For a Prusa, some of the answers are its own:
 
 - "PrusaLink rejected the username or the password." with "Type the ones that open the PrusaLink page
-  of the printer, then press Add printer again."
+  of the printer, then press Add printer again." On every model but the MK3S+ the second sentence is
+  "Type the ones the printer's screen shows under Settings, Network, PrusaLink, then press Add printer
+  again."
 - "Nothing answered at that IP address within 15 seconds." with "Check the IP address on the printer's
-  screen, and that the printer and its Raspberry Pi are on."
+  screen, and that the printer and its Raspberry Pi are on." On the other models it says "Check the IP
+  address on the printer's screen, that the printer is on, and that PrusaLink is enabled there under
+  Settings, Network, PrusaLink."
 - "What answered at that IP address is not PrusaLink." with "Check the IP address on the printer's
   screen." Another device has that IP address.
-- "The printer at that IP address is not a Prusa MK3S+." with "PenguinSlicer cannot send to another
-  Prusa yet." The printer is not added.
+- "The printer at that IP address is not a Prusa MK3S+." with "Choose its model under Kind of
+  printer." The printer is not added.
 - "PrusaLink answered, but it has not reached its printer." with "Check that the printer is on and that
   its cable to the Raspberry Pi is in place, then press Add printer again."
 - "This PrusaLink is too old for PenguinSlicer." with "Update PrusaLink to version 0.7 or later, then

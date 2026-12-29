@@ -306,7 +306,7 @@ export function withoutAddresses(p) {
 // whether it can use one (printer-kind.js's addsPrusa), which the case connector_lacks_kind is told
 // from wherever the printer is shown.
 export const withAdds = (printers, connectors) => printers.map((p) => (kindOf(p) === 'prusa'
-  ? { ...p, connector_adds: addsPrusa(connectors.find((c) => c && p.printer_connector && c.id === p.printer_connector.id)) } : p));
+  ? { ...p, connector_adds: addsPrusa(connectors.find((c) => c && p.printer_connector && c.id === p.printer_connector.id), p.model) } : p));
 
 // keepPrinters({shown, lacking, answer, dropped}): the printers to show after an answer of
 // GET /api/printers, {printers, lacking}: every printer the answer lists, and each printer shown

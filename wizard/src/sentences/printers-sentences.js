@@ -168,33 +168,38 @@ export const ADD_IT_AGAIN = 'Add it again to send to it.';
 // ---- the kind of printer (docs/specs/2026-12-29-prusa-printers-design.md, "What a user sees" and
 // "Printer connectors of different ages", word for word)
 export const KIND_OF_PRINTER = 'Kind of printer';
-export const KIND_NAMES = { bambu: 'Bambu Lab', prusa: 'Prusa MK3S+' };
+export const BAMBU_LAB = 'Bambu Lab';
 export const USERNAME_LABEL = 'Username';
 export const PASSWORD_LABEL = 'Password';
 export const NEW_USERNAME = 'New username';
 export const NEW_PASSWORD = 'New password';
 // The computer a printer connector runs on, by the system it reports.
 export const COMPUTER_OF = { macOS: 'a Mac', Windows: 'a Windows computer', Linux: 'a Linux computer' };
-// A printer connector that cannot add a Prusa, by the word of its `adds`.
+// A printer connector that cannot add a Prusa, by the word of its `adds`; `what` "Prusa printer" or a model.
 export const CANNOT_ADD_PRUSA = {
-  restart: (connector) => `${connector} cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date.`,
-  not_out: (connector, computer) => `${connector} cannot add a Prusa printer yet. The printer connector for ${computer} that can add one is not out yet, so a restart does not help. Look here again later.`,
-  other_program: (connector) => `${connector} cannot add a Prusa printer. Download the printer connector again and run it in place of this one.`,
-  not_known: (connector) => `${connector} cannot add a Prusa printer yet. Restart it on its computer. If this line is still here after that, the printer connector that can add one is not out yet for that computer.`,
+  restart: (connector, what) => `${connector} cannot add a ${what} yet. Restart it on its computer: it then brings itself up to date.`,
+  not_out: (connector, what, computer) => `${connector} cannot add a ${what} yet. The printer connector for ${computer} that can add one is not out yet, so a restart does not help. Look here again later.`,
+  other_program: (connector, what) => `${connector} cannot add a ${what}. Download the printer connector again and run it in place of this one.`,
+  not_known: (connector, what) => `${connector} cannot add a ${what} yet. Restart it on its computer. If this line is still here after that, the printer connector that can add one is not out yet for that computer.`,
 };
 // The same of a printer connector whose Prusa was added before: "use" in place of "add".
 export const CANNOT_USE_PRUSA = {
-  restart: (connector) => `${connector} cannot use a Prusa printer yet. Restart it on its computer: it then brings itself up to date.`,
-  not_out: (connector, computer) => `${connector} cannot use a Prusa printer yet. The printer connector for ${computer} that can use one is not out yet, so a restart does not help. Look here again later.`,
-  other_program: (connector) => `${connector} cannot use a Prusa printer. Download the printer connector again and run it in place of this one.`,
-  not_known: (connector) => `${connector} cannot use a Prusa printer yet. Restart it on its computer. If this line is still here after that, the printer connector that can use one is not out yet for that computer.`,
+  restart: (connector, what) => `${connector} cannot use a ${what} yet. Restart it on its computer: it then brings itself up to date.`,
+  not_out: (connector, what, computer) => `${connector} cannot use a ${what} yet. The printer connector for ${computer} that can use one is not out yet, so a restart does not help. Look here again later.`,
+  other_program: (connector, what) => `${connector} cannot use a ${what}. Download the printer connector again and run it in place of this one.`,
+  not_known: (connector, what) => `${connector} cannot use a ${what} yet. Restart it on its computer. If this line is still here after that, the printer connector that can use one is not out yet for that computer.`,
 };
 export const CAN_ADD_IT = (connector) => `${connector} can add it.`;
 export const ADD_IT_TO = (connector) => `Add it to ${connector}`;
 // The results of a Prusa's addition (contracts/wizard-front-server.md).
+// (a printer with its own PrusaLink: the menu is Prusa's firmware's, Settings, Network, PrusaLink)
+export const ADD_BUILT_IN_REJECTED = ['PrusaLink rejected the username or the password.', 'Type the ones the printer\'s screen shows under Settings, Network, PrusaLink, then press Add printer again.'];
+export const ADD_BUILT_IN_SILENT = ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, that the printer is on, and that PrusaLink is enabled there under Settings, Network, PrusaLink.'];
+export const FLOW_NOT_TOLD = (name) => `PrusaLink does not say whether its nozzle is High Flow. If it is, choose ${name} here and add that nozzle.`;
+export const STATED_MODEL = (model) => `The printer says that it is a ${model}.`;
 export const ADD_PRUSA_REJECTED = ['PrusaLink rejected the username or the password.', 'Type the ones that open the PrusaLink page of the printer, then press Add printer again.'];
 export const ADD_PRUSA_SILENT = ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, and that the printer and its Raspberry Pi are on.'];
 export const ADD_NOT_PRUSALINK = ['What answered at that IP address is not PrusaLink.', 'Check the IP address on the printer\'s screen.'];
-export const ADD_OTHER_MODEL = ['The printer at that IP address is not a Prusa MK3S+.', 'PenguinSlicer cannot send to another Prusa yet.'];
+export const ADD_OTHER_MODEL = ['The printer at that IP address is not a Prusa MK3S+.', 'Choose its model under Kind of printer.'];
 export const ADD_PRINTER_NOT_TOLD = ['PrusaLink answered, but it has not reached its printer.', 'Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again.'];
 export const ADD_PRUSALINK_TOO_OLD = ['This PrusaLink is too old for PenguinSlicer.', 'Update PrusaLink to version 0.7 or later, then press Add printer again.'];

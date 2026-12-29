@@ -74,7 +74,7 @@ OUTCOMES = {
     "infinite.stl": ("slice.part_unreadable", "The file for this part has coordinates that are not numbers."),
     "absurd_coordinates.stl": ("slice.part_too_large", "This part is 1e+30 x 1e+30 x 1e+30 mm, larger than any "
                                                         "printer here can print in any orientation (the largest "
-                                                        "prints 340.0 x 320.0 x 340.0 mm)."),
+                                                        "prints 360.0 x 360.0 x 360.0 mm)."),
     "all_degenerate.stl": ("slice.part_no_volume",
                            "This part has no surface: every triangle in its file is a line or a point."),
     "single_triangle.stl": ("slice.part_no_volume",

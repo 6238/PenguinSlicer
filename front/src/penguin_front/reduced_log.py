@@ -16,7 +16,9 @@ it was; every other one, a line of no known group included, is reduced:
 - every reduced line says so with `reduced`, one that lost nothing too.
 
 A printer's message is not kept at all: a line `printer_state` is, when what the
-printer does changed (`_Printers`).
+printer does changed (`_Printers`), and of a Prusa each request PrusaLink refused
+(`prusalink_refused`), each upload (`prusalink_upload`) and the printer's storage after one it
+refused (`prusalink_storage`): what explains a model nobody has tried.
 """
 
 import collections
@@ -42,8 +44,13 @@ _ID = re.compile(r"[A-Za-z0-9_-]{1,64}(?:=)?")
 _MOMENT = re.compile(r"(?:[A-Z][a-z]{2} \d\d-\d\d )?\d\d:\d\d|\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z?)?")
 _CODE = re.compile(r"[\w./<>:-]{1,200}|[A-Z]+ /[\w./<>:-]*")
 _SETTING = re.compile(r"[a-z][a-z0-9_]{0,63}")
-_CATALOG = re.compile(r"(?:Bambu|Prusa|Generic|G-Flex|Overture|PolyLite|PolyTerra|SUNLU|eSUN|fiberon)\b.*"
-                      r"|.*@(?:BBL|MK3S)\b.*|MK3S\+", re.I)
+#: The names of the profile catalog: a filament's or a profile's by its brand, Orca print settings by
+#: the printer they are for, and a printer's or a model's.
+_CATALOG = re.compile(
+    r"(?:Bambu|Prusa|Prusament|Generic|G-Flex|addnorth|AliZ|BETA|COEX|DREMC|Elas|Elegoo|Eolas|eSUN|FDplast|fiberon|"
+    r"FilAr|FILL3D|FusRock|GreenGate3D|NIT|Numakers|Overture|Panchroma|PolyLite|Polymaker|PolyTerra|SUNLU|"
+    r"Valment)\b.*"
+    r"|.*@(?:BBL|MINIIS|CORE One|Prusa)\b.*|.*@MK\d.*|(?:MK\d[.\dS]{0,3}\+?|MINI\+|XL|CORE One(?: L)?)", re.I)
 _FILAMENT_TYPE = re.compile(r"[A-Z][A-Z0-9 +-]{0,19}")
 _LAY = re.compile(r"[+-][xyz]")
 _PAGE_FILE = re.compile(r"[a-z0-9][a-z0-9.-]{0,80}\.(?:js|css|woff2|png|svg|ico|map)")
@@ -99,13 +106,17 @@ KINDS = {
     "os_version": re.compile(r"\d{1,4}(?:\.\d{1,6}){0,2}(?:-[\w.+-]{1,40})?"),
     "runtime": re.compile(r"(?:CPython|PyPy|Rust) [\w.+-]{1,30}"),
     "user_agent": re.compile(r"[\w.-]+/[\d.]+(?: .*)?"),
+    # What a Prusa says of itself (the relay's `prusa_stated`): "1.4.1", "PrusaLink I3MK3S", "9.2.0+13478".
+    "stated_as": re.compile(r"\d{1,3}(?:\.\d{1,3}){2}|PrusaLink [A-Z0-9]{1,12}"),
+    **dict.fromkeys(("firmware", "prusalink_version", "api_version"),
+                    re.compile(r"\d{1,4}(?:\.\d{1,5}){0,2}(?:[+-][\w.+-]{1,24})?")),
     "graphics_card": re.compile(r".*\b(?:ANGLE|Apple|NVIDIA|AMD|ATI|Radeon|Intel|Mesa|Mali|Adreno|PowerVR|"
                                 r"Google|Microsoft|llvmpipe|SwiftShader)\b.*"),
 }
 #: Names of the code: a function, a route's template, a record in the state bucket.
 CODE = _set("function record names oldest newest slice_route type_name")
 #: Names of the profile catalog's entries, which are Bambu Lab's, Prusa's and Orca's.
-CATALOG = _set("model printer_model printer printers filament process printer_profile filament_profile alias")
+CATALOG = _set("model stated_model printer_model printer printers filament process printer_profile filament_profile alias")
 #: Texts this repository's code wrote, which may quote a name.
 FREE = _set("""
     detail why error error_detail exception_message trace traceback orca_reason orca_sentence memory_note
@@ -509,6 +520,23 @@ def _seconds(time):
         return None
 
 
+def _file_names(file):
+    """What a sliced file's name is written as: it holds a part's."""
+    from urllib.parse import unquote
+    whole = unquote(file)
+    return {name: "[file]" for name in (file, whole, file.rpartition(".")[0], whole.rpartition(".")[0])}
+
+
+def _said_by_prusalink(body, file):
+    """The words of a refusal, its title and its text or plain text, without the file's name; None for
+    a page of another program's."""
+    if isinstance(body, dict):
+        body = " ".join(body[name] for name in ("title", "text", "message") if isinstance(body.get(name), str))
+    if not isinstance(body, str) or "<" in body:
+        return None
+    return text(body[:300], _file_names(file))
+
+
 class _Printers:
     """What each printer of the reduced record last did, in memory: its messages are not kept,
     and a line is written when one of `FIELDS` changed, or `AGAIN_S` after its last line: the
@@ -519,11 +547,13 @@ class _Printers:
     AGAIN_S = 300
     FIELDS = {"gcode_state": _WORD, "stg_cur": None, "mc_percent": None, "print_error": None,
               "nozzle_diameter": re.compile(r"[0-9.]{1,8}"), "nozzle_type": _WORD}
-    PRUSALINK_STATUS = "/api/v1/status"
+    PRUSALINK_STATUS, PRUSALINK_STORAGE = "/api/v1/status", "/api/v1/storage"
 
     def __init__(self):
         self._lock = threading.Lock()
         self._last = collections.OrderedDict()
+        #: The last question each Prusa refused.
+        self._refused = collections.OrderedDict()
 
     def changed(self, line):
         """The line `printer_state` for a printer's message, or None when none is due."""
@@ -531,11 +561,13 @@ class _Printers:
         message = message if isinstance(message, dict) else {}
         if isinstance(message.get("print"), dict):
             now = self._of_a_bambu(message["print"])
-        elif isinstance(message.get("prusalink"), dict) and message["prusalink"].get("path") == self.PRUSALINK_STATUS:
+        elif isinstance(message.get("prusalink"), dict):
+            if message["prusalink"].get("path") != self.PRUSALINK_STATUS:
+                return self._asked_of_a_prusa(line, message["prusalink"])
             now = self._of_a_prusa(message["prusalink"])
         else:
             return None
-        key = (line.get("group"), line.get("connector"), line.get("printer"))
+        key = self._key(line)
         with self._lock:
             written, before = self._last.pop(key, (None, {}))
             whole, moment = {**before, **now}, _seconds(line.get("time"))
@@ -546,10 +578,56 @@ class _Printers:
                 self._last.popitem(last=False)
         if not due or not whole:
             return None
+        return self._line(line, "printer_state", whole)
+
+    @staticmethod
+    def _key(line):
+        return line.get("group"), line.get("connector"), line.get("printer")
+
+    @staticmethod
+    def _line(line, event, said):
         kept = {name: line[name] for name in ("group", "connector", "printer", "boot", "seq", "connector_time")
                 if isinstance(line.get(name), (int, str))}
-        return {"time": line.get("time"), "component": "connector", "event": "printer_state",
-                **kept, **whole, "reduced": True}
+        return {"time": line.get("time"), "component": "connector", "event": event, **kept, **said, "reduced": True}
+
+    def _asked_of_a_prusa(self, line, said):
+        """The line for PrusaLink's answer to anything but the question about its printer: an upload, a
+        refusal, the storage; None for any other. A refused question asked again and again is one
+        line while its answer stays the same."""
+        path, status = said.get("path"), said.get("status")
+        path = path if isinstance(path, str) else ""
+        method = said.get("method") if said.get("method") in ("GET", "PUT", "DELETE", "POST", "HEAD") else "GET"
+        refused = not (isinstance(status, int) and 200 <= status < 400)
+        file = path.rpartition("/")[2] if "/files/" in path else ""
+        facts = {"method": method, "path": path[:len(path) - len(file)] + "[file]" if file else path
+                 if re.fullmatch(r"(?:/(?:[a-z_]{1,20}|v1|[0-9]{1,9}))+", path) else _HIDDEN,
+                 "prusalink_status": status if isinstance(status, int) else None}
+        if refused:
+            facts["said"] = _said_by_prusalink(said.get("body"), file)
+        upload = said.get("upload")
+        if isinstance(upload, dict):
+            broke = upload.get("broke")
+            facts.update({name: upload[name] for name in ("bytes", "bytes_sent", "took_ms")
+                          if isinstance(upload.get(name), NUMBERS)},
+                         broke=text(broke, _file_names(file)) if isinstance(broke, str) else None)
+            return self._line(line, "prusalink_upload", facts)
+        if refused:
+            key, asked = self._key(line), (method, path, status, facts["said"])
+            with self._lock:
+                again = method == "GET" and self._refused.get(key) == asked
+                self._refused.pop(key, None)
+                self._refused[key] = asked
+                while len(self._refused) > self.HELD:
+                    self._refused.popitem(last=False)
+            return None if again else self._line(line, "prusalink_refused", facts)
+        body = said.get("body")
+        if path == self.PRUSALINK_STORAGE and isinstance(body, dict) and isinstance(body.get("storage_list"), list):
+            return self._line(line, "prusalink_storage", {"storage": [
+                {name: one[name] for name in ("type", "available", "read_only", "free_space", "total_space")
+                 if isinstance(one.get(name), NUMBERS)
+                 or name == "type" and isinstance(one.get(name), str) and _WORD.fullmatch(one[name])}
+                for one in body["storage_list"][:5] if isinstance(one, dict)]})
+        return None
 
     def _of_a_bambu(self, said):
         now = {}

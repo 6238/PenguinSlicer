@@ -10,7 +10,7 @@
 //   targetFor({...})                      a new plate's target, by the rule
 //   defaultNozzle(target, {...})          the nozzle chosen whenever the target is set
 //   sliceKey({printer, nozzle_flow})      the key of a printer type and nozzle in a plate's slices
-import { nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
+import { nozzlesOf, printerTypeAndNozzle, sameDiameter } from './printer-type.js';
 import { stateOf } from './printer-model.js';
 
 // The printer object's `model_standing` values (other Bambu Lab models' details, "The printer
@@ -100,7 +100,7 @@ const held = (catalogPrinters, model, nozzle) => nozzle && !('reason' in printer
 
 // defaultNozzle(target, {printers, catalogPrinters}): the nozzle chosen, {diameter_mm, flow}, set
 // whenever the target is. For a printer: its fitted nozzle when the catalog holds it for its
-// printer type (a null flow read as standard), connected or not; else the first of its `nozzles`
+// printer type (its flow null: the first of its `nozzles` of that size, else standard), connected or not; else the first of its `nozzles`
 // the catalog holds; else the first of the catalog's nozzles for its printer type. For a printer
 // type for download, its entry's nozzle; for the built-in default, 0.6 mm High Flow. Null for a
 // target printer no longer listed.
@@ -113,8 +113,12 @@ export function defaultNozzle(target, { printers = [], catalogPrinters = [] } = 
   }
   const p = (Array.isArray(printers) ? printers : []).find((x) => x && x.id === target?.printer);
   if (!p) return null;
-  if (p.nozzle && held(catalogPrinters, p.model, p.nozzle)) return asStandard(p.nozzle);
-  const listed = (Array.isArray(p.nozzles) ? p.nozzles : []).find((n) => held(catalogPrinters, p.model, n));
+  const nozzles = (Array.isArray(p.nozzles) ? p.nozzles : []).filter((n) => held(catalogPrinters, p.model, n));
+  if (p.nozzle && held(catalogPrinters, p.model, p.nozzle)) {
+    const sized = p.nozzle.flow == null ? nozzles.find((n) => sameDiameter(n.diameter_mm, p.nozzle.diameter_mm)) : null;
+    return asStandard(sized ?? p.nozzle);
+  }
+  const [listed] = nozzles;
   if (listed) return asStandard(listed);
   return nozzlesOf(catalogPrinters, p.model)[0] ?? null;
 }

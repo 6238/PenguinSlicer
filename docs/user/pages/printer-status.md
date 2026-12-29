@@ -37,7 +37,7 @@ shows how its last print ended.
 | A grey dot and … | Not heard from | A printer is set up and nothing has been heard from it yet: for a few seconds after PenguinSlicer restarts or after a printer is added, and while the page cannot ask (for example after a sign-in failed). |
 | No printer, grey | No printer | Your Onshape group has no printer PenguinSlicer can send to. |
 
-A Prusa MK3S+ never shows Preparing: it shows Printing from the time it starts. It shows Waiting when the
+A Prusa never shows Preparing: it shows Printing from the time it starts. It shows Waiting when the
 print is paused, too.
 
 A printer whose nozzle is not known reads Nozzle not known, grey, and is never counted free: the

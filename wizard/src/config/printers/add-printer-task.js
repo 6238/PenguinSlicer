@@ -16,11 +16,12 @@
 // module that makes every request. The result reaches the page in the printers list's `additions`.
 //
 // createAddPrinterTask({api, store, clock, connectorId, printersList, fill, random}):
-//   model()   {gone, connector, kinds, kind, keys, lacks, fields, busy, waiting, problems, message,
-//             canAdd}: `kinds` whether the kind is chosen here, `keys` the fields of the kind,
+//   model()   {gone, connector, kinds, kind, choice, keys, lacks, fields, busy, waiting, problems, message,
+//             canAdd}: `kinds` whether the kind is chosen here, `choice` 'bambu' or a
+//             model of Prusa, `keys` the fields of the kind,
 //             `lacks` null or {text, link, others: [{id, name}]}, `problems` a sentence for each field
 //   set(key, text), typed()
-//   setKind(kind), setConnector(id)   another kind, another printer connector, what was typed kept
+//   setKind(choice), setConnector(id)   another kind or model, another printer connector, what was typed kept
 //   add()     resolves when the request is answered; the result comes later (onDone)
 //   onDone(listener)  told {lines} once the printer is added
 //   ended()   resolves once the last addition has its result: to null when it is added or dropped,
@@ -30,7 +31,7 @@ import { sentenceOf } from '../../pairing.js';
 import { retryWaitS } from '../../retry.js';
 import { supported } from '../../printer-choice.js';
 import { nozzlesOf } from '../../printer-type.js';
-import { VALUE_KEYS, addsPrusa, asSent, lacksPrusa } from '../../printer-kind.js';
+import { FIRST_PRUSA, PRUSA_MODELS, VALUE_KEYS, addsPrusa, asSent, hasRaspberryPi, lacksPrusa } from '../../printer-kind.js';
 import { groupName } from '../../pairing.js';
 import * as P from '../../sentences/printers-sentences.js';
 import { additionId } from './ids.js';
@@ -55,7 +56,11 @@ const RESULT_LINES = {
     other_model: P.ADD_OTHER_MODEL, printer_not_told: P.ADD_PRINTER_NOT_TOLD, prusalink_too_old: P.ADD_PRUSALINK_TOO_OLD,
   },
 };
+// (a Prusa with its own PrusaLink)
+const BUILT_IN_LINES = { rejected: P.ADD_BUILT_IN_REJECTED, address_silent: P.ADD_BUILT_IN_SILENT };
+const linesOf = ({ kind, model }, result) => (kind === 'prusa' && !hasRaspberryPi(model) && BUILT_IN_LINES[result]) || RESULT_LINES[kind][result];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isText = (v) => typeof v === 'string' && v !== '';
 
 export function createAddPrinterTask({ api, store, clock, connectorId: openedOn, printersList = null, fill, random = Math.random }) {
   const listeners = new Set();
@@ -64,6 +69,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
   const listNow = () => store.get().printers;
   let connectorId = openedOn;
   let kind = 'bambu';
+  let prusa = FIRST_PRUSA;       // the model of Prusa chosen last
   const connectorNow = () => (listNow()?.connectors ?? []).find((c) => c.id === connectorId) ?? null;
 
   const fields = Object.fromEntries(FIELDS.map((k) => [k, '']));
@@ -79,10 +85,10 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
   const keysNow = () => ['name', ...VALUE_KEYS[kind]];
   function lacks() {
     const connector = connectorNow();
-    const word = kind === 'prusa' && connector ? addsPrusa(connector) ?? 'not_known' : 'yes';
+    const word = kind === 'prusa' && connector ? addsPrusa(connector, prusa) ?? 'not_known' : 'yes';
     if (word === 'yes') return null;
-    const others = (listNow()?.connectors ?? []).filter((c) => c.id !== connectorId && addsPrusa(c) === 'yes').sort(byName);
-    return { ...lacksPrusa(P.CANNOT_ADD_PRUSA, connector, word), others: others.map((c) => ({ id: c.id, name: c.name })) };
+    const others = (listNow()?.connectors ?? []).filter((c) => c.id !== connectorId && addsPrusa(c, prusa) === 'yes').sort(byName);
+    return { ...lacksPrusa(P.CANNOT_ADD_PRUSA, connector, word, prusa), others: others.map((c) => ({ id: c.id, name: c.name })) };
   }
   function problems() {
     const name = fieldRefusals.name && fieldRefusals.name.value === trimmed('name') ? fieldRefusals.name.text
@@ -97,9 +103,11 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
   const canAdd = () => !gone && !busy && !addition && !lacks() && keysNow().every((k) => trimmed(k))
     && Object.values(problems()).every((p) => !p);
 
-  // (a Bambu Lab printer's addition names no kind, as a front server of before knows it)
+  // (a Bambu Lab printer's addition names no kind, and the first Prusa's no model, as a front server of
+  // before knows them)
   const body = () => ({
     connector: connectorId, name: addition.name, ...(addition.kind === 'bambu' ? {} : { kind: addition.kind }),
+    ...(addition.kind === 'prusa' && addition.model !== FIRST_PRUSA ? { model: addition.model } : {}),
     values: { ...addition.values }, addition: addition.id,
   });
 
@@ -116,7 +124,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
   async function add() {
     if (!canAdd()) return;
     const values = Object.fromEntries(VALUE_KEYS[kind].map((k) => [k, trimmed(k)]));
-    addition = { id: additionId(fill), printer: null, kind, name: trimmed('name'), values, pressedAt: clock.now(), missing: 0, resends: 0, nextAt: 0 };
+    addition = { id: additionId(fill), printer: null, kind, model: prusa, name: trimmed('name'), values, pressedAt: clock.now(), missing: 0, resends: 0, nextAt: 0 };
     message = null;
     ended = new Promise((resolve) => { end = resolve; });
     for (const key of FIELDS) fieldRefusals[key] = null;
@@ -153,8 +161,11 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
       if (printer) {
         const first = firstPrintsLine(printer);
         if (first) lines.push(first);
-        // (a printer type with one nozzle has no other to add)
-        if (supported(printer, catalogPrintersOf(store.get())) && nozzlesOf(catalogPrintersOf(store.get()), printer.model).length > 1
+        if (isText(printer.stated_model)) lines.push(P.STATED_MODEL(printer.stated_model));
+        // (a printer type with one nozzle has no other to add; a Prusa's report has no flow)
+        if (done.kind === 'prusa' && nozzlesOf(catalogPrintersOf(store.get()), printer.model).some((n) => n.flow === 'high_flow')) {
+          lines.push(P.FLOW_NOT_TOLD(done.name));
+        } else if (supported(printer, catalogPrintersOf(store.get())) && nozzlesOf(catalogPrintersOf(store.get()), printer.model).length > 1
           && isObject(printer.nozzle) && Number.isFinite(printer.nozzle.diameter_mm)) {
           lines.push(P.REPORTS_NOZZLE(nozzleWords(printer.nozzle)));
         }
@@ -174,8 +185,8 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
       const removal = (listNow()?.removed ?? []).find((r) => r.printer === done.printer);
       const who = removal && isObject(removal.by) && typeof removal.by.name === 'string' ? removal.by.name : null;
       message = { kind: 'error', lines: who ? [P.ADD_REMOVED(who, done.name), P.ADD_IT_AGAIN] : [P.ADD_IT_AGAIN] };
-    } else if (RESULT_LINES[done.kind][result]) {
-      message = { kind: 'error', lines: [...RESULT_LINES[done.kind][result]] };
+    } else if (linesOf(done, result)) {
+      message = { kind: 'error', lines: [...linesOf(done, result)] };
     } else {
       message = null;
     }
@@ -228,14 +239,15 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
     model() {
       const connector = connectorNow();
       return {
-        gone: gone || !connector, connector, kinds: addsPrusa(connector) !== null || kind === 'prusa', kind, keys: keysNow(), lacks: lacks(), fields: { ...fields }, busy, waiting: Boolean(addition),
+        gone: gone || !connector, connector, kinds: addsPrusa(connector) !== null || kind === 'prusa', kind, choice: kind === 'prusa' ? prusa : kind, keys: keysNow(), lacks: lacks(), fields: { ...fields }, busy, waiting: Boolean(addition),
         problems: problems(), message, canAdd: canAdd(),
       };
     },
     set(key, text) { if (FIELDS.includes(key)) { fields[key] = String(text ?? ''); tell(); } },
     setKind(next) {
-      if (addition || busy || next === kind || !Object.hasOwn(VALUE_KEYS, next)) return;
-      kind = next;
+      if (addition || busy || (next !== 'bambu' && !PRUSA_MODELS.includes(next))) return;
+      if (next === 'bambu') kind = next;
+      else { kind = 'prusa'; prusa = next; }
       message = null;
       tell();
     },

@@ -24,6 +24,7 @@ import { createConnectorForm } from './connector-form.js';
 import { button, el, field, heading, input, message, note, openRow, pageLink, quiet, select } from './dom.js';
 import { createPairTask } from './pair-task.js';
 import { createPrinterForm, KEYS } from './printer-form.js';
+import { PRUSA_MODELS } from '../../printer-kind.js';
 import { catalogPrintersOf, connectorAboutLine, connectorRows, connectorTitleLine, removeConnectorQuestion, removePrinterQuestion } from './printers-model.js';
 
 export const PRINTERS_LABEL = 'Printers';
@@ -353,7 +354,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     back(host);
     if (start.gone) { task.close(); toList(host, [P.GONE_CONNECTOR]); return null; }
     const body = host.body();
-    const kind = select(Object.entries(P.KIND_NAMES), start.kind, (v) => task.setKind(v));
+    const kind = select([['bambu', P.BAMBU_LAB], ...PRUSA_MODELS.map((m) => [m, m])], start.choice, (v) => task.setKind(v));
     const kindField = field(P.KIND_OF_PRINTER, kind);
     const lan = el('p', 'cfg-note', `${P.LAN_ONLY} `);
     lan.append(pageLink(P.WHAT_THIS_CHANGES, LINKS.whatChanges));

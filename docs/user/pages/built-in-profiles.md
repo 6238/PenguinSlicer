@@ -32,17 +32,31 @@ On [printer types](glossary.md#printer-type) other than the H2S, PenguinSlicer p
 
 ### On a Prusa MK3S+
 
-The four PETG profiles and G-Flex PETG also slice for the Prusa MK3S+ with its 0.4 mm nozzle, with the same changes. What they start from is different:
+Every built-in profile also slices for the Prusa MK3S+, with the same changes. What they start from is different. With a 0.4 mm nozzle it is:
 
 | Layers | Profiles | Orca Slicer's print settings on the MK3S+ |
 |---|---|---|
 | Thin | Pulley | 0.15mm Quality |
-| Medium | Structural, Mount, and G-Flex PETG's Standard | 0.20mm Speed |
+| Medium | Structural, Mount, and Standard of PLA and of G-Flex PETG | 0.20mm Speed |
 | Thick | Draft | 0.30mm Draft |
 
 - Walls are thinner, because a profile sets a number of walls and a 0.4 mm nozzle draws a narrower line. Structural's six walls are about 2.7 mm thick here, against about 3.7 mm on the H2S's 0.6 mm nozzle. If a part needs the thickness, raise the number of walls on the Settings step.
 - Pulley prints its outer wall at 60 mm/s, as on every printer. That is slow for an H2S but faster than the 25 mm/s Orca Slicer's own settings use on this printer at these layers. If the teeth do not come out true, lower Outer wall, under Speed, in advanced settings.
 - PETG prints at 240 °C, and at 230 °C for the first layer. G-Flex PETG prints at 230 °C throughout. The build plate is at 85 °C.
+
+### On the other Prusa models
+
+Every built-in profile also slices for the Prusa MK3.5, MK4, MK4S, MINI+, XL, CORE One and CORE One L, on every
+nozzle PenguinSlicer offers for them. The temperatures and speeds are Orca Slicer's own for each model. With a
+0.4 mm nozzle the layers are these, in millimetres:
+
+| Model | Thin | Medium | Thick |
+|---|---|---|---|
+| MK3.5, MINI+ | 0.10 | 0.15 | 0.20 |
+| MK4 | 0.16 | 0.20 | 0.24 |
+| MK4S, CORE One, CORE One L | 0.10 | 0.15 | 0.20 |
+| MK4S, CORE One, CORE One L with a [High Flow](glossary.md#high-flow) nozzle | 0.15 | 0.20 | 0.25 |
+| XL | 0.15 | 0.20 | 0.25 |
 
 ### The other built-in filaments
 

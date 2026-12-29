@@ -43,11 +43,19 @@ pub struct Answered {
 }
 
 impl Answered {
-    /// PrusaLink's own words for a refusal: its `message`, else its `title`, else the first line.
+    /// PrusaLink's own words for a refusal: its `message`, else its `title`, else its lines of plain text.
     pub fn text(&self) -> String {
         let field = |name: &str| self.body[name].as_str().filter(|text| !text.is_empty());
-        let words = field("message").or_else(|| field("title")).or_else(|| self.body.as_str());
-        one_line(words.unwrap_or_default())
+        if let Some(words) = field("message").or_else(|| field("title")) {
+            return one_line(words);
+        }
+        // READ: once a file has begun to come, the built-in one answers `507: Insufficient Storage`, an empty
+        // line and the reason.
+        let of_status = format!("{}:", self.status);
+        let text = self.body.as_str().unwrap_or_default();
+        let lines: Vec<_> = text.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+        let more = if lines.len() > 1 { usize::from(lines[0].starts_with(&of_status)) } else { 0 };
+        one_line(lines[more..].join(" "))
     }
 
     /// `409: Printer is not in state to print.`
@@ -90,8 +98,8 @@ struct Challenge {
     realm: String,
     nonce: String,
     opaque: Option<String>,
-    /// As it was given. READ: PrusaLink of a Raspberry Pi says `MD5-sess`. BELIEVED: a Prusa with
-    /// PrusaLink in its firmware says `MD5`, and is thereby told from what is no PrusaLink.
+    /// As it was given. READ: PrusaLink of a Raspberry Pi says `MD5-sess`, and the one built into a printer
+    /// says none, and no `qop`.
     algorithm: Option<String>,
     qop: bool,
 }
@@ -475,8 +483,10 @@ mod tests {
         let answered = whole(to_the_end, true).unwrap().unwrap();
         assert_eq!(
             (answered.said(), &answered.body),
-            ("500: plain words".into(), &"plain words\nmore".into())
+            ("500: plain words more".into(), &"plain words\nmore".into())
         );
+        let of_the_built_in = "HTTP/1.1 507 No\r\n\r\n507: Insufficient Storage\n\nFailed to create file\n";
+        assert_eq!(whole(of_the_built_in, true).unwrap().unwrap().said(), "507: Failed to create file");
         assert_eq!(whole("HTTP/1.0 204 No Content\r\n\r\n", false).unwrap().unwrap().body, Value::Null);
         assert!(whole("", true).unwrap().is_none() && whole("SSH-2.0-x\r\n", false).is_err());
     }

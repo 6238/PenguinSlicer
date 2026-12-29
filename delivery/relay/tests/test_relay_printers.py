@@ -40,7 +40,7 @@ def test_the_printers_list_has_the_contracts_shape():
     body = bench.relay.printers(SAM).body
     expected = example('wizard-front/printers.json')
     assert set(body) == set(expected)
-    same_shape(body['connectors'][0], dict(expected['connectors'][0], adds={'prusa': 'yes'}),
+    same_shape(body['connectors'][0], dict(expected['connectors'][0], adds={'prusa': 'yes', 'prusa_models': 'yes'}),
                'connector')
     printer = body['printers'][0]
     assert set(printer) == set(expected['printers'][1]) | {'kind'}
@@ -150,7 +150,7 @@ def test_two_users_adding_different_nozzles_both_keep_theirs():
 
 
 @pytest.mark.parametrize('removed, added', [
-    ([STANDARD_04], []), ([], [{'diameter_mm': 0.5, 'flow': 'standard'}]),
+    ([STANDARD_04], []), ([], [{'diameter_mm': 0.7, 'flow': 'standard'}]),
     ([], [{'diameter_mm': 0.2, 'flow': 'high_flow'}])])
 def test_a_list_left_empty_or_of_a_nozzle_not_sliced_for_is_refused(removed, added):
     bench = fitted(Bench().paired())

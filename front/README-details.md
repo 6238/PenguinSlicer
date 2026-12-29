@@ -3577,7 +3577,7 @@ the rest:
 | A message between the page and Onshape's | Its name, status and ids |
 | A text from the page or from a printer connector's computer | The classes of failure, the places in the code and the codes it names |
 | A printer's address that changed | `address_changed` |
-| A printer's message | Nothing. A line `printer_state` is written when the main state, stage, percent, error, fault codes, nozzle or filament types changed (of a Prusa: the status, state and percent of PrusaLink's answer about its printer, and whether there is a job), and else every 300 s while messages come (`_Printers.AGAIN_S`), from which the release command sees who prints |
+| A printer's message | Nothing. A line `printer_state` is written when the main state, stage, percent, error, fault codes, nozzle or filament types changed (of a Prusa: the status, state and percent of PrusaLink's answer about its printer, and whether there is a job; and each request PrusaLink refused, each upload and the storage after a refused one are lines of their own), and else every 300 s while messages come (`_Printers.AGAIN_S`), from which the release command sees who prints |
 
 A line that cannot be reduced leaves its time, component and event alone. The records of a print and
 the History are the product's own, not the log. The log's reports read both forms. Tests:
@@ -5744,12 +5744,13 @@ front server only reads them, and its image holds them because it holds `front/s
 Built Tue 2026-12-29. Guide: [Prusa printers](README.md#prusa-printers). Contract:
 ["Prusa printers"](../contracts/wizard-front-server.md) of the page's.
 
-- `POST /api/printer/printers` takes `kind`, `bambu` when left out, and the `values` of that kind;
+- `POST /api/printer/printers` takes `kind`, `bambu` when left out, `model` with a Prusa (one of the relay's `PRUSA_MODELS`), and the `values` of that kind;
   `POST /api/printer/connection-change` takes `username` and `password`. `password` is withheld from
   the log and Sentry as `access_code` is.
 - `connector_versions.py` reads `abilities` of the connector version it serves, and the relay asks it
   what a restart would bring a printer connector (`abilities_on`); `GET /connector/current` tells them.
-- `reduced_log.py` keeps of PrusaLink's answers what its `_of_a_prusa` lists.
+- `reduced_log.py` keeps of PrusaLink's answers what its `_of_a_prusa` lists, and makes the lines `prusalink_refused`,
+  `prusalink_upload` and `prusalink_storage` of the others (`_asked_of_a_prusa`).
 
 *Tests:* `tests/test_prusa_printers.py`, `tests/test_connector_versions.py`.
 

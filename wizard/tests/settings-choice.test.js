@@ -137,6 +137,8 @@ test('a fitted nozzle not in the list comes last; one the catalog does not hold 
 test('a printer that does not report its flow marks only the first row of its size; one with no nozzle says so', () => {
   const flowless = nozzleField(state({ printers: [printer('p1', 'Shop H2S', { nozzle: { diameter_mm: 0.4, flow: null }, nozzles: [STD4, { diameter_mm: 0.4, flow: 'high_flow' }] })], nozzle: STD4 }));
   assert.deepEqual(flowless.rows.map((r) => r.state ?? null), ['on Shop H2S now', null]);
+  const only = nozzleField(state({ printers: [printer('p1', 'Shop H2S', { nozzle: { diameter_mm: 0.6, flow: null }, nozzles: [HF6] })] }));
+  assert.deepEqual(only.rows.map((r) => [r.label, r.state]), [['0.6 mm High Flow', 'on Shop H2S now']]);
   const silent = nozzleField(state({ printers: [printer('p1', 'Shop H2S', { nozzle: null })] }));
   assert.equal(silent.line, 'Shop H2S has not reported its nozzle yet.');
   assert.deepEqual(silent.rows.map((r) => r.state ?? null), [null, null]);

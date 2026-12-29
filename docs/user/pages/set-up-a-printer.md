@@ -1,12 +1,12 @@
 # Set up a printer
 
-Set up a Bambu Lab printer or a Prusa MK3S+ here so that everyone in your
+Set up a Bambu Lab printer or a Prusa here so that everyone in your
 [Onshape group](glossary.md#onshape-group) can send prints to it from PenguinSlicer. Anyone in
 the Onshape group can do it, and each printer needs it once. At the end, PenguinSlicer lists the
 printer with the word Free, and the next page prints on it.
 
 The example on this page and the next is Sam Rivera of the Onshape group Quillmont Makers, who
-sets up a Bambu Lab H2S in the workshop and names it Shop H2S. For a Prusa MK3S+ you follow the
+sets up a Bambu Lab H2S in the workshop and names it Shop H2S. For a Prusa you follow the
 same page. Two parts differ, getting the printer ready and adding it, and each has its own steps
 for a Prusa.
 
@@ -21,7 +21,8 @@ Shop, after the room, so on these pages Shop is the printer connector and Shop H
 ## What you need
 
 - A printer PenguinSlicer sends to: a Bambu Lab H2S, one of Bambu Lab's X1, P1 and A1 families,
-  or a Prusa MK3S+ that runs [PrusaLink](glossary.md#prusalink). PenguinSlicer slices for the P2S but does not send to it yet;
+  or a Prusa: the MK3S+ with [PrusaLink](glossary.md#prusalink), or an MK3.5, MK4, MK4S, MINI+, XL,
+  CORE One or CORE One L. PenguinSlicer slices for the P2S but does not send to it yet;
   the last section of this page says what to do with one. Printers with two nozzles, such as
   the H2D, are not offered.
   [Which models PenguinSlicer sends to](printer-models.md#which-models-penguinslicer-sends-to)
@@ -35,7 +36,7 @@ Shop, after the room, so on these pages Shop is the printer connector and Shop H
   [access code](glossary.md#access-code). The access code is a password the printer shows for
   programs on its network. You read all three on the printer's touchscreen in the next
   section.
-- For a Prusa MK3S+, its IP address, and the username and password of its PrusaLink. The next
+- For a Prusa, its IP address, and the username and password of its PrusaLink. The next
   section says where to find them.
 - Someone at that computer and someone signed in to PenguinSlicer. They can be the same person,
   or two people on the phone.
@@ -43,7 +44,7 @@ Shop, after the room, so on these pages Shop is the printer connector and Shop H
 
 ## Get the printer ready
 
-Follow the part for your printer. The Prusa MK3S+ comes second.
+Follow the part for your printer. The Prusas come after the Bambu Lab printers.
 
 ### A Bambu Lab printer
 
@@ -111,8 +112,22 @@ also set a new password, if you know the current one. Anyone who uses the old pa
 the new one.
 
 An MK3S works too. PenguinSlicer calls it a Prusa MK3S+.
-[The Prusa MK3S+](printer-models.md#the-prusa-mk3s) says what PenguinSlicer does with this printer
-and what it does not.
+[What works on a Prusa and what does not](printer-models.md#what-works-on-a-prusa-and-what-does-not) says
+what PenguinSlicer does with it.
+
+### A Prusa with its own PrusaLink
+
+An MK3.5, MK4, MK4S, MINI+, XL, CORE One or CORE One L has PrusaLink inside it. You read all three values
+on the printer's own screen:
+
+1. Put a USB drive in the printer and leave it there. Every print sent to the printer is stored on it.
+2. On the printer's screen, open Settings, then Network. Write down the IP address, four numbers with
+   dots between them. If there is none, connect the printer to your network there first.
+3. In the same menu, open PrusaLink. Check that it is enabled, and write down the user, which is `maker`,
+   and the password.
+
+[The Prusa MK3.5, MK4, MK4S, MINI+, XL, CORE One and CORE One L](printer-models.md#the-prusa-mk35-mk4-mk4s-mini-xl-core-one-and-core-one-l)
+says what else to know about them.
 
 ## Run the printer connector the first time
 
@@ -224,7 +239,8 @@ only starting the printer connector again.
 
 1. In the **Printers** section, under the printer connector Shop, choose the line Add a printer
    to Shop. The screen **Add a printer** opens.
-2. Under **Kind of printer**, choose Bambu Lab, which is chosen already, or Prusa MK3S+.
+2. Under **Kind of printer**, choose Bambu Lab, which is chosen already, or the model of your
+   Prusa.
 3. Under **Name**, type how people will know the printer. Sam types Shop H2S.
 4. Type what you wrote down. For a Bambu Lab printer, that is its **Serial number**,
    **IP address** and **Access code**. For a Prusa, it is the **IP address**, **Username** and
@@ -241,10 +257,15 @@ connector and does not keep it; only the computer running the printer connector 
 
 If all is well, the panel says "Shop H2S is added. Everyone in Quillmont Makers can now send to
 it." It also names the nozzle the printer reports, with its size and its flow: standard, or
-[High Flow](glossary.md#high-flow), the faster nozzles some Bambu Lab printers take. For Shop
+[High Flow](glossary.md#high-flow), the faster nozzles some printers take. For Shop
 H2S it says "It reports a 0.6 mm High Flow nozzle, now in its list of nozzles. Add its other
 nozzles on its screen." Its screen there means the printer's screen in the configuration area,
-which the next section opens, not the printer's touchscreen.
+which the next section opens, not the printer's touchscreen. For a Prusa MK4S, CORE One or CORE One L it
+says instead "PrusaLink does not say whether its nozzle is High Flow. If it is, choose Shop MK4S here and
+add that nozzle."
+
+If a Prusa says that it is another model than the one you chose, the panel adds, for example, "The printer
+says that it is a Prusa MK4." When the printer is right, remove it and add it again under that model.
 
 If the printer could not be added, the panel says what the printer connector found, and what you
 typed stays in the form, so you can correct one field and press **Add printer** again. The
@@ -261,7 +282,7 @@ answers you are most likely to meet:
 And for a Prusa:
 
 - "PrusaLink rejected the username or the password." Type the ones that open the PrusaLink page of
-  the printer in a browser.
+  the printer in a browser, or the ones its own screen shows.
 - "What answered at that IP address is not PrusaLink." Another device has that IP address. Read it
   again on the printer's own screen.
 - "PrusaLink answered, but it has not reached its printer." The Raspberry Pi is on, but the printer
@@ -272,7 +293,9 @@ And for a Prusa:
 ### If the printer connector cannot add a Prusa yet
 
 A printer connector that was started before PenguinSlicer could send to a Prusa may not be able to
-add one. When you choose Prusa MK3S+, the panel then shows no fields and says what to do instead:
+add one. When you choose a Prusa, the panel then shows no fields and says what to do instead. A
+printer connector that can add an MK3S+ may still be too old for the other models, and the message then
+names the model you chose:
 
 - To restart it on its computer, for example "Shop cannot add a Prusa printer yet. Restart it on its
   computer: it then brings itself up to date." Press Ctrl-C in its window, then start it again
@@ -288,8 +311,8 @@ group can add the Prusa, the panel offers it. It must be on the same network as 
 
 ## The nozzles
 
-A Prusa MK3S+ needs nothing here: it has one nozzle, 0.4 mm standard, and PenguinSlicer lists it
-when you add the printer. If you set up only a Prusa, go on to the next section.
+A Prusa reports the size of its nozzle, and PenguinSlicer lists it as a standard nozzle. If that is the
+only nozzle you use on it, go on to the next section.
 
 PenguinSlicer slices for one nozzle at a time: the nozzle you choose on the Settings step. A
 print sliced for a 0.6 mm nozzle comes out wrong from a 0.4 mm one, so before it sends,

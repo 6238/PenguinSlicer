@@ -17,6 +17,14 @@ def test_the_record_lists_each_pair_and_the_entries_for_the_offered_list():
     assert "Generic PLA @BBL X1C on Bambu Lab P1S 0.4 nozzle, High Flow nozzle: standard values used" in text
 
 
+def test_the_record_counts_the_slices_of_another_makers_printer_and_names_each_failure():
+    done = ("Prusa XL 0.4 nozzle", "standard", "Generic PLA, thin", "slices", "the summary names ...")
+    failed = (*done[:2], "Generic TPU, thick", "fails", "slice.orca_failed: Nothing to be sliced.")
+    text = record(ROWS, NO_FORM, "2.4.2", "Thu 2026-12-17", [done, failed])
+    assert "| Prusa XL 0.4 nozzle | standard | 1 of 2 |" in text and "1 of 2 slices were done." in text
+    assert "- Prusa XL 0.4 nozzle, standard, Generic TPU, thick: slice.orca_failed: Nothing to be sliced." in text
+
+
 def test_a_record_with_no_failure_says_nothing_goes_into_the_offered_list():
     assert "nothing goes into `not_offered`" in record(ROWS[:1], NO_FORM, "2.4.2", "Thu 2026-12-17")
 

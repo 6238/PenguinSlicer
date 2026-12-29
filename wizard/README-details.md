@@ -6032,17 +6032,21 @@ Against a front server of now:
 
 **As built, a Prusa** (Tue 2026-12-29, [the contract's "Prusa printers"](../contracts/wizard-front-server.md),
 and the joined suite's `test_browser_prusa.py`). `src/printer-kind.js` holds what differs by kind: `kindOf(printer)` (no
-`kind` is `bambu`), `VALUE_KEYS`, `asSent` (a password is not trimmed), `addsPrusa(connector)` (the
+`kind` is `bambu`), `VALUE_KEYS`, `asSent` (a password is not trimmed), `PRUSA_MODELS` (the kinds a person chooses
+from, beside Bambu Lab), `hasRaspberryPi(model)` (the MK3S+ alone, whose texts name it), `addsPrusa(connector, model)` (the
 word of `adds`, an unknown one `not_known`, null from a front server of before) and
-`lacksPrusa(texts, connector, word)`, the sentence with its link for each word but `yes`, from
+`lacksPrusa(texts, connector, word, model)`, the sentence with its link for each word but `yes`, from
 `CANNOT_ADD_PRUSA` or `CANNOT_USE_PRUSA`.
 
 - **Add a printer** (`add-printer-task.js`): `setKind`, `setConnector`, and the model's `kinds`,
   `keys` and `lacks`. The task reads the printers list as it changes, so a printer connector that
-  can add one brings the fields. `kind` is sent for a Prusa only.
+  can add one brings the fields. `kind` is sent for a Prusa only, and `model` for
+  any but the MK3S+. A fitted nozzle that does not tell its flow is the listed one of its size (`defaultNozzle`,
+  `nozzleField`).
 - **The printer's screen** (`printer-form.js`): `KEYS` by kind; `409 delivery.connector_lacks_kind`
   from the three values is the state `lacks_kind`, and the values are asked for again once the list
   says `yes`. PrusaLink refuses the username and the password together: the line is shown once.
+  `stated_model` is one of its amber lines.
 - **The cases** (`outage-model.js`, `prusaView`, sentences in `src/outage-prusa-sentences.js`):
   `connector_lacks_kind` comes with `offline` and `prusalink_without_printer` with `unreachable`.
   `printer.js` puts the word of `adds` on each Prusa of the list as `connector_adds`, from which

@@ -67,7 +67,7 @@ from penguin_delivery_relay import (
     SliceUse,
     UnknownDelivery, StoreUnavailable, NotFound, ConditionFailed, SlicedFileGone,
     pack_connector, ConnectorFiles, ConnectorUnusable,
-    FILAMENT_PROFILE_NAMES,
+    FILAMENT_PROFILE_NAMES, PRUSA_MODELS,
 )
 
 relay = Relay(
@@ -130,6 +130,8 @@ relay.stop()                      # when the front server is asked to stop
   a filament profile id (`GFG99`) to its short name (`Generic PETG`). The front server's log
   reader names a plate's filament profile by it in the report of sends
   ([The line of a send](#the-line-of-a-send)); nothing in the front server's serving uses it.
+- `PRUSA_MODELS`: the models of Prusa a person can choose, as a printer record names them. The front server
+  refuses an addition of another.
 
 ## What the front server supplies
 
@@ -198,7 +200,8 @@ or reduced by the Onshape group the line names
 ([The record of a group](../front/README-details.md#the-record-of-a-group)): in the reduced record a
 `printer_message` is not kept, and a line `printer_state` is written when what the printer does
 changed. Of a Prusa it holds `prusalink_status` (the HTTP status PrusaLink answered), `prusalink_state` (its
-word for the printer's state, or `null`), `prusalink_job` (whether there is a job) and `percent`. The relay does the same for every Onshape group. The function
+word for the printer's state, or `null`), `prusalink_job` (whether there is a job) and `percent`. Three more lines are made of a Prusa's messages there
+([Prusa printers](#prusa-printers)). The relay does the same for every Onshape group. The function
 never raises, never blocks for long and never calls the relay.
 
 ## The calls for a page's requests
@@ -1015,7 +1018,7 @@ Every call takes the asker as the calls above do and answers an error report for
 | `pair_connector(asker, code, name)` | `POST /api/printer/connectors` | `201 {"connector"}`; `404 delivery.pairing_code_unknown`; `409 delivery.connector_name_taken`, `delivery.too_many_connectors`; `422 delivery.name_invalid`; `429`. Pairing an id whose record is `paired` or `removed` follows rule 9 of the details (`kept`, `earlier_removed`); it is never refused for it |
 | `rename_connector(asker, connector, name)` | `PATCH /api/printer/connectors/<id>` | `200 {"connector", "name", "revision"}`, last write wins; `404 delivery.connector_unknown`; `409 delivery.connector_name_taken`; `422 delivery.name_invalid`; `429` |
 | `remove_connector(asker, connector, pairing)` | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `200 {"removed": true}` when this call made the removal; `200 {"removed": false}` for an unknown or already removed connector, or a `pairing` that is not the record's current one, changing nothing; whatever the connector's printers are doing; `429` |
-| `add_printer(asker, connector, name, values, addition, kind)` | `POST /api/printer/printers` | `202 {"addition", "printer"}`, with `"result"` once the record holds one; a repeat of one addition id answers with the same ids from the record alone; `404 delivery.connector_unknown`, `delivery.printer_was_removed`; `409 delivery.printer_name_taken`, `delivery.too_many_printers`, `delivery.connector_offline`; `422 delivery.name_invalid`, `delivery.serial_invalid`, `delivery.access_code_invalid`, `delivery.address_invalid`; `429`. An address may be the simulated printer's form `host:mqtt,ftps`, each port 1 to 65535, from any front server ([an addition's address](connector-relay.md#several-printers-and-other-bambu-lab-models)) |
+| `add_printer(asker, connector, name, values, addition, kind, model)` | `POST /api/printer/printers` | `202 {"addition", "printer"}`, with `"result"` once the record holds one; a repeat of one addition id answers with the same ids from the record alone; `404 delivery.connector_unknown`, `delivery.printer_was_removed`; `409 delivery.printer_name_taken`, `delivery.too_many_printers`, `delivery.connector_offline`; `422 delivery.name_invalid`, `delivery.serial_invalid`, `delivery.access_code_invalid`, `delivery.address_invalid`; `429`. An address may be the simulated printer's form `host:mqtt,ftps`, each port 1 to 65535, from any front server ([an addition's address](connector-relay.md#several-printers-and-other-bambu-lab-models)) |
 | `update_printer(asker, printer, save, name=None, nozzles_added=None, nozzles_removed=None)` | `PATCH /api/printer/printers/<id>` | `200 {"printer", "name", "revision", "nozzles"}`; `404 delivery.printer_unknown`, `delivery.printer_was_removed`; `409 delivery.printer_name_taken`; `422 delivery.name_invalid`, `delivery.nozzles_invalid`; `429`. A repeated `save` answers as the first and writes nothing; one history entry with a line for each change |
 | `printer_values(asker, printer)` | `GET /api/printer/printers/<id>/values` | `200 {"serial", "address", "access_code"}`; `404 delivery.printer_unknown` (unknown or removed); `409 delivery.connector_offline`; `409 delivery.connector_needs_restart` (its variant `values`) at once for a connector without `printer_values`, which cannot be asked; `504 delivery.values_no_answer` after `RelaySettings.values_wait_s` (15 s); `429`. Writes `printer_values_asked` with its `outcome`, never a value. Never retried by the relay or the front server. A connector's answer `missing`, or one not of the contract's form, ends the request at once `504 delivery.values_no_answer` |
 | `remove_printer(asker, printer)` | `DELETE /api/printer/printers/<id>` | `200 {"removed": true}` or `{"removed": false}` (unknown or already removed), whatever the printer is doing; `429` |
@@ -1178,20 +1181,37 @@ raises nothing.
 Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md).
 
 - **The printer record** gains `kind`, `"prusa"`, left out for a Bambu Lab printer, kept in an `ended` record
-  too. `model` is "Prusa MK3S+" from the addition on. `serial_end` is `null` until the addition's result gives it
+  too. `model` is the one the person chose (`PRUSA_MODELS`), from the
+  addition on: what the printer says of itself never changes it. `nozzle` is 0.4 mm standard for an MK3S+ and
+  `null` for another until its first report tells a size; `nozzles` is empty until then and takes that size, of
+  standard flow where the flow is not told. `serial_end` is `null` until the addition's result gives it
   ([printer-record-prusa.json](examples/relay-caller/printer-record-prusa.json)). No record holds a username, a
   password or an address. `address_entered` is left out until somebody changes the address from the page.
 - **The call that adds a printer** and the one that changes its connection take `kind` and `values` as the page
-  sent them. The values are held in memory only, as an access code is.
+  sent them. The first takes `model` too, one of `PRUSA_MODELS`; left out, a Prusa is a Prusa MK3S+. The values are held in memory only, as an access code is.
 - **`RelaySettings.program_abilities`**: a callable the front server supplies, given a computer's system as the
   connector reports it (`macOS`, `Windows`, `Linux`) and answering the set of abilities a restart would give a
   connector there, or `None` when no connector version is served or the system has none. It answers
   the empty set for a system in `earlier`. Left out, it is `None` for every system. The relay works
   out `adds` from it ([the page's contract](wizard-front-server.md#prusa-printers)).
-- **`model_families`**: `printer_family("Prusa MK3S+")` is that of the sync answer; `model_standing` is `believed`;
+- **`model_families`**: `printer_family` of a Prusa is that of the sync answer; `model_standing` is `believed`;
   `send_refusal` asks for no storage card.
-- **The log.** `kind` is on the lines `printer_addition`, `connection_change` and `send`. A new line
-  `connector_lacks_kind` has `group`, `connector`, `printer` (or `null`), `kind`, `why` (the word of `adds`) and `on` (`add`,
+- **The log.** `kind` is on the lines `printer_addition`, `connection_change` and `send`. Of a Prusa, `printer_addition` has the
+  chosen `model`, the fields of `prusa_stated` when PrusaLink told its version, and `detail`, why an address was not
+  taken for PrusaLink's. `prusa_stated`, the first time a process hears what a Prusa says of itself and when it
+  changes, has `group`, `connector`, `printer`, `model` (the chosen one), `stated_model` (`null`: not told, or none of
+  the eight), `stated_as` (its own words, `1.4.1` or `PrusaLink I3MK3S`), `firmware`, `prusalink_version` and `api_version`. A new line
+  `connector_lacks_kind` has `group`, `connector`, `printer` (or `null`), `kind`, `model`, `why` (the word of `adds`) and `on` (`add`,
   `send`, `change`, `values`, `stop` or `job`). `printer_kind_unknown`, once a process for a printer whose entry names
   a kind the relay does not know, has `group`, `connector`, `printer` and `kind`. The front server's log withholds `username` and `password` as it does
   `access_code`, but for a result word.
+- **The reduced record** of a Prusa's messages, by the front server, beside `printer_state`. Each has `group`, `connector`,
+  `printer`, `method`, `path` with a file's name written `[file]`, and `prusalink_status`:
+
+  | Line | When | Also |
+  |---|---|---|
+  | `prusalink_refused` | PrusaLink refused a request; a question refused again in the same words is one line | `said`: its title and text, without the file's name, quoted texts and addresses |
+  | `prusalink_upload` | An upload ended | `bytes`, `bytes_sent`, `took_ms`, `broke` (how the connection ended, else `null`), and `said` of a refusal |
+  | `prusalink_storage` | The printer's storage, asked after a refused upload | `storage`: of each its `type`, `available`, `read_only`, `free_space` and `total_space` where told; no `method`, `path` or `prusalink_status` |
+
+  A record kept in full has the messages themselves.

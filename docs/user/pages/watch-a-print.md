@@ -28,7 +28,7 @@ the expected finish, and when it was sent. A figure the printer has not given ye
 rather than shown as a blank. Until the printer gives its own time left, the card estimates one
 from the slice and marks it as an estimate, such as about 1 h 40 min.
 
-A Prusa MK3S+ reports less. Its card goes from Starting to Printing, with no Preparing between them, and
+A Prusa reports less. Its card goes from Starting to Printing, with no Preparing between them, and
 gives the percentage and the time left but no layer.
 
 If the printer stops to wait for someone, for example because its build plate is missing, the
@@ -97,7 +97,7 @@ so in amber, such as "The print could not be stopped from here." with "Stop it o
 screen." That means the printer's touchscreen: stop it there. You also pause a print, and resume one you
 paused, on the touchscreen; PenguinSlicer does not offer them.
 
-While a Prusa waits for someone, it does not take a stop from PenguinSlicer. The card then says "The
+While a Prusa MK3S+ waits for someone, it does not take a stop from PenguinSlicer. The card then says "The
 printer refused to stop the print." Stop it on the printer's own screen.
 
 If a stop does not seem to take, stop the print at the printer.

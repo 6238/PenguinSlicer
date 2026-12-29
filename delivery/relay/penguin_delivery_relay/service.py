@@ -595,6 +595,8 @@ class Relay:
         #: (group, printer) -> the case of its outage this process last wrote or saw, for
         #: `printer_case` at each change of it.
         self._cases = {}
+        #: What each Prusa last said of itself.
+        self._stated = {}
         #: The results for a change the relay does not hold that it wrote a
         #: `connection_change_result_dropped` line for, so that one repeated at every sync
         #: writes one line: at most MAX_DROPPED kept, the oldest forgotten first.
@@ -2025,6 +2027,10 @@ class Relay:
                                             'name': paired.get('connector_name')}
             printer['kind'] = kinds.kind_of(paired)
             printer['model'] = paired.get('model')
+            if printer['kind'] == kinds.PRUSA:
+                with self._lock:
+                    stated = self._stated.get((asker.group, printer_id), {}).get('stated_model')
+                printer['stated_model'] = stated if stated != paired.get('model') else None
             printer['nozzles'] = rec.copied(paired.get('nozzles') or [])
             printer['revision'] = paired.get('revision')
         return printer
@@ -2140,10 +2146,10 @@ class Relay:
 
     @staticmethod
     def _outdated(listed):
-        """Out of date: the relay lists an ability the connector did not, `prusa_link` aside, which
+        """Out of date: the relay lists an ability the connector did not, a Prusa's aside, which
         a connector with no Prusa does without. Its code id decides
         nothing."""
-        return not set(abilities.RELAYS) - {kinds.ABILITY} <= listed
+        return not set(abilities.RELAYS) - {kinds.ABILITY, kinds.MODELS_ABILITY} <= listed
 
     @staticmethod
     def _figure(value):
@@ -3156,7 +3162,8 @@ class Relay:
         value that differs: the model ("Bambu Lab " and the connector's short form), the nozzle
         fitted (`nozzle`), and that nozzle into an empty list of nozzles, a `null` flow written
         as standard."""
-        model = _printer_text(named.get('model'))
+        # A Prusa's model is the one a person chose.
+        model = _printer_text(named.get('model')) if kinds.kind_of(record) == kinds.BAMBU else None
         # The one form for a listed model, else "Bambu Lab " and the text as the connector
         # sent it (model_families.one_form).
         model = (mf.one_form(model) or
@@ -3228,26 +3235,31 @@ class Relay:
         return {pid for pid in self._printers_of(group_id, connector, prc.PRINTER_STATES)
                 if not self.serves(group_id, self._printer_record(group_id, pid))}
 
-    def _adds(self, group_id, connector):
-        """The word of `adds` for a Prusa and the system it was worked out for."""
+    def _adds(self, group_id, connector, needed=(kinds.ABILITY,)):
+        """The word of `adds` for a Prusa that needs those abilities, the system it was worked out for
+        and which of them the connector does not list."""
         system = (self._connector_record(group_id, connector) or {}).get('connector_os')
         with self._lock:
             heard = self._heard.get((group_id, connector))
             listed = heard.abilities if heard is not None else frozenset()
             synced = heard is not None and heard.last_sync is not None
         return kinds.adds_word(
-            listed, heard=synced, system=system,
+            listed, needed, heard=synced, system=system,
             runtime=self.telemetry.runtime_of(group_id, connector),
-            program_abilities=self.settings.program_abilities), system
+            program_abilities=self.settings.program_abilities), system, \
+            [name for name in needed if name not in listed]
 
-    def _lacks_kind(self, group_id, connector, on, *, printer=None, job=None):
-        """The report `delivery.connector_lacks_kind` for what was asked (`on`), with its
-        line."""
-        word, system = self._adds(group_id, connector)
+    def _lacks_kind(self, group_id, connector, on, *, printer=None, job=None, model=None):
+        """The report `delivery.connector_lacks_kind` for what was asked (`on`) of a printer, or of
+        one of `model` to be added, with its line."""
+        record = {'kind': kinds.PRUSA, 'model': model} if printer is None \
+            else self._printer_record(group_id, printer) or {}
+        word, system, lacks = self._adds(group_id, connector, kinds.needs(record))
         self.log('connector_lacks_kind', group=group_id, connector=connector, printer=printer,
-                 kind=kinds.PRUSA, why=word, on=on)
+                 kind=kinds.PRUSA, model=record.get('model'), why=word, on=on)
         return kinds.lacks_kind(
-            word, on, connector=connector, system=system, job=job,
+            word, on, connector=connector, system=system, job=job, lacks=lacks,
+            model=record.get('model'),
             name=(self._connector_record(group_id, connector) or {}).get('name'))
 
     @staticmethod
@@ -3953,14 +3965,14 @@ class Relay:
         self._write_history_due(group_id, 'connector', connector)
 
     @_uncounted_on_store_failure
-    def add_printer(self, asker, connector, name, values, addition, kind=kinds.BAMBU):
+    def add_printer(self, asker, connector, name, values, addition, kind=kinds.BAMBU, model=None):
         """`POST /api/printer/printers` (rule 1): the printer record `adding`, named by the
         addition's id, written before its values are held; a repeat of one addition answered
         from the record alone. The typed values are in hand (`values_in_hand`) while the call
         passes, and held in memory only until the connector collects them."""
         token = self.hold_values(values.values() if isinstance(values, dict) else ())
         try:
-            return self._add_printer(asker, connector, name, values, addition, kind)
+            return self._add_printer(asker, connector, name, values, addition, kind, model)
         finally:
             self.release_values(token)
 
@@ -3990,9 +4002,15 @@ class Relay:
         report['where'] = {'printer': record['printer']}
         return self._refused(call, asker, 404, report, printer=record['printer'])
 
-    def _add_printer(self, asker, connector, name, values, addition, kind):
+    def _add_printer(self, asker, connector, name, values, addition, kind, model):
         if kind not in kinds.VALUES:
             raise ValueError('a printer added is of a kind the contract names')
+        if kind == kinds.PRUSA:
+            model = kinds.FIRST_MODEL if model is None else model
+            if model not in kinds.MODELS:
+                raise ValueError('a Prusa added is of a model the contract names')
+        elif model is not None:
+            raise ValueError('a person chooses the model of a Prusa alone')
         limited = self._changes_limited('add_printer', asker)
         if limited is not None:
             return limited
@@ -4025,9 +4043,9 @@ class Relay:
                 'delivery.connector_offline', name=current.get('name'),
                 detail=f'printer connector {connector} has not synced within '
                        f'{int(self.settings.online_s)} s'), connector=connector)
-        if not kinds.can_serve(heard.abilities, {'kind': kind}):
+        if not kinds.can_serve(heard.abilities, {'kind': kind, 'model': model}):
             return self._refused('add_printer', asker, 409, self._lacks_kind(
-                asker.group, connector, 'add'), connector=connector)
+                asker.group, connector, 'add', model=model), connector=connector)
         refused = self._name_refused('add_printer', asker, name, connector=connector)
         if refused is not None:
             return refused
@@ -4071,10 +4089,11 @@ class Relay:
             'printer_lost_at': None, 'printer_lost_at_least': None, 'address_entered': None,
         }
         if kind == kinds.PRUSA:
-            # Its model and its nozzle are known: a Prusa of another type is not added.
-            nozzle = {'diameter_mm': 0.4, 'flow': 'standard'}
-            record.update(kind=kind, model=pr.full_name('MK3S+'), nozzle=nozzle,
-                          nozzles=[dict(nozzle)])
+            record.update(kind=kind, model=model)
+            if model == kinds.FIRST_MODEL:
+                # The size it is sold with, until PrusaLink tells another: some never tell one. Its
+                # list takes the first one told.
+                record['nozzle'] = {'diameter_mm': 0.4, 'flow': 'standard'}
         if not self._write_new(asker.group, 'printer', printer_id, record):
             existing = self._printer_record(asker.group, printer_id)
             if existing is None:
@@ -4489,7 +4508,9 @@ class Relay:
                  'paired': {'by': self._by(asker, record.get('paired_by')),
                             'at': record.get('paired_at')},
                  'connector': None,
-                 'adds': {kinds.PRUSA: self._adds(asker.group, connector)[0]}}
+                 'adds': {kinds.PRUSA: self._adds(asker.group, connector)[0],
+                          kinds.MODELS_ABILITY: self._adds(asker.group, connector,
+                                                           kinds.ALL_ABILITIES)[0]}}
         if heard is not None and heard.any_at is not None:
             shown['connector'] = {'code_of': heard.code_of, 'build_time': heard.build_time,
                                   'outdated': self._outdated(heard.abilities)}
@@ -4628,7 +4649,7 @@ class Relay:
                     self._additions.pop((group_id, report['printer']), None)
                 self._addition_result(group_id, connector_id, report['printer'],
                                       results.get('add'), report.get('existing'),
-                                      report.get('serial_end'))
+                                      report.get('serial_end'), report)
         for printer_id in sorted(listed):
             record = self._printer_record(group_id, printer_id)
             if record is None:
@@ -4663,7 +4684,7 @@ class Relay:
                  printer=printer_id)
 
     def _addition_result(self, group_id, connector_id, printer_id, result, existing,
-                         serial_end=None):
+                         serial_end=None, report=None):
         """An addition's result heard (rule 4), by whichever relay hears it: `applied`
         writes the record `adding` to `added`, with the end of a Prusa's serial number
         (`serial_end`), which only its connector knows; any other writes the result and the record to
@@ -4706,8 +4727,32 @@ class Relay:
                      printer=printer_id, what=f'addition {result}', error=str(error))
             return
         self.log('printer_addition', group=group_id, connector=connector_id,
-                 printer=printer_id, kind=kinds.kind_of(record), result=result)
+                 printer=printer_id, kind=kinds.kind_of(record), result=result,
+                 **self._check_of_a_prusa(record, report))
+        if kinds.kind_of(record) == kinds.PRUSA:
+            self._prusa_stated((group_id, printer_id), record, (report or {}).get('version'))
         self._write_history_due(group_id, 'printer', printer_id)
+
+    @staticmethod
+    def _check_of_a_prusa(record, report):
+        """For the line of a Prusa's addition: its chosen model, what PrusaLink said of itself and, when
+        it did not answer as PrusaLink does, how."""
+        if kinds.kind_of(record) != kinds.PRUSA:
+            return {}
+        report = report or {}
+        said = prusalink_reading.stated(report.get('version')) or {}
+        return dict(said, model=record.get('model'),
+                    detail=errors.reason_text(report.get('detail'), errors.MAX_DETAIL_CHARS) or None)
+
+    def _prusa_stated(self, printer, record, version):
+        """One line `prusa_stated` when what a Prusa says of itself changed, and the first time."""
+        said = prusalink_reading.stated(version)
+        with self._lock:
+            if said is None or self._stated.get(printer) == said:
+                return
+            self._stated[printer] = said
+        self.log('prusa_stated', group=printer[0], connector=record.get('connector'),
+                 printer=printer[1], model=record.get('model'), **said)
 
     def _settle_removals(self, group_id, connector_id, listed, checking):
         """Rule 6's settling: the first sync of a record's connector that neither lists the
@@ -4801,8 +4846,15 @@ class Relay:
             entry = {'id': addition.addition, 'printer': printer_id, 'add': True}
             if kinds.kind_of(record) == kinds.PRUSA:
                 entry['kind'] = kinds.PRUSA
+                if self._lists(connector, kinds.MODELS_ABILITY):
+                    entry['model'] = pr.listed_model(record.get('model'))
             given.append(dict(entry, values=dict(addition.values)))
         return given
+
+    def _lists(self, connector, ability):
+        with self._lock:
+            heard = self._heard.get(tuple(connector))
+            return heard is not None and ability in heard.abilities
 
     def connector_may_hold(self, connector):
         """May this connector's sync be held, beside each of its printers' word? Not while an
@@ -5595,8 +5647,11 @@ class Relay:
         if not isinstance(body, dict) or 'printer_report' not in body:
             return None
         unread = self._unread.for_printer(group=printer[0], connector=self._connector_of(printer))
-        if self.kind_of(printer) == kinds.PRUSA:
-            return prusalink_reading.read(bounded_report(body.get('printer_report')), unread)
+        record = self._printer_record(*printer) if printer_key(printer) else None
+        if kinds.kind_of(record) == kinds.PRUSA:
+            report = bounded_report(body.get('printer_report'))
+            self._prusa_stated(printer, record, (report or {}).get('version'))
+            return prusalink_reading.read(report, unread, pr.listed_model(record.get('model')))
         printer_object = body.get('printer')
         printer_object = printer_object if isinstance(printer_object, dict) else {}
         # The fault tables' key, by model (model_families.table_key): no sync of several
@@ -5706,6 +5761,11 @@ class Relay:
     def kind_of(self, printer):
         """The kind of a printer (`(group, printer id)`)."""
         return kinds.kind_of(self._printer_record(*printer) if printer_key(printer) else None)
+
+    def failure_variant(self, printer, detail):
+        """The sentence of a print's failure at a printer (kinds.failure_variant)."""
+        return kinds.failure_variant(
+            self._printer_record(*printer) if printer_key(printer) else None, detail)
 
     def connector_online(self, group_id, connector):
         """Whether this relay heard a sync of the connector within `online_s`, in memory."""
@@ -6063,7 +6123,7 @@ class Relay:
             error_code='delivery.download_failed',
             detail=f'the sliced file of slice {delivery.record["slice"]} is no longer kept: '
                    f'{errors.exception_text(error)}',
-            variant=self.kind_of(delivery.printer))
+            variant=self.failure_variant(delivery.printer, None))
         self._settle([delivery.id])
 
     @staticmethod

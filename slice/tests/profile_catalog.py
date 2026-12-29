@@ -39,22 +39,23 @@ def small_catalog(folder):
     real = Catalog.load()
     h2s_entry = dict(real.printer(H2S_06), file="printer/h2s.json")
     h2s_file = real._printer_files[h2s_entry["model"]]
+    petg_h2s = real.filament_profile(PETG_H2S)
     _write(folder / "printer" / "h2s.json", {"format": 1, "model": h2s_entry["model"], "shared": h2s_file["shared"],
                                               "profiles": {H2S_06: h2s_file["profiles"][H2S_06]}})
     _write(folder / "printer" / "a1.json", {"format": 1, "model": "Bambu Lab A1", "shared": {},
                                              "profiles": {A1: A1_PROFILE}})
     petg, pla = real.alias("Generic PETG"), real.alias("Generic PLA")
-    petg_a1 = dict(petg["profiles"][PETG_H2S]["settings"], name=PETG_A1, compatible_printers=[A1],
+    petg_a1 = dict(petg_h2s, name=PETG_A1, compatible_printers=[A1],
                    filament_extruder_variant=["Direct Drive Standard"], nozzle_temperature=["250"])
     _write(folder / "filament" / "petg.json", {
         "format": 1, "alias": "Generic PETG", "vendor": petg["vendor"], "material": petg["material"],
-        "shared": petg["shared"],
-        "profiles": {PETG_H2S: {"fits": _both_flows(H2S_06), "settings": petg["profiles"][PETG_H2S]["settings"]},
+        "shared": {},
+        "profiles": {PETG_H2S: {"fits": _both_flows(H2S_06), "settings": petg_h2s},
                      PETG_A1: {"fits": [{"printer": A1, "nozzle_flow": "standard"}], "settings": petg_a1}}})
     _write(folder / "filament" / "pla.json", {
         "format": 1, "alias": "Generic PLA", "vendor": pla["vendor"], "material": pla["material"],
-        "shared": pla["shared"],
-        "profiles": {PLA_H2S: {"fits": _both_flows(H2S_06), "settings": pla["profiles"][PLA_H2S]["settings"]}}})
+        "shared": {},
+        "profiles": {PLA_H2S: {"fits": _both_flows(H2S_06), "settings": real.filament_profile(PLA_H2S)}}})
     _write(folder / "index.json", {
         "format": 1, "orca_version": real.orca_version, "printers": [A1_ENTRY, h2s_entry],
         "aliases": [{"alias": "Generic PETG", "file": "filament/petg.json"},

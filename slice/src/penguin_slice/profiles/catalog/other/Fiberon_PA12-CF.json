@@ -1,0 +1,469 @@
+{
+ "alias": "Fiberon PA12-CF",
+ "format": 1,
+ "material": "PA-CF",
+ "profiles": {
+  "Fiberon PA12-CF @MINIIS": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "8"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MINIIS"
+  },
+  "Fiberon PA12-CF @MINIIS 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "8"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MINIIS 0.25"
+  },
+  "Fiberon PA12-CF @MINIIS 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "8"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MINIIS 0.6"
+  },
+  "Fiberon PA12-CF @MINIIS 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "8"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MINIIS 0.8"
+  },
+  "Fiberon PA12-CF @MK3.5": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "6.5"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MK3.5"
+  },
+  "Fiberon PA12-CF @MK3.5 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "6.5"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MK3.5 0.25"
+  },
+  "Fiberon PA12-CF @MK3.5 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "6.5"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MK3.5 0.6"
+  },
+  "Fiberon PA12-CF @MK3.5 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "6.5"
+    ]
+   },
+   "with": "Prusa Generic PA-CF @MK3.5 0.8"
+  },
+  "Fiberon PA12-CF @Prusa": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "8"
+    ]
+   },
+   "with": "Prusa Generic PA-CF"
+  },
+  "Fiberon PA12-CF @System": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "14"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "idle_temperature": [
+     "0"
+    ]
+   }
+  }
+ },
+ "shared": {
+  "bed_type": [
+   "Cool Plate"
+  ],
+  "close_fan_the_first_x_layers": [
+   "3"
+  ],
+  "cool_plate_temp": [
+   "0"
+  ],
+  "cool_plate_temp_initial_layer": [
+   "0"
+  ],
+  "eng_plate_temp": [
+   "40"
+  ],
+  "eng_plate_temp_initial_layer": [
+   "40"
+  ],
+  "fan_cooling_layer_time": [
+   "15"
+  ],
+  "fan_max_speed": [
+   "100"
+  ],
+  "fan_min_speed": [
+   "0"
+  ],
+  "filament_cost": [
+   "99.99"
+  ],
+  "filament_density": [
+   "1.06"
+  ],
+  "filament_deretraction_speed": [
+   "nil"
+  ],
+  "filament_diameter": [
+   "1.75"
+  ],
+  "filament_end_gcode": [
+   "; filament end gcode \n"
+  ],
+  "filament_extruder_variant": [
+   "Direct Drive Standard"
+  ],
+  "filament_flow_ratio": [
+   "0.95"
+  ],
+  "filament_id": "GFL52",
+  "filament_minimal_purge_on_wipe_tower": [
+   "15"
+  ],
+  "filament_retract_before_wipe": [
+   "nil"
+  ],
+  "filament_retract_restart_extra": [
+   "nil"
+  ],
+  "filament_retract_when_changing_layer": [
+   "nil"
+  ],
+  "filament_retraction_length": [
+   "nil"
+  ],
+  "filament_retraction_minimum_travel": [
+   "nil"
+  ],
+  "filament_retraction_speed": [
+   "nil"
+  ],
+  "filament_settings_id": [
+   ""
+  ],
+  "filament_soluble": [
+   "0"
+  ],
+  "filament_type": [
+   "PA"
+  ],
+  "filament_vendor": [
+   "Polymaker"
+  ],
+  "filament_wipe": [
+   "nil"
+  ],
+  "filament_wipe_distance": [
+   "nil"
+  ],
+  "filament_z_hop": [
+   "nil"
+  ],
+  "from": "system",
+  "full_fan_speed_layer": [
+   "2"
+  ],
+  "hot_plate_temp": [
+   "40"
+  ],
+  "hot_plate_temp_initial_layer": [
+   "40"
+  ],
+  "inherits": "",
+  "nozzle_temperature": [
+   "300"
+  ],
+  "nozzle_temperature_initial_layer": [
+   "300"
+  ],
+  "nozzle_temperature_range_high": [
+   "300"
+  ],
+  "nozzle_temperature_range_low": [
+   "260"
+  ],
+  "overhang_fan_speed": [
+   "100"
+  ],
+  "overhang_fan_threshold": [
+   "95%"
+  ],
+  "reduce_fan_stop_start_freq": [
+   "1"
+  ],
+  "slow_down_for_layer_cooling": [
+   "1"
+  ],
+  "slow_down_layer_time": [
+   "2"
+  ],
+  "slow_down_min_speed": [
+   "10"
+  ],
+  "temperature_vitrification": [
+   "131"
+  ],
+  "textured_plate_temp": [
+   "40"
+  ],
+  "textured_plate_temp_initial_layer": [
+   "40"
+  ],
+  "type": "filament"
+ },
+ "vendor": "Polymaker"
+}

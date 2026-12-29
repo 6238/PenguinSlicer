@@ -240,7 +240,7 @@ it needs a restart to take PenguinSlicer's update,
 Three things need a printer connector started since they came to PenguinSlicer: a picture from
 [the printer's camera](printer-status.md#the-camera),
 [answering a printer's warning](watch-a-print.md#answer-a-warning) from the print card, and
-[a Prusa MK3S+](set-up-a-printer.md#if-the-printer-connector-cannot-add-a-prusa-yet). One restart gives
+[a Prusa](set-up-a-printer.md#if-the-printer-connector-cannot-add-a-prusa-yet). One restart gives
 you all of them that are out for that computer. Until then, an older printer connector sends prints to
 Bambu Lab printers as before.
 

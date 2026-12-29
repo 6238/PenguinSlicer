@@ -29,8 +29,8 @@
 #                        the printer connector's package as it was at that commit, copied
 #                        from git (never the working tree) into tests/previous_connector/ as
 #                        test data, importable as `previous_connector`; commit what it writes
-#   make released-connector COMMIT=3717e64c
-#                        the Rust printer connector as released, once in a checkout: built from
+#   make released-connector COMMIT=3717e64c   (and COMMIT=4be4975b)
+#                        the two Rust printer connectors as released, once in a checkout: built from
 #                        git for tests/test_released_rust_connector.py, kept in .released/
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \

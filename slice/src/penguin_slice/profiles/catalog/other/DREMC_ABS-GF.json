@@ -1,0 +1,623 @@
+{
+ "alias": "DREMC ABS-GF",
+ "format": 1,
+ "material": "ABS-GF",
+ "profiles": {
+  "DREMC ABS-GF @CORE One": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ABS @CORE One"
+  },
+  "DREMC ABS-GF @CORE One 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ABS @CORE One 0.6"
+  },
+  "DREMC ABS-GF @CORE One 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ABS @CORE One 0.8"
+  },
+  "DREMC ABS-GF @CORE One HF 0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @CORE One HF 0.4"
+  },
+  "DREMC ABS-GF @CORE One HF 0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @CORE One HF 0.5"
+  },
+  "DREMC ABS-GF @CORE One HF 0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @CORE One HF 0.6"
+  },
+  "DREMC ABS-GF @CORE One HF 0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @CORE One HF 0.8"
+  },
+  "DREMC ABS-GF @MINIIS": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MINIIS"
+  },
+  "DREMC ABS-GF @MINIIS 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MINIIS 0.25"
+  },
+  "DREMC ABS-GF @MINIIS 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MINIIS 0.6"
+  },
+  "DREMC ABS-GF @MINIIS 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MINIIS 0.8"
+  },
+  "DREMC ABS-GF @MK3.5": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK3.5"
+  },
+  "DREMC ABS-GF @MK3.5 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK3.5 0.25"
+  },
+  "DREMC ABS-GF @MK3.5 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK3.5 0.6"
+  },
+  "DREMC ABS-GF @MK3.5 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "10"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK3.5 0.8"
+  },
+  "DREMC ABS-GF @MK4": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "12"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4"
+  },
+  "DREMC ABS-GF @MK4S": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4S"
+  },
+  "DREMC ABS-GF @MK4S 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4S 0.6"
+  },
+  "DREMC ABS-GF @MK4S 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "15"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4S 0.8"
+  },
+  "DREMC ABS-GF @MK4S HF0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4S HF0.4"
+  },
+  "DREMC ABS-GF @MK4S HF0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4S HF0.5"
+  },
+  "DREMC ABS-GF @MK4S HF0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4S HF0.6"
+  },
+  "DREMC ABS-GF @MK4S HF0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "18"
+    ]
+   },
+   "with": "Prusa Generic ABS @MK4S HF0.8"
+  },
+  "DREMC ABS-GF @Prusa": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "11"
+    ]
+   },
+   "with": "Prusa Generic ABS"
+  },
+  "DREMC ABS-GF @XL": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "filament_max_volumetric_speed": [
+     "12"
+    ]
+   },
+   "with": "Prusa Generic ABS @XL"
+  }
+ },
+ "shared": {
+  "bed_type": [
+   "Cool Plate"
+  ],
+  "close_fan_the_first_x_layers": [
+   "3"
+  ],
+  "cool_plate_temp": [
+   "105"
+  ],
+  "cool_plate_temp_initial_layer": [
+   "105"
+  ],
+  "eng_plate_temp": [
+   "105"
+  ],
+  "eng_plate_temp_initial_layer": [
+   "105"
+  ],
+  "fan_cooling_layer_time": [
+   "12"
+  ],
+  "fan_max_speed": [
+   "30"
+  ],
+  "fan_min_speed": [
+   "10"
+  ],
+  "filament_cost": [
+   "40"
+  ],
+  "filament_density": [
+   "1.12"
+  ],
+  "filament_deretraction_speed": [
+   "nil"
+  ],
+  "filament_diameter": [
+   "1.75"
+  ],
+  "filament_end_gcode": [
+   "; filament end gcode \n"
+  ],
+  "filament_extruder_variant": [
+   "Direct Drive Standard"
+  ],
+  "filament_flow_ratio": [
+   "0.95"
+  ],
+  "filament_id": "DREMC009",
+  "filament_long_retractions_when_cut": [
+   "1"
+  ],
+  "filament_minimal_purge_on_wipe_tower": [
+   "15"
+  ],
+  "filament_retract_before_wipe": [
+   "nil"
+  ],
+  "filament_retract_restart_extra": [
+   "nil"
+  ],
+  "filament_retract_when_changing_layer": [
+   "nil"
+  ],
+  "filament_retraction_distances_when_cut": [
+   "18"
+  ],
+  "filament_retraction_length": [
+   "nil"
+  ],
+  "filament_retraction_minimum_travel": [
+   "nil"
+  ],
+  "filament_retraction_speed": [
+   "nil"
+  ],
+  "filament_settings_id": [
+   ""
+  ],
+  "filament_shrink": [
+   "99.7"
+  ],
+  "filament_soluble": [
+   "0"
+  ],
+  "filament_type": [
+   "ABS"
+  ],
+  "filament_vendor": [
+   "DREMC"
+  ],
+  "filament_wipe": [
+   "nil"
+  ],
+  "filament_wipe_distance": [
+   "nil"
+  ],
+  "filament_z_hop": [
+   "nil"
+  ],
+  "from": "system",
+  "full_fan_speed_layer": [
+   "0"
+  ],
+  "hot_plate_temp": [
+   "105"
+  ],
+  "hot_plate_temp_initial_layer": [
+   "105"
+  ],
+  "inherits": "",
+  "nozzle_temperature": [
+   "260"
+  ],
+  "nozzle_temperature_initial_layer": [
+   "260"
+  ],
+  "nozzle_temperature_range_high": [
+   "270"
+  ],
+  "nozzle_temperature_range_low": [
+   "240"
+  ],
+  "overhang_fan_speed": [
+   "30"
+  ],
+  "overhang_fan_threshold": [
+   "10%"
+  ],
+  "reduce_fan_stop_start_freq": [
+   "1"
+  ],
+  "slow_down_for_layer_cooling": [
+   "1"
+  ],
+  "slow_down_layer_time": [
+   "4"
+  ],
+  "slow_down_min_speed": [
+   "10"
+  ],
+  "temperature_vitrification": [
+   "110"
+  ],
+  "textured_plate_temp": [
+   "105"
+  ],
+  "textured_plate_temp_initial_layer": [
+   "105"
+  ],
+  "type": "filament"
+ },
+ "vendor": "DREMC"
+}

@@ -1,0 +1,530 @@
+{
+ "alias": "Bambu Support for ABS",
+ "format": 1,
+ "material": "ABS",
+ "profiles": {
+  "Bambu Support for ABS @CORE One": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @CORE One"
+  },
+  "Bambu Support for ABS @CORE One 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @CORE One 0.6"
+  },
+  "Bambu Support for ABS @CORE One 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @CORE One 0.8"
+  },
+  "Bambu Support for ABS @CORE One HF 0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @CORE One HF 0.4"
+  },
+  "Bambu Support for ABS @CORE One HF 0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @CORE One HF 0.5"
+  },
+  "Bambu Support for ABS @CORE One HF 0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @CORE One HF 0.6"
+  },
+  "Bambu Support for ABS @CORE One HF 0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @CORE One HF 0.8"
+  },
+  "Bambu Support for ABS @MINIIS": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MINIIS"
+  },
+  "Bambu Support for ABS @MINIIS 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MINIIS 0.25"
+  },
+  "Bambu Support for ABS @MINIIS 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MINIIS 0.6"
+  },
+  "Bambu Support for ABS @MINIIS 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MINIIS 0.8"
+  },
+  "Bambu Support for ABS @MK3.5": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK3.5"
+  },
+  "Bambu Support for ABS @MK3.5 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK3.5 0.25"
+  },
+  "Bambu Support for ABS @MK3.5 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK3.5 0.6"
+  },
+  "Bambu Support for ABS @MK3.5 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK3.5 0.8"
+  },
+  "Bambu Support for ABS @MK4": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4"
+  },
+  "Bambu Support for ABS @MK4S": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4S"
+  },
+  "Bambu Support for ABS @MK4S 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4S 0.6"
+  },
+  "Bambu Support for ABS @MK4S 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4S 0.8"
+  },
+  "Bambu Support for ABS @MK4S HF0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4S HF0.4"
+  },
+  "Bambu Support for ABS @MK4S HF0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4S HF0.5"
+  },
+  "Bambu Support for ABS @MK4S HF0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4S HF0.6"
+  },
+  "Bambu Support for ABS @MK4S HF0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @MK4S HF0.8"
+  },
+  "Bambu Support for ABS @Prusa": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS"
+  },
+  "Bambu Support for ABS @XL": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic ABS @XL"
+  }
+ },
+ "shared": {
+  "bed_type": [
+   "Cool Plate"
+  ],
+  "close_fan_the_first_x_layers": [
+   "3"
+  ],
+  "cool_plate_temp": [
+   "105"
+  ],
+  "cool_plate_temp_initial_layer": [
+   "105"
+  ],
+  "description": "This is a non-water-soluble support filament, and usually it is only for the support structure and not for the model body. To get better printing quality, please refer to this wiki: Printing Tips for Support Filament and Support Function.",
+  "eng_plate_temp": [
+   "105"
+  ],
+  "eng_plate_temp_initial_layer": [
+   "105"
+  ],
+  "fan_cooling_layer_time": [
+   "30"
+  ],
+  "fan_max_speed": [
+   "30"
+  ],
+  "fan_min_speed": [
+   "10"
+  ],
+  "filament_cost": [
+   "29.98"
+  ],
+  "filament_density": [
+   "1.04"
+  ],
+  "filament_deretraction_speed": [
+   "nil"
+  ],
+  "filament_diameter": [
+   "1.75"
+  ],
+  "filament_end_gcode": [
+   "; filament end gcode \n"
+  ],
+  "filament_extruder_variant": [
+   "Direct Drive Standard"
+  ],
+  "filament_flow_ratio": [
+   "0.95"
+  ],
+  "filament_id": "GFS06",
+  "filament_is_support": [
+   "1"
+  ],
+  "filament_long_retractions_when_cut": [
+   "1"
+  ],
+  "filament_max_volumetric_speed": [
+   "6"
+  ],
+  "filament_minimal_purge_on_wipe_tower": [
+   "15"
+  ],
+  "filament_retract_before_wipe": [
+   "nil"
+  ],
+  "filament_retract_restart_extra": [
+   "nil"
+  ],
+  "filament_retract_when_changing_layer": [
+   "nil"
+  ],
+  "filament_retraction_distances_when_cut": [
+   "18"
+  ],
+  "filament_retraction_length": [
+   "nil"
+  ],
+  "filament_retraction_minimum_travel": [
+   "nil"
+  ],
+  "filament_retraction_speed": [
+   "nil"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
+  "filament_settings_id": [
+   ""
+  ],
+  "filament_soluble": [
+   "0"
+  ],
+  "filament_type": [
+   "ABS"
+  ],
+  "filament_vendor": [
+   "Bambu Lab"
+  ],
+  "filament_wipe": [
+   "nil"
+  ],
+  "filament_wipe_distance": [
+   "nil"
+  ],
+  "filament_z_hop": [
+   "nil"
+  ],
+  "from": "system",
+  "full_fan_speed_layer": [
+   "0"
+  ],
+  "hot_plate_temp": [
+   "105"
+  ],
+  "hot_plate_temp_initial_layer": [
+   "105"
+  ],
+  "inherits": "",
+  "nozzle_temperature": [
+   "260"
+  ],
+  "nozzle_temperature_initial_layer": [
+   "260"
+  ],
+  "nozzle_temperature_range_high": [
+   "270"
+  ],
+  "nozzle_temperature_range_low": [
+   "240"
+  ],
+  "overhang_fan_speed": [
+   "80"
+  ],
+  "overhang_fan_threshold": [
+   "25%"
+  ],
+  "reduce_fan_stop_start_freq": [
+   "1"
+  ],
+  "slow_down_for_layer_cooling": [
+   "1"
+  ],
+  "slow_down_layer_time": [
+   "12"
+  ],
+  "slow_down_min_speed": [
+   "10"
+  ],
+  "temperature_vitrification": [
+   "90"
+  ],
+  "textured_plate_temp": [
+   "105"
+  ],
+  "textured_plate_temp_initial_layer": [
+   "105"
+  ],
+  "type": "filament"
+ },
+ "vendor": "Bambu Lab"
+}

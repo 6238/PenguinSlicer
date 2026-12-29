@@ -9,6 +9,7 @@ import dataclasses
 import json
 import os
 import re
+from pathlib import Path
 
 import pytest
 
@@ -34,7 +35,9 @@ SECOND = 'c71f0a5b2d94e8c36'
 LOGIN, TYPED = ('maker', 'made up words'), 'another'
 VALUES = {'address': '192.168.1.60', 'username': LOGIN[0], 'password': LOGIN[1]}
 PRUSA = prc.printer_id_for(GROUP, ADDITION)
-LACKING = frozenset(RELAYS) - {'prusa_link'}
+LACKING = frozenset(RELAYS) - {'prusa_link', 'prusa_models'}
+#: What the first connector that serves a Prusa lists: it knows the MK3S+ alone.
+MK3S_ONLY = frozenset(RELAYS) - {'prusa_models'}
 #: A Prusa's plate.
 NEEDS = PlateNeeds(material='PETG', nozzle_diameter_mm=0.4, nozzle_flow='standard',
                    filament_id=None, printer_model='Prusa MK3S+')
@@ -48,9 +51,9 @@ def lists(bench, abilities):
     bench.agent = dict(AGENT, **{'X-PenguinSlicer-Abilities': ','.join(sorted(abilities))})
 
 
-def add(bench, **changed):
+def add(bench, model=None, **changed):
     return bench.relay.add_printer(ALEX, CONNECTOR, 'Bench MK3S+', dict(VALUES, **changed),
-                                   ADDITION, kind='prusa')
+                                   ADDITION, kind='prusa', model=model)
 
 
 def entry(state, *, file=None, **more):
@@ -138,7 +141,8 @@ def test_an_addition_is_given_with_its_kind_and_becomes_the_contracts_record():
     assert bench.relay.printers(SAM).body['additions'][0]['kind'] == 'prusa'
     answer = sync(bench)
     assert answer['connection_changes'] == [{
-        'id': ADDITION, 'printer': PRUSA, 'add': True, 'kind': 'prusa', 'values': VALUES}]
+        'id': ADDITION, 'printer': PRUSA, 'add': True, 'kind': 'prusa', 'model': 'MK3S+',
+        'values': VALUES}]
     assert record(bench)['serial_end'] is None
     [result] = example('connector-relay/sync-body-prusa.json')['connection_changes']
     answer = sync(bench, entry('idle'), results=[dict(result, printer=PRUSA)])
@@ -315,7 +319,7 @@ def test_a_plate_of_another_printer_type_is_refused(bench):
 
 
 def test_a_model_of_prusa_no_table_lists_is_refused_in_its_own_words():
-    report = mf.send_refusal({'kind': 'prusa', 'model': 'Prusa MK4', 'name': 'Bench'}, NEEDS)
+    report = mf.send_refusal({'kind': 'prusa', 'model': 'Prusa iX', 'name': 'Bench'}, NEEDS)
     assert (report['code'], report['message']) == (
         'delivery.model_cannot_be_sent_to', 'PenguinSlicer cannot send to Bench yet.')
 
@@ -372,7 +376,7 @@ def test_the_word_of_adds_and_the_refusal_it_gives(settings, runtime, system, wo
             'platform': {'os': system, 'runtime': runtime}, 'reports': [{
                 'n': 1, 'at': '2026-12-29T17:31:04.118Z', 'event': 'note'}]}).status_code == 200
     one = connector(bench)
-    assert one['adds'] == {'prusa': word}
+    assert one['adds'] == {'prusa': word, 'prusa_models': word}
     assert one['connector']['outdated'] is False          # it does without what no printer needs
     refused = add(bench, address='not looked at')
     assert (refused.status, refused.body['code']) == (409, 'delivery.connector_lacks_kind')
@@ -387,9 +391,9 @@ def test_the_word_of_adds_and_the_refusal_it_gives(settings, runtime, system, wo
 
 def test_a_connector_not_heard_since_the_relay_started_is_not_known(bench):
     again = bench.restarted()
-    assert connector(again)['adds'] == {'prusa': 'not_known'}
+    assert connector(again)['adds']['prusa'] == 'not_known'
     sync(again, entry('idle'))
-    assert connector(again)['adds'] == {'prusa': 'yes'}
+    assert connector(again)['adds']['prusa'] == 'yes'
 
 
 def test_a_connector_put_back_is_given_nothing_of_its_prusa(bench):
@@ -515,7 +519,7 @@ def test_an_entry_of_a_kind_the_relay_does_not_know_is_left_alone(bench):
 
 
 def test_a_group_of_bambu_lab_printers_is_answered_as_before():
-    """A connector that lacks only `prusa_link`: the same answers, and not out of date."""
+    """A connector that lacks only what a Prusa needs: the same answers, and not out of date."""
     able, before = Bench().paired(), Bench().paired()
     lists(before, LACKING)
     answers = [bench.sync().get_json() for bench in (able, before)]
@@ -528,10 +532,172 @@ def test_a_group_of_bambu_lab_printers_is_answered_as_before():
     assert listed[1]['connectors'][0]['connector']['outdated'] is False
 
 
+def test_the_nozzle_an_mk3s_reports_first_is_the_one_listed():
+    bench = Bench().connector_paired()
+    sync(bench)
+    add(bench)
+    sync(bench)
+    shown_now = entry('idle')
+    shown_now['printer_report']['nozzle_diameter'] = 0.25
+    sync(bench, shown_now, results=[{'id': ADDITION, 'printer': PRUSA, 'results': {'add': 'applied'},
+                                     'existing': None, 'serial_end': '7F2K'}])
+    assert record(bench)['nozzles'] == [{'diameter_mm': 0.25, 'flow': 'standard'}]
+    answer = bench.relay.update_printer(ALEX, PRUSA, 'k8w2n5q1x7c3b9m4v6zt', nozzles_added=[
+        {'diameter_mm': 0.5, 'flow': 'standard'}])
+    assert answer.status == 200
+
+
+# -- the later models --------------------------------------------------------------------------
+
+def later(model='MK4S', state='idle', *, version=None, **more):
+    """The entry of a Prusa added as that model, whose own PrusaLink says `version` of itself."""
+    said = dict(PRUSALINK['built_in_version'], **(version or {}))
+    del said['hostname']
+    shown = entry(state, **more)
+    shown.update(model=model, printer_report=dict(shown['printer_report'], version=said))
+    return shown
+
+
+def later_bench(model='Prusa MK4S', version=None):
+    bench = Bench(settings=RelaySettings(
+        end_settle_s=0.0, program_abilities=lambda system: frozenset(RELAYS))).connector_paired()
+    sync(bench)
+    assert add(bench, model=model).status == 202
+    [given] = sync(bench)['connection_changes']
+    assert given['model'] == model.removeprefix('Prusa ')
+    said = dict(PRUSALINK['built_in_version'], **(version or {}))
+    sync(bench, later(version=version), results=[{
+        'id': ADDITION, 'printer': PRUSA, 'results': {'add': 'applied'}, 'existing': None,
+        'serial_end': '7F2K', 'version': said}])
+    return bench
+
+
+def test_the_model_a_person_chose_stands_and_another_the_printer_says_is_shown():
+    bench = later_bench('Prusa CORE One')
+    printer = shown(bench)
+    assert (printer['model'], printer['stated_model']) == ('Prusa CORE One', 'Prusa MK4S')
+    assert (printer['state'], printer['model_standing']) == ('free', 'believed')
+    # Its size is told and its flow is not: the first of its nozzles is a standard one.
+    assert printer['nozzle'] == {'diameter_mm': 0.4, 'flow': None}
+    assert printer['nozzles'] == [{'diameter_mm': 0.4, 'flow': 'standard'}]
+    # A plate for the chosen model is sent, whatever the printer says.
+    bench.files.add(sliced := dataclasses.replace(sliced_file(), needs=dataclasses.replace(
+        NEEDS, printer_model='Prusa CORE One', nozzle_flow='high_flow')))
+    assert bench.relay.send(ALEX, sliced, printer=PRUSA).status == 202
+
+
+@pytest.mark.parametrize('chosen, version', [
+    ('Prusa MK4S', {}), ('Prusa MK4S', {'printer': '1.3.10'}), ('Prusa MK4', {'printer': '1.3.9'}),
+    ('Prusa MK4', {'printer': None}), ('Prusa MK4', {'printer': '99.1.0'})])
+def test_no_other_model_is_shown_when_it_is_the_same_or_not_told(chosen, version):
+    assert shown(later_bench(chosen, version))['stated_model'] is None
+
+
+def test_every_model_a_prusa_can_say_is_one_a_person_can_choose():
+    assert set(prusalink_reading.STATED.values()) == set(mf.pr.PRUSA_MODELS)
+
+
+def test_the_relay_the_page_and_the_catalog_name_the_same_prusas_and_nozzles():
+    """Three lists kept by hand: a model in one alone could be added and not sliced for."""
+    root = Path(__file__).resolve().parents[3]
+    catalog = json.loads((root / 'slice/src/penguin_slice/profiles/catalog/index.json').read_text())
+    rows = [row for row in catalog['printers'] if row['model'].startswith('Prusa ')]
+    assert {row['model'] for row in rows} == set(kinds.MODELS)
+    assert {row['model'] for row in rows if 'high_flow' in row['nozzle_flows']} == \
+        {mf.pr.full_name(name) for name in mf.pr.PRUSA_HIGH_FLOW}
+    assert {row['nozzle_diameter_mm'] for row in catalog['printers']} == set(prc.NOZZLE_DIAMETERS)
+    page = (root / 'wizard/src/printer-kind.js').read_text()
+    listed = page.split('PRUSA_MODELS = Object.freeze([')[1].split('])')[0]
+    first = re.search(r"FIRST_PRUSA = '([^']+)'", page)[1]
+    assert [first, *re.findall(r"'([^']+)'", listed)] == list(kinds.MODELS)
+
+
+def test_what_a_prusa_says_of_itself_is_a_line_when_it_changes():
+    bench = later_bench('Prusa CORE One')
+    sync(bench, later('CORE One'))
+    sync(bench, later('CORE One', version={'firmware': '9.3.0'}))
+    lines = bench.log.events('prusa_stated')
+    assert [line['firmware'] for line in lines] == ['9.2.0+13478', '9.3.0']
+    assert {name: lines[0][name] for name in ('model', 'stated_model', 'stated_as', 'api_version')} == {
+        'model': 'Prusa CORE One', 'stated_model': 'Prusa MK4S', 'stated_as': '1.4.1', 'api_version': '2.0.0'}
+    [added] = bench.log.events('printer_addition')
+    assert (added['model'], added['stated_as'], added['stated_model']) == (
+        'Prusa CORE One', '1.4.1', 'Prusa MK4S')
+
+
+def test_why_an_address_was_no_prusalink_is_in_the_line_of_the_addition():
+    bench = Bench().connector_paired()
+    sync(bench)
+    add(bench, model='Prusa XL')
+    sync(bench)
+    why = 'GET /api/version answered 404, not as PrusaLink does'
+    sync(bench, results=[{'id': ADDITION, 'printer': PRUSA, 'results': {'add': 'not_prusalink'},
+                          'existing': None, 'detail': why}])
+    [line] = bench.log.events('printer_addition')
+    assert (line['result'], line['detail'], line['model']) == ('not_prusalink', why, 'Prusa XL')
+
+
+@pytest.mark.parametrize('model, kind', [('Prusa iX', 'prusa'), ('Bambu Lab H2S', 'prusa'),
+                                         ('Prusa MK4S', 'bambu')])
+def test_a_model_that_is_none_to_choose_is_the_callers_fault(bench, model, kind):
+    with pytest.raises(ValueError):
+        bench.relay.add_printer(ALEX, CONNECTOR, 'Another', VALUES, SECOND, kind=kind, model=model)
+
+
+def test_the_connector_that_knows_the_mk3s_alone_serves_it_and_no_later_model(bench):
+    """The first released connector with Prusas: its MK3S+ as before, and nothing of the others."""
+    lists(bench, MK3S_ONLY)
+    [family] = sync(bench, entry('idle'))['printers']
+    assert family['kind'] == 'prusa'
+    one = connector(bench)
+    assert one['adds'] == {'prusa': 'yes', 'prusa_models': 'restart'}
+    assert one['connector']['outdated'] is False
+    refused = bench.relay.add_printer(ALEX, CONNECTOR, 'Shop MK4S', VALUES, SECOND, kind='prusa',
+                                      model='Prusa MK4S')
+    assert (refused.status, refused.body['message'], refused.body['detail']) == (
+        409, 'The printer connector Shop cannot add a Prusa MK4S yet.',
+        f'restart: connector {CONNECTOR} lists no prusa_models')
+    assert bench.relay.add_printer(ALEX, CONNECTOR, 'Second MK3S+', VALUES, SECOND,
+                                   kind='prusa').status == 202
+    [given] = sync(bench, entry('idle'))['connection_changes']
+    assert 'model' not in given
+    assert send(bench).status == 202
+
+
+def test_a_connector_put_back_to_the_first_one_is_given_nothing_of_a_later_model():
+    bench = later_bench()
+    lists(bench, MK3S_ONLY)
+    answer = sync(bench, later())
+    assert (answer['printers'], answer['forget']) == ([], [])
+    printer = shown(bench)
+    assert (printer['state'], printer['outage']['case']) == ('offline', 'connector_lacks_kind')
+    assert send(bench).body['message'] == 'The printer connector Shop cannot use a Prusa MK4S yet.'
+    lists(bench, RELAYS)
+    sync(bench, later())
+    assert shown(bench)['state'] == 'free'
+
+
+@pytest.mark.parametrize('detail, message, words', [
+    ('PUT /api/v1/files/usb/x.gcode answered 507: Failed to create file',
+     'The printer could not store the file.', 'USB drive'),
+    ('it closed without an answer', errors.CODES['delivery.upload_failed'].message, 'USB drive')])
+def test_a_file_a_later_prusa_did_not_take_names_no_raspberry_pi(detail, message, words):
+    bench = later_bench()
+    bench.files.add(sliced := dataclasses.replace(sliced_file(), needs=dataclasses.replace(
+        NEEDS, printer_model='Prusa MK4S')))
+    job = bench.relay.send(ALEX, sliced, printer=PRUSA).body['delivery']['id']
+    sync(bench, later())
+    bench.start(job)
+    bench.ack(job, ok=False, code='delivery.upload_failed', error='x', detail=detail)
+    error = bench.relay.delivery(ALEX, job).body['progress']['error']
+    assert error['message'] == message and words in error['remedy']
+    assert 'Raspberry' not in error['remedy']
+
+
 def test_every_sentence_for_a_prusa_names_nothing_of_bambu_labs():
     for code, variants in errors.VARIANTS.items():
         for variant, (message, remedy) in variants.items():
-            if variant == 'prusa' or code == 'delivery.connector_lacks_kind':
+            if (variant or '').startswith('prusa') or code == 'delivery.connector_lacks_kind':
                 assert not BAMBU_WORDS.search(message + remedy), (code, variant)
     assert not BAMBU_WORDS.search(errors.LOOK_AT_THE_PRINTER)
     assert set(kinds.VALUES['prusa']) == set(VALUES)

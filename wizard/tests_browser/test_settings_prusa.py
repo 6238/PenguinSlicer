@@ -26,7 +26,7 @@ def a_prusa_too(monkeypatch):
     """The fake's table and catalog entries with the slice service's rows of the Prusa MK3S+."""
     entries, table = fake_front_server.catalog_entries_for, fake_front_server.settings_table_2
     layers = json.loads((PROFILES / "layers-table.json").read_text())["rows"][MK3S["printer"]]
-    [machine] = [json.loads(p.read_text())["shared"] for p in (PROFILES / "catalog" / "printer").glob("Prusa*.json")]
+    machine = json.loads((PROFILES / "catalog" / "printer" / "Prusa_MK3S_.json").read_text())["shared"]
 
     def entries_too(request):
         answer = entries(request)

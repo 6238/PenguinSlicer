@@ -259,7 +259,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Kind of printer"
             },
             {
-              "text": ", choose Bambu Lab or Prusa MK3S+, then type a "
+              "text": ", choose Bambu Lab or your Prusa's model, then type a "
             },
             {
               "bold": "Name"
@@ -293,7 +293,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
           ],
           [
             {
-              "text": "Prusa MK3S+: type the "
+              "text": "Prusa: type the "
             },
             {
               "bold": "IP address"
@@ -311,7 +311,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Password"
             },
             {
-              "text": " that open its PrusaLink page in a browser."
+              "text": " of its PrusaLink. All but the MK3S+ show them under Settings, Network, PrusaLink."
             }
           ],
           [
@@ -330,7 +330,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The printer connector then connects to the printer, which can take a while. A line says when the printer is added, or what went wrong and what to check. A printer connector that has run for weeks may need a restart before it can add a Prusa. PenguinSlicer cannot send to a P2S yet."
+            "text": "The printer connector then connects to the printer, which can take a while. A line says when the printer is added, or what went wrong and what to check. An older printer connector may need a restart before it can add a Prusa. PenguinSlicer cannot send to a P2S yet."
           }
         ]
       }
@@ -339,7 +339,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Set up a printer",
       "href": "/docs/set-up-a-printer#add-the-printer"
     },
-    "source": "544ef6dacd05efab4ba32544209e6f30c4a86b397afd104227233017345043e0"
+    "source": "1923b26685d9f04b80767d08f75880796ae850c998e1f13d4a0e1e160817c049"
   },
   "config-add-profile": {
     "title": "Add a profile",

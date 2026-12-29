@@ -4,6 +4,8 @@
 //! A file's name on the printer carries its job's id, `part-j8f3a2c1.gcode.3mf`. The H2S reports it
 //! without its ending (SEEN), so every reading here takes both forms.
 
+use crate::connections::prusalink_http::escaped;
+
 /// The endings of a sliced file, the longest first.
 const ENDINGS: [&str; 3] = [".gcode.3mf", ".3mf", ".gcode"];
 /// The most characters of a name, and the name of a file that came with none.
@@ -85,16 +87,27 @@ pub fn safe_file_name(name: &str) -> String {
 }
 
 /// The name as the G-code of a Prusa's print has it, before the job's id: `part.gcode.3mf` as `part.gcode`.
-/// READ: PrusaLink refuses a name with one of these letters, and its computer one of more than 255 bytes.
+/// READ: the PrusaLink in a printer's firmware takes 98 bytes, and 168 of the whole path, where a letter that
+/// is not plain counts three for each of its bytes. The Raspberry Pi's takes far more; one length serves both.
 pub fn prusa_name(name: &str) -> String {
-    const FORBIDDEN: [char; 8] = ['\\', '?', '"', '%', '\u{af}', '\u{b0}', '#', '\u{2c7}'];
-    const MOST_BYTES: usize = 220;
-    let mut stem = split(name).0.replace(FORBIDDEN, "_");
-    while stem.len() > MOST_BYTES {
+    /// `-j8f3a2c1.gcode`
+    const JOB_AND_ENDING: usize = 16;
+    const MOST_BYTES: usize = 98 - JOB_AND_ENDING;
+    const MOST_ESCAPED: usize = 168 - 1 - "/api/v1/files/local/".len() - JOB_AND_ENDING;
+    let mut stem = split(name).0.replace(NOT_IN_A_PRUSAS, "_");
+    while stem.len() > MOST_BYTES || escaped(&stem).len() > MOST_ESCAPED {
         stem.pop();
     }
     format!("{stem}.gcode")
 }
+
+/// Whether that is a name as this printer connector gives a Prusa's file, now or before.
+pub fn is_prusa_name(name: &str) -> bool {
+    name.ends_with(".gcode") && !name.contains(NOT_IN_A_PRUSAS)
+}
+
+/// READ: the Raspberry Pi's PrusaLink refuses a name with one of these letters.
+const NOT_IN_A_PRUSAS: [char; 8] = ['\\', '?', '"', '%', '\u{af}', '\u{b0}', '#', '\u{2c7}'];
 
 fn is_a_windows_device(stem: &str) -> bool {
     let stem = stem.to_ascii_uppercase();
@@ -149,6 +162,20 @@ mod tests {
         assert!(!reports_file("part-j00000001", "part-j00000001", ours));
         assert!(!reports_file("", "", ours));
         assert!(!reports_file("/data/Metadata/plate_1.gcode", "", ours));
+    }
+
+    #[test]
+    fn a_prusas_name_fits_the_printers_own_prusalink() {
+        assert_eq!(prusa_name("a#b.gcode.3mf"), "a_b.gcode");
+        for (long, stem) in [("x".repeat(110), 82), ("é".repeat(110), 21), (" ".repeat(110), 43)] {
+            let name = prusa_name(&format!("{long}.gcode.3mf"));
+            assert_eq!(name.chars().count(), stem + ".gcode".len(), "{name}");
+            let sent = suffixed_name(&name, "j8f3a2c1");
+            assert!(sent.len() <= 98 && escaped(&sent).len() + "/api/v1/files/local/".len() < 168, "{sent}");
+            assert!(job_in_name(&sent).is_some() && is_prusa_name(&name));
+        }
+        // One of before, longer, is still known.
+        assert!(is_prusa_name(&format!("{}.gcode", "x".repeat(200))) && !is_prusa_name("a?.gcode"));
     }
 
     #[test]

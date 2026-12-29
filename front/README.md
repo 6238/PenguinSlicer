@@ -1420,12 +1420,13 @@ everything it writes.
 
 ### Prusa printers
 
-Built on Tue 2026-12-29 ([the design](../docs/specs/2026-12-29-prusa-printers-design.md)). A Prusa MK3S+
+Built on Tue 2026-12-29 ([the design](../docs/specs/2026-12-29-prusa-printers-design.md)). A Prusa
 is added, sent to and followed by the same requests as a Bambu Lab printer. The front server does three
 things for it. It checks the username and the password that come in place of the serial number and the
 access code, and keeps them out of everything it writes. It gives a download as the plain G-code the
 printer itself reads, taken out of the stored sliced file. And it tells the relay what the printer
-connectors it hands out can do, so that the page can say whether a restart would help.
+connectors it hands out can do, so that the page can say whether a restart would help. Of a Prusa whose Onshape group's log is not kept in full, the log says which model it is
+and what its PrusaLink refused, so that a model nobody has tried can be understood from it.
 
 ### A printer that cannot be connected to
 

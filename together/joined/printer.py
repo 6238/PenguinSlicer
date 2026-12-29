@@ -203,15 +203,20 @@ class SimulatedPrinter:
 
 
 class SimulatedPrusa(SimulatedPrinter):
-    """The simulated PrusaLink (delivery/simulator/prusalink.py). Only the Rust connector talks to it."""
+    """The simulated PrusaLink of a model of Prusa (delivery/simulator/prusalink.py). Only the Rust
+    connector talks to it."""
 
     port = 0
+
+    def __init__(self, folder, model="MK3S+"):
+        super().__init__(folder)
+        self.model = model
 
     def start(self):
         self.starts += 1
         self.serial = "CZPX0000X000XC00001"
-        argv = [DELIVERY_PYTHON, "-m", "simulator.prusalink", "--scenario", self.scenario, "--port", self.port,
-                "--step-seconds", self.step_s, "--serial", self.serial,
+        argv = [DELIVERY_PYTHON, "-m", "simulator.prusalink", "--scenario", self.scenario, "--model", self.model,
+                "--port", self.port, "--step-seconds", self.step_s, "--serial", self.serial,
                 "--keep-files", self.kept, "--hold-while", self.print_hold]
         self.running = Running(f"prusa-{self.starts}", argv, cwd=DELIVERY,
                                env=_clean_environ({}), log_path=self.folder / "printer.log")
@@ -225,7 +230,7 @@ class SimulatedPrusa(SimulatedPrinter):
         return f"{LOOPBACK}:{self.port}"
 
     def fields(self):
-        """What is typed in Add a printer once Prusa MK3S+ is chosen, but the name."""
+        """What is typed in Add a printer once its model is chosen, but the name."""
         return self.address, self.username, self.password
 
 

@@ -50,13 +50,13 @@ Onshape group added for download. PenguinSlicer slices for these but does not se
 download the [sliced file](glossary.md#sliced-file) and print it yourself.
 
 A printer the chosen filament cannot be printed on is greyed, with a line saying which filament it
-is not for. A Prusa MK3S+ is greyed for every filament but the ones made from Generic PETG, such as
-the built-in PETG and G-Flex PETG.
+is not for.
 
-You can switch between a Bambu Lab printer and a Prusa MK3S+ with PETG chosen. The profile, its
-Layers and your changes stay. Orca's print settings, the temperatures and the build plate become those
-of the printer you choose, so the parts are laid out on a plate of 250 × 210 mm for the Prusa and
-sliced again ([On a Prusa MK3S+](built-in-profiles.md#on-a-prusa-mk3s)).
+You can switch between a Bambu Lab printer and a Prusa with any filament that works on both, such as the
+built-in PETG, PLA and G-Flex PETG ([Filaments on a Prusa](filaments-and-profiles.md#filaments-on-a-prusa)).
+The profile, its Layers and your changes stay. Orca's print settings, the temperatures and the build plate
+become those of the printer you choose, so the parts are laid out on its plate, 250 × 210 mm for a Prusa
+MK3S+, and sliced again.
 
 With only one printer and nothing for download, the field is a plain line, not a menu.
 
