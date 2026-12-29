@@ -326,7 +326,6 @@ class SimulatedPrusaLink:
 
 
 class _Server(http.server.ThreadingHTTPServer):
-    daemon_threads = True
     block_on_close = False
 
     def handle_error(self, request, client_address):
@@ -408,7 +407,7 @@ def main(argv=None):
                               serial=asked.serial).start(asked.port)
 
     def say(text):
-        print(f"{time.strftime('%H:%M:%S')}  {text}", flush=True)
+        print(text, flush=True)
 
     say(f'simulated PrusaLink, scenario {asked.scenario}, on 127.0.0.1:{link.port}')
     say(f'username {asked.username}, password {asked.password} (test values)')

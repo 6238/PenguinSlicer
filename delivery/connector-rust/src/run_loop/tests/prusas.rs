@@ -27,11 +27,9 @@ fn with(printers: Vec<Printer>) -> Arc<World> {
 
 /// The contract's example: the one not yet built, or the one as built.
 fn example(name: &str) -> Value {
-    let read = |folder: &str| {
-        let folders = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/examples/");
-        std::fs::read_to_string(format!("{folders}{folder}connector-relay/{name}"))
-    };
-    let text = read("to-be-built/").or_else(|_| read("")).unwrap();
+    let built = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/examples/connector-relay");
+    let read = |folder: &str| std::fs::read_to_string(format!("{built}{folder}/{name}"));
+    let text = read("/../to-be-built/connector-relay").or_else(|_| read("")).unwrap();
     serde_json::from_str(&text).unwrap()
 }
 

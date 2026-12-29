@@ -120,7 +120,7 @@ pub fn read(home: &Path) -> Result<Settings, NotRead> {
         Err(error) => Err(error),
     };
     // A person is told of `config.toml` unless the reason names another.
-    let prusas = prusas.map_err(|error| NotRead::Other(format!("{PRUSA_FILE} beside it: {error}")))?;
+    let prusas = prusas.map_err(|error| NotRead::Other(format!("{PRUSA_FILE} in the same folder: {error}")))?;
     let own = settings.pairing.as_ref().map(|pairing| pairing.paired_at.as_str()).unwrap_or_default();
     let of_now = |printer: Printer| {
         // A printer connector of before paired anew, and knew nothing of this printer.

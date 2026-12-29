@@ -662,7 +662,12 @@ impl RelayClient {
                 answer.status
             )));
         }
-        self.state().1 = abilities::parse(answer.header(abilities::HEADER));
+        // A failure that names none is not PenguinSlicer's own, but of what stands before it while it is
+        // away: what it can do is as it was.
+        let named = answer.header(abilities::HEADER);
+        if named.is_some() || answer.status < 500 {
+            self.state().1 = abilities::parse(named);
+        }
         Ok(())
     }
 
@@ -1319,6 +1324,9 @@ mod tests {
         http.answers(|_| Err(NoAnswer::Closed));
         client.ping().unwrap_err();
         assert!(client.relay_can("print_stop"), "no answer says nothing");
+        http.answers(|_| Ok(json_answer(502, &json!({}))));
+        client.ping().unwrap_err();
+        assert!(client.relay_can("print_stop"), "nor does the page of a proxy");
         http.answers(|_| Ok(json_answer(200, &json!({}))));
         client.ping().unwrap();
         assert!(!client.relay_can("print_stop"), "no header lists none");
