@@ -65,6 +65,9 @@ def test_nothing_calls_onshape_for_the_user_before_the_wait_has_passed(signed_in
     assert (answer.status_code, answer.get_json()["code"], answer.headers["Retry-After"]) == (
         429, "onshape.asked_too_often", "7200")
     made, exchanged = len(onshape.requests), len(onshape.token_requests)
+    early = post_pick(signed_in)              # with tokens that need no renewal
+    assert (early.status_code, early.headers["Retry-After"]) == (429, "7200")
+    assert len(onshape.requests) == made
     clock.advance(3600)                       # the tokens' hour is over: a renewal would be due
     company = {**PANEL, "X-PenguinSlicer-Onshape-Company": "c0ffee0000000000000000ff"}
     for early in (post_pick(signed_in), signed_in.get("/api/me", headers=PANEL),

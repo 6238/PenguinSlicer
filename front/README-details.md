@@ -3559,7 +3559,8 @@ service's lines come reduced already or marked `in_full`
 asks for that with `X-Penguin-Log`. A line of no known Onshape group is reduced, Onshape's answers during a
 sign-in among them.
 
-**The reduced line** has `reduced` `true` when something was taken from it. Numbers, yes or no and
+**The reduced line** has `reduced` `true`, also when nothing had to be taken from it: by that mark
+Sentry's sender leaves the user's name out. Numbers, yes or no and
 nulls stay. A text stays only where a set of `reduced_log.py` names its field (`IDS`, `WORDS`,
 `MOMENTS`, `KINDS`, `CODE`, `CATALOG`, `FREE`), and only in the form that set allows; a field no set
 names is left out, so a new field is added to a set in the change that first writes it. What replaces

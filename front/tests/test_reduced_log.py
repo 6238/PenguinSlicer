@@ -48,7 +48,7 @@ NAMED = {"user_name": PLANTED["person"], "printer_name": PLANTED["printer"], "co
          "context": {"document_id": OTHER, "document_name": PLANTED["document"]},
          "lost": {"printers": [PLANTED["printer"]], "filaments": []}}
 FIELDS = sorted(frozenset().union(*(getattr(reduced_log, name) for name in (
-    "IDS", "WORDS", "MOMENTS", "CODE", "CATALOG", "FREE", "OUTSIDE", "WITHIN")), reduced_log.KINDS) - NAMED.keys()
+    "IDS", "WORDS", "MOMENTS", "CODE", "CATALOG", "FREE", "OUTSIDE", "WITHIN")), reduced_log.KINDS, {"file"}) - NAMED.keys()
     - {"time", "component", "event", "group", "user_key", "incident"})
 EVERY_EVENT = [(component, event) for component, rows in sentry.ROUTES.items() for event in rows] + [
     ("connector", event) for event in telemetry.EVENTS] + [("slice", "slice_job"), ("slice", "part_upload")]
@@ -99,15 +99,55 @@ def test_no_line_of_any_kind_holds_a_name_a_serial_number_or_an_address(tmp_path
 
 
 def test_no_field_holds_a_name_that_stands_alone_in_it():
-    """But for the texts of the code's own (`FREE`), which name what they quote."""
+    """But for the texts of the code's own (`FREE`), which name what they quote, and a name of one
+    word where the code writes an id, a name of its own or a kind of computer: no form tells them apart.
+    `file` is none of these, since a sliced file is named after its part."""
     record = Record(())
+    one_word = reduced_log.IDS | reduced_log.CODE | reduced_log.KINDS.keys() | {"route", "exception_class"}
+    assert "file" in FIELDS and "file" not in one_word
     for name in FIELDS:
         for value in PLANTED.values():
             for held in (value, [value], {"name": value, name: value}):
                 line = {"component": "front", "event": "error", name: held}
                 kept = json.dumps(record.kept(line))
                 if name not in reduced_log.FREE or value in (PLANTED["serial"], PLANTED["ipv4"], PLANTED["ipv6"]):
-                    assert planted_in(kept) in ([], ["file"]), (name, held)
+                    allowed = [PLANTED["file"]] if name in one_word else []
+                    assert [one for one in PLANTED.values() if one in kept and one not in allowed] == [], (name, held)
+
+
+def test_a_file_is_kept_only_where_it_is_a_file_of_the_code():
+    name = PLANTED["file"] + "_plus1-20261229-0810.gcode.3mf"
+    kept = reduced("relay", "delivery_stage", file=name, frames=[{"file": "penguin_front/app.py"}, {"file": name}])
+    assert "file" not in kept and kept["frames"] == [{"file": "penguin_front/app.py"}, {}]
+
+
+@pytest.mark.parametrize("groups, names", [((OTHER,), []), ((FULL,), [PLANTED["person"]])])
+def test_a_plain_error_line_reaches_sentry_with_no_name_of_another_groups_user(tmp_path, clock, sentry_sent, groups,
+                                                                               names):
+    """Nothing in the line needs taking out: only the sign-in of its request holds the name."""
+    _sender, log, _said = routed(tmp_path, clock)
+    log.record = Record((FULL,))
+    with flask.Flask("test").test_request_context("/"):
+        flask.g.penguin_identity = types.SimpleNamespace(user_id="u1", user_name=PLANTED["person"],
+                                                         groups=tuple((one, PLANTED["group"]) for one in groups))
+        log.write_as("front", "error", code="front.unexpected", status=500, user_key="u1", error_kind="service")
+    [event] = sentry_sent
+    assert "u1" in json.dumps(event)
+    assert [name for name in PLANTED.values() if name in json.dumps(event)] == names
+
+
+def test_a_line_about_the_logs_own_failure_is_reduced(tmp_path, clock, sentry_sent, monkeypatch):
+    _sender, log, _said = routed(tmp_path, clock)
+    log.record = Record((FULL,))
+
+    def refused(*_args, **_kwargs):
+        raise OSError(f"'{PLANTED['part']}' at {PLANTED['ipv4']} for {PLANTED['mail']}, {PLANTED['serial']}")
+    monkeypatch.setattr(log.bucket, "put", refused)
+    log.write_as("front", "start")
+    assert log.flush() is None
+    assert "log_bucket_unwritable" in log.stdout.getvalue() and len(sentry_sent) == 1
+    said = log.stdout.getvalue() + json.dumps(sentry_sent)
+    assert planted_in(said) == []
 
 
 def test_the_same_lines_of_a_group_kept_in_full_are_whole(tmp_path, clock, sentry_sent, sentry_lines):

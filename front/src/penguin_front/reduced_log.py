@@ -13,7 +13,7 @@ it was; every other one, a line of no known group included, is reduced:
   contracts/examples/reduced-texts.json);
 - a field that no set names is left out, so a line added later says nothing until its fields
   are named here;
-- a line that lost something says so with `reduced`.
+- every reduced line says so with `reduced`, one that lost nothing too.
 
 A printer's message is not kept at all: a line `printer_state` is, when what the
 printer does changed (`_Printers`).
@@ -101,8 +101,8 @@ KINDS = {
     "graphics_card": re.compile(r".*\b(?:ANGLE|Apple|NVIDIA|AMD|ATI|Radeon|Intel|Mesa|Mali|Adreno|PowerVR|"
                                 r"Google|Microsoft|llvmpipe|SwiftShader)\b.*"),
 }
-#: Names of the code: a file, a function, a route's template, a record in the state bucket.
-CODE = _set("file function record names oldest newest slice_route type_name")
+#: Names of the code: a function, a route's template, a record in the state bucket.
+CODE = _set("function record names oldest newest slice_route type_name")
 #: Names of the profile catalog's entries, which are Bambu Lab's and Orca's.
 CATALOG = _set("model printer printers filament process printer_profile filament_profile alias")
 #: Texts this repository's code wrote, which may quote a name.
@@ -331,8 +331,7 @@ class Record:
         serial = line.get("serial") or line.get("printer_serial")
         if isinstance(serial, str) and re.fullmatch(r"[0-9A-Za-z]{8,32}", serial):
             out["serial_end"] = serial[-4:]
-        if out != line or line.get("reduced"):
-            out["reduced"] = True
+        out["reduced"] = True       # also when nothing was taken out: Sentry's sender reads it
         return out
 
     def path(self, value):
@@ -438,6 +437,8 @@ class _Rules:
             return item if re.fullmatch(r"[A-Za-z_]\w{0,80}", item) and text(item) == item else _LEFT_OUT
         if key in KINDS:
             return when(KINDS[key]) if key != "graphics_card" or text(item) == item else _LEFT_OUT
+        if key == "file":           # a frame's; any other may be a sliced file's name
+            return when(_CODE_FILE) if inside == "frames" and text(item) == item else _LEFT_OUT
         if key == "route" or key in CODE:
             return when(_CODE) if text(item) == item else _LEFT_OUT
         if key in FREE:

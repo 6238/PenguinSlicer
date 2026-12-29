@@ -476,6 +476,7 @@ def test_after_a_pairing_the_status_is_asked_every_second_until_the_connector_is
     w.page.press("#pp-code", "Enter")
     w.until("return document.querySelector('#notices .n-what') !== null;")
     assert icon(w)["text"] == "…"
+    w.answered()                    # the ask at once after the pairing: its answer sets the next one's second
     printer_server.set_printer(example("printer-free.json"))
     w.page.clock.run_for(1_000)
     w.until("return document.querySelector('#pstat .ptext').textContent === 'Free';")
