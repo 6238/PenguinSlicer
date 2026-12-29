@@ -1,17 +1,23 @@
 # Printer models and nozzles
 
-PenguinSlicer slices for Bambu Lab printers with one nozzle, and sends prints to most of them
-through the [printer connector](glossary.md#printer-connector), a small program on a computer on
-the same network as the printer. Before it can send to a printer, two switches must be on at the
-printer, and you need three values from the printer's touchscreen to add it.
+PenguinSlicer slices for Bambu Lab printers with one nozzle and for the Prusa MK3S+. It sends prints
+to the Prusa and to most of the Bambu Lab printers through the
+[printer connector](glossary.md#printer-connector), a small program on a computer on the same network
+as the printer.
 
-Read [What this changes on the printer](printer-models.md#what-this-changes-on-the-printer) before
+A Bambu Lab printer needs two switches turned on at the printer, and three values from its
+touchscreen to add it. Read
+[What this changes on the printer](printer-models.md#what-this-changes-on-the-printer) before
 you turn anything on. The change is easy to undo, but while it is on, the printer works differently
 for everyone who uses it, not only through PenguinSlicer.
 
+A Prusa needs neither switch. [The Prusa MK3S+](printer-models.md#the-prusa-mk3s) says what it needs
+and what PenguinSlicer does not offer for it.
+
 ## What PenguinSlicer needs
 
-PenguinSlicer reaches a printer only when two switches on the printer's touchscreen are both on:
+PenguinSlicer reaches a Bambu Lab printer only when two switches on the printer's touchscreen are
+both on:
 
 - [LAN Only Mode](glossary.md#lan-only-mode), on some models called LAN Mode or LAN-only Mode. The
   printer then works on its own network only, without Bambu Lab's cloud.
@@ -140,9 +146,47 @@ to it. The printer still sends its messages to PenguinSlicer through the printer
 PenguinSlicer developers can read them to learn how it works.
 [First prints on a new model](printer-models.md#first-prints-on-a-new-model) says more.
 
+### The Prusa MK3S+
+
+PenguinSlicer reaches a Prusa MK3S+ through [PrusaLink](glossary.md#prusalink), version 0.7 or later,
+which on this printer runs on a Raspberry Pi attached to it. Nothing has to be switched on. To add
+the printer you type its IP address and the username and password that open its PrusaLink page in a
+browser. [Get the printer ready](set-up-a-printer.md#a-prusa-mk3s) says where to find them. An MK3S
+works too, and PenguinSlicer calls it a Prusa MK3S+.
+
+What you can do with it:
+
+- Print with PETG and G-Flex PETG, with all their built-in profiles, on its 0.4 mm standard nozzle.
+  The plate is 250 × 210 mm, and a part can be up to 210 mm tall.
+  [On a Prusa MK3S+](built-in-profiles.md#on-a-prusa-mk3s) gives the layer heights and temperatures.
+- Send a print, follow it with its percentage and time left, and stop it.
+- Have it on the same printer connector as Bambu Lab printers, and switch between them on the
+  Settings step.
+- Download the [sliced file](glossary.md#sliced-file), which for this printer ends in `.gcode`, and
+  print it from the printer's SD card.
+
+What works differently from a Bambu Lab printer:
+
+- Preparing is not shown as a stage of its own, and the print card gives no layer number, because
+  PrusaLink does not report them.
+- When the printer waits for someone, for example to change filament, the print card says "Look at the
+  printer's screen." It cannot say what the printer asks.
+- While the printer waits for someone, PrusaLink does not take a stop. Stop the print on the
+  printer's own screen then.
+
+What PenguinSlicer does not offer for it:
+
+- PLA and other filaments, other nozzle sizes, and the multi-material unit;
+- pictures from a camera, and answering a warning from the print card;
+- finding the printer again when its IP address changes. Type the new one on
+  [the printer's screen in the configuration area](printers-section.md#changing-a-prusas-ip-address-username-or-password).
+
+PenguinSlicer does not send to other Prusa models yet. If you try to add one, it says "The printer at
+that IP address is not a Prusa MK3S+."
+
 ## If a print does not start
 
-If a printer refuses to start a print, or
+If a Bambu Lab printer refuses to start a print, or
 PenguinSlicer says that the printer may not take commands from it:
 
 1. On the printer's touchscreen, check that LAN Only Mode is on.
@@ -157,6 +201,9 @@ commands, which PenguinSlicer cannot send. A printer that says so when it refuse
 refused to start the print. It answered that it could not verify where the command came from." In
 that case download the sliced file and print it another way.
 
+If a Prusa refuses, look at its own screen and at its PrusaLink page. PrusaLink takes a print only
+while the printer is free.
+
 ## Which models PenguinSlicer sends to
 
 - Bambu Lab H2S: slicing and sending
@@ -168,9 +215,10 @@ that case download the sliced file and print it another way.
 - Bambu Lab A1: slicing and sending
 - Bambu Lab A1 mini: slicing and sending
 - Bambu Lab P2S: slicing and download only
+- Prusa MK3S+: slicing and sending
 
-PenguinSlicer asks each printer for its model when the printer connector reaches it, and checks the
-answer against the serial number. Until the printer has answered, PenguinSlicer does not send to
+PenguinSlicer asks each printer for its model when the printer connector reaches it. For a Bambu Lab
+printer it also checks the answer against the serial number. Until the printer has answered, PenguinSlicer does not send to
 it, and says "Shop H2S has not told PenguinSlicer which Bambu Lab model it is." When the two
 disagree, it says "PenguinSlicer cannot tell which Bambu Lab model Shop H2S is." and does not send
 either. The model also decides what you can slice for: the Settings step offers a printer's model
@@ -195,7 +243,8 @@ A Bambu Lab nozzle has a size, 0.2, 0.4, 0.6 or 0.8 mm, and a [nozzle flow](glos
 standard, or [High Flow](glossary.md#high-flow), which melts plastic faster. The 0.2 mm nozzle comes
 in standard only. PenguinSlicer slices for one size and flow at a time, because both change the
 result: the line widths and layer heights follow the size, and some filament settings, such as the
-nozzle temperature, take a different value on a High Flow nozzle.
+nozzle temperature, take a different value on a High Flow nozzle. For the Prusa MK3S+ there is one
+choice, 0.4 mm standard.
 
 - In the configuration area, each printer lists the nozzles you
   have for it, up to 8. See [Printers, printer connectors and nozzles](printers-section.md#the-nozzles).
@@ -208,7 +257,7 @@ nozzle temperature, take a different value on a High Flow nozzle.
   printer reports only the size, PenguinSlicer checks the size and the Send step asks you to check
   the flow yourself. See [The Send step](send-step.md#the-nozzle).
 
-PenguinSlicer slices only for the printer types and nozzles Orca Slicer ships Bambu Lab profiles for.
+PenguinSlicer slices only for printer types and nozzles Orca Slicer ships profiles for.
 It does not offer a nozzle a model has no profile for, and a printer with such a nozzle fitted shows,
 for example, "PenguinSlicer does not slice for a Bambu Lab A1 mini with a 0.2 mm High Flow nozzle
 yet."
@@ -224,15 +273,15 @@ set the **Supports** menu on the Settings step to Off: the same profiles then sl
 
 ## First prints on a new model
 
-For the X1, P1 and A1 families a line in the configuration area says "Watch the printer's own screen
-during the first prints." The printer's own screen there is its touchscreen. During the first prints
-on such a model:
+For the X1, P1 and A1 families and the Prusa MK3S+, a line in the configuration area says "Watch the
+printer's own screen during the first prints." That is the screen on the printer itself. During the
+first prints on such a model:
 
-- Trust the printer's touchscreen over what PenguinSlicer shows, on the
+- Trust the printer's own screen over what PenguinSlicer shows, on the
   [printer-status icon](glossary.md#printer-status-icon) and in the
   [printer details](glossary.md#printer-details).
-- If PenguinSlicer says that the printer did not show the print as started, look at the touchscreen
+- If PenguinSlicer says that the printer did not show the print as started, look at the printer
   to see whether it started. PenguinSlicer never sends a print a second time by itself.
-- A fault may show only as an error code, as above. Search for the error code to read what it means.
+- On a Bambu Lab printer, a fault may show only as an error code, as above. Search for the error code to read what it means.
 
 If what you see is wrong, [report it](when-something-goes-wrong.md#reporting-a-problem).

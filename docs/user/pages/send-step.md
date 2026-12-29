@@ -7,8 +7,8 @@ The Send step is for one decision: send the sliced parts to a printer now, or do
 the print on the [print card](glossary.md#print-card) until it ends, and the
 [last-print card](glossary.md#last-print-card) then says how it ended.
 
-PenguinSlicer sends to Bambu Lab printers through a [printer connector](glossary.md#printer-connector),
-which your [Onshape group](glossary.md#onshape-group) runs on a computer on the same network as its
+PenguinSlicer sends to Bambu Lab printers and to the Prusa MK3S+ through a
+[printer connector](glossary.md#printer-connector), which your [Onshape group](glossary.md#onshape-group) runs on a computer on the same network as its
 printers. Someone sets this up once for the whole Onshape group
 ([Set up a printer](set-up-a-printer.md)). Until then, Download is the way to print. The
 [printer-status icon](glossary.md#printer-status-icon) at the top right of the panel shows the
@@ -86,6 +86,10 @@ warning may say that the printer may not take commands from PenguinSlicer, with 
 which opens [Printer models and nozzles](printer-models.md#which-models-penguinslicer-sends-to). Send
 stays on. A fault on those printers shows its error code without Bambu Lab's sentence for it.
 
+On a Prusa MK3S+, the step has fewer rows. There is no Print from, since the printer has one spool, and
+nothing about a storage card or a camera. [The print card](send-step.md#the-print-card-of-a-prusa)
+differs a little too.
+
 The Bambu Lab P2S is sliced for but not sent to: download its sliced file. Two-nozzle printers are not
 offered.
 
@@ -148,7 +152,8 @@ When none matches, Send waits for you to choose.
 - You cannot choose an empty slot, nor a spool the printer connector cannot start a print from; its
   line says why.
 
-When the printer reports no filament sources, the print is from the external spool.
+When a Bambu Lab printer reports no filament sources, the print is from the external spool. On a Prusa
+MK3S+ it is from the spool loaded in the printer.
 
 ## The plate-clear line
 
@@ -182,7 +187,9 @@ Pressing Send sends at once, with no question asked: the plate-clear line is the
 send waits for its answer, the button is off. Once the send is accepted, the button follows the print's
 stage (sending, preparing, printing, waiting for a person) until the printer is free again.
 
-Download saves the sliced file to your computer, for printing from Orca Slicer or Bambu Studio. It
+Download saves the sliced file to your computer, for printing from Orca Slicer or Bambu Studio. For a
+Prusa MK3S+ the file ends in `.gcode`: copy it to the printer's SD card and print it from there, or
+upload it on the PrusaLink page of the printer. Download
 leaves a notification naming what was downloaded and the file's size, for example "Downloaded the
 sliced file of 3 instances (4.2 MB)." Download needs no printer.
 
@@ -262,6 +269,20 @@ gives no time left, the card estimates it from the sliced file's print time, cou
 and marks it as an estimate, such as about 1 h 40 min, time left, estimated. Once that estimate runs
 out, the time left reads "not known yet". The printer's own time left replaces the estimate as soon as
 it comes.
+
+### The print card of a Prusa
+
+The print card of a Prusa MK3S+ shows what PrusaLink reports, which is less than a Bambu Lab printer
+does:
+
+- Preparing is not told apart from Printing. The card says Printing from the time the printer starts,
+  heating and levelling included.
+- The percent and the time left are there. The layer number is not.
+- "Waiting for a person" covers a pause, a change of filament and anything else the printer waits for.
+  The card says "Look at the printer's screen.", and what the printer asks is on its own screen.
+- **Stop print** works while the printer prints and while the print is paused. While the printer waits
+  for someone, PrusaLink does not take the stop, and the card says "The printer refused to stop the
+  print." Stop it on the printer's own screen.
 
 ### Cancel sending and Stop print
 
