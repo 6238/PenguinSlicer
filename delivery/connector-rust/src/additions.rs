@@ -588,6 +588,95 @@ mod tests {
         assert_eq!((kit.results(), kit.checks()), (sent, 1));
     }
 
+    fn a_prusa(address: &str, username: &str, password: &str) -> Value {
+        let values = json!({"address": address, "username": username, "password": password});
+        json!({"id": C1, "printer": P2, "add": true, "kind": "prusa", "values": values})
+    }
+
+    #[test]
+    fn a_prusa_is_added_by_what_its_prusalink_tells() {
+        let kit = Made::default().kit();
+        kit.does(&a_prusa("prusalink.local:8080", "maker", "a password"));
+        assert_eq!(kit.tell.told()[0], Told::Secret("a password".into()));
+        let mut applied = result(P2, "applied");
+        applied["serial_end"] = "4242".into();
+        assert_eq!(kit.results(), [applied.clone()]);
+        let (_, held) = kit.writer.with_id(P2).unwrap();
+        assert_eq!(
+            (held.prusa_address().as_str(), held.username.as_deref()),
+            ("prusalink.local:8080", Some("maker"))
+        );
+        assert_eq!(
+            (held.access_code.as_str(), held.printer_model.as_str()),
+            ("a password", settings::PRUSA_MODEL)
+        );
+        assert_eq!((held.pairing.as_str(), held.printer_serial.as_str()), ("then", "czpx4720x004xc34242"));
+        // A PenguinSlicer that does not know of Prusas hears of none.
+        assert!(kit.additions.reports(false).is_empty());
+        let notes = format!("{:?}", &kit.tell.told()[1..]);
+        assert!(!notes.contains("a password") && !notes.contains("czpx4720"), "{notes}");
+
+        // Handed out again to a run that holds it: there is nothing to check.
+        let kit = Made { held: vec![held], ..Made::default() }.kit();
+        kit.does(&a_prusa("prusalink.local:8080", "maker", "a password"));
+        assert_eq!((kit.results(), kit.checks()), (vec![applied], 0));
+
+        // The same Prusa under another id.
+        let kit = Made {
+            held: vec![Printer { username: Some("maker".into()), ..held_as_prusa() }],
+            ..Made::default()
+        }
+        .kit();
+        kit.does(&a_prusa("192.0.2.60", "maker", "a password"));
+        let mut twin = result(P2, "already_added");
+        twin["existing"] = P1.into();
+        assert_eq!(kit.results(), [twin]);
+
+        let kit = Made { at_once: false, ..Made::default() }.kit();
+        kit.additions.given(&a_prusa("192.0.2.60", "maker", "a password"));
+        assert_eq!((kit.additions.checking(false).len(), kit.additions.checking(true).len()), (0, 1));
+    }
+
+    fn held_as_prusa() -> Printer {
+        held(P1, "CZPX4720X004XC34242", false)
+    }
+
+    #[test]
+    fn a_prusa_that_fails_the_check_is_reported_with_no_serial_number() {
+        use Checked::*;
+        for finds in [Rejected, AddressSilent, NotPrusalink, OtherModel, PrinterNotTold, PrusalinkTooOld] {
+            let kit = Made { finds, ..Made::default() }.kit();
+            kit.does(&a_prusa("192.0.2.60", "maker", "a password"));
+            assert_eq!(kit.results(), [result(P2, finds.word())]);
+            assert!(kit.writer.printers().is_empty() && kit.added.lock().unwrap().is_empty());
+        }
+        let kit = Made::default().kit();
+        kit.during(|| panic!("the check broke"));
+        kit.does(&a_prusa("192.0.2.60", "maker", "a password"));
+        assert_eq!(kit.results(), [result(P2, "address_silent")]);
+    }
+
+    #[test]
+    fn a_prusas_values_have_a_form_too() {
+        for right in ["192.168.1.60", "prusalink.local", "192.168.1.60:8080"] {
+            assert!(read_prusa_address(right).is_some(), "{right}");
+        }
+        for wrong in ["", "http://prusalink.local", "a/b", "a:0", "a:99999", "a:", "a b", "a:80:90"] {
+            assert_eq!(read_prusa_address(wrong), None, "{wrong}");
+        }
+        assert!(is_username("mak") && is_password("p") && is_password("two words: \"é\""));
+        for wrong in ["ma", "a:bc", "a\"bc", "a\nbc"] {
+            assert!(!is_username(wrong), "{wrong}");
+        }
+        assert!(!is_password("") && !is_password("a\nb"));
+        // A kind of a later PenguinSlicer.
+        let mut later = first();
+        later["kind"] = "voron".into();
+        let kit = Made::default().kit();
+        kit.does(&later);
+        assert_eq!((kit.checks(), kit.writer.printers().len()), (0, 0));
+    }
+
     #[test]
     fn a_printer_that_fails_the_check_is_reported_and_not_written() {
         for finds in Checked::ALL.into_iter().filter(|found| *found != Checked::Applied) {

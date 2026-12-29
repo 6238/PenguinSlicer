@@ -473,6 +473,27 @@ mod tests {
     }
 
     #[test]
+    fn a_prusas_messages_go_only_to_a_penguinslicer_that_reads_them() {
+        let kit = kit_of(MAX_HELD_BYTES);
+        let status = br#"{"prusalink": {"path": "/api/v1/status", "status": 200, "body": {}}}"#;
+        kit.store.arrived(status, 0.0, "");
+        kit.store.arrived(b"{\"print\": {}}", 0.0, "");
+        // The first answer says that this one does not.
+        kit.store.take_prusas(false);
+        kit.store.told(true, None);
+        kit.store.arrived(status, 0.0, "");
+        assert_eq!(kit.store.waiting(10_000).len(), 1);
+        // One of each path is passed on, and then none that says the same.
+        kit.store.take_prusas(true);
+        kit.store.told(true, Some(&json!({"ignored_paths": ["prusalink.body.at"], "pass_on_every_s": 60})));
+        let job = br#"{"prusalink": {"path": "/api/v1/job", "status": 200, "body": {}}}"#;
+        for said in [&status[..], job, status, job] {
+            kit.store.arrived(said, 0.0, "");
+        }
+        assert_eq!(kit.store.waiting(10_000).len(), 3);
+    }
+
+    #[test]
     fn the_access_code_is_replaced_wherever_it_is_and_nothing_else_is() {
         let kit = kit();
         let mark = "[access code]";

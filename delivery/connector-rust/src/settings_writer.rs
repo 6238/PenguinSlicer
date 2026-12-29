@@ -533,6 +533,49 @@ mod tests {
         assert!(save_token(&home.join("none"), "tok").is_err());
     }
 
+    /// A printer connector of before reads and writes `config.toml` whole and knows of no other.
+    #[test]
+    fn the_prusas_have_a_file_of_their_own() {
+        let folder = Folder::new();
+        let home = folder.path();
+        let bambu =
+            Settings { pairing: pairing(NEW), printers: vec![printer(P1, "S1")], ..Settings::default() };
+        save(home, &bambu).unwrap();
+        let config = fs::read(home.join(settings::FILE)).unwrap();
+        assert!(!home.join(settings::PRUSA_FILE).exists());
+
+        let prusa = Printer {
+            pairing: NEW.into(),
+            name: "Bench \"MK3S+\"".into(),
+            printer_ip: "prusalink.local".into(),
+            printer_mqtt_port: 8080,
+            username: Some("maker".into()),
+            access_code: "a \\ password".into(),
+            printer_model: settings::PRUSA_MODEL.into(),
+            printer_found_by: "typed".into(),
+            ..printer(P2, "CZPX4720X004XC34242")
+        };
+        let both = Settings { printers: vec![printer(P1, "S1"), prusa.clone()], ..bambu.clone() };
+        save(home, &both).unwrap();
+        assert_eq!(settings::read(home), Ok(both.clone()));
+        assert_eq!(fs::read(home.join(settings::FILE)).unwrap(), config);
+
+        // One of before was paired anew in between: the Prusa is held, and served no more.
+        save(home, &Settings { pairing: pairing("2026-12-28T00:00:00Z"), ..both.clone() }).unwrap();
+        let read = settings::read(home).unwrap();
+        let of_before = Printer { unknown: true, ..prusa };
+        assert_eq!(read.printers, [printer(P1, "S1"), of_before]);
+        let writer = SettingsWriter::new(home, read);
+        writer.drop_unknown_prusas().saved.unwrap();
+        assert_eq!(ids(&writer), [P1]);
+        assert!(!home.join(settings::PRUSA_FILE).exists());
+
+        // What no person wrote is said to be of that file.
+        fs::write(home.join(settings::PRUSA_FILE), "[[printers]]\npassword = \"SECRET99").unwrap();
+        let said = settings::read(home).unwrap_err().to_string();
+        assert!(said.contains(settings::PRUSA_FILE) && !said.contains("SECRET99"), "{said}");
+    }
+
     /// The files of `tests/fixtures/` that both connectors write alike. With `WRITE_ALIKE` set, a test
     /// writes its own part of them (`tests/with_packages/test_files_alike.py` says when).
     fn alike(name: &str) -> PathBuf {

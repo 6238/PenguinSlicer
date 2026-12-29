@@ -216,6 +216,9 @@ mod tests {
             "--address-try-seconds",
             "--serial-check-seconds",
             "--first-status-seconds",
+            // A Prusa's, which the Python connector does not serve.
+            "--prusa-look-seconds",
+            "--prusa-printing-look-seconds",
         ] {
             assert_eq!(timing.option(option, "0.25"), Some(Ok(())), "{option}");
         }

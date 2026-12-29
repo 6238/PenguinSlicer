@@ -213,7 +213,7 @@ fn inflate(packed: &mut dyn Read, out: &mut Out) -> io::Result<()> {
 }
 
 #[cfg(test)]
-pub mod tests {
+pub(crate) mod tests {
     use miniz_oxide::deflate::compress_to_vec;
 
     use super::*;

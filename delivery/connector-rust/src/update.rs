@@ -479,6 +479,18 @@ mod tests {
             assert_eq!(read(&wrong), None, "{wrong}");
         }
         assert_eq!(read_current(b"<!doctype html><title>Sign in</title>"), None);
+
+        // GitHub had no Mac free: that system's program is of an earlier connector version.
+        let mut without = right.clone();
+        without["files"] = json!({"another": {"size": 9, "sha256": "b".repeat(64)}});
+        without["earlier"] = json!({SYSTEM: {"code": "ba9876543210", "built": "2026-12-20T16:00:00Z",
+                                             "files": right["files"]}});
+        assert_eq!(
+            read(&without).unwrap(),
+            Current { code: "ba9876543210".to_owned(), ..read(&right).unwrap() }
+        );
+        without["earlier"][SYSTEM]["code"] = json!(7);
+        assert_eq!(read(&without), None);
     }
 
     #[test]
