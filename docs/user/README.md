@@ -242,8 +242,8 @@ renderer reads `name` and `width` only.
 
 ## The page ids, the help ids and the anchors
 
-The 27 page ids are the sources' names: `index`, `not-found`, the seven how-to pages of
-`order.json`, the seventeen reference pages and the one unlinked page, `printer-connector-program`. The 18 help ids are the names of `help/*.md`.
+The 26 page ids are the sources' names: `index`, `not-found`, the seven how-to pages of
+`order.json` and the seventeen reference pages. The 18 help ids are the names of `help/*.md`.
 
 Each page carries a heading for each section its description in the details names, and those
 headings' anchors are the ones other pages, the help texts and the wizard link to: a change keeps

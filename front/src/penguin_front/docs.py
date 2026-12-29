@@ -60,7 +60,7 @@ REDIRECT_CACHE = "public, max-age=86400"
 #: The pages moved inside `/docs`, `{old name: new name}`: the page rows of
 #: `docs/user/redirects.json`'s `docs`, held equal to them by the suite. The front server's
 #: image holds `front/` only, so the rows are written here as well as there.
-MOVED = {}
+MOVED = {"printer-connector-program": "set-up-a-printer"}
 #: The longest name a `docs_not_found` line keeps.
 ASKED_CHARS = 64
 #: The most `docs_page` and `docs_not_found` lines in one hour of the clock (*proposed*).

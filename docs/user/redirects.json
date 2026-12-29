@@ -43,5 +43,7 @@
       "anchors": []
     }
   ],
-  "docs": []
+  "docs": [
+    {"from": "printer-connector-program", "to": "set-up-a-printer"}
+  ]
 }

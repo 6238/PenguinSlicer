@@ -158,35 +158,34 @@ page to add the printer. Where each is on each family's screen is in the documen
 
 **At the connector's computer.** The administrator:
 
-1. installs `uv`, a small program from its maker that runs Python programs and brings what
-   they need, version 0.8.14 or later; it finds or installs a suitable Python itself;
-2. downloads the printer connector, one file, from the address that computer reaches
-   PenguinSlicer at, followed by "/connector.py", into a folder of its own that is not synced to a cloud (the settings
-   kept beside the file hold the printer's access code). Nobody signs in to download it,
-   and the file already carries the address it came from, so no address is ever typed;
-3. runs the connector's run command in a terminal window and leaves it open. It asks
+1. copies one line from the documentation page
+   [Set up a printer](../docs/user/pages/set-up-a-printer.md#run-the-printer-connector-the-first-time)
+   and pastes it into PowerShell or Terminal. It downloads the printer connector, one program that
+   needs nothing else, into the folder `penguinslicer` in the home folder (the settings
+   kept beside the program hold the printer's access code) and starts it. Nobody signs in to download it,
+   and the program knows PenguinSlicer's address, so no address is ever typed;
+2. leaves the window open. The connector asks
    nothing: with no pairing yet it shows a **pairing code**, to type into PenguinSlicer
    under Add a printer connector ([Pairing](#pairing)). The connector runs only while that
    window and that computer do; nothing starts it again after a restart
    ([A connector that was switched off](#a-connector-that-was-switched-off));
-4. then, on PenguinSlicer's page, adds each printer to that printer connector with its
+3. then, on PenguinSlicer's page, adds each printer to that printer connector with its
    serial number, IP address and access code
    ([Printer connectors and printers](#printer-connectors-and-printers)). The printer
    connector checks the printer at once and the page says whether it was added, or the one
    thing in the way.
 
-The commands are given in the form the person's own system takes, read from how the file
-was saved: on Windows the file is started through `uv`, and on macOS and Linux the file
-itself is run once its execute bit is set. A browser that saved the file under another name
-("connector (1).py") is followed, and a name no system can quote is not printed: the
+The commands are given in the form the person's own system takes, with the name the program
+was saved under. A browser that saved it under another name
+("penguinslicer-connector (1)") is followed, and a name no system can quote is not printed: the
 command says to rename the file first.
 
-**Each start brings it up to date.** At every start, the file fetches the printer
-connector's latest code from the PenguinSlicer it came from, and the few programs that code
-needs from the public Python package index. Bringing the connector up to date is stopping
-it and starting it again. When PenguinSlicer or the package index cannot be reached, the
-file says so in one line and runs the copy already on that computer, so a connector that
-was working keeps working; only the very first start needs both.
+**Each start brings it up to date.** At every start, the program asks PenguinSlicer for a
+newer version of itself, and when there is one downloads it, takes its place and goes on.
+Bringing the connector up to date is stopping
+it and starting it again. When that fails, the
+program says so in one line and runs as it is, so a connector that
+was working keeps working.
 
 Two other commands exist. Status runs the connection check for each printer in turn and
 says what the connector sees (its settings without its secrets, each step of the check,
@@ -2838,8 +2837,8 @@ to be rewritten later as a single executable, which changes how it is installed.
 **The single executable is built** since Wed 2026-12-23: the same printer connector rewritten in Rust,
 for Mac, Windows and Linux, with nothing to install beside it. It reads the settings `connector.py` reads,
 so an administrator moves to it and back by hand without pairing again, and it brings itself up to date at each start.
-[Its own page](connector-rust/README.md) says how. Nobody has used it at a real printer yet, and
-`connector.py` stays the printer connector everyone is told to use until a trial has gone well.
+[Its own page](connector-rust/README.md) says how. It printed at the H2S on Mon 2026-12-28, and is since then
+the only printer connector the documentation names. `connector.py` is still served, for the way back.
 
 Recommendation: record and show the version, keep the refusal as a rule that is built
 but set to refuse nothing, and leave self-updating to the design of the single

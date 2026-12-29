@@ -63,7 +63,7 @@ PenguinSlicer's own terms.
 ### Printers
 
 - [The printer connector](printer-connector.md): what it is, what it needs, what its
-  terminal window shows, and its connection check.
+  window shows, and its connection check.
 - [Printer models and nozzles](printer-models.md): which Bambu Lab printers PenguinSlicer
   sends to, the two modes each needs, and nozzle sizes.
 - [The built-in profiles, and why each setting is what it is](built-in-profiles.md): the PETG

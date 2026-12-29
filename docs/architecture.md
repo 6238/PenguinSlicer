@@ -428,9 +428,10 @@ next sync, and tries a clearing the bucket refused again at each following sync;
 the recommendation of an item still open to the owner
 ([Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)).
 
-The connector's code comes from the front server: a person downloads one file,
-`connector.py`, from PenguinSlicer's address, and at each start it fetches the connector's
-code from that same address and runs the copy it has when it cannot, so a deploy of the
+The connector is one program for each of Mac, Windows and Linux
+([its own page](../delivery/connector-rust/README.md)), and it comes from the front server: a person
+downloads it from PenguinSlicer's address, and at each start it asks that same address for a
+newer one and runs as it is when it cannot get it, so a deploy of the
 front server brings every running connector up to date at its next start. The server sends
 the connector data, never behaviour: which files of ended prints to remove, which filament
 source a print starts from, what the plate needs, and when to stop a print; the connector
