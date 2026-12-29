@@ -4523,7 +4523,9 @@ The worker reads `Metadata/plate_1.gcode` from the archive ([the sliced file](..
 and prepares what is drawn. **The method** is the first trial's method C
 ([wizard/trials/preview/README.md](trials/preview/README.md), and the
 [trial's record](../docs/orchestration/phase-2/records/wizard-1a-trial-preview.md) for its figures and
-why): every segment a box as wide as its line and as tall as its layer, its top and its long side
+why; it reads Orca's comments in both their forms, `; FEATURE: ` and `; CHANGE_LAYER` for a Bambu Lab
+printer, `;TYPE:` and `;LAYER_CHANGE` for another maker's): every segment a box as wide as its line
+and as tall as its layer, its top and its long side
 towards the camera drawn, six vertices of its own (instanced drawing is far slower in software
 drawing), walls' tops 0.01 mm over the lines that end against them; while moving (turning the view
 or dragging the layer bar), every D-th layer of a coarser reading (arcs within 0.1 mm), each box D

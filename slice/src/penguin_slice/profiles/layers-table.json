@@ -252,6 +252,13 @@
    "thick_as_medium": false,
    "thin": "0.32mm Standard @BBL X1C 0.8 nozzle",
    "thin_as_medium": false
+  },
+  "Prusa MK3S+ 0.4 nozzle": {
+   "medium": "0.20mm Speed @MK3S 0.4",
+   "thick": "0.30mm Draft @MK3S 0.4",
+   "thick_as_medium": false,
+   "thin": "0.15mm Quality @MK3S 0.4",
+   "thin_as_medium": false
   }
  }
 }

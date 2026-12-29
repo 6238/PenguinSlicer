@@ -64,8 +64,8 @@ def default_names():
 def choose_profiles(printer, filament, process, catalog=None, nozzle_flow=None):
     """The three files for a slice. `printer` None is the default set, whose filament and
     process may be left out (None) or named. Otherwise (`printer`, `nozzle_flow`) is a printer
-    type and nozzle of the catalog, `nozzle_flow` None meaning High Flow, but standard for a
-    0.2 mm nozzle; the filament and process must fit it. Raises ProfileError otherwise."""
+    type and nozzle of the catalog, `nozzle_flow` None meaning High Flow, but standard for a printer
+    with no High Flow nozzle; the filament and process must fit it. Raises ProfileError otherwise."""
     if printer is None:
         not_offered = f"filament {_shown(filament)} or process {_shown(process)} is not offered"
         _printer, default_filament, default_process = default_names()

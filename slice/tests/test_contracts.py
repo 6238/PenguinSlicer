@@ -199,7 +199,23 @@ class TestSlicedFile:
         return slice_plate_configuration(configuration, tmp_path / "out")
 
     def test_summary_fields(self, sliced):
-        assert names(SLICED_FILE_DOC, "## Summary") == list(service.SUMMARY_FIELDS) == list(sliced.summary)
+        listed = [name for name in names(SLICED_FILE_DOC, "## Summary") if name != "printer_file"]
+        assert listed == list(service.SUMMARY_FIELDS) == list(sliced.summary)
+
+    def test_a_prusas_summary_says_the_printer_takes_g_code(self, tmp_path, monkeypatch):
+        install_fake_orca(tmp_path, monkeypatch, "ok")
+        plate = phase_2_of_the_example()
+        configuration = {**plate, "instances": [{**plate["instances"][0], "x": 125.0, "y": 105.0}],
+                         "printer": "Prusa MK3S+ 0.4 nozzle", "overrides": {},
+                         "filament": "Generic PETG @Prusa MK3S+ 0.4 nozzle", "process": "0.20mm Speed @MK3S 0.4"}
+        summary = slice_plate_configuration(example_parts(tmp_path).read(configuration), tmp_path / "out").summary
+        to_be_built = CONTRACTS / "examples" / "to-be-built" / "sliced-file-prusa.json"
+        example = json.loads((to_be_built if to_be_built.is_file() else CONTRACTS / "examples" / to_be_built.name)
+                             .read_text())
+        assert list(summary) == list(example)
+        same = ("printer_file", "material", "nozzle_diameter_mm", "nozzle_flow", "printer_model", "filament_id",
+                "filament_profile")
+        assert {k: summary[k] for k in same} == {k: example[k] for k in same}
 
     def test_example_matches_the_summary_the_code_writes(self, sliced):
         example = json.loads(SLICED_FILE_EXAMPLE.read_text())
