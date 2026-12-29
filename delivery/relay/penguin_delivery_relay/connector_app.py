@@ -499,7 +499,7 @@ def make_connector_app(relay):
         found, _number = relay.engine.finish_job(printer, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
                                                fields=body.get('fields'),
-                                               variant=relay.kind_of(printer))
+                                               variant=relay.failure_variant(printer, detail))
         # A repeat of an acknowledgement answered 503: the engine took it the first time and
         # holds the job no more; its moment is written now.
         repeat = not found and relay.ack_unwritten(printer, job_id)

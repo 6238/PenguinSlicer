@@ -79,8 +79,9 @@ A box stays ticked while a search hides it, so you can tick filaments from sever
 nothing matching, the screen says "No filament matches. Change the search or the menus."
 
 **Add** adds every ticked filament in one save. PenguinSlicer gives each new filament one profile,
-named Standard, with Medium layers. What it is for reads, for example, "Generic PETG as Orca ships it". So a new filament prints exactly as Orca Slicer's profile does until you change
-it. A second filament made from the same catalog filament takes the next free number, such as
+named Standard, with Medium layers. What it is for reads, for example, "Generic PETG as Orca ships it". So a new filament prints as Orca Slicer's profile does until you change it. On a Prusa, a brand's
+filament takes a few values from Prusa's own settings
+([Filaments on a Prusa](filaments-and-profiles.md#filaments-on-a-prusa)). A second filament made from the same catalog filament takes the next free number, such as
 Generic PETG 2. Add then opens the first new filament's section, which lists in green every filament
 added.
 

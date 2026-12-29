@@ -3496,15 +3496,17 @@ Their sentences are [the error report's](error-report.md#printer-deliverys).
 
 ## Prusa printers
 
-Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md) and
-[its details](../docs/specs/2026-12-29-prusa-printers-design-details.md). A page or a front server of before them goes on
+Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md),
+[its details](../docs/specs/2026-12-29-prusa-printers-design-details.md) and
+[the design of more Prusa models](../docs/specs/2026-12-29-prusa-filaments-and-models-models.md). A page or a front server of before them goes on
 with Bambu Lab printers as it did.
 
 | Where | For a Prusa |
 |---|---|
 | A printer, an addition (`GET /api/printers`) and the printer object | `kind`: `"bambu"` or `"prusa"`. Missing (a front server of before): `"bambu"` |
-| A printer connector (`GET /api/printers`) | `adds`: `{"prusa": <word>}`, whether a Prusa can be added through it ([printers-prusa.json](examples/wizard-front/printers-prusa.json)). Words: `yes`; `restart`, a restart gives it the ability; `not_out`, the program served for its system cannot do it; `other_program`, it is `connector.py`; `not_known`. The order they are decided in is [in the details](../docs/specs/2026-12-29-prusa-printers-design-details.md#what-a-restart-would-bring). Missing: the page shows no kind of printer. A word the page does not know is `not_known` |
-| `POST /api/printer/printers` | `kind`, left out for `bambu`. With `prusa`, `values` holds exactly `address`, `username` and `password` ([printer-add-request-prusa.json](examples/wizard-front/printer-add-request-prusa.json)). Refusals, before any value is looked at: `409 delivery.connector_lacks_kind`; then `422 delivery.address_invalid`, `delivery.username_invalid`, `delivery.password_invalid` |
+| A printer connector (`GET /api/printers`) | `adds`: `{"prusa": <word>, "prusa_models": <word>}`, whether a Prusa MK3S+, and whether any other Prusa, can be added through it ([printers-prusa.json](examples/wizard-front/printers-prusa.json)). Words: `yes`; `restart`, a restart gives it the ability; `not_out`, the program served for its system cannot do it; `other_program`, it is `connector.py`; `not_known`. The order they are decided in is [in the details](../docs/specs/2026-12-29-prusa-printers-design-details.md#what-a-restart-would-bring). `adds` missing: the page shows no kind of printer. `prusa_models` missing (a front server that knows the MK3S+ alone): `not_known`. A word the page does not know is `not_known` |
+| A printer of `GET /api/printers` | `model`: the one the person chose. `stated_model`: the one the printer says it is, in the same form, when it is another; `null` when it is the same, not told or none PenguinSlicer knows. A Bambu Lab printer has no such key. `nozzle.flow` is `null` for a Prusa MK4S, CORE One and CORE One L: PrusaLink does not tell it |
+| `POST /api/printer/printers` | `kind`, left out for `bambu`. `model` with `prusa`: `Prusa MK3S+`, `Prusa MK3.5`, `Prusa MK4`, `Prusa MK4S`, `Prusa MINI+`, `Prusa XL`, `Prusa CORE One` or `Prusa CORE One L`, any other `400 front.bad_request`; left out, a Prusa MK3S+, which is how the page sends one. With `prusa`, `values` holds exactly `address`, `username` and `password` ([printer-add-request-prusa.json](examples/wizard-front/printer-add-request-prusa.json)). Refusals, before any value is looked at: `409 delivery.connector_lacks_kind`; then `422 delivery.address_invalid`, `delivery.username_invalid`, `delivery.password_invalid` |
 | `POST /api/printer/connection-change` | For a Prusa `values` holds one or more of `address`, `username` and `password` ([printer-connection-change-request-prusa.json](examples/wizard-front/printer-connection-change-request-prusa.json)). A key of the other kind is `400 front.bad_request`. `connection_change.results` has the same keys |
 | `GET /api/printer/printers/<id>/values` | For a Prusa `{"address", "username", "password"}` ([printer-values-prusa.json](examples/wizard-front/printer-values-prusa.json)) |
 | `outage.case` | Two new words: `connector_lacks_kind`, with the state `offline`, a Prusa whose printer connector was put back to an earlier program (the page takes its text from that connector's `adds`); `prusalink_without_printer`, with `unreachable`. `printer_case` of `printer_case_shown` may name both |
@@ -3515,11 +3517,11 @@ with Bambu Lab printers as it did.
 
 | Result | Sentence |
 |---|---|
-| `rejected` | "PrusaLink rejected the username or the password." "Type the ones that open the PrusaLink page of the printer, then press Add printer again." |
-| `address_silent` | "Nothing answered at that IP address within 15 seconds." "Check the IP address on the printer's screen, and that the printer and its Raspberry Pi are on." |
+| `rejected` | "PrusaLink rejected the username or the password." "Type the ones that open the PrusaLink page of the printer, then press Add printer again." Every model but the MK3S+: "Type the ones the printer's screen shows under Settings, Network, PrusaLink, then press Add printer again." |
+| `address_silent` | "Nothing answered at that IP address within 15 seconds." "Check the IP address on the printer's screen, and that the printer and its Raspberry Pi are on." Every model but the MK3S+: "Check the IP address on the printer's screen, that the printer is on, and that PrusaLink is enabled there under Settings, Network, PrusaLink." |
 | `not_prusalink` | "What answered at that IP address is not PrusaLink." "Check the IP address on the printer's screen." |
-| `other_model` | "The printer at that IP address is not a Prusa MK3S+." "PenguinSlicer cannot send to another Prusa yet." |
-| `printer_not_told` | "PrusaLink answered, but it has not reached its printer." "Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again." |
+| `other_model` | "The printer at that IP address is not a Prusa MK3S+." "Choose its model under Kind of printer." Only from a printer connector that can add the MK3S+ alone |
+| `printer_not_told` | "PrusaLink answered, but it has not reached its printer." "Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again." Every model but the MK3S+: "PrusaLink answered, but it did not say which printer it is." "Check that the printer has finished starting, then press Add printer again." |
 | `prusalink_too_old` | "This PrusaLink is too old for PenguinSlicer." "Update PrusaLink to version 0.7 or later, then press Add printer again." |
 
 **The codes:**
@@ -3528,6 +3530,6 @@ with Bambu Lab printers as it did.
 |---|---|---|---|---|
 | `delivery.connector_lacks_kind` | `409` | An addition | false | [printer-add-connector-lacks-kind.json](examples/wizard-front/printer-add-connector-lacks-kind.json) |
 | `delivery.connector_lacks_kind` | `409` | A send, a value change, the values, a print stop | false | [printer-send-connector-lacks-kind.json](examples/wizard-front/printer-send-connector-lacks-kind.json) |
-| `delivery.connector_lacks_kind` | (a delivery job's final report) | A job not started when its connector synced without `prusa_link` | false | [printer-delivery-connector-lacks-kind.json](examples/wizard-front/printer-delivery-connector-lacks-kind.json) |
+| `delivery.connector_lacks_kind` | (a delivery job's final report) | A job not started when its connector synced without the abilities the printer's model needs | false | [printer-delivery-connector-lacks-kind.json](examples/wizard-front/printer-delivery-connector-lacks-kind.json) |
 | `delivery.username_invalid` | `422` | An addition, a value change: fewer than 3 or more than 256 characters, a `:` or a quotation mark in it | false | [printer-username-invalid.json](examples/wizard-front/printer-username-invalid.json) |
 | `delivery.password_invalid` | `422` | An addition, a value change: empty, or more than 256 characters | false | [printer-password-invalid.json](examples/wizard-front/printer-password-invalid.json) |

@@ -625,7 +625,7 @@ class TestCheckPart:
         (box_stl(0.05, 0.05, 0.05), "slice.part_too_small", "This part is too small to print (0.05 x 0.05 x 0.05 mm)."),
         (box_stl(500, 500, 500), "slice.part_too_large",
          "This part is 500 x 500 x 500 mm, larger than any printer here can print in any orientation (the largest "
-         "prints 340.0 x 320.0 x 340.0 mm)."),
+         "prints 360.0 x 360.0 x 360.0 mm)."),
     ])
     def test_a_part_that_cannot_be_sliced_is_refused_naming_no_part(self, base, data, code, message):
         with pytest.raises(MeshError) as caught:
@@ -663,7 +663,7 @@ class TestCheckPart:
 
     def test_the_largest_printer_is_the_envelope_of_the_catalog(self):
         plate = service.largest_plate()
-        assert (plate["max"], plate["height"]) == ([340.0, 320.0], 340.0)
+        assert (plate["max"], plate["height"]) == ([360.0, 360.0], 360.0)
 
     def test_a_catalog_that_cannot_be_read_is_a_server_profile_problem(self, base, monkeypatch):
         from penguin_slice import print_config

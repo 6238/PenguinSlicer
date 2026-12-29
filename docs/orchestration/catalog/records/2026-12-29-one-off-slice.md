@@ -1,6 +1,6 @@
 # The one-off slice per printer type and nozzle, Tue 2026-12-29
 
-A calibration run of the catalog against the real Orca 2.4.2 (`make -C slice catalog-calibration`, the wider profile catalog's details, "The one-off slice per printer type and nozzle"). Each printer type and nozzle sliced the sample part with its default Orca print settings and the filament profile of Generic PLA High Speed that fits it, or of Generic PETG where none does.
+A calibration run of the catalog against the real Orca 2.4.2 (`make -C slice catalog-calibration`, the wider profile catalog's details, "The one-off slice per printer type and nozzle"). Each printer type and nozzle sliced the sample part with its default Orca print settings and the filament profile of Generic PLA High Speed that fits it.
 
 | Printer type and nozzle | Flow | Verdict | Sentence |
 |---|---|---|---|
@@ -61,7 +61,56 @@ A calibration run of the catalog against the real Orca 2.4.2 (`make -C slice cat
 | Bambu Lab X1E 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Bambu Lab X1E |
 | Bambu Lab X1E 0.8 nozzle | High Flow | slices | the summary names a 0.8 mm High Flow nozzle and Bambu Lab X1E |
 | Bambu Lab X1E 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Bambu Lab X1E |
+| Prusa CORE One 0.25 nozzle | standard | slices | the summary names a 0.25 mm standard nozzle and Prusa CORE One |
+| Prusa CORE One 0.3 nozzle | standard | slices | the summary names a 0.3 mm standard nozzle and Prusa CORE One |
+| Prusa CORE One 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa CORE One |
+| Prusa CORE One 0.5 nozzle | standard | slices | the summary names a 0.5 mm standard nozzle and Prusa CORE One |
+| Prusa CORE One 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa CORE One |
+| Prusa CORE One 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa CORE One |
+| Prusa CORE One HF 0.4 nozzle | High Flow | slices | the summary names a 0.4 mm High Flow nozzle and Prusa CORE One |
+| Prusa CORE One HF 0.5 nozzle | High Flow | slices | the summary names a 0.5 mm High Flow nozzle and Prusa CORE One |
+| Prusa CORE One HF 0.6 nozzle | High Flow | slices | the summary names a 0.6 mm High Flow nozzle and Prusa CORE One |
+| Prusa CORE One HF 0.8 nozzle | High Flow | slices | the summary names a 0.8 mm High Flow nozzle and Prusa CORE One |
+| Prusa CORE One L 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa CORE One L |
+| Prusa CORE One L 0.5 nozzle | standard | slices | the summary names a 0.5 mm standard nozzle and Prusa CORE One L |
+| Prusa CORE One L 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa CORE One L |
+| Prusa CORE One L 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa CORE One L |
+| Prusa CORE One L HF 0.4 nozzle | High Flow | slices | the summary names a 0.4 mm High Flow nozzle and Prusa CORE One L |
+| Prusa CORE One L HF 0.5 nozzle | High Flow | slices | the summary names a 0.5 mm High Flow nozzle and Prusa CORE One L |
+| Prusa CORE One L HF 0.6 nozzle | High Flow | slices | the summary names a 0.6 mm High Flow nozzle and Prusa CORE One L |
+| Prusa CORE One L HF 0.8 nozzle | High Flow | slices | the summary names a 0.8 mm High Flow nozzle and Prusa CORE One L |
+| Prusa MINI+ 0.25 nozzle | standard | slices | the summary names a 0.25 mm standard nozzle and Prusa MINI+ |
+| Prusa MINI+ 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa MINI+ |
+| Prusa MINI+ 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa MINI+ |
+| Prusa MINI+ 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa MINI+ |
+| Prusa MK3.5 0.25 nozzle | standard | slices | the summary names a 0.25 mm standard nozzle and Prusa MK3.5 |
+| Prusa MK3.5 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa MK3.5 |
+| Prusa MK3.5 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa MK3.5 |
+| Prusa MK3.5 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa MK3.5 |
+| Prusa MK3S+ 0.25 nozzle | standard | slices | the summary names a 0.25 mm standard nozzle and Prusa MK3S+ |
 | Prusa MK3S+ 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa MK3S+ |
+| Prusa MK3S+ 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa MK3S+ |
+| Prusa MK3S+ 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa MK3S+ |
+| Prusa MK4 0.25 nozzle | standard | slices | the summary names a 0.25 mm standard nozzle and Prusa MK4 |
+| Prusa MK4 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa MK4 |
+| Prusa MK4 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa MK4 |
+| Prusa MK4 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa MK4 |
+| Prusa MK4S 0.25 nozzle | standard | slices | the summary names a 0.25 mm standard nozzle and Prusa MK4S |
+| Prusa MK4S 0.3 nozzle | standard | slices | the summary names a 0.3 mm standard nozzle and Prusa MK4S |
+| Prusa MK4S 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa MK4S |
+| Prusa MK4S 0.5 nozzle | standard | slices | the summary names a 0.5 mm standard nozzle and Prusa MK4S |
+| Prusa MK4S 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa MK4S |
+| Prusa MK4S 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa MK4S |
+| Prusa MK4S HF 0.4 nozzle | High Flow | slices | the summary names a 0.4 mm High Flow nozzle and Prusa MK4S |
+| Prusa MK4S HF 0.5 nozzle | High Flow | slices | the summary names a 0.5 mm High Flow nozzle and Prusa MK4S |
+| Prusa MK4S HF 0.6 nozzle | High Flow | slices | the summary names a 0.6 mm High Flow nozzle and Prusa MK4S |
+| Prusa MK4S HF 0.8 nozzle | High Flow | slices | the summary names a 0.8 mm High Flow nozzle and Prusa MK4S |
+| Prusa XL 0.25 nozzle | standard | slices | the summary names a 0.25 mm standard nozzle and Prusa XL |
+| Prusa XL 0.3 nozzle | standard | slices | the summary names a 0.3 mm standard nozzle and Prusa XL |
+| Prusa XL 0.4 nozzle | standard | slices | the summary names a 0.4 mm standard nozzle and Prusa XL |
+| Prusa XL 0.5 nozzle | standard | slices | the summary names a 0.5 mm standard nozzle and Prusa XL |
+| Prusa XL 0.6 nozzle | standard | slices | the summary names a 0.6 mm standard nozzle and Prusa XL |
+| Prusa XL 0.8 nozzle | standard | slices | the summary names a 0.8 mm standard nozzle and Prusa XL |
 
 ## A filament with no form for a High Flow nozzle
 
@@ -70,3 +119,62 @@ Generic PLA on Bambu Lab P1S 0.4 nozzle, High Flow nozzle: standard values used:
 ## For the offered list
 
 Every printer type and nozzle slices: nothing goes into `not_offered`.
+
+## The printers of other makers
+
+Each printer type and nozzle with every set of its row of the table of layers, in Generic PETG, Generic PLA and Generic TPU, and each 0.4 mm nozzle also with every profile of the built-in default configuration.
+
+| Printer type and nozzle | Flow | Slices done |
+|---|---|---|
+| Prusa CORE One 0.25 nozzle | standard | 9 of 9 |
+| Prusa CORE One 0.3 nozzle | standard | 9 of 9 |
+| Prusa CORE One 0.4 nozzle | standard | 15 of 15 |
+| Prusa CORE One 0.5 nozzle | standard | 9 of 9 |
+| Prusa CORE One 0.6 nozzle | standard | 9 of 9 |
+| Prusa CORE One 0.8 nozzle | standard | 9 of 9 |
+| Prusa CORE One HF 0.4 nozzle | High Flow | 15 of 15 |
+| Prusa CORE One HF 0.5 nozzle | High Flow | 9 of 9 |
+| Prusa CORE One HF 0.6 nozzle | High Flow | 9 of 9 |
+| Prusa CORE One HF 0.8 nozzle | High Flow | 9 of 9 |
+| Prusa CORE One L 0.4 nozzle | standard | 15 of 15 |
+| Prusa CORE One L 0.5 nozzle | standard | 9 of 9 |
+| Prusa CORE One L 0.6 nozzle | standard | 9 of 9 |
+| Prusa CORE One L 0.8 nozzle | standard | 9 of 9 |
+| Prusa CORE One L HF 0.4 nozzle | High Flow | 15 of 15 |
+| Prusa CORE One L HF 0.5 nozzle | High Flow | 9 of 9 |
+| Prusa CORE One L HF 0.6 nozzle | High Flow | 9 of 9 |
+| Prusa CORE One L HF 0.8 nozzle | High Flow | 9 of 9 |
+| Prusa MINI+ 0.25 nozzle | standard | 9 of 9 |
+| Prusa MINI+ 0.4 nozzle | standard | 15 of 15 |
+| Prusa MINI+ 0.6 nozzle | standard | 9 of 9 |
+| Prusa MINI+ 0.8 nozzle | standard | 6 of 6 |
+| Prusa MK3.5 0.25 nozzle | standard | 9 of 9 |
+| Prusa MK3.5 0.4 nozzle | standard | 15 of 15 |
+| Prusa MK3.5 0.6 nozzle | standard | 9 of 9 |
+| Prusa MK3.5 0.8 nozzle | standard | 6 of 6 |
+| Prusa MK3S+ 0.25 nozzle | standard | 6 of 6 |
+| Prusa MK3S+ 0.4 nozzle | standard | 15 of 15 |
+| Prusa MK3S+ 0.6 nozzle | standard | 9 of 9 |
+| Prusa MK3S+ 0.8 nozzle | standard | 9 of 9 |
+| Prusa MK4 0.25 nozzle | standard | 9 of 9 |
+| Prusa MK4 0.4 nozzle | standard | 15 of 15 |
+| Prusa MK4 0.6 nozzle | standard | 9 of 9 |
+| Prusa MK4 0.8 nozzle | standard | 9 of 9 |
+| Prusa MK4S 0.25 nozzle | standard | 9 of 9 |
+| Prusa MK4S 0.3 nozzle | standard | 9 of 9 |
+| Prusa MK4S 0.4 nozzle | standard | 15 of 15 |
+| Prusa MK4S 0.5 nozzle | standard | 9 of 9 |
+| Prusa MK4S 0.6 nozzle | standard | 9 of 9 |
+| Prusa MK4S 0.8 nozzle | standard | 9 of 9 |
+| Prusa MK4S HF 0.4 nozzle | High Flow | 15 of 15 |
+| Prusa MK4S HF 0.5 nozzle | High Flow | 9 of 9 |
+| Prusa MK4S HF 0.6 nozzle | High Flow | 9 of 9 |
+| Prusa MK4S HF 0.8 nozzle | High Flow | 9 of 9 |
+| Prusa XL 0.25 nozzle | standard | 6 of 6 |
+| Prusa XL 0.3 nozzle | standard | 9 of 9 |
+| Prusa XL 0.4 nozzle | standard | 15 of 15 |
+| Prusa XL 0.5 nozzle | standard | 6 of 6 |
+| Prusa XL 0.6 nozzle | standard | 6 of 6 |
+| Prusa XL 0.8 nozzle | standard | 9 of 9 |
+
+498 of 498 slices were done.

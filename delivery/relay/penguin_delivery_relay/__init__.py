@@ -4,7 +4,8 @@ The front server imports only the names contracts/relay-caller.md lists: `Relay`
 objects and exceptions of its calls (`PlateNeeds` among them), `FolderStore`, `testing.store_tests`, and the
 connector's files it hands out (`pack_connector`, `ConnectorFiles`, `ConnectorUnusable`,
 with `WHEEL_NAME` and `ADDRESS_PLACEHOLDER`), and the relay's copy of the table of filament
-profile names (`FILAMENT_PROFILE_NAMES`), which the log's reader names a plate's profile by. The rest
+profile names (`FILAMENT_PROFILE_NAMES`), which the log's reader names a plate's profile by,
+and the models of Prusa a person can choose (`PRUSA_MODELS`). The rest
 (`PrinterRelay`, the relay's working memory, and `error_report`) is printer delivery's own,
 for its tests.
 """
@@ -15,6 +16,7 @@ from .contract import (Answer, Asker, ConditionFailed, NotFound, PlateNeeds, Rel
 from .connector_files import (ADDRESS_PLACEHOLDER, WHEEL_NAME, ConnectorFiles,
                               ConnectorUnusable, pack_connector)
 from .errors import error_report
+from .kinds import MODELS as PRUSA_MODELS
 from .plate_fit import PROFILE_NAMES as FILAMENT_PROFILE_NAMES
 from .relay import PrinterRelay
 from .service import Relay, Subscription

@@ -10,20 +10,27 @@ const inPrinters = (printer) => `in the configuration's Printers section: open i
 // ---- prusalink_without_printer
 export const PRUSA_WITHOUT_PRINTER_FIRST = 'PrusaLink answers, but the printer does not.';
 export const PRUSA_WITHOUT_PRINTER_STEP = 'Check that the printer is on and that its cable to the Raspberry Pi is in place.';
+// ---- connected_no_status, of a printer with its own PrusaLink
+export const BUILT_IN_NO_STATUS_STEP = "Look at the printer's own screen.";
 // ---- connected_no_status
 export const PRUSA_NO_STATUS_FIRST = 'PrusaLink answers, but it is not reporting what the printer is doing.';
 
 // ---- access_code_rejected
 export const PRUSA_REJECTED_FIRST = 'PrusaLink rejected the username or the password.';
-export const PRUSA_REJECTED_STEPS = (printer) => [
-  'Find the username and the password that open the PrusaLink page of the printer.',
+export const PRUSA_REJECTED_STEPS = (printer, beside) => [
+  beside ? 'Find the username and the password that open the PrusaLink page of the printer.' : BUILT_IN_REJECTED_FIRST_STEP,
   `Enter them ${inPrinters(printer)}. Press Change beside the username and beside the password, type them and press Save.`,
 ];
 
+// A printer with its own PrusaLink shows them (Prusa's firmware: Settings, Network, PrusaLink).
+export const BUILT_IN_REJECTED_FIRST_STEP = "Read the username and the password on the printer's screen, under Settings, Network, PrusaLink.";
+
 // ---- no_answer, printer_not_accepting, other_device, connector_computer_moved, not_known
 export const PRUSA_ON_STEP = 'Check that the printer and its Raspberry Pi are on.';
+export const BUILT_IN_ON_STEP = 'Check that the printer is on, and that PrusaLink is enabled on its screen under Settings, Network, PrusaLink.';
 export const PRUSA_ADDRESS_STEP = (printer) => `Read the IP address on the printer's screen and compare it with the one ${inPrinters(printer)}. If it is another one, press Change beside the IP address, type the new one and press Save.`;
 export const PRUSA_NETWORK_STEP = 'Check that the Raspberry Pi and the computer running the printer connector are on the same network, and that this computer is not using a VPN.';
+export const BUILT_IN_NETWORK_STEP = 'Check that the printer and the computer running the printer connector are on the same network, and that this computer is not using a VPN.';
 export const PRUSA_NOT_PRUSALINK_FIRST = (printer) => `What answers at the IP address of ${printer} is not PrusaLink.`;
 export const PRUSALINK_SILENT_FIRST = (printer) => `PrusaLink did not answer at the IP address of ${printer}.`;
 export const PRUSA_OTHER_HARDWARE_FIRST = (printer) => `The device at the IP address of ${printer} has a different hardware address than before.`;

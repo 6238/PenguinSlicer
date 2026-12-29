@@ -2,23 +2,28 @@
  "aliases": [
   {
    "alias": "AliZ PA-CF",
-   "file": "filament/AliZ_PA-CF.json"
+   "file": "filament/AliZ_PA-CF.json",
+   "other_file": "other/AliZ_PA-CF.json"
   },
   {
    "alias": "AliZ PETG",
-   "file": "filament/AliZ_PETG.json"
+   "file": "filament/AliZ_PETG.json",
+   "other_file": "other/AliZ_PETG.json"
   },
   {
    "alias": "AliZ PETG-CF",
-   "file": "filament/AliZ_PETG-CF.json"
+   "file": "filament/AliZ_PETG-CF.json",
+   "other_file": "other/AliZ_PETG-CF.json"
   },
   {
    "alias": "AliZ PETG-Metal",
-   "file": "filament/AliZ_PETG-Metal.json"
+   "file": "filament/AliZ_PETG-Metal.json",
+   "other_file": "other/AliZ_PETG-Metal.json"
   },
   {
    "alias": "AliZ PLA",
-   "file": "filament/AliZ_PLA.json"
+   "file": "filament/AliZ_PLA.json",
+   "other_file": "other/AliZ_PLA.json"
   },
   {
    "alias": "BETA ABS",
@@ -198,87 +203,112 @@
   },
   {
    "alias": "Bambu ABS",
-   "file": "filament/Bambu_ABS.json"
+   "file": "filament/Bambu_ABS.json",
+   "other_file": "other/Bambu_ABS.json"
   },
   {
    "alias": "Bambu ABS-GF",
-   "file": "filament/Bambu_ABS-GF.json"
+   "file": "filament/Bambu_ABS-GF.json",
+   "other_file": "other/Bambu_ABS-GF.json"
   },
   {
    "alias": "Bambu ASA",
-   "file": "filament/Bambu_ASA.json"
+   "file": "filament/Bambu_ASA.json",
+   "other_file": "other/Bambu_ASA.json"
   },
   {
    "alias": "Bambu ASA-Aero",
-   "file": "filament/Bambu_ASA-Aero.json"
+   "file": "filament/Bambu_ASA-Aero.json",
+   "other_file": "other/Bambu_ASA-Aero.json"
   },
   {
    "alias": "Bambu ASA-CF",
-   "file": "filament/Bambu_ASA-CF.json"
+   "file": "filament/Bambu_ASA-CF.json",
+   "other_file": "other/Bambu_ASA-CF.json"
   },
   {
    "alias": "Bambu PA-CF",
-   "file": "filament/Bambu_PA-CF.json"
+   "file": "filament/Bambu_PA-CF.json",
+   "other_file": "other/Bambu_PA-CF.json"
   },
   {
    "alias": "Bambu PA6-CF",
-   "file": "filament/Bambu_PA6-CF.json"
+   "file": "filament/Bambu_PA6-CF.json",
+   "other_file": "other/Bambu_PA6-CF.json"
   },
   {
    "alias": "Bambu PA6-GF",
-   "file": "filament/Bambu_PA6-GF.json"
+   "file": "filament/Bambu_PA6-GF.json",
+   "other_file": "other/Bambu_PA6-GF.json"
   },
   {
    "alias": "Bambu PAHT-CF",
-   "file": "filament/Bambu_PAHT-CF.json"
+   "file": "filament/Bambu_PAHT-CF.json",
+   "other_file": "other/Bambu_PAHT-CF.json"
   },
   {
    "alias": "Bambu PC",
-   "file": "filament/Bambu_PC.json"
+   "file": "filament/Bambu_PC.json",
+   "other_file": "other/Bambu_PC.json"
   },
   {
    "alias": "Bambu PC FR",
-   "file": "filament/Bambu_PC_FR.json"
+   "file": "filament/Bambu_PC_FR.json",
+   "other_file": "other/Bambu_PC_FR.json"
   },
   {
    "alias": "Bambu PET-CF",
-   "file": "filament/Bambu_PET-CF.json"
+   "file": "filament/Bambu_PET-CF.json",
+   "other_file": "other/Bambu_PET-CF.json"
   },
   {
    "alias": "Bambu PETG Basic",
-   "file": "filament/Bambu_PETG_Basic.json"
+   "file": "filament/Bambu_PETG_Basic.json",
+   "other_file": "other/Bambu_PETG_Basic.json"
   },
   {
    "alias": "Bambu PETG HF",
-   "file": "filament/Bambu_PETG_HF.json"
+   "file": "filament/Bambu_PETG_HF.json",
+   "other_file": "other/Bambu_PETG_HF.json"
   },
   {
    "alias": "Bambu PETG Translucent",
-   "file": "filament/Bambu_PETG_Translucent.json"
+   "file": "filament/Bambu_PETG_Translucent.json",
+   "other_file": "other/Bambu_PETG_Translucent.json"
   },
   {
    "alias": "Bambu PETG-CF",
-   "file": "filament/Bambu_PETG-CF.json"
+   "file": "filament/Bambu_PETG-CF.json",
+   "other_file": "other/Bambu_PETG-CF.json"
   },
   {
    "alias": "Bambu PLA Aero",
-   "file": "filament/Bambu_PLA_Aero.json"
+   "file": "filament/Bambu_PLA_Aero.json",
+   "other_file": "other/Bambu_PLA_Aero.json"
   },
   {
    "alias": "Bambu PLA Basic",
-   "file": "filament/Bambu_PLA_Basic.json"
+   "file": "filament/Bambu_PLA_Basic.json",
+   "other_file": "other/Bambu_PLA_Basic.json"
   },
   {
    "alias": "Bambu PLA Dynamic",
-   "file": "filament/Bambu_PLA_Dynamic.json"
+   "file": "filament/Bambu_PLA_Dynamic.json",
+   "other_file": "other/Bambu_PLA_Dynamic.json"
   },
   {
    "alias": "Bambu PLA Galaxy",
-   "file": "filament/Bambu_PLA_Galaxy.json"
+   "file": "filament/Bambu_PLA_Galaxy.json",
+   "other_file": "other/Bambu_PLA_Galaxy.json"
   },
   {
    "alias": "Bambu PLA Glow",
-   "file": "filament/Bambu_PLA_Glow.json"
+   "file": "filament/Bambu_PLA_Glow.json",
+   "other_file": "other/Bambu_PLA_Glow.json"
+  },
+  {
+   "alias": "Bambu PLA Impact",
+   "other_file": "other/Bambu_PLA_Impact.json"
   },
   {
    "alias": "Bambu PLA Lite",
@@ -286,31 +316,38 @@
   },
   {
    "alias": "Bambu PLA Marble",
-   "file": "filament/Bambu_PLA_Marble.json"
+   "file": "filament/Bambu_PLA_Marble.json",
+   "other_file": "other/Bambu_PLA_Marble.json"
   },
   {
    "alias": "Bambu PLA Matte",
-   "file": "filament/Bambu_PLA_Matte.json"
+   "file": "filament/Bambu_PLA_Matte.json",
+   "other_file": "other/Bambu_PLA_Matte.json"
   },
   {
    "alias": "Bambu PLA Metal",
-   "file": "filament/Bambu_PLA_Metal.json"
+   "file": "filament/Bambu_PLA_Metal.json",
+   "other_file": "other/Bambu_PLA_Metal.json"
   },
   {
    "alias": "Bambu PLA Silk",
-   "file": "filament/Bambu_PLA_Silk.json"
+   "file": "filament/Bambu_PLA_Silk.json",
+   "other_file": "other/Bambu_PLA_Silk.json"
   },
   {
    "alias": "Bambu PLA Silk+",
-   "file": "filament/Bambu_PLA_Silk_.json"
+   "file": "filament/Bambu_PLA_Silk_.json",
+   "other_file": "other/Bambu_PLA_Silk_.json"
   },
   {
    "alias": "Bambu PLA Sparkle",
-   "file": "filament/Bambu_PLA_Sparkle.json"
+   "file": "filament/Bambu_PLA_Sparkle.json",
+   "other_file": "other/Bambu_PLA_Sparkle.json"
   },
   {
    "alias": "Bambu PLA Tough",
-   "file": "filament/Bambu_PLA_Tough.json"
+   "file": "filament/Bambu_PLA_Tough.json",
+   "other_file": "other/Bambu_PLA_Tough.json"
   },
   {
    "alias": "Bambu PLA Tough+",
@@ -322,15 +359,18 @@
   },
   {
    "alias": "Bambu PLA Wood",
-   "file": "filament/Bambu_PLA_Wood.json"
+   "file": "filament/Bambu_PLA_Wood.json",
+   "other_file": "other/Bambu_PLA_Wood.json"
   },
   {
    "alias": "Bambu PLA-CF",
-   "file": "filament/Bambu_PLA-CF.json"
+   "file": "filament/Bambu_PLA-CF.json",
+   "other_file": "other/Bambu_PLA-CF.json"
   },
   {
    "alias": "Bambu PPA-CF",
-   "file": "filament/Bambu_PPA-CF.json"
+   "file": "filament/Bambu_PPA-CF.json",
+   "other_file": "other/Bambu_PPA-CF.json"
   },
   {
    "alias": "Bambu PPS-CF",
@@ -338,31 +378,38 @@
   },
   {
    "alias": "Bambu PVA",
-   "file": "filament/Bambu_PVA.json"
+   "file": "filament/Bambu_PVA.json",
+   "other_file": "other/Bambu_PVA.json"
   },
   {
    "alias": "Bambu Support For PA/PET",
-   "file": "filament/Bambu_Support_For_PA_PET.json"
+   "file": "filament/Bambu_Support_For_PA_PET.json",
+   "other_file": "other/Bambu_Support_For_PA_PET.json"
   },
   {
    "alias": "Bambu Support For PLA",
-   "file": "filament/Bambu_Support_For_PLA.json"
+   "file": "filament/Bambu_Support_For_PLA.json",
+   "other_file": "other/Bambu_Support_For_PLA.json"
   },
   {
    "alias": "Bambu Support For PLA/PETG",
-   "file": "filament/Bambu_Support_For_PLA_PETG.json"
+   "file": "filament/Bambu_Support_For_PLA_PETG.json",
+   "other_file": "other/Bambu_Support_For_PLA_PETG.json"
   },
   {
    "alias": "Bambu Support G",
-   "file": "filament/Bambu_Support_G.json"
+   "file": "filament/Bambu_Support_G.json",
+   "other_file": "other/Bambu_Support_G.json"
   },
   {
    "alias": "Bambu Support W",
-   "file": "filament/Bambu_Support_W.json"
+   "file": "filament/Bambu_Support_W.json",
+   "other_file": "other/Bambu_Support_W.json"
   },
   {
    "alias": "Bambu Support for ABS",
-   "file": "filament/Bambu_Support_for_ABS.json"
+   "file": "filament/Bambu_Support_for_ABS.json",
+   "other_file": "other/Bambu_Support_for_ABS.json"
   },
   {
    "alias": "Bambu TPU 85A",
@@ -374,11 +421,13 @@
   },
   {
    "alias": "Bambu TPU 95A",
-   "file": "filament/Bambu_TPU_95A.json"
+   "file": "filament/Bambu_TPU_95A.json",
+   "other_file": "other/Bambu_TPU_95A.json"
   },
   {
    "alias": "Bambu TPU 95A HF",
-   "file": "filament/Bambu_TPU_95A_HF.json"
+   "file": "filament/Bambu_TPU_95A_HF.json",
+   "other_file": "other/Bambu_TPU_95A_HF.json"
   },
   {
    "alias": "Bambu TPU for AMS",
@@ -386,19 +435,23 @@
   },
   {
    "alias": "COEX ABS",
-   "file": "filament/COEX_ABS.json"
+   "file": "filament/COEX_ABS.json",
+   "other_file": "other/COEX_ABS.json"
   },
   {
    "alias": "COEX ABS PRIME",
-   "file": "filament/COEX_ABS_PRIME.json"
+   "file": "filament/COEX_ABS_PRIME.json",
+   "other_file": "other/COEX_ABS_PRIME.json"
   },
   {
    "alias": "COEX ASA PRIME",
-   "file": "filament/COEX_ASA_PRIME.json"
+   "file": "filament/COEX_ASA_PRIME.json",
+   "other_file": "other/COEX_ASA_PRIME.json"
   },
   {
    "alias": "COEX NYLEX PA6-CF",
-   "file": "filament/COEX_NYLEX_PA6-CF.json"
+   "file": "filament/COEX_NYLEX_PA6-CF.json",
+   "other_file": "other/COEX_NYLEX_PA6-CF.json"
   },
   {
    "alias": "COEX NYLEX UNFILLED ",
@@ -406,43 +459,325 @@
   },
   {
    "alias": "COEX PCTG PRIME",
-   "file": "filament/COEX_PCTG_PRIME.json"
+   "file": "filament/COEX_PCTG_PRIME.json",
+   "other_file": "other/COEX_PCTG_PRIME.json"
   },
   {
    "alias": "COEX PETG",
-   "file": "filament/COEX_PETG.json"
+   "file": "filament/COEX_PETG.json",
+   "other_file": "other/COEX_PETG.json"
   },
   {
    "alias": "COEX PLA",
-   "file": "filament/COEX_PLA.json"
+   "file": "filament/COEX_PLA.json",
+   "other_file": "other/COEX_PLA.json"
   },
   {
    "alias": "COEX PLA PRIME",
-   "file": "filament/COEX_PLA_PRIME.json"
+   "file": "filament/COEX_PLA_PRIME.json",
+   "other_file": "other/COEX_PLA_PRIME.json"
   },
   {
    "alias": "COEX PLA+Silk",
-   "file": "filament/COEX_PLA_Silk.json"
+   "file": "filament/COEX_PLA_Silk.json",
+   "other_file": "other/COEX_PLA_Silk.json"
   },
   {
    "alias": "COEX TPE 30D",
-   "file": "filament/COEX_TPE_30D.json"
+   "file": "filament/COEX_TPE_30D.json",
+   "other_file": "other/COEX_TPE_30D.json"
   },
   {
    "alias": "COEX TPE 40D",
-   "file": "filament/COEX_TPE_40D.json"
+   "file": "filament/COEX_TPE_40D.json",
+   "other_file": "other/COEX_TPE_40D.json"
   },
   {
    "alias": "COEX TPE 60D",
-   "file": "filament/COEX_TPE_60D.json"
+   "file": "filament/COEX_TPE_60D.json",
+   "other_file": "other/COEX_TPE_60D.json"
   },
   {
    "alias": "COEX TPU 60A",
-   "file": "filament/COEX_TPU_60A.json"
+   "file": "filament/COEX_TPU_60A.json",
+   "other_file": "other/COEX_TPU_60A.json"
+  },
+  {
+   "alias": "DREMC ABS-GF",
+   "other_file": "other/DREMC_ABS-GF.json"
+  },
+  {
+   "alias": "DREMC PA6-CF",
+   "other_file": "other/DREMC_PA6-CF.json"
+  },
+  {
+   "alias": "DREMC PPA-CF",
+   "other_file": "other/DREMC_PPA-CF.json"
+  },
+  {
+   "alias": "Elas ASA",
+   "other_file": "other/Elas_ASA.json"
+  },
+  {
+   "alias": "Elas PETG Basic",
+   "other_file": "other/Elas_PETG_Basic.json"
+  },
+  {
+   "alias": "Elas PLA Basic",
+   "other_file": "other/Elas_PLA_Basic.json"
+  },
+  {
+   "alias": "Elas PLA Pro",
+   "other_file": "other/Elas_PLA_Pro.json"
+  },
+  {
+   "alias": "Elegoo ABS",
+   "other_file": "other/Elegoo_ABS.json"
+  },
+  {
+   "alias": "Elegoo ASA",
+   "other_file": "other/Elegoo_ASA.json"
+  },
+  {
+   "alias": "Elegoo ASA-CF",
+   "other_file": "other/Elegoo_ASA-CF.json"
+  },
+  {
+   "alias": "Elegoo PAHT-CF",
+   "other_file": "other/Elegoo_PAHT-CF.json"
+  },
+  {
+   "alias": "Elegoo PC",
+   "other_file": "other/Elegoo_PC.json"
+  },
+  {
+   "alias": "Elegoo PC-FR",
+   "other_file": "other/Elegoo_PC-FR.json"
+  },
+  {
+   "alias": "Elegoo PET-CF",
+   "other_file": "other/Elegoo_PET-CF.json"
+  },
+  {
+   "alias": "Elegoo PETG",
+   "other_file": "other/Elegoo_PETG.json"
+  },
+  {
+   "alias": "Elegoo PETG HF",
+   "other_file": "other/Elegoo_PETG_HF.json"
+  },
+  {
+   "alias": "Elegoo PETG PRO",
+   "other_file": "other/Elegoo_PETG_PRO.json"
+  },
+  {
+   "alias": "Elegoo PETG Translucent",
+   "other_file": "other/Elegoo_PETG_Translucent.json"
+  },
+  {
+   "alias": "Elegoo PETG-CF",
+   "other_file": "other/Elegoo_PETG-CF.json"
+  },
+  {
+   "alias": "Elegoo PETG-GF",
+   "other_file": "other/Elegoo_PETG-GF.json"
+  },
+  {
+   "alias": "Elegoo PLA",
+   "other_file": "other/Elegoo_PLA.json"
+  },
+  {
+   "alias": "Elegoo PLA Basic",
+   "other_file": "other/Elegoo_PLA_Basic.json"
+  },
+  {
+   "alias": "Elegoo PLA Galaxy",
+   "other_file": "other/Elegoo_PLA_Galaxy.json"
+  },
+  {
+   "alias": "Elegoo PLA Glow",
+   "other_file": "other/Elegoo_PLA_Glow.json"
+  },
+  {
+   "alias": "Elegoo PLA Marble",
+   "other_file": "other/Elegoo_PLA_Marble.json"
+  },
+  {
+   "alias": "Elegoo PLA Matte",
+   "other_file": "other/Elegoo_PLA_Matte.json"
+  },
+  {
+   "alias": "Elegoo PLA PRO",
+   "other_file": "other/Elegoo_PLA_PRO.json"
+  },
+  {
+   "alias": "Elegoo PLA Silk",
+   "other_file": "other/Elegoo_PLA_Silk.json"
+  },
+  {
+   "alias": "Elegoo PLA Sparkle",
+   "other_file": "other/Elegoo_PLA_Sparkle.json"
+  },
+  {
+   "alias": "Elegoo PLA Translucent2",
+   "other_file": "other/Elegoo_PLA_Translucent2.json"
+  },
+  {
+   "alias": "Elegoo PLA Wood",
+   "other_file": "other/Elegoo_PLA_Wood.json"
+  },
+  {
+   "alias": "Elegoo PLA+",
+   "other_file": "other/Elegoo_PLA_.json"
+  },
+  {
+   "alias": "Elegoo PLA-CF",
+   "other_file": "other/Elegoo_PLA-CF.json"
+  },
+  {
+   "alias": "Elegoo Rapid PETG",
+   "other_file": "other/Elegoo_Rapid_PETG.json"
+  },
+  {
+   "alias": "Elegoo Rapid PLA+",
+   "other_file": "other/Elegoo_Rapid_PLA_.json"
+  },
+  {
+   "alias": "Elegoo Rapid TPU 95A",
+   "other_file": "other/Elegoo_Rapid_TPU_95A.json"
+  },
+  {
+   "alias": "Elegoo TPU 95A",
+   "other_file": "other/Elegoo_TPU_95A.json"
+  },
+  {
+   "alias": "Eolas Prints ABS",
+   "other_file": "other/Eolas_Prints_ABS.json"
+  },
+  {
+   "alias": "Eolas Prints ASA",
+   "other_file": "other/Eolas_Prints_ASA.json"
+  },
+  {
+   "alias": "Eolas Prints PETG",
+   "other_file": "other/Eolas_Prints_PETG.json"
+  },
+  {
+   "alias": "Eolas Prints PETG Transition",
+   "other_file": "other/Eolas_Prints_PETG_Transition.json"
+  },
+  {
+   "alias": "Eolas Prints PETG UV Resistant",
+   "other_file": "other/Eolas_Prints_PETG_UV_Resistant.json"
+  },
+  {
+   "alias": "Eolas Prints PLA Antibacterial",
+   "other_file": "other/Eolas_Prints_PLA_Antibacterial.json"
+  },
+  {
+   "alias": "Eolas Prints PLA High Speed",
+   "other_file": "other/Eolas_Prints_PLA_High_Speed.json"
+  },
+  {
+   "alias": "Eolas Prints PLA INGEO 850",
+   "other_file": "other/Eolas_Prints_PLA_INGEO_850.json"
+  },
+  {
+   "alias": "Eolas Prints PLA INGEO 870",
+   "other_file": "other/Eolas_Prints_PLA_INGEO_870.json"
+  },
+  {
+   "alias": "Eolas Prints PLA Matte",
+   "other_file": "other/Eolas_Prints_PLA_Matte.json"
+  },
+  {
+   "alias": "Eolas Prints PLA Neon",
+   "other_file": "other/Eolas_Prints_PLA_Neon.json"
+  },
+  {
+   "alias": "Eolas Prints PLA Premium",
+   "other_file": "other/Eolas_Prints_PLA_Premium.json"
+  },
+  {
+   "alias": "Eolas Prints PLA Silk",
+   "other_file": "other/Eolas_Prints_PLA_Silk.json"
+  },
+  {
+   "alias": "Eolas Prints PLA Transition",
+   "other_file": "other/Eolas_Prints_PLA_Transition.json"
+  },
+  {
+   "alias": "Eolas Prints TPU D60 UV Resistant",
+   "other_file": "other/Eolas_Prints_TPU_D60_UV_Resistant.json"
+  },
+  {
+   "alias": "Eolas Prints TPU Flex 93A",
+   "other_file": "other/Eolas_Prints_TPU_Flex_93A.json"
+  },
+  {
+   "alias": "Eolas Prints TPU Flex D53",
+   "other_file": "other/Eolas_Prints_TPU_Flex_D53.json"
+  },
+  {
+   "alias": "Eolas Prints TPU Transition",
+   "other_file": "other/Eolas_Prints_TPU_Transition.json"
+  },
+  {
+   "alias": "FDplast ABS",
+   "other_file": "other/FDplast_ABS.json"
+  },
+  {
+   "alias": "FDplast HIPS",
+   "other_file": "other/FDplast_HIPS.json"
+  },
+  {
+   "alias": "FDplast PETG",
+   "other_file": "other/FDplast_PETG.json"
+  },
+  {
+   "alias": "FDplast PLA",
+   "other_file": "other/FDplast_PLA.json"
+  },
+  {
+   "alias": "FDplast SBS",
+   "other_file": "other/FDplast_SBS.json"
+  },
+  {
+   "alias": "FDplast TPU",
+   "other_file": "other/FDplast_TPU.json"
+  },
+  {
+   "alias": "FILL3D PA",
+   "other_file": "other/FILL3D_PA.json"
+  },
+  {
+   "alias": "FILL3D PETG",
+   "other_file": "other/FILL3D_PETG.json"
+  },
+  {
+   "alias": "FILL3D PETG CF",
+   "other_file": "other/FILL3D_PETG_CF.json"
+  },
+  {
+   "alias": "FILL3D PLA Basic",
+   "other_file": "other/FILL3D_PLA_Basic.json"
+  },
+  {
+   "alias": "FILL3D PLA Turbo",
+   "other_file": "other/FILL3D_PLA_Turbo.json"
+  },
+  {
+   "alias": "FILL3D PP",
+   "other_file": "other/FILL3D_PP.json"
+  },
+  {
+   "alias": "FILL3D PPCF",
+   "other_file": "other/FILL3D_PPCF.json"
   },
   {
    "alias": "Fiberon PA12-CF",
-   "file": "filament/Fiberon_PA12-CF.json"
+   "file": "filament/Fiberon_PA12-CF.json",
+   "other_file": "other/Fiberon_PA12-CF.json"
   },
   {
    "alias": "Fiberon PA12-CF10",
@@ -450,7 +785,8 @@
   },
   {
    "alias": "Fiberon PA6-CF",
-   "file": "filament/Fiberon_PA6-CF.json"
+   "file": "filament/Fiberon_PA6-CF.json",
+   "other_file": "other/Fiberon_PA6-CF.json"
   },
   {
    "alias": "Fiberon PA6-CF20",
@@ -458,7 +794,8 @@
   },
   {
    "alias": "Fiberon PA6-GF",
-   "file": "filament/Fiberon_PA6-GF.json"
+   "file": "filament/Fiberon_PA6-GF.json",
+   "other_file": "other/Fiberon_PA6-GF.json"
   },
   {
    "alias": "Fiberon PA6-GF25",
@@ -466,7 +803,8 @@
   },
   {
    "alias": "Fiberon PA612-CF",
-   "file": "filament/Fiberon_PA612-CF.json"
+   "file": "filament/Fiberon_PA612-CF.json",
+   "other_file": "other/Fiberon_PA612-CF.json"
   },
   {
    "alias": "Fiberon PA612-CF15",
@@ -474,7 +812,8 @@
   },
   {
    "alias": "Fiberon PET-CF",
-   "file": "filament/Fiberon_PET-CF.json"
+   "file": "filament/Fiberon_PET-CF.json",
+   "other_file": "other/Fiberon_PET-CF.json"
   },
   {
    "alias": "Fiberon PET-CF17",
@@ -482,115 +821,390 @@
   },
   {
    "alias": "Fiberon PETG-ESD",
-   "file": "filament/Fiberon_PETG-ESD.json"
+   "file": "filament/Fiberon_PETG-ESD.json",
+   "other_file": "other/Fiberon_PETG-ESD.json"
   },
   {
    "alias": "Fiberon PETG-rCF",
-   "file": "filament/Fiberon_PETG-rCF.json"
+   "file": "filament/Fiberon_PETG-rCF.json",
+   "other_file": "other/Fiberon_PETG-rCF.json"
   },
   {
    "alias": "Fiberon PETG-rCF08",
    "file": "filament/Fiberon_PETG-rCF08.json"
   },
   {
+   "alias": "FilAr PETG Amarillo Lima",
+   "other_file": "other/FilAr_PETG_Amarillo_Lima.json"
+  },
+  {
+   "alias": "FilAr PETG Amarillo Radiante",
+   "other_file": "other/FilAr_PETG_Amarillo_Radiante.json"
+  },
+  {
+   "alias": "FilAr PETG Azul Boreal",
+   "other_file": "other/FilAr_PETG_Azul_Boreal.json"
+  },
+  {
+   "alias": "FilAr PETG Azul Francia",
+   "other_file": "other/FilAr_PETG_Azul_Francia.json"
+  },
+  {
+   "alias": "FilAr PETG Azul Imperial",
+   "other_file": "other/FilAr_PETG_Azul_Imperial.json"
+  },
+  {
+   "alias": "FilAr PETG Blanco Antartida",
+   "other_file": "other/FilAr_PETG_Blanco_Antartida.json"
+  },
+  {
+   "alias": "FilAr PETG Cian",
+   "other_file": "other/FilAr_PETG_Cian.json"
+  },
+  {
+   "alias": "FilAr PETG Coral",
+   "other_file": "other/FilAr_PETG_Coral.json"
+  },
+  {
+   "alias": "FilAr PETG Cristal",
+   "other_file": "other/FilAr_PETG_Cristal.json"
+  },
+  {
+   "alias": "FilAr PETG Gris Ceniza",
+   "other_file": "other/FilAr_PETG_Gris_Ceniza.json"
+  },
+  {
+   "alias": "FilAr PETG Gris Plata",
+   "other_file": "other/FilAr_PETG_Gris_Plata.json"
+  },
+  {
+   "alias": "FilAr PETG Magenta",
+   "other_file": "other/FilAr_PETG_Magenta.json"
+  },
+  {
+   "alias": "FilAr PETG Negro Azabache",
+   "other_file": "other/FilAr_PETG_Negro_Azabache.json"
+  },
+  {
+   "alias": "FilAr PETG Rojo Carmesi",
+   "other_file": "other/FilAr_PETG_Rojo_Carmesi.json"
+  },
+  {
+   "alias": "FilAr PLA Amarillo Lirio",
+   "other_file": "other/FilAr_PLA_Amarillo_Lirio.json"
+  },
+  {
+   "alias": "FilAr PLA Azul Francia",
+   "other_file": "other/FilAr_PLA_Azul_Francia.json"
+  },
+  {
+   "alias": "FilAr PLA Blanco Antartida",
+   "other_file": "other/FilAr_PLA_Blanco_Antartida.json"
+  },
+  {
+   "alias": "FilAr PLA Blanco Calido",
+   "other_file": "other/FilAr_PLA_Blanco_Calido.json"
+  },
+  {
+   "alias": "FilAr PLA Bronce",
+   "other_file": "other/FilAr_PLA_Bronce.json"
+  },
+  {
+   "alias": "FilAr PLA Cafe con Leche",
+   "other_file": "other/FilAr_PLA_Cafe_con_Leche.json"
+  },
+  {
+   "alias": "FilAr PLA Carpincho",
+   "other_file": "other/FilAr_PLA_Carpincho.json"
+  },
+  {
+   "alias": "FilAr PLA Celeste Cielo",
+   "other_file": "other/FilAr_PLA_Celeste_Cielo.json"
+  },
+  {
+   "alias": "FilAr PLA Cobre",
+   "other_file": "other/FilAr_PLA_Cobre.json"
+  },
+  {
+   "alias": "FilAr PLA Dorado",
+   "other_file": "other/FilAr_PLA_Dorado.json"
+  },
+  {
+   "alias": "FilAr PLA Gris Ceniza",
+   "other_file": "other/FilAr_PLA_Gris_Ceniza.json"
+  },
+  {
+   "alias": "FilAr PLA Gris Pizarra",
+   "other_file": "other/FilAr_PLA_Gris_Pizarra.json"
+  },
+  {
+   "alias": "FilAr PLA Gris Plata",
+   "other_file": "other/FilAr_PLA_Gris_Plata.json"
+  },
+  {
+   "alias": "FilAr PLA Manteca",
+   "other_file": "other/FilAr_PLA_Manteca.json"
+  },
+  {
+   "alias": "FilAr PLA Marron Oxido",
+   "other_file": "other/FilAr_PLA_Marron_Oxido.json"
+  },
+  {
+   "alias": "FilAr PLA Naranja Tigre",
+   "other_file": "other/FilAr_PLA_Naranja_Tigre.json"
+  },
+  {
+   "alias": "FilAr PLA Negro Azabache",
+   "other_file": "other/FilAr_PLA_Negro_Azabache.json"
+  },
+  {
+   "alias": "FilAr PLA Oro",
+   "other_file": "other/FilAr_PLA_Oro.json"
+  },
+  {
+   "alias": "FilAr PLA Piel",
+   "other_file": "other/FilAr_PLA_Piel.json"
+  },
+  {
+   "alias": "FilAr PLA Rojo de Carreras",
+   "other_file": "other/FilAr_PLA_Rojo_de_Carreras.json"
+  },
+  {
+   "alias": "FilAr PLA Rosa Amaranto",
+   "other_file": "other/FilAr_PLA_Rosa_Amaranto.json"
+  },
+  {
+   "alias": "FilAr PLA Rosa Flamenco",
+   "other_file": "other/FilAr_PLA_Rosa_Flamenco.json"
+  },
+  {
+   "alias": "FilAr PLA Tabaco",
+   "other_file": "other/FilAr_PLA_Tabaco.json"
+  },
+  {
+   "alias": "FilAr PLA Titanio",
+   "other_file": "other/FilAr_PLA_Titanio.json"
+  },
+  {
+   "alias": "FilAr PLA Verde FilAr",
+   "other_file": "other/FilAr_PLA_Verde_FilAr.json"
+  },
+  {
+   "alias": "FilAr PLA Verde Manzana",
+   "other_file": "other/FilAr_PLA_Verde_Manzana.json"
+  },
+  {
+   "alias": "FilAr PLA Verde Oliva",
+   "other_file": "other/FilAr_PLA_Verde_Oliva.json"
+  },
+  {
+   "alias": "FilAr PLA Verde Pixel",
+   "other_file": "other/FilAr_PLA_Verde_Pixel.json"
+  },
+  {
+   "alias": "FilAr PLA Violeta Jacaranda",
+   "other_file": "other/FilAr_PLA_Violeta_Jacaranda.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Amarillo",
+   "other_file": "other/FilAr_PLA-mate_Amarillo.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Azul",
+   "other_file": "other/FilAr_PLA-mate_Azul.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Beige",
+   "other_file": "other/FilAr_PLA-mate_Beige.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Blanco",
+   "other_file": "other/FilAr_PLA-mate_Blanco.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Bordo",
+   "other_file": "other/FilAr_PLA-mate_Bordo.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Celeste Cielo",
+   "other_file": "other/FilAr_PLA-mate_Celeste_Cielo.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Chocolate",
+   "other_file": "other/FilAr_PLA-mate_Chocolate.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Gris",
+   "other_file": "other/FilAr_PLA-mate_Gris.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Marron",
+   "other_file": "other/FilAr_PLA-mate_Marron.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Naranja",
+   "other_file": "other/FilAr_PLA-mate_Naranja.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Negro",
+   "other_file": "other/FilAr_PLA-mate_Negro.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Piel",
+   "other_file": "other/FilAr_PLA-mate_Piel.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Rojo",
+   "other_file": "other/FilAr_PLA-mate_Rojo.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Rosa",
+   "other_file": "other/FilAr_PLA-mate_Rosa.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Uva",
+   "other_file": "other/FilAr_PLA-mate_Uva.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Verde",
+   "other_file": "other/FilAr_PLA-mate_Verde.json"
+  },
+  {
+   "alias": "FilAr PLA-mate Violeta",
+   "other_file": "other/FilAr_PLA-mate_Violeta.json"
+  },
+  {
    "alias": "FusRock ABS-GF",
-   "file": "filament/FusRock_ABS-GF.json"
+   "file": "filament/FusRock_ABS-GF.json",
+   "other_file": "other/FusRock_ABS-GF.json"
   },
   {
    "alias": "Generic ABS",
-   "file": "filament/Generic_ABS.json"
+   "file": "filament/Generic_ABS.json",
+   "other_file": "other/Generic_ABS.json"
   },
   {
    "alias": "Generic ASA",
-   "file": "filament/Generic_ASA.json"
+   "file": "filament/Generic_ASA.json",
+   "other_file": "other/Generic_ASA.json"
   },
   {
    "alias": "Generic BVOH",
-   "file": "filament/Generic_BVOH.json"
+   "file": "filament/Generic_BVOH.json",
+   "other_file": "other/Generic_BVOH.json"
+  },
+  {
+   "alias": "Generic CoPE",
+   "other_file": "other/Generic_CoPE.json"
   },
   {
    "alias": "Generic EVA",
-   "file": "filament/Generic_EVA.json"
+   "file": "filament/Generic_EVA.json",
+   "other_file": "other/Generic_EVA.json"
   },
   {
    "alias": "Generic HIPS",
-   "file": "filament/Generic_HIPS.json"
+   "file": "filament/Generic_HIPS.json",
+   "other_file": "other/Generic_HIPS.json"
   },
   {
    "alias": "Generic PA",
-   "file": "filament/Generic_PA.json"
+   "file": "filament/Generic_PA.json",
+   "other_file": "other/Generic_PA.json"
   },
   {
    "alias": "Generic PA-CF",
-   "file": "filament/Generic_PA-CF.json"
+   "file": "filament/Generic_PA-CF.json",
+   "other_file": "other/Generic_PA-CF.json"
   },
   {
    "alias": "Generic PC",
-   "file": "filament/Generic_PC.json"
+   "file": "filament/Generic_PC.json",
+   "other_file": "other/Generic_PC.json"
   },
   {
    "alias": "Generic PCTG",
-   "file": "filament/Generic_PCTG.json"
+   "file": "filament/Generic_PCTG.json",
+   "other_file": "other/Generic_PCTG.json"
   },
   {
    "alias": "Generic PE",
-   "file": "filament/Generic_PE.json"
+   "file": "filament/Generic_PE.json",
+   "other_file": "other/Generic_PE.json"
   },
   {
    "alias": "Generic PE-CF",
-   "file": "filament/Generic_PE-CF.json"
+   "file": "filament/Generic_PE-CF.json",
+   "other_file": "other/Generic_PE-CF.json"
   },
   {
    "alias": "Generic PETG",
-   "file": "filament/Generic_PETG.json"
+   "file": "filament/Generic_PETG.json",
+   "other_file": "other/Generic_PETG.json"
   },
   {
    "alias": "Generic PETG HF",
-   "file": "filament/Generic_PETG_HF.json"
+   "file": "filament/Generic_PETG_HF.json",
+   "other_file": "other/Generic_PETG_HF.json"
   },
   {
    "alias": "Generic PETG-CF",
-   "file": "filament/Generic_PETG-CF.json"
+   "file": "filament/Generic_PETG-CF.json",
+   "other_file": "other/Generic_PETG-CF.json"
   },
   {
    "alias": "Generic PHA",
-   "file": "filament/Generic_PHA.json"
+   "file": "filament/Generic_PHA.json",
+   "other_file": "other/Generic_PHA.json"
   },
   {
    "alias": "Generic PLA",
-   "file": "filament/Generic_PLA.json"
+   "file": "filament/Generic_PLA.json",
+   "other_file": "other/Generic_PLA.json"
   },
   {
    "alias": "Generic PLA High Speed",
-   "file": "filament/Generic_PLA_High_Speed.json"
+   "file": "filament/Generic_PLA_High_Speed.json",
+   "other_file": "other/Generic_PLA_High_Speed.json"
+  },
+  {
+   "alias": "Generic PLA Matte",
+   "other_file": "other/Generic_PLA_Matte.json"
   },
   {
    "alias": "Generic PLA Silk",
-   "file": "filament/Generic_PLA_Silk.json"
+   "file": "filament/Generic_PLA_Silk.json",
+   "other_file": "other/Generic_PLA_Silk.json"
   },
   {
    "alias": "Generic PLA-CF",
-   "file": "filament/Generic_PLA-CF.json"
+   "file": "filament/Generic_PLA-CF.json",
+   "other_file": "other/Generic_PLA-CF.json"
   },
   {
    "alias": "Generic PP",
-   "file": "filament/Generic_PP.json"
+   "file": "filament/Generic_PP.json",
+   "other_file": "other/Generic_PP.json"
   },
   {
    "alias": "Generic PP-CF",
-   "file": "filament/Generic_PP-CF.json"
+   "file": "filament/Generic_PP-CF.json",
+   "other_file": "other/Generic_PP-CF.json"
   },
   {
    "alias": "Generic PP-GF",
-   "file": "filament/Generic_PP-GF.json"
+   "file": "filament/Generic_PP-GF.json",
+   "other_file": "other/Generic_PP-GF.json"
   },
   {
    "alias": "Generic PPA-CF",
-   "file": "filament/Generic_PPA-CF.json"
+   "file": "filament/Generic_PPA-CF.json",
+   "other_file": "other/Generic_PPA-CF.json"
   },
   {
    "alias": "Generic PPA-GF",
-   "file": "filament/Generic_PPA-GF.json"
+   "file": "filament/Generic_PPA-GF.json",
+   "other_file": "other/Generic_PPA-GF.json"
   },
   {
    "alias": "Generic PPS",
@@ -602,147 +1216,205 @@
   },
   {
    "alias": "Generic PVA",
-   "file": "filament/Generic_PVA.json"
+   "file": "filament/Generic_PVA.json",
+   "other_file": "other/Generic_PVA.json"
   },
   {
    "alias": "Generic SBS",
-   "file": "filament/Generic_SBS.json"
+   "file": "filament/Generic_SBS.json",
+   "other_file": "other/Generic_SBS.json"
   },
   {
    "alias": "Generic TPU",
-   "file": "filament/Generic_TPU.json"
+   "file": "filament/Generic_TPU.json",
+   "other_file": "other/Generic_TPU.json"
   },
   {
    "alias": "Generic TPU for AMS",
    "file": "filament/Generic_TPU_for_AMS.json"
   },
   {
+   "alias": "GreenGate3D PETG",
+   "other_file": "other/GreenGate3D_PETG.json"
+  },
+  {
+   "alias": "NIT ABS",
+   "other_file": "other/NIT_ABS.json"
+  },
+  {
+   "alias": "NIT PETG",
+   "other_file": "other/NIT_PETG.json"
+  },
+  {
+   "alias": "NIT PLA",
+   "other_file": "other/NIT_PLA.json"
+  },
+  {
    "alias": "Numakers PLA+",
-   "file": "filament/Numakers_PLA_.json"
+   "file": "filament/Numakers_PLA_.json",
+   "other_file": "other/Numakers_PLA_.json"
+  },
+  {
+   "alias": "Overture ABS Basic",
+   "other_file": "other/Overture_ABS_Basic.json"
   },
   {
    "alias": "Overture ASA",
-   "file": "filament/Overture_ASA.json"
+   "file": "filament/Overture_ASA.json",
+   "other_file": "other/Overture_ASA.json"
   },
   {
    "alias": "Overture Air PLA",
-   "file": "filament/Overture_Air_PLA.json"
+   "file": "filament/Overture_Air_PLA.json",
+   "other_file": "other/Overture_Air_PLA.json"
   },
   {
    "alias": "Overture Easy PLA",
-   "file": "filament/Overture_Easy_PLA.json"
+   "file": "filament/Overture_Easy_PLA.json",
+   "other_file": "other/Overture_Easy_PLA.json"
   },
   {
    "alias": "Overture Matte PLA",
-   "file": "filament/Overture_Matte_PLA.json"
+   "file": "filament/Overture_Matte_PLA.json",
+   "other_file": "other/Overture_Matte_PLA.json"
   },
   {
    "alias": "Overture PLA",
-   "file": "filament/Overture_PLA.json"
+   "file": "filament/Overture_PLA.json",
+   "other_file": "other/Overture_PLA.json"
   },
   {
    "alias": "Overture PLA Pro",
-   "file": "filament/Overture_PLA_Pro.json"
+   "file": "filament/Overture_PLA_Pro.json",
+   "other_file": "other/Overture_PLA_Pro.json"
   },
   {
    "alias": "Overture Rock PLA",
-   "file": "filament/Overture_Rock_PLA.json"
+   "file": "filament/Overture_Rock_PLA.json",
+   "other_file": "other/Overture_Rock_PLA.json"
   },
   {
    "alias": "Overture Silk PLA",
-   "file": "filament/Overture_Silk_PLA.json"
+   "file": "filament/Overture_Silk_PLA.json",
+   "other_file": "other/Overture_Silk_PLA.json"
   },
   {
    "alias": "Overture Super PLA+",
-   "file": "filament/Overture_Super_PLA_.json"
+   "file": "filament/Overture_Super_PLA_.json",
+   "other_file": "other/Overture_Super_PLA_.json"
   },
   {
    "alias": "Overture TPU",
-   "file": "filament/Overture_TPU.json"
+   "file": "filament/Overture_TPU.json",
+   "other_file": "other/Overture_TPU.json"
   },
   {
    "alias": "Panchroma CoPE",
-   "file": "filament/Panchroma_CoPE.json"
+   "file": "filament/Panchroma_CoPE.json",
+   "other_file": "other/Panchroma_CoPE.json"
   },
   {
    "alias": "Panchroma PLA",
-   "file": "filament/Panchroma_PLA.json"
+   "file": "filament/Panchroma_PLA.json",
+   "other_file": "other/Panchroma_PLA.json"
   },
   {
    "alias": "Panchroma PLA Celestial",
-   "file": "filament/Panchroma_PLA_Celestial.json"
+   "file": "filament/Panchroma_PLA_Celestial.json",
+   "other_file": "other/Panchroma_PLA_Celestial.json"
   },
   {
    "alias": "Panchroma PLA Galaxy",
-   "file": "filament/Panchroma_PLA_Galaxy.json"
+   "file": "filament/Panchroma_PLA_Galaxy.json",
+   "other_file": "other/Panchroma_PLA_Galaxy.json"
   },
   {
    "alias": "Panchroma PLA Glow",
-   "file": "filament/Panchroma_PLA_Glow.json"
+   "file": "filament/Panchroma_PLA_Glow.json",
+   "other_file": "other/Panchroma_PLA_Glow.json"
   },
   {
    "alias": "Panchroma PLA Luminous",
-   "file": "filament/Panchroma_PLA_Luminous.json"
+   "file": "filament/Panchroma_PLA_Luminous.json",
+   "other_file": "other/Panchroma_PLA_Luminous.json"
   },
   {
    "alias": "Panchroma PLA Marble",
-   "file": "filament/Panchroma_PLA_Marble.json"
+   "file": "filament/Panchroma_PLA_Marble.json",
+   "other_file": "other/Panchroma_PLA_Marble.json"
   },
   {
    "alias": "Panchroma PLA Matte",
-   "file": "filament/Panchroma_PLA_Matte.json"
+   "file": "filament/Panchroma_PLA_Matte.json",
+   "other_file": "other/Panchroma_PLA_Matte.json"
   },
   {
    "alias": "Panchroma PLA Metallic",
-   "file": "filament/Panchroma_PLA_Metallic.json"
+   "file": "filament/Panchroma_PLA_Metallic.json",
+   "other_file": "other/Panchroma_PLA_Metallic.json"
   },
   {
    "alias": "Panchroma PLA Neon",
-   "file": "filament/Panchroma_PLA_Neon.json"
+   "file": "filament/Panchroma_PLA_Neon.json",
+   "other_file": "other/Panchroma_PLA_Neon.json"
   },
   {
    "alias": "Panchroma PLA Satin",
-   "file": "filament/Panchroma_PLA_Satin.json"
+   "file": "filament/Panchroma_PLA_Satin.json",
+   "other_file": "other/Panchroma_PLA_Satin.json"
   },
   {
    "alias": "Panchroma PLA Silk",
-   "file": "filament/Panchroma_PLA_Silk.json"
+   "file": "filament/Panchroma_PLA_Silk.json",
+   "other_file": "other/Panchroma_PLA_Silk.json"
   },
   {
    "alias": "Panchroma PLA Starlight",
-   "file": "filament/Panchroma_PLA_Starlight.json"
+   "file": "filament/Panchroma_PLA_Starlight.json",
+   "other_file": "other/Panchroma_PLA_Starlight.json"
   },
   {
    "alias": "Panchroma PLA Temp Shift",
-   "file": "filament/Panchroma_PLA_Temp_Shift.json"
+   "file": "filament/Panchroma_PLA_Temp_Shift.json",
+   "other_file": "other/Panchroma_PLA_Temp_Shift.json"
   },
   {
    "alias": "Panchroma PLA Translucent",
-   "file": "filament/Panchroma_PLA_Translucent.json"
+   "file": "filament/Panchroma_PLA_Translucent.json",
+   "other_file": "other/Panchroma_PLA_Translucent.json"
   },
   {
    "alias": "Panchroma PLA UV Shift",
-   "file": "filament/Panchroma_PLA_UV_Shift.json"
+   "file": "filament/Panchroma_PLA_UV_Shift.json",
+   "other_file": "other/Panchroma_PLA_UV_Shift.json"
   },
   {
    "alias": "PolyLite ABS",
-   "file": "filament/PolyLite_ABS.json"
+   "file": "filament/PolyLite_ABS.json",
+   "other_file": "other/PolyLite_ABS.json"
   },
   {
    "alias": "PolyLite ASA",
-   "file": "filament/PolyLite_ASA.json"
+   "file": "filament/PolyLite_ASA.json",
+   "other_file": "other/PolyLite_ASA.json"
   },
   {
    "alias": "PolyLite CosPLA",
    "file": "filament/PolyLite_CosPLA.json"
   },
   {
+   "alias": "PolyLite Dual PLA",
+   "other_file": "other/PolyLite_Dual_PLA.json"
+  },
+  {
    "alias": "PolyLite PETG",
-   "file": "filament/PolyLite_PETG.json"
+   "file": "filament/PolyLite_PETG.json",
+   "other_file": "other/PolyLite_PETG.json"
   },
   {
    "alias": "PolyLite PLA",
-   "file": "filament/PolyLite_PLA.json"
+   "file": "filament/PolyLite_PLA.json",
+   "other_file": "other/PolyLite_PLA.json"
   },
   {
    "alias": "PolyLite PLA Galaxy",
@@ -762,7 +1434,8 @@
   },
   {
    "alias": "PolyLite PLA Pro",
-   "file": "filament/PolyLite_PLA_Pro.json"
+   "file": "filament/PolyLite_PLA_Pro.json",
+   "other_file": "other/PolyLite_PLA_Pro.json"
   },
   {
    "alias": "PolyLite PLA Starlight",
@@ -773,8 +1446,13 @@
    "file": "filament/PolyLite_PLA_Translucent.json"
   },
   {
+   "alias": "PolyTerra Dual PLA",
+   "other_file": "other/PolyTerra_Dual_PLA.json"
+  },
+  {
    "alias": "PolyTerra PLA",
-   "file": "filament/PolyTerra_PLA.json"
+   "file": "filament/PolyTerra_PLA.json",
+   "other_file": "other/PolyTerra_PLA.json"
   },
   {
    "alias": "PolyTerra PLA Marble",
@@ -790,39 +1468,96 @@
   },
   {
    "alias": "Polymaker HT-PLA",
-   "file": "filament/Polymaker_HT-PLA.json"
+   "file": "filament/Polymaker_HT-PLA.json",
+   "other_file": "other/Polymaker_HT-PLA.json"
   },
   {
    "alias": "Polymaker HT-PLA-GF",
-   "file": "filament/Polymaker_HT-PLA-GF.json"
+   "file": "filament/Polymaker_HT-PLA-GF.json",
+   "other_file": "other/Polymaker_HT-PLA-GF.json"
+  },
+  {
+   "alias": "Prusament ASA",
+   "other_file": "other/Prusament_ASA.json"
+  },
+  {
+   "alias": "Prusament PA-CF",
+   "other_file": "other/Prusament_PA-CF.json"
+  },
+  {
+   "alias": "Prusament PC Blend",
+   "other_file": "other/Prusament_PC_Blend.json"
+  },
+  {
+   "alias": "Prusament PC-CF",
+   "other_file": "other/Prusament_PC-CF.json"
+  },
+  {
+   "alias": "Prusament PETG",
+   "other_file": "other/Prusament_PETG.json"
+  },
+  {
+   "alias": "Prusament PLA",
+   "other_file": "other/Prusament_PLA.json"
+  },
+  {
+   "alias": "Prusament PVB",
+   "other_file": "other/Prusament_PVB.json"
+  },
+  {
+   "alias": "Prusament rPLA",
+   "other_file": "other/Prusament_rPLA.json"
   },
   {
    "alias": "SUNLU PETG",
-   "file": "filament/SUNLU_PETG.json"
+   "file": "filament/SUNLU_PETG.json",
+   "other_file": "other/SUNLU_PETG.json"
   },
   {
    "alias": "SUNLU PLA Marble",
-   "file": "filament/SUNLU_PLA_Marble.json"
+   "file": "filament/SUNLU_PLA_Marble.json",
+   "other_file": "other/SUNLU_PLA_Marble.json"
   },
   {
    "alias": "SUNLU PLA Matte",
-   "file": "filament/SUNLU_PLA_Matte.json"
+   "file": "filament/SUNLU_PLA_Matte.json",
+   "other_file": "other/SUNLU_PLA_Matte.json"
   },
   {
    "alias": "SUNLU PLA+",
-   "file": "filament/SUNLU_PLA_.json"
+   "file": "filament/SUNLU_PLA_.json",
+   "other_file": "other/SUNLU_PLA_.json"
   },
   {
    "alias": "SUNLU PLA+ 2.0",
-   "file": "filament/SUNLU_PLA__2.0.json"
+   "file": "filament/SUNLU_PLA__2.0.json",
+   "other_file": "other/SUNLU_PLA__2.0.json"
   },
   {
    "alias": "SUNLU Silk PLA+",
-   "file": "filament/SUNLU_Silk_PLA_.json"
+   "file": "filament/SUNLU_Silk_PLA_.json",
+   "other_file": "other/SUNLU_Silk_PLA_.json"
   },
   {
    "alias": "SUNLU Wood PLA",
-   "file": "filament/SUNLU_Wood_PLA.json"
+   "file": "filament/SUNLU_Wood_PLA.json",
+   "other_file": "other/SUNLU_Wood_PLA.json"
+  },
+  {
+   "alias": "Valment PLA",
+   "other_file": "other/Valment_PLA.json"
+  },
+  {
+   "alias": "Valment PLA Galaxy",
+   "other_file": "other/Valment_PLA_Galaxy.json"
+  },
+  {
+   "alias": "Valment PLA Silk",
+   "other_file": "other/Valment_PLA_Silk.json"
+  },
+  {
+   "alias": "Valment PLA-CF",
+   "other_file": "other/Valment_PLA-CF.json"
   },
   {
    "alias": "addnorth ABS rABS",
@@ -933,8 +1668,29 @@
    "file": "filament/addnorth_TPU_Pro_Matte_95A.json"
   },
   {
+   "alias": "eSUN PETG",
+   "other_file": "other/eSUN_PETG.json"
+  },
+  {
    "alias": "eSUN PLA+",
-   "file": "filament/eSUN_PLA_.json"
+   "file": "filament/eSUN_PLA_.json",
+   "other_file": "other/eSUN_PLA_.json"
+  },
+  {
+   "alias": "eSUN PLA-Basic",
+   "other_file": "other/eSUN_PLA-Basic.json"
+  },
+  {
+   "alias": "eSUN PLA-Marble",
+   "other_file": "other/eSUN_PLA-Marble.json"
+  },
+  {
+   "alias": "eSUN PLA-Matte",
+   "other_file": "other/eSUN_PLA-Matte.json"
+  },
+  {
+   "alias": "eSUN ePLA-LW",
+   "other_file": "other/eSUN_ePLA-LW.json"
   }
  ],
  "format": 1,
@@ -2006,6 +2762,816 @@
    "usable_height": 250
   },
   {
+   "default_process": "0.12mm STRUCTURAL @CORE One 0.25",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One 0.25 nozzle",
+   "nozzle_diameter_mm": 0.25,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.16mm STRUCTURAL @CORE One 0.3",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One 0.3 nozzle",
+   "nozzle_diameter_mm": 0.3,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One 0.4",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One 0.5",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One 0.5 nozzle",
+   "nozzle_diameter_mm": 0.5,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.25mm SPEED @CORE One 0.6",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.40mm QUALITY @CORE One 0.8",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One HF 0.4",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One HF 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One HF 0.5",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One HF 0.5 nozzle",
+   "nozzle_diameter_mm": 0.5,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.32mm SPEED @CORE One HF 0.6",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One HF 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.40mm STRUCTURAL @CORE One HF 0.8",
+   "file": "printer/Prusa_CORE_One.json",
+   "model": "Prusa CORE One",
+   "name": "Prusa CORE One HF 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "usable_height": 270
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One L 0.4",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One L 0.5",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L 0.5 nozzle",
+   "nozzle_diameter_mm": 0.5,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.25mm SPEED @CORE One L 0.6",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.40mm QUALITY @CORE One L 0.8",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One L HF 0.4",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L HF 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.20mm SPEED @CORE One L HF 0.5",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L HF 0.5 nozzle",
+   "nozzle_diameter_mm": 0.5,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.32mm SPEED @CORE One L HF 0.6",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L HF 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.40mm STRUCTURAL @CORE One L HF 0.8",
+   "file": "printer/Prusa_CORE_One_L.json",
+   "model": "Prusa CORE One L",
+   "name": "Prusa CORE One L HF 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     300,
+     0
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "usable_height": 331
+  },
+  {
+   "default_process": "0.12mm Standard @MINIIS",
+   "file": "printer/Prusa_MINI_.json",
+   "model": "Prusa MINI+",
+   "name": "Prusa MINI+ 0.25 nozzle",
+   "nozzle_diameter_mm": 0.25,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     180,
+     0
+    ],
+    [
+     180,
+     180
+    ],
+    [
+     0,
+     180
+    ]
+   ],
+   "usable_height": 180
+  },
+  {
+   "default_process": "0.20mm Standard @MINIIS",
+   "file": "printer/Prusa_MINI_.json",
+   "model": "Prusa MINI+",
+   "name": "Prusa MINI+ 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     180,
+     0
+    ],
+    [
+     180,
+     180
+    ],
+    [
+     0,
+     180
+    ]
+   ],
+   "usable_height": 180
+  },
+  {
+   "default_process": "0.25mm Standard @MINIIS",
+   "file": "printer/Prusa_MINI_.json",
+   "model": "Prusa MINI+",
+   "name": "Prusa MINI+ 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     180,
+     0
+    ],
+    [
+     180,
+     180
+    ],
+    [
+     0,
+     180
+    ]
+   ],
+   "usable_height": 180
+  },
+  {
+   "default_process": "0.40mm Standard @MINIIS",
+   "file": "printer/Prusa_MINI_.json",
+   "model": "Prusa MINI+",
+   "name": "Prusa MINI+ 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     180,
+     0
+    ],
+    [
+     180,
+     180
+    ],
+    [
+     0,
+     180
+    ]
+   ],
+   "usable_height": 180
+  },
+  {
+   "default_process": "0.12mm Standard @MK3.5",
+   "file": "printer/Prusa_MK3.5.json",
+   "model": "Prusa MK3.5",
+   "name": "Prusa MK3.5 0.25 nozzle",
+   "nozzle_diameter_mm": 0.25,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
+  },
+  {
+   "default_process": "0.20mm Standard @MK3.5",
+   "file": "printer/Prusa_MK3.5.json",
+   "model": "Prusa MK3.5",
+   "name": "Prusa MK3.5 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
+  },
+  {
+   "default_process": "0.25mm Standard @MK3.5",
+   "file": "printer/Prusa_MK3.5.json",
+   "model": "Prusa MK3.5",
+   "name": "Prusa MK3.5 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
+  },
+  {
+   "default_process": "0.40mm Standard @MK3.5",
+   "file": "printer/Prusa_MK3.5.json",
+   "model": "Prusa MK3.5",
+   "name": "Prusa MK3.5 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
+  },
+  {
+   "default_process": "0.15mm Quality @MK3S 0.25",
+   "file": "printer/Prusa_MK3S_.json",
+   "model": "Prusa MK3S+",
+   "name": "Prusa MK3S+ 0.25 nozzle",
+   "nozzle_diameter_mm": 0.25,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
+  },
+  {
    "default_process": "0.20mm Speed @MK3S 0.4",
    "file": "printer/Prusa_MK3S_.json",
    "model": "Prusa MK3S+",
@@ -2034,21 +3600,669 @@
     ]
    ],
    "usable_height": 210
+  },
+  {
+   "default_process": "0.30mm Quality @MK3S 0.6",
+   "file": "printer/Prusa_MK3S_.json",
+   "model": "Prusa MK3S+",
+   "name": "Prusa MK3S+ 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
+  },
+  {
+   "default_process": "0.30mm Detail @MK3S 0.8",
+   "file": "printer/Prusa_MK3S_.json",
+   "model": "Prusa MK3S+",
+   "name": "Prusa MK3S+ 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 210
+  },
+  {
+   "default_process": "0.08mm Standard @MK4",
+   "file": "printer/Prusa_MK4.json",
+   "model": "Prusa MK4",
+   "name": "Prusa MK4 0.25 nozzle",
+   "nozzle_diameter_mm": 0.25,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.20mm Standard @MK4",
+   "file": "printer/Prusa_MK4.json",
+   "model": "Prusa MK4",
+   "name": "Prusa MK4 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.32mm Standard @MK4",
+   "file": "printer/Prusa_MK4.json",
+   "model": "Prusa MK4",
+   "name": "Prusa MK4 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.40mm Standard @MK4",
+   "file": "printer/Prusa_MK4.json",
+   "model": "Prusa MK4",
+   "name": "Prusa MK4 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.12mm STRUCTURAL @MK4S 0.25",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S 0.25 nozzle",
+   "nozzle_diameter_mm": 0.25,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.16mm STRUCTURAL @MK4S 0.3",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S 0.3 nozzle",
+   "nozzle_diameter_mm": 0.3,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.20mm SPEED @MK4S 0.4",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.20mm SPEED @MK4S 0.5",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S 0.5 nozzle",
+   "nozzle_diameter_mm": 0.5,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.25mm SPEED @MK4S 0.6",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.40mm QUALITY @MK4S 0.8",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.20mm SPEED @MK4S HF0.4",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S HF 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.20mm SPEED @MK4S HF0.5",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S HF 0.5 nozzle",
+   "nozzle_diameter_mm": 0.5,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.32mm SPEED @MK4S HF0.6",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S HF 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.40mm STRUCTURAL @MK4S HF0.8",
+   "file": "printer/Prusa_MK4S.json",
+   "model": "Prusa MK4S",
+   "name": "Prusa MK4S HF 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "high_flow"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     250,
+     0
+    ],
+    [
+     250,
+     210
+    ],
+    [
+     0,
+     210
+    ]
+   ],
+   "usable_height": 220
+  },
+  {
+   "default_process": "0.15mm Speed @Prusa XL 0.25",
+   "file": "printer/Prusa_XL.json",
+   "model": "Prusa XL",
+   "name": "Prusa XL 0.25 nozzle",
+   "nozzle_diameter_mm": 0.25,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     360,
+     0
+    ],
+    [
+     360,
+     360
+    ],
+    [
+     0,
+     360
+    ]
+   ],
+   "usable_height": 360
+  },
+  {
+   "default_process": "0.20mm Speed @Prusa XL 0.3",
+   "file": "printer/Prusa_XL.json",
+   "model": "Prusa XL",
+   "name": "Prusa XL 0.3 nozzle",
+   "nozzle_diameter_mm": 0.3,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     360,
+     0
+    ],
+    [
+     360,
+     360
+    ],
+    [
+     0,
+     360
+    ]
+   ],
+   "usable_height": 360
+  },
+  {
+   "default_process": "0.20mm Speed @Prusa XL 0.4",
+   "file": "printer/Prusa_XL.json",
+   "model": "Prusa XL",
+   "name": "Prusa XL 0.4 nozzle",
+   "nozzle_diameter_mm": 0.4,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     360,
+     0
+    ],
+    [
+     360,
+     360
+    ],
+    [
+     0,
+     360
+    ]
+   ],
+   "usable_height": 360
+  },
+  {
+   "default_process": "0.25mm Speed @Prusa XL 0.5",
+   "file": "printer/Prusa_XL.json",
+   "model": "Prusa XL",
+   "name": "Prusa XL 0.5 nozzle",
+   "nozzle_diameter_mm": 0.5,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     360,
+     0
+    ],
+    [
+     360,
+     360
+    ],
+    [
+     0,
+     360
+    ]
+   ],
+   "usable_height": 360
+  },
+  {
+   "default_process": "0.32mm Speed @Prusa XL 0.6",
+   "file": "printer/Prusa_XL.json",
+   "model": "Prusa XL",
+   "name": "Prusa XL 0.6 nozzle",
+   "nozzle_diameter_mm": 0.6,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     360,
+     0
+    ],
+    [
+     360,
+     360
+    ],
+    [
+     0,
+     360
+    ]
+   ],
+   "usable_height": 360
+  },
+  {
+   "default_process": "0.40mm Quality @Prusa XL 0.8",
+   "file": "printer/Prusa_XL.json",
+   "model": "Prusa XL",
+   "name": "Prusa XL 0.8 nozzle",
+   "nozzle_diameter_mm": 0.8,
+   "nozzle_flows": [
+    "standard"
+   ],
+   "printer_file": "gcode",
+   "usable_area": [
+    [
+     0,
+     0
+    ],
+    [
+     360,
+     0
+    ],
+    [
+     360,
+     360
+    ],
+    [
+     0,
+     360
+    ]
+   ],
+   "usable_height": 360
   }
  ],
  "processes": [
-  {
-   "file": "process/0.05mm_UltraDetail__MK3S_0.4.json",
-   "fits": [
-    {
-     "nozzle_flow": "standard",
-     "printer": "Prusa MK3S+ 0.4 nozzle"
-    }
-   ],
-   "layer_height": 0.05,
-   "name": "0.05mm UltraDetail @MK3S 0.4",
-   "standard_speeds_on_high_flow": false
-  },
   {
    "file": "process/0.06mm_Fine__BBL_A1_0.2_nozzle.json",
    "fits": [
@@ -2170,15 +4384,51 @@
    "standard_speeds_on_high_flow": false
   },
   {
-   "file": "process/0.07mm_UltraDetail__MK3S_0.4.json",
+   "file": "process/0.07mm_DETAIL__CORE_One_0.25.json",
    "fits": [
     {
      "nozzle_flow": "standard",
-     "printer": "Prusa MK3S+ 0.4 nozzle"
+     "printer": "Prusa CORE One 0.25 nozzle"
     }
    ],
    "layer_height": 0.07,
-   "name": "0.07mm UltraDetail @MK3S 0.4",
+   "name": "0.07mm DETAIL @CORE One 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.07mm_DETAIL__MK4S_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.07,
+   "name": "0.07mm DETAIL @MK4S 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.07mm_Detail__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.07,
+   "name": "0.07mm Detail @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.07mm_Detail__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.07,
+   "name": "0.07mm Detail @MK3.5",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -2518,15 +4768,79 @@
    "standard_speeds_on_high_flow": false
   },
   {
-   "file": "process/0.10mm_Detail__MK3S_0.4.json",
+   "file": "process/0.08mm_Standard__MK4.json",
    "fits": [
     {
      "nozzle_flow": "standard",
-     "printer": "Prusa MK3S+ 0.4 nozzle"
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.08,
+   "name": "0.08mm Standard @MK4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.10mm_Detail__MK3S_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
     }
    ],
    "layer_height": 0.1,
-   "name": "0.10mm Detail @MK3S 0.4",
+   "name": "0.10mm Detail @MK3S 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.10mm_FAST_DETAIL__CORE_One_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.1,
+   "name": "0.10mm FAST DETAIL @CORE One 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.10mm_FAST_DETAIL__CORE_One_L_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.1,
+   "name": "0.10mm FAST DETAIL @CORE One L 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.10mm_FAST_DETAIL__MK4S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.1,
+   "name": "0.10mm FAST DETAIL @MK4S 0.4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -2587,6 +4901,30 @@
    ],
    "layer_height": 0.1,
    "name": "0.10mm High Quality @BBL X1C 0.2 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.10mm_Speed__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.1,
+   "name": "0.10mm Speed @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.10mm_Speed__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.1,
+   "name": "0.10mm Speed @MK3.5",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -2926,6 +5264,66 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.12mm_STRUCTURAL__CORE_One_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm STRUCTURAL @CORE One 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_STRUCTURAL__CORE_One_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm STRUCTURAL @CORE One 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_STRUCTURAL__MK4S_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm STRUCTURAL @MK4S 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_STRUCTURAL__MK4S_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm STRUCTURAL @MK4S 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_Speed__Prusa_XL_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm Speed @Prusa XL 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.12mm_Standard__BBL_X1C_0.2_nozzle.json",
    "fits": [
     {
@@ -2947,6 +5345,58 @@
    ],
    "layer_height": 0.12,
    "name": "0.12mm Standard @BBL X1C 0.2 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_Standard__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm Standard @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_Standard__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm Standard @MK3.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm Standard @MK4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.12mm_Structural__Prusa_XL_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.12,
+   "name": "0.12mm Structural @Prusa XL 0.3",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -3010,6 +5460,18 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.15mm_Quality__MK3S_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Quality @MK3S 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.15mm_Quality__MK3S_0.4.json",
    "fits": [
     {
@@ -3019,6 +5481,222 @@
    ],
    "layer_height": 0.15,
    "name": "0.15mm Quality @MK3S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_SPEED__CORE_One_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm SPEED @CORE One 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_SPEED__CORE_One_HF_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm SPEED @CORE One HF 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_SPEED__CORE_One_L_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm SPEED @CORE One L 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_SPEED__CORE_One_L_HF_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm SPEED @CORE One L HF 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_SPEED__MK4S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm SPEED @MK4S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_SPEED__MK4S_HF0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm SPEED @MK4S HF0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_STRUCTURAL__CORE_One_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm STRUCTURAL @CORE One 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_STRUCTURAL__CORE_One_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm STRUCTURAL @CORE One 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_STRUCTURAL__CORE_One_L_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm STRUCTURAL @CORE One L 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_STRUCTURAL__MK4S_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm STRUCTURAL @MK4S 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_STRUCTURAL__MK4S_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm STRUCTURAL @MK4S 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_Speed__Prusa_XL_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Speed @Prusa XL 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_Speed__Prusa_XL_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Speed @Prusa XL 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_Standard__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Standard @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_Standard__MINIIS_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Standard @MINIIS 0.25",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_Standard__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Standard @MK3.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.15mm_Standard__MK3.5_0.25.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "layer_height": 0.15,
+   "name": "0.15mm Standard @MK3.5 0.25",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -3214,6 +5892,42 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.16mm_STRUCTURAL__CORE_One_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.16,
+   "name": "0.16mm STRUCTURAL @CORE One 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.16mm_STRUCTURAL__MK4S_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.16,
+   "name": "0.16mm STRUCTURAL @MK4S 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.16mm_Speed__Prusa_XL_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.16,
+   "name": "0.16mm Speed @Prusa XL 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.16mm_Standard__BBL_H2S.json",
    "fits": [
     {
@@ -3243,6 +5957,26 @@
    ],
    "layer_height": 0.16,
    "name": "0.16mm Standard @BBL P2S",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.16mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.16,
+   "name": "0.16mm Standard @MK4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -3358,6 +6092,18 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.20mm_Detail__MK3S_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Detail @MK3S 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.20mm_High_Quality__BBL_H2S.json",
    "fits": [
     {
@@ -3390,6 +6136,210 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.20mm_SPEED__CORE_One_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_HF_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One HF 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_HF_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One HF 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_L_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One L 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_L_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One L 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_L_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One L 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_L_HF_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One L HF 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__CORE_One_L_HF_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @CORE One L HF 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__MK4S_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @MK4S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__MK4S_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @MK4S 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__MK4S_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @MK4S 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__MK4S_HF0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @MK4S HF0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_SPEED__MK4S_HF0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm SPEED @MK4S HF0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_STRUCTURAL__CORE_One_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm STRUCTURAL @CORE One 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_STRUCTURAL__MK4S_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm STRUCTURAL @MK4S 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.20mm_Speed__MK3S_0.4.json",
    "fits": [
     {
@@ -3399,6 +6349,42 @@
    ],
    "layer_height": 0.2,
    "name": "0.20mm Speed @MK3S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Speed__Prusa_XL_0.3.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Speed @Prusa XL 0.3",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Speed__Prusa_XL_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Speed @Prusa XL 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Speed__Prusa_XL_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Speed @Prusa XL 0.5",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -3514,27 +6500,71 @@
    "standard_speeds_on_high_flow": false
   },
   {
-   "file": "process/0.20mm_Standard__MK3S.json",
+   "file": "process/0.20mm_Standard__MINIIS.json",
    "fits": [
     {
      "nozzle_flow": "standard",
-     "printer": "Prusa MK3S+ 0.4 nozzle"
+     "printer": "Prusa MINI+ 0.4 nozzle"
     }
    ],
    "layer_height": 0.2,
-   "name": "0.20mm Standard @MK3S",
+   "name": "0.20mm Standard @MINIIS",
    "standard_speeds_on_high_flow": false
   },
   {
-   "file": "process/0.20mm_Standard__MK3S_0.4.json",
+   "file": "process/0.20mm_Standard__MINIIS_0.6.json",
    "fits": [
     {
      "nozzle_flow": "standard",
-     "printer": "Prusa MK3S+ 0.4 nozzle"
+     "printer": "Prusa MINI+ 0.6 nozzle"
     }
    ],
    "layer_height": 0.2,
-   "name": "0.20mm Standard @MK3S 0.4",
+   "name": "0.20mm Standard @MINIIS 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Standard__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Standard @MK3.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Standard__MK3.5_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Standard @MK3.5 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.20mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.2,
+   "name": "0.20mm Standard @MK4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -3954,6 +6984,266 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.24mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.24,
+   "name": "0.24mm Standard @MK4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_HF_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One HF 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_HF_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One HF 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_HF_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One HF 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_L_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One L 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_L_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One L 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_L_HF_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One L HF 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_L_HF_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One L HF 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__CORE_One_L_HF_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @CORE One L HF 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__MK4S_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @MK4S 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__MK4S_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @MK4S 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__MK4S_HF0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @MK4S HF0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__MK4S_HF0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @MK4S HF0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_SPEED__MK4S_HF0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm SPEED @MK4S HF0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_Speed__Prusa_XL_0.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm Speed @Prusa XL 0.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_Speed__Prusa_XL_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm Speed @Prusa XL 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_Standard__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm Standard @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_Standard__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm Standard @MK3.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.25mm_Structural__Prusa_XL_0.4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    }
+   ],
+   "layer_height": 0.25,
+   "name": "0.25mm Structural @Prusa XL 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.28mm_Extra_Draft__BBL_A1.json",
    "fits": [
     {
@@ -4034,6 +7324,110 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.28mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.28,
+   "name": "0.28mm Standard @MK4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_DETAIL__CORE_One_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm DETAIL @CORE One 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_DETAIL__CORE_One_L_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm DETAIL @CORE One L 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_DETAIL__MK4S_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm DETAIL @MK4S 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_Detail__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm Detail @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_Detail__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm Detail @MK3.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_Detail__MK3S_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm Detail @MK3S 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_Detail__Prusa_XL_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm Detail @Prusa XL 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.30mm_Draft__MK3S_0.4.json",
    "fits": [
     {
@@ -4043,6 +7437,54 @@
    ],
    "layer_height": 0.3,
    "name": "0.30mm Draft @MK3S 0.4",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_Quality__MK3S_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm Quality @MK3S 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_STRUCTURAL__CORE_One_HF_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm STRUCTURAL @CORE One HF 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_STRUCTURAL__CORE_One_L_HF_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm STRUCTURAL @CORE One L HF 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.30mm_STRUCTURAL__MK4S_HF0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.3,
+   "name": "0.30mm STRUCTURAL @MK4S HF0.8",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -4318,6 +7760,90 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.32mm_SPEED__CORE_One_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm SPEED @CORE One 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_SPEED__CORE_One_HF_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm SPEED @CORE One HF 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_SPEED__CORE_One_L_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm SPEED @CORE One L 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_SPEED__CORE_One_L_HF_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm SPEED @CORE One L HF 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_SPEED__MK4S_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm SPEED @MK4S 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_SPEED__MK4S_HF0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm SPEED @MK4S HF0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_Speed__Prusa_XL_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm Speed @Prusa XL 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.32mm_Standard__BBL_X1C_0.8_nozzle.json",
    "fits": [
     {
@@ -4355,6 +7881,50 @@
    ],
    "layer_height": 0.32,
    "name": "0.32mm Standard @BBL X1C 0.8 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_Standard__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm Standard @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_Standard__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm Standard @MK3.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.32mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.32,
+   "name": "0.32mm Standard @MK4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -4435,6 +8005,150 @@
    ],
    "layer_height": 0.36,
    "name": "0.36mm Standard @BBL X1C 0.6 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_Draft__MK3S_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm Draft @MK3S 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_QUALITY__CORE_One_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm QUALITY @CORE One 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_QUALITY__CORE_One_L_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm QUALITY @CORE One L 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_QUALITY__MK4S_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm QUALITY @MK4S 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_Quality__MK3S_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm Quality @MK3S 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_Quality__Prusa_XL_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm Quality @Prusa XL 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_SPEED__CORE_One_HF_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm SPEED @CORE One HF 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_SPEED__CORE_One_L_HF_0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm SPEED @CORE One L HF 0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_SPEED__MK4S_HF0.6.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm SPEED @MK4S HF0.6",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_STRUCTURAL__CORE_One_HF_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm STRUCTURAL @CORE One HF 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_STRUCTURAL__CORE_One_L_HF_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm STRUCTURAL @CORE One L HF 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_STRUCTURAL__MK4S_HF0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm STRUCTURAL @MK4S HF0.8",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -4555,6 +8269,46 @@
    ],
    "layer_height": 0.4,
    "name": "0.40mm Standard @BBL X1C 0.8 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_Standard__MINIIS.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm Standard @MINIIS",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_Standard__MK3.5.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm Standard @MK3.5",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.40mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.4,
+   "name": "0.40mm Standard @MK4",
    "standard_speeds_on_high_flow": false
   },
   {
@@ -4718,6 +8472,102 @@
    "standard_speeds_on_high_flow": false
   },
   {
+   "file": "process/0.55mm_DRAFT__CORE_One_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm DRAFT @CORE One 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.55mm_DRAFT__CORE_One_L_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm DRAFT @CORE One L 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.55mm_DRAFT__MK4S_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm DRAFT @MK4S 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.55mm_Draft__MK3S_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm Draft @MK3S 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.55mm_Draft__Prusa_XL_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm Draft @Prusa XL 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.55mm_SPEED__CORE_One_HF_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm SPEED @CORE One HF 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.55mm_SPEED__CORE_One_L_HF_0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm SPEED @CORE One L HF 0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.55mm_STRUCTURAL__MK4S_HF0.8.json",
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.55,
+   "name": "0.55mm STRUCTURAL @MK4S HF0.8",
+   "standard_speeds_on_high_flow": false
+  },
+  {
    "file": "process/0.56mm_Extra_Draft__BBL_A1_0.8_nozzle.json",
    "fits": [
     {
@@ -4795,6 +8645,18 @@
    ],
    "layer_height": 0.56,
    "name": "0.56mm Standard @BBL X1C 0.8 nozzle",
+   "standard_speeds_on_high_flow": false
+  },
+  {
+   "file": "process/0.56mm_Standard__MK4.json",
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "layer_height": 0.56,
+   "name": "0.56mm Standard @MK4",
    "standard_speeds_on_high_flow": false
   }
  ],

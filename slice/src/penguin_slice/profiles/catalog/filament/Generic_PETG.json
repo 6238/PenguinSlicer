@@ -115,24 +115,6 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab X1 Carbon 0.4 nozzle",
      "Bambu Lab X1 0.4 nozzle",
@@ -147,47 +129,8 @@
      "Bambu Lab X1E 0.6 nozzle",
      "Bambu Lab X1E 0.8 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil"
@@ -207,13 +150,7 @@
     "filament_flush_volumetric_speed": [
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -221,12 +158,6 @@
     ],
     "filament_pre_cooling_temperature": [
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0"
@@ -246,9 +177,6 @@
     "filament_retraction_distances_when_cut": [
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil"
     ],
@@ -258,41 +186,8 @@
     "filament_retraction_speed": [
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil"
@@ -306,29 +201,11 @@
     "filament_z_hop_types": [
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0"
@@ -340,32 +217,8 @@
     "nozzle_temperature_initial_layer": [
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -398,71 +251,14 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab X1 Carbon 0.2 nozzle",
      "Bambu Lab X1 0.2 nozzle",
      "Bambu Lab P1S 0.2 nozzle",
      "Bambu Lab X1E 0.2 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil"
@@ -482,13 +278,7 @@
     "filament_flush_volumetric_speed": [
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -496,12 +286,6 @@
     ],
     "filament_pre_cooling_temperature": [
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0"
@@ -521,9 +305,6 @@
     "filament_retraction_distances_when_cut": [
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil"
     ],
@@ -533,41 +314,8 @@
     "filament_retraction_speed": [
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil"
@@ -581,29 +329,11 @@
     "filament_z_hop_types": [
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0"
@@ -615,32 +345,8 @@
     "nozzle_temperature_initial_layer": [
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -669,70 +375,13 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab A1 0.4 nozzle",
      "Bambu Lab A1 0.6 nozzle",
      "Bambu Lab A1 0.8 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil"
@@ -752,13 +401,7 @@
     "filament_flush_volumetric_speed": [
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -766,12 +409,6 @@
     ],
     "filament_pre_cooling_temperature": [
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0"
@@ -791,9 +428,6 @@
     "filament_retraction_distances_when_cut": [
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil"
     ],
@@ -803,41 +437,8 @@
     "filament_retraction_speed": [
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil"
@@ -851,29 +452,11 @@
     "filament_z_hop_types": [
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "80"
     ],
     "hot_plate_temp_initial_layer": [
      "80"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0"
@@ -885,32 +468,8 @@
     "nozzle_temperature_initial_layer": [
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "80"
@@ -931,68 +490,11 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab A1 0.2 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil"
@@ -1012,13 +514,7 @@
     "filament_flush_volumetric_speed": [
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -1026,12 +522,6 @@
     ],
     "filament_pre_cooling_temperature": [
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0"
@@ -1051,9 +541,6 @@
     "filament_retraction_distances_when_cut": [
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil"
     ],
@@ -1063,41 +550,8 @@
     "filament_retraction_speed": [
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil"
@@ -1111,29 +565,11 @@
     "filament_z_hop_types": [
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "80"
     ],
     "hot_plate_temp_initial_layer": [
      "80"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0"
@@ -1145,32 +581,8 @@
     "nozzle_temperature_initial_layer": [
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "80"
@@ -1199,70 +611,13 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab A1 mini 0.4 nozzle",
      "Bambu Lab A1 mini 0.6 nozzle",
      "Bambu Lab A1 mini 0.8 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil"
@@ -1282,13 +637,7 @@
     "filament_flush_volumetric_speed": [
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -1296,12 +645,6 @@
     ],
     "filament_pre_cooling_temperature": [
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0"
@@ -1321,9 +664,6 @@
     "filament_retraction_distances_when_cut": [
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil"
     ],
@@ -1333,41 +673,8 @@
     "filament_retraction_speed": [
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil"
@@ -1381,29 +688,11 @@
     "filament_z_hop_types": [
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0"
@@ -1415,32 +704,8 @@
     "nozzle_temperature_initial_layer": [
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -1461,68 +726,11 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab A1 mini 0.2 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil"
@@ -1542,13 +750,7 @@
     "filament_flush_volumetric_speed": [
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -1556,12 +758,6 @@
     ],
     "filament_pre_cooling_temperature": [
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0"
@@ -1581,9 +777,6 @@
     "filament_retraction_distances_when_cut": [
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil"
     ],
@@ -1593,41 +786,8 @@
     "filament_retraction_speed": [
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil"
@@ -1641,29 +801,11 @@
     "filament_z_hop_types": [
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0"
@@ -1675,32 +817,8 @@
     "nozzle_temperature_initial_layer": [
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -1741,71 +859,14 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab H2S 0.4 nozzle",
      "Bambu Lab H2S 0.6 nozzle",
      "Bambu Lab H2S 0.8 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0",
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil",
@@ -1830,14 +891,8 @@
      "0",
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
      "nil",
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -1847,12 +902,6 @@
     "filament_pre_cooling_temperature": [
      "0",
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0",
@@ -1878,9 +927,6 @@
      "nil",
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "0.4",
      "0.4"
@@ -1893,41 +939,8 @@
      "nil",
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "1",
@@ -1945,29 +958,11 @@
      "Spiral Lift",
      "Spiral Lift"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0",
@@ -1982,33 +977,9 @@
      "255",
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0",
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -2030,69 +1001,12 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab H2S 0.2 nozzle"
-    ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
     ],
     "filament_adaptive_volumetric_speed": [
      "0",
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil",
@@ -2117,14 +1031,8 @@
      "3",
      "3"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
      "nil",
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -2134,12 +1042,6 @@
     "filament_pre_cooling_temperature": [
      "0",
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0",
@@ -2165,9 +1067,6 @@
      "nil",
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil",
      "nil"
@@ -2180,41 +1079,8 @@
      "nil",
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil",
@@ -2232,29 +1098,11 @@
      "nil",
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0",
@@ -2269,33 +1117,9 @@
      "255",
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0",
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -2337,71 +1161,14 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab P1P 0.4 nozzle",
      "Bambu Lab P1P 0.6 nozzle",
      "Bambu Lab P1P 0.8 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0",
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil",
@@ -2426,14 +1193,8 @@
      "0",
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
      "nil",
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -2443,12 +1204,6 @@
     "filament_pre_cooling_temperature": [
      "0",
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0",
@@ -2474,9 +1229,6 @@
      "nil",
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil",
      "nil"
@@ -2489,41 +1241,8 @@
      "nil",
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil",
@@ -2541,29 +1260,11 @@
      "nil",
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "80"
     ],
     "hot_plate_temp_initial_layer": [
      "80"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0",
@@ -2578,33 +1279,9 @@
      "255",
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0",
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "80"
@@ -2626,69 +1303,12 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab P1P 0.2 nozzle"
-    ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
     ],
     "filament_adaptive_volumetric_speed": [
      "0",
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil",
@@ -2713,14 +1333,8 @@
      "0",
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
      "nil",
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -2730,12 +1344,6 @@
     "filament_pre_cooling_temperature": [
      "0",
      "0"
-    ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
     ],
     "filament_ramming_travel_time": [
      "0",
@@ -2761,9 +1369,6 @@
      "nil",
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil",
      "nil"
@@ -2776,41 +1381,8 @@
      "nil",
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n{if (bed_temperature[current_extruder] >80)||(bed_temperature_initial_layer[current_extruder] >80)}M106 P3 S255\n{elsif (bed_temperature[current_extruder] >60)||(bed_temperature_initial_layer[current_extruder] >60)}M106 P3 S180\n{endif}\n\n{if activate_air_filtration[current_extruder] && support_air_filtration}\nM106 P3 S{during_print_exhaust_fan_speed_num[current_extruder]} \n{endif}"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil",
@@ -2828,29 +1400,11 @@
      "nil",
      "nil"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "80"
     ],
     "hot_plate_temp_initial_layer": [
      "80"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0",
@@ -2865,33 +1419,9 @@
      "255",
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0",
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "80"
@@ -2933,71 +1463,14 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab P2S 0.4 nozzle",
      "Bambu Lab P2S 0.6 nozzle",
      "Bambu Lab P2S 0.8 nozzle"
     ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
-    ],
     "filament_adaptive_volumetric_speed": [
      "0",
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil",
@@ -3026,14 +1499,8 @@
      "0",
      "0"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
      "nil",
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -3068,12 +1535,6 @@
      "0",
      "0"
     ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
-    ],
     "filament_ramming_travel_time": [
      "0",
      "0"
@@ -3106,9 +1567,6 @@
      "nil",
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil",
      "nil"
@@ -3121,41 +1579,8 @@
      "nil",
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil",
@@ -3176,29 +1601,11 @@
     "first_x_layer_fan_speed": [
      "40"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0",
@@ -3213,37 +1620,13 @@
      "255",
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
     "override_process_overhang_speed": [
      "0",
      "0"
     ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0",
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -3265,69 +1648,12 @@
     }
    ],
    "settings": {
-    "activate_air_filtration": [
-     "0"
-    ],
-    "additional_cooling_fan_speed": [
-     "0"
-    ],
-    "additional_fan_full_speed_layer": [
-     "0"
-    ],
-    "chamber_temperatures": [
-     "0"
-    ],
-    "circle_compensation_speed": [
-     "200"
-    ],
-    "close_additional_fan_first_x_layers": [
-     "3"
-    ],
     "compatible_printers": [
      "Bambu Lab P2S 0.2 nozzle"
-    ],
-    "complete_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "cool_plate_temp": [
-     "0"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "0"
-    ],
-    "counter_coef_1": [
-     "0"
-    ],
-    "counter_coef_2": [
-     "0.008"
-    ],
-    "counter_coef_3": [
-     "-0.041"
-    ],
-    "counter_limit_max": [
-     "0.033"
-    ],
-    "counter_limit_min": [
-     "-0.035"
-    ],
-    "diameter_limit": [
-     "50"
-    ],
-    "during_print_exhaust_fan_speed": [
-     "70"
-    ],
-    "eng_plate_temp": [
-     "70"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "70"
     ],
     "filament_adaptive_volumetric_speed": [
      "0",
      "0"
-    ],
-    "filament_adhesiveness_category": [
-     "300"
     ],
     "filament_deretraction_speed": [
      "nil",
@@ -3356,14 +1682,8 @@
      "3",
      "3"
     ],
-    "filament_is_support": [
-     "0"
-    ],
     "filament_long_retractions_when_cut": [
      "nil",
-     "nil"
-    ],
-    "filament_long_retractions_when_ec": [
      "nil"
     ],
     "filament_max_volumetric_speed": [
@@ -3398,12 +1718,6 @@
      "0",
      "0"
     ],
-    "filament_prime_volume": [
-     "45"
-    ],
-    "filament_printable": [
-     "3"
-    ],
     "filament_ramming_travel_time": [
      "0",
      "0"
@@ -3436,9 +1750,6 @@
      "nil",
      "nil"
     ],
-    "filament_retraction_distances_when_ec": [
-     "nil"
-    ],
     "filament_retraction_length": [
      "nil",
      "nil"
@@ -3451,41 +1762,8 @@
      "nil",
      "nil"
     ],
-    "filament_scarf_gap": [
-     "0%"
-    ],
-    "filament_scarf_height": [
-     "10%"
-    ],
-    "filament_scarf_length": [
-     "10"
-    ],
-    "filament_scarf_seam_type": [
-     "none"
-    ],
-    "filament_shrink": [
-     "100%"
-    ],
     "filament_start_gcode": [
      "; filament start gcode\n"
-    ],
-    "filament_tower_interface_pre_extrusion_dist": [
-     "10"
-    ],
-    "filament_tower_interface_pre_extrusion_length": [
-     "0"
-    ],
-    "filament_tower_interface_print_temp": [
-     "-1"
-    ],
-    "filament_tower_interface_purge_volume": [
-     "20"
-    ],
-    "filament_tower_ironing_area": [
-     "4"
-    ],
-    "filament_velocity_adaptation_factor": [
-     "1"
     ],
     "filament_wipe": [
      "nil",
@@ -3506,29 +1784,11 @@
     "first_x_layer_fan_speed": [
      "40"
     ],
-    "hole_coef_1": [
-     "0"
-    ],
-    "hole_coef_2": [
-     "-0.008"
-    ],
-    "hole_coef_3": [
-     "0.23415"
-    ],
-    "hole_limit_max": [
-     "0.22"
-    ],
-    "hole_limit_min": [
-     "0.088"
-    ],
     "hot_plate_temp": [
      "70"
     ],
     "hot_plate_temp_initial_layer": [
      "70"
-    ],
-    "impact_strength_z": [
-     "10"
     ],
     "long_retractions_when_ec": [
      "0",
@@ -3543,37 +1803,13 @@
      "255",
      "255"
     ],
-    "nozzle_temperature_range_high": [
-     "270"
-    ],
-    "overhang_fan_threshold": [
-     "10%"
-    ],
     "override_process_overhang_speed": [
      "0",
      "0"
     ],
-    "required_nozzle_HRC": [
-     "3"
-    ],
     "retraction_distances_when_ec": [
      "0",
      "0"
-    ],
-    "slow_down_layer_time": [
-     "12"
-    ],
-    "slow_down_min_speed": [
-     "20"
-    ],
-    "supertack_plate_temp": [
-     "70"
-    ],
-    "supertack_plate_temp_initial_layer": [
-     "70"
-    ],
-    "temperature_vitrification": [
-     "70"
     ],
     "textured_plate_temp": [
      "70"
@@ -3586,119 +1822,65 @@
      "0 0 0 0 0 0"
     ]
    }
-  },
-  "Generic PETG @Prusa MK3S+ 0.4 nozzle": {
-   "fits": [
-    {
-     "nozzle_flow": "standard",
-     "printer": "Prusa MK3S+ 0.4 nozzle"
-    }
-   ],
-   "settings": {
-    "bed_type": [
-     "Cool Plate"
-    ],
-    "compatible_printers": [
-     "Prusa MK3S+ 0.4 nozzle"
-    ],
-    "cool_plate_temp": [
-     "60"
-    ],
-    "cool_plate_temp_initial_layer": [
-     "60"
-    ],
-    "eng_plate_temp": [
-     "0"
-    ],
-    "eng_plate_temp_initial_layer": [
-     "0"
-    ],
-    "filament_deretraction_speed": [
-     "nil"
-    ],
-    "filament_end_gcode": [
-     "; filament end gcode \n"
-    ],
-    "filament_extruder_variant": [
-     "Direct Drive Standard"
-    ],
-    "filament_flow_ratio": [
-     "0.98"
-    ],
-    "filament_max_volumetric_speed": [
-     "8"
-    ],
-    "filament_retract_before_wipe": [
-     "nil"
-    ],
-    "filament_retract_restart_extra": [
-     "nil"
-    ],
-    "filament_retract_when_changing_layer": [
-     "nil"
-    ],
-    "filament_retraction_length": [
-     "nil"
-    ],
-    "filament_retraction_minimum_travel": [
-     "nil"
-    ],
-    "filament_retraction_speed": [
-     "nil"
-    ],
-    "filament_start_gcode": [
-     "; filament start gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.02{elsif nozzle_diameter[0]==0.6}0.04{else}0.08{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K24{elsif nozzle_diameter[0]==0.8};{else}M900 K45{endif} ; Filament gcode LA 1.0"
-    ],
-    "filament_wipe": [
-     "nil"
-    ],
-    "filament_wipe_distance": [
-     "nil"
-    ],
-    "filament_z_hop": [
-     "nil"
-    ],
-    "hot_plate_temp": [
-     "85"
-    ],
-    "hot_plate_temp_initial_layer": [
-     "85"
-    ],
-    "idle_temperature": "0",
-    "name": "Generic PETG @Prusa MK3S+ 0.4 nozzle",
-    "nozzle_temperature": [
-     "240"
-    ],
-    "nozzle_temperature_initial_layer": [
-     "230"
-    ],
-    "nozzle_temperature_range_high": [
-     "260"
-    ],
-    "overhang_fan_threshold": [
-     "25%"
-    ],
-    "slow_down_layer_time": [
-     "8"
-    ],
-    "slow_down_min_speed": [
-     "10"
-    ],
-    "temperature_vitrification": [
-     "80"
-    ],
-    "textured_plate_temp": [
-     "85"
-    ],
-    "textured_plate_temp_initial_layer": [
-     "85"
-    ]
-   }
   }
  },
  "shared": {
+  "activate_air_filtration": [
+   "0"
+  ],
+  "additional_cooling_fan_speed": [
+   "0"
+  ],
+  "additional_fan_full_speed_layer": [
+   "0"
+  ],
+  "chamber_temperatures": [
+   "0"
+  ],
+  "circle_compensation_speed": [
+   "200"
+  ],
+  "close_additional_fan_first_x_layers": [
+   "3"
+  ],
   "close_fan_the_first_x_layers": [
    "3"
+  ],
+  "complete_print_exhaust_fan_speed": [
+   "70"
+  ],
+  "cool_plate_temp": [
+   "0"
+  ],
+  "cool_plate_temp_initial_layer": [
+   "0"
+  ],
+  "counter_coef_1": [
+   "0"
+  ],
+  "counter_coef_2": [
+   "0.008"
+  ],
+  "counter_coef_3": [
+   "-0.041"
+  ],
+  "counter_limit_max": [
+   "0.033"
+  ],
+  "counter_limit_min": [
+   "-0.035"
+  ],
+  "diameter_limit": [
+   "50"
+  ],
+  "during_print_exhaust_fan_speed": [
+   "70"
+  ],
+  "eng_plate_temp": [
+   "70"
+  ],
+  "eng_plate_temp_initial_layer": [
+   "70"
   ],
   "fan_cooling_layer_time": [
    "30"
@@ -3708,6 +1890,9 @@
   ],
   "fan_min_speed": [
    "40"
+  ],
+  "filament_adhesiveness_category": [
+   "300"
   ],
   "filament_cost": [
    "30"
@@ -3719,17 +1904,65 @@
    "1.75"
   ],
   "filament_id": "GFG99",
+  "filament_is_support": [
+   "0"
+  ],
+  "filament_long_retractions_when_ec": [
+   "nil"
+  ],
   "filament_minimal_purge_on_wipe_tower": [
    "15"
+  ],
+  "filament_prime_volume": [
+   "45"
+  ],
+  "filament_printable": [
+   "3"
+  ],
+  "filament_retraction_distances_when_ec": [
+   "nil"
+  ],
+  "filament_scarf_gap": [
+   "0%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
   ],
   "filament_settings_id": [
    ""
   ],
+  "filament_shrink": [
+   "100%"
+  ],
   "filament_soluble": [
    "0"
   ],
+  "filament_tower_interface_pre_extrusion_dist": [
+   "10"
+  ],
+  "filament_tower_interface_pre_extrusion_length": [
+   "0"
+  ],
+  "filament_tower_interface_print_temp": [
+   "-1"
+  ],
+  "filament_tower_interface_purge_volume": [
+   "20"
+  ],
+  "filament_tower_ironing_area": [
+   "4"
+  ],
   "filament_type": [
    "PETG"
+  ],
+  "filament_velocity_adaptation_factor": [
+   "1"
   ],
   "filament_vendor": [
    "Generic"
@@ -3738,18 +1971,60 @@
   "full_fan_speed_layer": [
    "0"
   ],
+  "hole_coef_1": [
+   "0"
+  ],
+  "hole_coef_2": [
+   "-0.008"
+  ],
+  "hole_coef_3": [
+   "0.23415"
+  ],
+  "hole_limit_max": [
+   "0.22"
+  ],
+  "hole_limit_min": [
+   "0.088"
+  ],
+  "impact_strength_z": [
+   "10"
+  ],
   "inherits": "",
+  "nozzle_temperature_range_high": [
+   "270"
+  ],
   "nozzle_temperature_range_low": [
    "220"
   ],
   "overhang_fan_speed": [
    "90"
   ],
+  "overhang_fan_threshold": [
+   "10%"
+  ],
   "reduce_fan_stop_start_freq": [
    "1"
   ],
+  "required_nozzle_HRC": [
+   "3"
+  ],
   "slow_down_for_layer_cooling": [
    "1"
+  ],
+  "slow_down_layer_time": [
+   "12"
+  ],
+  "slow_down_min_speed": [
+   "20"
+  ],
+  "supertack_plate_temp": [
+   "70"
+  ],
+  "supertack_plate_temp_initial_layer": [
+   "70"
+  ],
+  "temperature_vitrification": [
+   "70"
   ],
   "type": "filament"
  },

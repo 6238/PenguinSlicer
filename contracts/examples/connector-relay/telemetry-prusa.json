@@ -5,9 +5,13 @@
   "reports": [],
   "printer_messages": [
     {"seq": 7, "at": "2026-12-29T17:31:04.118Z", "bytes": 192, "printer": "p6c3e0a9d4f17b285",
-     "message": {"prusalink": {"path": "/api/v1/status", "status": 200,
+     "message": {"prusalink": {"method": "GET", "path": "/api/v1/status", "status": 200,
                                "body": {"printer": {"state": "ATTENTION",
                                                     "status_printer": {"ok": true, "message": "OK"}},
-                                        "job": {"id": 17, "progress": 40.0, "time_remaining": 1500}}}}}
+                                        "job": {"id": 17, "progress": 40.0, "time_remaining": 1500}}}}},
+    {"seq": 8, "at": "2026-12-29T17:41:09.402Z", "bytes": 251, "printer": "p6c3e0a9d4f17b285",
+     "message": {"prusalink": {"method": "PUT", "path": "/api/v1/files/usb/L_Bracket-20261229-0940-j5b20e7c4.gcode",
+                               "status": 507, "body": "507: Insufficient Storage\n\nFailed to create file\n",
+                               "upload": {"bytes": 4120833, "bytes_sent": 1048576, "took_ms": 2140, "broke": null}}}}
   ]
 }

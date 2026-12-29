@@ -75,7 +75,8 @@ def test_only_the_h2s_is_seen_and_every_other_mark_is_believed():
 def test_the_families_and_their_models_are_the_specs():
     assert {family: sorted(row['models']) for family, row in mf.MODEL_FAMILIES.items()} == {
         'X1': ['X1', 'X1 Carbon', 'X1E'], 'P1': ['P1P', 'P1S'], 'A1': ['A1', 'A1 mini'],
-        'P2S': ['P2S'], 'H2': ['H2S'], 'MK3': ['MK3S+']}
+        'P2S': ['P2S'], 'H2': ['H2S'], 'MK3': ['MK3S+'],
+        'Prusa': ['CORE One', 'CORE One L', 'MINI+', 'MK3.5', 'MK4', 'MK4S', 'XL']}
     assert sorted(mf.TWO_NOZZLE_MODELS) == ['H2D', 'H2D Pro', 'X2D']
 
 

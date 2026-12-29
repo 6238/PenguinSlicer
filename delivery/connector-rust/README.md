@@ -79,6 +79,12 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   `name`, `address`, `username`, `password`, `serial` and `model`. A printer connector of before, and `connector.py`,
   read `config.toml`, write it whole and know of no other file, so they leave the Prusas where they are. An entry of
   another pairing than `config.toml`'s is not served, and is dropped at the first sync PenguinSlicer answers.
+- **Which PrusaLink it is** is told from its answer to `GET /api/version`, never from the model: with `original` the
+  Raspberry Pi's of an MK3S+, without it a printer's own. The storage's name (`local` or `usb`), and how BUSY, FINISHED
+  and STOPPED read, follow from it
+  ([the design](../../docs/specs/2026-12-29-prusa-filaments-and-models-models.md#how-built-in-prusalink-differs)).
+- **Every answer PrusaLink gives is passed on** as a printer's message, with the text of a refusal, an upload's length
+  and time, and the storage asked after a refused upload.
 - **Nothing of a Prusa is sent to a PenguinSlicer that does not list the ability `prusa_link`.** The printer and its
   results are kept, and named once it does.
 - **PrusaLink's answers are written once,** in `../tests/fixtures/prusalink-answers.json`, which the simulated PrusaLink

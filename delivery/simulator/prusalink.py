@@ -1,6 +1,10 @@
-"""A simulated Prusa MK3S+ behind PrusaLink, for the printer connector to talk to over loopback HTTP.
+"""A simulated Prusa behind PrusaLink, for the printer connector to talk to over loopback HTTP.
 
     python -m simulator.prusalink --scenario whole_print --port 18080
+    python -m simulator.prusalink --model MK4S --port 18081
+
+`SimulatedPrusaLink` is an MK3S+ with the PrusaLink of a Raspberry Pi. `BuiltInPrusaLink` is a later Prusa
+with the one in its own firmware; its docstring has what differs.
 
 It answers as PrusaLink 0.8.1 does, by the answers in `tests/fixtures/prusalink-answers.json`, which
 the printer connector's and the relay's readings are held to as well. Each behaviour is marked: *read*
@@ -60,6 +64,12 @@ BLOCK = 65365
 LOGIN = ('maker', 'made-up-words')
 
 
+#: `printer` of the built-in PrusaLink's `/api/version`, by the model as PenguinSlicer names it (read,
+#: include/common/printer_model_data.hpp).
+MODELS = {'MK3.5': '1.3.5', 'MK4': '1.4.0', 'MK4S': '1.4.1', 'MINI+': '2.1.0', 'XL': '3.1.0',
+          'CORE One': '7.1.0', 'CORE One L': '8.1.0'}
+
+
 def scenario_names():
     return sorted(path.stem for path in SCENARIOS.glob('*.json'))
 
@@ -73,6 +83,12 @@ def md5(text):
 
 
 class SimulatedPrusaLink:
+    #: What a start is taken in, what a stop is, how long an ending is shown and until a file is found.
+    files_at = FILES
+    starts_in = ('idle', 'ready', 'busy')
+    stops_in = ('PRINTING', 'PAUSED')
+    ending_s, found_after_s = ENDING_S, FOUND_AFTER_S
+
     def __init__(self, scenario='whole_print', *, username=LOGIN[0], password=LOGIN[1],
                  serial=ANSWERS['info']['serial'], clock=time.monotonic):
         self.scenario = load_scenario(scenario)
@@ -147,7 +163,7 @@ class SimulatedPrusaLink:
         """Into that state, with what differs in its job. One without a job ends the print."""
         with self._changed:
             ends = name in ('finished', 'stopped')
-            self._state, self._ends_at = name, self.clock() + ENDING_S if ends else None
+            self._state, self._ends_at = name, self.clock() + self.ending_s if ends else None
             if STATES[name]['job'] is None:
                 self._job, self.steps = None, []
             else:
@@ -249,11 +265,18 @@ class SimulatedPrusaLink:
             if path == JOB:
                 self.state()
                 return (200, self._job_told(STATES[self._state])) if self._job else (204, None)
-        elif path.startswith(FILES):
-            return getattr(self, f'_{method.lower()}_file')(unquote(path[len(FILES):]), headers, body)
+            if path == '/api/v1/storage':
+                return 200, self._storage()
+        elif path.startswith(self.files_at):
+            name = unquote(path[len(self.files_at):])
+            return getattr(self, f'_{method.lower()}_file')(name, headers, body)
         elif method == 'DELETE' and path.startswith(JOB + '/'):
             return self._reply(self._stop_job(path[len(JOB) + 1:]))
         return self._reply('start_not_found')
+
+    def _storage(self):
+        return {'storage_list': [{'name': 'PrusaLink gcodes', 'type': 'LOCAL', 'path': '/local',
+                                  'available': True, 'read_only': False}]}
 
     @staticmethod
     def _reply(name):
@@ -271,7 +294,7 @@ class SimulatedPrusaLink:
             return self._reply('upload_file_there')
         if len(body) < int(size) or len(body) % BLOCK == 1:
             return self._reply('upload_failed')
-        self.files[name], self._found_at[name] = body, self.clock() + FOUND_AFTER_S
+        self.files[name], self._found_at[name] = body, self.clock() + self.found_after_s
         return self._reply('uploaded')
 
     def _found(self, name):
@@ -280,7 +303,7 @@ class SimulatedPrusaLink:
     def _post_file(self, name, _headers, _body):
         if not self._found(name):
             return self._reply('start_not_found')
-        if self.state() not in ('idle', 'ready', 'busy'):
+        if self.state() not in self.starts_in:
             return self._reply('start_refused')
         self.started.append(name)
         self.start_at_printer(name)
@@ -298,7 +321,7 @@ class SimulatedPrusaLink:
     def _stop_job(self, number):
         if not self._job or str(self._job['id']) != number:
             return 'stop_another_job'
-        if STATES[self._state]['status']['printer']['state'] not in ('PRINTING', 'PAUSED'):
+        if STATES[self._state]['status']['printer']['state'] not in self.stops_in:
             return 'stop_refused'
         self.stopped.append(self._job['id'])
         self.set_state('stopped')
@@ -324,6 +347,105 @@ class SimulatedPrusaLink:
                 or not secrets.compare_digest(given.get('response', '').encode(), right.encode()):
             return False, False
         ends_at = self._challenges.get((nonce, headers.get('User-Agent')))
+        return ends_at is not None and self.clock() < ends_at, True
+
+
+class BuiltInPrusaLink(SimulatedPrusaLink):
+    """The PrusaLink in the firmware of an MK3.5 and every later model.
+
+    Read, all of it, in Prusa-Firmware-Buddy 9.2.0 below `lib/WUI/`, and none seen:
+
+    | Behaviour | Where |
+    |---|---|
+    | Digest with no `qop`, `algorithm` or `opaque`; a challenge holds 300 s, for any `User-Agent` | `nhttp/req_parser.cpp` |
+    | The username is always `maker` | `wui_api.h` |
+    | `/api/version` has no `original`; `printer` names the model, but not in older firmware (`tells_model`) | `link_content/basic_gets.cpp` |
+    | Files are on `usb`; `403` for `local` | `link_content/prusa_api_helpers.cpp` |
+    | A job's `file.name` is the short name of the USB drive | `nhttp/status_renderer.cpp` |
+    | No `status_printer`; FINISHED and STOPPED until someone leaves that screen (`leave_screen()`) | `src/state/printer_state.cpp` |
+    | A start is taken in FINISHED and STOPPED too, a stop in ATTENTION too; BUSY refuses a start | `wui_api.cpp`, `link_content/prusa_link_api_v1.cpp` |
+    | A file is found at once; `507` in plain text without a USB drive (`drive`); `414` for a long path | `nhttp/gcode_upload.cpp` |
+    """
+
+    files_at = '/api/v1/files/usb/'
+    starts_in = ('idle', 'ready', 'finished', 'stopped')
+    stops_in = ('PRINTING', 'PAUSED', 'ATTENTION')
+    ending_s, found_after_s = float('inf'), 0
+    MOST_NAME, MOST_PATH, CHALLENGE_S = 98, 168, 300
+
+    def __init__(self, scenario='whole_print', *, model='MK4S', **more):
+        super().__init__(scenario, **more)
+        self.model, self.tells_model, self.drive = model, True, True
+
+    def leave_screen(self):
+        self.set_state('idle')
+
+    def _version(self):
+        version = {**ANSWERS['built_in_version'], 'printer': MODELS[self.model]}
+        if not self.tells_model:
+            del version['printer'], version['firmware']
+        if not self.takes_files:
+            del version['capabilities']
+        return version
+
+    def _status(self):
+        status = super()._status()
+        for name in ('status_printer', 'status_connect'):
+            status['printer'].pop(name, None)
+        status['storage'] = {'path': '/usb/', 'name': 'usb', 'read_only': False}
+        return status
+
+    def _job_told(self, state):
+        told = super()._job_told(state)
+        name = told['file']['name']
+        told['file'].update(name=name[:6].upper().replace('-', '_') + '~1.GCO', path='/usb')
+        return told
+
+    def _storage(self):
+        return {'storage_list': [{'name': 'usb', 'type': 'USB', 'path': '/usb/',
+                                  'available': self.drive, 'read_only': False}]}
+
+    def answer(self, method, path, headers, body):
+        if path.startswith(FILES):
+            return 403, None
+        if len(path) > self.MOST_PATH:
+            return 414, None
+        return super().answer(method, path, headers, body)
+
+    def _put_file(self, name, headers, body):
+        size = headers.get('Content-Length')
+        if len(name.encode()) > self.MOST_NAME:
+            return 414, None
+        if size is None:
+            return 411, None
+        if not self.drive:
+            return 507, '507: Insufficient Storage\n\nFailed to create file\n'
+        if name in self.files and headers.get('Overwrite') != '?1':
+            return 409, '409: Conflict\n\nFile already exists\n'
+        self.files[name] = body
+        return self._reply('uploaded')
+
+    def _delete_file(self, name, headers, body):
+        answer = super()._delete_file(name, headers, body)
+        if answer[0] == 204 and self._state in ('finished', 'stopped'):
+            self.leave_screen()
+        return answer
+
+    def _challenge(self, _agent, stale):
+        nonce = secrets.token_hex(8)
+        self._challenges[nonce] = self.clock() + self.CHALLENGE_S
+        return f'Digest realm="Printer API", nonce="{nonce}", stale={"true" if stale else "false"}'
+
+    def signed(self, method, path, headers):
+        kind, _, rest = (headers.get('Authorization') or '').partition(' ')
+        given = dict(re.findall(r'(\w+)="([^"]*)"', rest))
+        nonce = given.get('nonce', '')
+        who = md5(f'maker:Printer API:{self.password}')
+        right = md5(f'{who}:{nonce}:{md5(f"{method}:{path}")}')
+        if (kind, given.get('username'), given.get('uri')) != ('Digest', 'maker', path) \
+                or not secrets.compare_digest(given.get('response', '').encode(), right.encode()):
+            return False, False
+        ends_at = self._challenges.get(nonce)
         return ends_at is not None and self.clock() < ends_at, True
 
 
@@ -368,6 +490,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     do_GET = do_PUT = do_POST = do_DELETE = _serve
 
     def _tell(self, status, body):
+        if isinstance(body, str):
+            return self._send(status, body.encode(), 'text/plain')
         data = b'' if body is None else json.dumps(body).encode()
         self._send(status, data, 'application/json')
 
@@ -391,6 +515,8 @@ def main(argv=None):
     reader = argparse.ArgumentParser(prog='python -m simulator.prusalink', description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     reader.add_argument('--scenario', default='whole_print', choices=scenario_names())
+    reader.add_argument('--model', default='MK3S+', choices=['MK3S+', *MODELS],
+                        help='MK3S+ has the PrusaLink of a Raspberry Pi, each other one its own')
     reader.add_argument('--port', type=int, default=18080, help='on 127.0.0.1; 0 lets the system pick')
     reader.add_argument('--step-seconds', type=float, default=3.0,
                         help='seconds between the steps of the print (default 3)')
@@ -405,13 +531,17 @@ def main(argv=None):
     asked = reader.parse_args(argv)
     stop = Interrupt()
     before = signal.signal(signal.SIGINT, stop)
-    link = SimulatedPrusaLink(asked.scenario, username=asked.username, password=asked.password,
-                              serial=asked.serial).start(asked.port)
+    given = dict(username=asked.username, password=asked.password, serial=asked.serial)
+    if asked.model == 'MK3S+':
+        link = SimulatedPrusaLink(asked.scenario, **given)
+    else:
+        link = BuiltInPrusaLink(asked.scenario, model=asked.model, **given)
+    link.start(asked.port)
 
     def say(text):
         print(text, flush=True)
 
-    say(f'simulated PrusaLink, scenario {asked.scenario}, on 127.0.0.1:{link.port}')
+    say(f'simulated PrusaLink of a Prusa {asked.model}, scenario {asked.scenario}, on 127.0.0.1:{link.port}')
     say(f'username {asked.username}, password {asked.password} (test values)')
     told, state, stepped_at = 0, None, time.monotonic()
     try:
@@ -423,7 +553,7 @@ def main(argv=None):
                 say(f'{method} {path}: {status}')
                 if asked.keep_files and (method, status) == ('PUT', 201):
                     asked.keep_files.mkdir(parents=True, exist_ok=True)
-                    name = unquote(path[len(FILES):])
+                    name = unquote(path[len(link.files_at):])
                     (asked.keep_files / Path(name).name).write_bytes(link.files[name])
             if link.state() != state:
                 state, stepped_at = link.state(), time.monotonic()

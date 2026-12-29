@@ -246,8 +246,9 @@ impl Program {
                 let check = PrinterCheck { waits: self.waits, certificate_s: 60.0, first_status_s: limit_s };
                 let place = place(given);
                 if place.is_prusa() {
-                    let (found, serial) = check.check_prusa(&place);
-                    return json!([found.word(), serial]);
+                    let checked = check.check_prusa(&place, given["any_model"] == true);
+                    let printer = &checked.version["printer"];
+                    return json!([checked.found.word(), checked.serial, printer, checked.detail]);
                 }
                 json!(format!("{:?}", check.check(&place)))
             }

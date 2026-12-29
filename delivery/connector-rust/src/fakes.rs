@@ -353,9 +353,10 @@ impl CheckPrinter for FakeCheck {
     }
 
     /// The serial number is that of the fixture's Prusa.
-    fn check_prusa(&self, place: &Place) -> (Checked, String) {
+    fn check_prusa(&self, place: &Place, _: bool) -> PrusaCheck {
         let found = self.check(place);
-        (found, if found == Checked::Applied { "CZPX4720X004XC34242".into() } else { String::new() })
+        let serial = if found == Checked::Applied { "CZPX4720X004XC34242".into() } else { String::new() };
+        PrusaCheck { serial, ..PrusaCheck::of(found) }
     }
 }
 

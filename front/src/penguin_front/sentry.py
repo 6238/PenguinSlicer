@@ -819,7 +819,7 @@ ROUTES = {
             # a new pairing's first sync)
             "printers", "pair_connector", "rename_connector", "remove_connector",
             "add_printer", "update_printer", "remove_printer", "printer_addition",
-            "printer_settled", "printer_record_removed", "printer_not_on_connector")},
+            "printer_settled", "prusa_stated", "printer_record_removed", "printer_not_on_connector")},
         # A printers' history entry not written (the relay's `history` callable refused it),
         # as the front server's own line of a configuration's entry.
         "configuration_history_failed": ERROR,

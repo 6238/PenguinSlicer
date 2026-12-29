@@ -59,6 +59,13 @@ def test_the_summary_names_the_printer_type_sliced_for(catalog):
                      "printer_model": "Bambu Lab A1", "filament_id": "GFG99", "filament_profile": "Generic PETG"}
 
 
+def test_the_summary_names_the_plastic_as_a_user_reads_it_where_the_file_has_the_printers_word(catalog):
+    profiles = choose_profiles("Prusa XL 0.4 nozzle", "Generic TPU @Prusa XL 0.4 nozzle",
+                               catalog.layers["rows"]["Prusa XL 0.4 nozzle"]["medium"], catalog)
+    assert _read(profiles.filament)["filament_type"] == ["FLEX"]
+    assert plate_needs(profiles)["material"] == "TPU"
+
+
 @pytest.mark.parametrize("printer, flow", [
     (A1_04, "high_flow"),          # an A1 has no High Flow nozzle
     (H2S_02, "high_flow"),         # a 0.2 mm nozzle is standard only

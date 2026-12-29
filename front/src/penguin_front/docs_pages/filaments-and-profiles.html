@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="f5b23b2580ecbce6ab802cb1781183064dd7ccd845737184139fe7d89beabd1c">
+<meta name="penguin-docs-inputs" content="aff4ba751557dd72c292b84668c2d3d4b75581369c46d5b2a6889dd4cf928db6">
 <title>6. Add a filament and make your own profile · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -76,11 +76,11 @@ a change to the configuration that went wrong. You need nothing new: everything 
 <h2 id="a-filament-or-a-profile">A filament or a profile</h2>
 <p>The configuration your Onshape group shares holds filaments, and each filament holds profiles:</p>
 <ul>
-<li>A filament is a material. Each one is made from a filament in PenguinSlicer's catalog. The
-catalog holds the filament profiles Orca Slicer ships for Bambu Lab printers, such as Generic
-PETG and Bambu PLA Basic, and one for the Prusa MK3S+, Generic PETG. The filament sets the
-temperatures, the cooling and how fast the filament can be pushed. On a Prusa MK3S+ you print
-with PETG and G-Flex PETG, or with a filament you add from Generic PETG.</li>
+<li>A filament is a material. Each one is made from a filament in PenguinSlicer's catalog, which
+comes from the filament profiles Orca Slicer ships for Bambu Lab and Prusa printers, such as
+Generic PETG and Bambu PLA Basic. The filament sets the temperatures, the cooling and how fast
+the filament can be pushed. <a href="/docs/filaments-and-profiles#filaments-on-a-prusa">Filaments on a Prusa</a>
+says which ones work on both makers' printers.</li>
 <li>A profile is how to print with that filament for one kind of part: its layers, and any
 settings it changes from Orca Slicer's own, such as more walls or more infill. Those settings
 are the profile's <a href="/docs/glossary#advanced-settings">advanced settings</a>, the same full list of
@@ -125,6 +125,31 @@ takes the next free number, such as Generic PETG 2, because two filaments cannot
 Rename it under <strong>This filament</strong>, then press <strong>Save</strong>.</p>
 <p><img src="/docs/assets/filament-section.e2e549d81d2c.png" alt="A filament's section" width="480" height="640"></p>
 <p>A configuration holds at most 20 filaments.</p>
+<h2 id="filaments-on-a-prusa">Filaments on a Prusa</h2>
+<p>A Prusa prints with 283 of the catalog's filaments, and with 291 if it is an XL, a CORE One or a
+CORE One L. The eight more are Prusa's own Prusament filaments.</p>
+<p>Of the filaments for Bambu Lab printers, 136 also work on a Prusa, among them Generic PETG, Generic PLA,
+Generic TPU and Bambu PLA Basic. With one of these you can switch between a Bambu Lab printer and a Prusa and
+keep your profile and your changes. A filament that Orca Slicer has settings for on one maker's printers
+only is greyed on the other's, as &quot;Not for this printer&quot;.</p>
+<p>For a brand's filament on a Prusa, the temperatures and the cooling are the brand's, as Orca Slicer has
+them. The start commands, the limit on how fast plastic is melted, and
+the setting that keeps corners sharp come from Prusa's own settings for the same plastic, where there are any.</p>
+<p>Two things can happen at the printer:</p>
+<ul>
+<li>It asks about the filament. A Prusa other than the MK3S+ compares the plastic named in the print
+with the filament loaded in it. If they differ, it asks on its own screen before it prints. It has no name for some
+plastics, so for these 12 filaments it asks at every print: Bambu PET-CF, Elegoo PET-CF, Fiberon
+PET-CF, COEX PCTG PRIME, FDplast SBS, Generic CoPE, Generic EVA, Generic PCTG, Generic PE, Generic PE-CF,
+Generic PHA and Generic SBS. If the right filament is loaded, choose Print there.</li>
+<li>It prints cooler than the filament asks. Six filaments ask for a nozzle at 300 °C: Fiberon PA6-CF,
+Fiberon PA6-GF, Fiberon PA12-CF, Fiberon PET-CF, FILL3D PP and FILL3D PPCF. Of the Prusa models only the MK3S+ goes that hot. The
+MINI+ stops at 280 °C and the others at 290 °C, and they should then print at that temperature. Nobody has tried it.
+Nine more ask for 285 or 290 °C, too hot for the MINI+ alone: AliZ PA-CF, Bambu PA-CF, Bambu PPA-CF, COEX NYLEX PA6-CF,
+DREMC PPA-CF, Elegoo PAHT-CF, Fiberon PETG-ESD, Generic PPA-CF and Generic PPA-GF.</li>
+</ul>
+<p>Four filaments ask for a print chamber at 60 °C: Bambu PA6-GF, Bambu PAHT-CF, Bambu Support For PA/PET and COEX
+NYLEX PA6-CF. A CORE One or CORE One L that does not get that warm says so on its screen, where you can skip the wait.</p>
 <h2 id="make-a-profile">Make a profile</h2>
 <p>A profile starts as a copy of another and changes from there. Sam wants a profile for brackets
 that carry more load than Structural is meant for.</p>
@@ -236,6 +261,7 @@ does by itself, and how to work through a printer, or its
 <ul>
 <li class="docs-nav"><a href="/docs/filaments-and-profiles#a-filament-or-a-profile">A filament or a profile</a></li>
 <li class="docs-nav"><a href="/docs/filaments-and-profiles#add-a-filament">Add a filament</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles#filaments-on-a-prusa">Filaments on a Prusa</a></li>
 <li class="docs-nav"><a href="/docs/filaments-and-profiles#make-a-profile">Make a profile</a></li>
 <li class="docs-nav"><a href="/docs/filaments-and-profiles#advanced-settings-in-a-profile">Advanced settings in a profile</a></li>
 <li class="docs-nav"><a href="/docs/filaments-and-profiles#save-as-profile">Save as profile</a></li>

@@ -26,7 +26,7 @@ LOGIN = {"username": PLANTED[0], "password": PLANTED[1]}
 VALUES = {"address": ADDRESS, **LOGIN}
 TOO_LONG = "x" * 1025
 CHANGE = "/api/printer/connection-change"
-ABILITIES = ["print_stop", "prusa_link"]
+ABILITIES = ["print_stop", "prusa_link", "prusa_models"]
 
 
 def example(name):
@@ -53,11 +53,14 @@ def test_an_addition_reaches_the_relay_with_its_kind(client, relay):
     assert post(client, "/api/printer/printers", ADD).status_code == 202
     assert calls(relay, "add_printer") == [{
         "asker": ASKER, "connector": ADD["connector"], "name": ADD["name"], "values": VALUES,
-        "addition": ADD["addition"], "kind": "prusa"}]
+        "addition": ADD["addition"], "kind": "prusa", "model": "Prusa MK4S"}]
+    # A page of before names no model: the relay takes it for an MK3S+.
+    assert post(client, "/api/printer/printers", {k: v for k, v in ADD.items() if k != "model"}).status_code == 202
+    assert "model" not in calls(relay, "add_printer")[1]
 
 
 @pytest.mark.parametrize("body", [
-    dict(ADD, kind="other"), dict(ADD, kind=["prusa"]), dict(ADD, kind="bambu"),
+    dict(ADD, kind="other"), dict(ADD, model="Prusa iX"), dict(ADD, model=["Prusa MK4S"]), dict(ADD, kind=["prusa"]), dict(ADD, kind="bambu"),
     {name: value for name, value in ADD.items() if name != "kind"},
     dict(ADD, values=LOGIN), dict(ADD, values=dict(VALUES, serial="0938TESTSERIAL01")),
     dict(ADD, values=dict(VALUES, password=7)), dict(ADD, values=dict(VALUES, password=TOO_LONG))])
@@ -124,15 +127,18 @@ def test_the_reduced_record_keeps_a_prusas_names_of_the_catalog_and_the_reason()
     assert Record(()).kept(line) == dict(line, reduced=True)
 
 
-def test_a_prusas_answer_leaves_a_line_of_what_it_does():
-    record = Record(())
-
-    def heard(path, status, body):
+def heard_by(record):
+    def heard(path, status, body, method="GET", **more):
         return record.kept({"time": "2026-12-29T17:31:04Z", "component": "connector", "event": "printer_message",
                             "group": "b" * 24, "connector": "d1", "printer": "p1",
-                            "message": {"prusalink": {"path": path, "status": status, "body": body}}})
+                            "message": {"prusalink": {"method": method, "path": path, "status": status,
+                                                      "body": body, **more}}})
+    return heard
 
-    [message] = example("connector-relay/telemetry-prusa.json")["printer_messages"]
+
+def test_a_prusas_answer_leaves_a_line_of_what_it_does():
+    heard = heard_by(Record(()))
+    [message, _upload] = example("connector-relay/telemetry-prusa.json")["printer_messages"]
     said = message["message"]["prusalink"]
     first = heard(**said)
     assert first["event"] == "printer_state"
@@ -143,6 +149,55 @@ def test_a_prusas_answer_leaves_a_line_of_what_it_does():
     without = heard("/api/v1/status", 503, {"title": "Plantwell"})
     assert (without["prusalink_status"], without["prusalink_state"]) == (503, None)
     assert "Plantwell" not in json.dumps(without)
+
+
+def test_what_explains_an_untried_prusa_is_in_the_reduced_record():
+    """Its models and versions, each refusal in PrusaLink's words, the upload and the storage; no
+    name of a part, serial number, address, user name or host name."""
+    record = Record(())
+    heard = heard_by(record)
+    line = {"component": "relay", "event": "prusa_stated", "group": "b" * 24, "connector": "d1", "printer": "p1",
+            "model": "Prusa CORE One", "stated_model": "Prusa MK4S", "stated_as": "1.4.1",
+            "firmware": "9.2.0+13478", "prusalink_version": "2.1.2", "api_version": "2.0.0"}
+    assert record.kept(line) == dict(line, reduced=True)
+    assert record.kept(dict(line, stated_as="PrusaLink I3MK3S"))["stated_as"] == "PrusaLink I3MK3S"
+    assert "stated_as" not in record.kept(dict(line, stated_as="plantwell.local"))
+
+    upload = example("connector-relay/telemetry-prusa.json")["printer_messages"][1]["message"]["prusalink"]
+    name = "Plantwell_bracket-20261229-0940-j5b20e7c4.gcode"
+    said = dict(upload, path=f"/api/v1/files/usb/{name}", body=f"No room for {name} at 192.0.2.160")
+    sent = heard(**said)
+    assert (sent["event"], sent["path"], sent["prusalink_status"], sent["said"]) == (
+        "prusalink_upload", "/api/v1/files/usb/[file]", 507, "No room for [file] at [address]")
+    assert (sent["bytes"], sent["bytes_sent"], sent["took_ms"], sent["broke"]) == (4120833, 1048576, 2140, None)
+    broken = heard(**dict(said, status=None, body=None, upload=dict(upload["upload"], broke="the connection was broken off")))
+    assert (broken["said"], broken["broke"]) == (None, "the connection was broken off")
+    named = heard(**dict(said, status=None, body=None, upload=dict(
+        upload["upload"], broke=f"{name} broke off at 192.0.2.160, plantwell.local:8080 and plantwell:8080")))
+    assert named["broke"] == "[file] broke off at [address], [address] and [address]"
+    added = {"component": "relay", "event": "printer_addition", "group": "b" * 24, "printer": "p1", "kind": "prusa",
+             "result": "not_prusalink", "detail": "http://plantwell.local/ answered 404: HTTP/1.1 at 192.0.2.160"}
+    assert record.kept(added)["detail"] == "http://[address]/ answered 404: HTTP/1.1 at [address]"
+
+    lost = heard("/api/v1/job/18", 502, "507: no way to plantwell.local.", method="DELETE")
+    assert lost["said"] == "507: no way to [address]."
+    storage = heard("/api/v1/storage", 200, {"storage_list": [
+        {"type": "USB", "path": "/usb/", "name": "Plantwell", "available": False, "read_only": False}]})
+    assert (storage["event"], storage["storage"]) == (
+        "prusalink_storage", [{"type": "USB", "available": False, "read_only": False}])
+
+    refusal = {"title": "Conflict", "text": "Not printing", "hostname": "plantwell"}
+    stop = heard("/api/v1/job/17", 409, refusal, method="DELETE")
+    assert (stop["event"], stop["method"], stop["path"], stop["prusalink_status"], stop["said"]) == (
+        "prusalink_refused", "DELETE", "/api/v1/job/17", 409, "Conflict Not printing")
+    assert heard("/api/v1/job/17", 409, refusal, method="DELETE") is not None
+    # A question asked again and again is one line while it is refused in the same words.
+    assert heard("/api/v1/job", 401, None)["prusalink_status"] == 401
+    assert heard("/api/v1/job", 401, None) is None
+    assert heard("/api/version", 404, "<html>plantwell.local</html>")["said"] is None
+    assert heard("/api/v1/info", 200, {"serial": "10589-3742441630007F2K", "hostname": "plantwell"}) is None
+    written = json.dumps([sent, broken, named, lost, storage, stop]).lower()
+    assert "plantwell" not in written and "192.0.2" not in written
 
 
 # What a restart would give.
@@ -187,13 +242,13 @@ def test_whether_a_restart_gives_a_connector_of_before_the_ability_is_told_and_d
         client = app.test_client()
         sign_in(client)
         connector = Connector(app.test_client())
-        before = ",".join(sorted(set(AGENT["X-PenguinSlicer-Abilities"].split(",")) - {"prusa_link"}))
+        before = ",".join(sorted(set(AGENT["X-PenguinSlicer-Abilities"].split(",")) - {"prusa_link", "prusa_models"}))
         connector.headers = lambda: dict(AGENT, Authorization=f"Bearer {connector.token}",
                                          **{"X-PenguinSlicer-Abilities": before})
         paired(client, connector)
         assert connector.sync(dict(IDLE, os=os)).status_code == 200
         [listed] = page(client, "GET", "/api/printers").get_json()["connectors"]
-        assert listed["adds"] == {"prusa": word}
+        assert listed["adds"] == {"prusa": word, "prusa_models": word}
         answer = page(client, "POST", "/api/printer/printers", json=dict(ADD, connector=connector.connector))
         assert (answer.status_code, answer.get_json()["code"]) == (409, "delivery.connector_lacks_kind")
         # A Prusa's values are not a Bambu Lab printer's: only the relay knows which this one is.

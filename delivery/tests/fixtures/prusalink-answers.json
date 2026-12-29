@@ -1,6 +1,7 @@
 {
  "about": [
   "PrusaLink 0.8.1's answers for an MK3S+, each with the reading expected of it. Not one was recorded from a printer.",
+  "built_in_version: what the PrusaLink in a printer's own firmware says of itself, an MK4S here (read, Prusa-Firmware-Buddy 9.2.0, lib/WUI/link_content/basic_gets.cpp). Its other answers are the simulated one's (simulator/prusalink.py).",
   "Marks: read (in PrusaLink's source, tag 0.8.1, commit 31e85687, at the places named, below prusa/link/), believed (a guess).",
   "states: `status` is the answer of GET /api/v1/status; `job` that of GET /api/v1/job, null for its 204. `before` names the state heard just before, where the reading rests on it.",
   "states[].entry: what the printer connector writes of it in the printer's entry of the sync. A print's name and figures stay from the state before once the job is gone.",
@@ -9,6 +10,7 @@
  ],
  "info": {"name": "", "location": "", "farm_mode": false, "network_error_chime": false, "nozzle_diameter": 0.4, "min_extrusion_temp": 170, "serial": "CZPX4720X004XC34242", "hostname": "connect.prusa3d.com", "port": 0},
  "version": {"api": "2.0.0", "server": "0.8.1", "original": "PrusaLink I3MK3S", "text": "PrusaLink 0.8.1", "firmware": "3.14.1-8237", "sdk": "0.8.1", "capabilities": {"upload-by-put": true}, "hostname": "prusalink"},
+ "built_in_version": {"api": "2.0.0", "server": "2.1.2", "nozzle_diameter": 0.4, "text": "PrusaLink", "hostname": "prusa-mk4s", "firmware": "9.2.0+13478", "printer": "1.4.1", "capabilities": {"upload-by-put": true}},
  "states": [
   {"name": "idle",
    "at_the_printer": "Nothing goes on",

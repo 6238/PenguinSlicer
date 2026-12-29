@@ -12,6 +12,11 @@ failure), or the failure's code and sentence. It then slices `Generic PLA` on th
 High Flow nozzle, a filament with no form for that nozzle, and records whether the settings Orca
 sliced with (the sliced file's project settings) are the filament profile's standard values.
 
+For the printers of other makers it then slices more, since Orca is not made for them alone:
+each printer type and nozzle with every set of its row of the table of layers, in each of
+OTHER_MAKERS_FILAMENTS, and on each model's 0.4 mm nozzles every profile of the built-in default
+configuration, worked out as the page does.
+
 It writes the record, a Markdown file under docs/orchestration/catalog/records/, holding for
 each pair the printer type and nozzle, the verdict and the sentence only: no path, host name or
 user name. A pair that fails belongs in the offered list's `not_offered` with the record's
@@ -32,7 +37,8 @@ REPO_ROOT = SLICE_ROOT.parent
 RECORDS = REPO_ROOT / "docs" / "orchestration" / "catalog" / "records"
 USER_KEY = "catalog-calibration"
 FILAMENT = "Generic PLA High Speed"
-OTHER_FILAMENT = "Generic PETG"         # for a printer it does not fit (the Prusa MK3S+)
+OTHER_MAKERS_FILAMENTS = ("Generic PETG", "Generic PLA", "Generic TPU")
+BUILT_IN = REPO_ROOT / "contracts" / "examples" / "configuration-default-2.json"
 NO_FORM = ("Generic PLA", "Bambu Lab P1S 0.4 nozzle")
 # The filament settings held for each variant that the check of standard values compares.
 STANDARD_VALUES = ("nozzle_temperature", "nozzle_temperature_initial_layer", "filament_flow_ratio",
@@ -46,7 +52,7 @@ def _client(work):
     return app, app.test_client()
 
 
-def slice_once(work, printer, flow, filament, process, area):
+def slice_once(work, printer, flow, filament, process, area, overrides=None, filament_overrides=None):
     """(final report, summary, project settings) of one slice of the sample part, placed at
     the middle of the usable area, through the HTTP interface."""
     import hashlib
@@ -66,7 +72,7 @@ def slice_once(work, printer, flow, filament, process, area):
                          "instances": [{"ref": "p", "orientation": "+z", "angle": 0,
                                         "x": (min(xs) + max(xs)) / 2, "y": (min(ys) + max(ys)) / 2}],
                          "printer": printer, "nozzle_flow": flow, "filament": filament, "process": process,
-                         "overrides": {}}
+                         "overrides": overrides or {}, "filament_overrides": filament_overrides or {}}
         answer = client.post("/slices", json=configuration, headers=headers)
         if answer.status_code != 202:
             return answer.get_json(), None, None
@@ -94,8 +100,7 @@ def slice_once(work, printer, flow, filament, process, area):
 
 
 def _fitting(catalog, alias, printer, flow):
-    names = [name for each in (alias, OTHER_FILAMENT) for name in sorted(catalog.alias(each)["profiles"])]
-    return next(name for name in names if catalog.fits(name, printer, flow))
+    return next(name for name in sorted(catalog.alias(alias)["profiles"]) if catalog.fits(name, printer, flow))
 
 
 def _sentence(report):
@@ -103,6 +108,49 @@ def _sentence(report):
     detail, which may hold a path."""
     error = report.get("error", report) if isinstance(report, dict) else {}
     return f"{error.get('code', 'no code')}: {error.get('orca_sentence') or error.get('message', 'no sentence')}"
+
+
+def _verdict(entry, flow, report, summary):
+    """("slices" or "fails", the sentence) of one slice for the catalog's printer `entry`."""
+    if summary is None:
+        return "fails", _sentence(report)
+    found = summary["nozzle_diameter_mm"], summary["nozzle_flow"], summary["printer_model"]
+    words = f"the summary names a {found[0]} mm {WORDS.get(found[1], found[1])} nozzle"
+    if found[:2] != (entry["nozzle_diameter_mm"], flow):
+        return "fails", words
+    return "slices", f"{words} and {found[2]}"
+
+
+def _resolved(filament_overrides, flow):
+    """A profile's filament changes as the page sends them for one flow."""
+    return {name: value[flow] if isinstance(value, dict) else value for name, value in filament_overrides.items()
+            if not isinstance(value, dict) or flow in value}
+
+
+def calibrate_other_makers(work_root, out=sys.stdout):
+    """[(printer, flow, what was sliced, verdict, sentence)] of the printers of other makers."""
+    from penguin_slice.catalog import LAYERS, load_catalog
+    catalog = load_catalog()
+    built_in = json.loads(BUILT_IN.read_text(encoding="utf-8"))["filaments"]
+    rows = []
+    for printer, flow in sorted(catalog.pairs):
+        entry, row = catalog.printer(printer), catalog.layers["rows"][printer]
+        if "printer_file" not in entry:
+            continue
+        cases = [(f"{alias}, {word}", alias, row[word], {}, {}) for alias in OTHER_MAKERS_FILAMENTS
+                 for word in LAYERS if not row.get(f"{word}_as_medium")]
+        if entry["nozzle_diameter_mm"] == 0.4:
+            cases += [(f"built-in {filament['name']}, {profile['name']}", filament["catalog_filament"],
+                       row[profile["layers"]], profile["overrides"], _resolved(profile["filament_overrides"], flow))
+                      for filament in built_in for profile in filament["profiles"]]
+        for what, alias, process, overrides, filament_overrides in cases:
+            with tempfile.TemporaryDirectory(dir=work_root) as work:
+                report, summary, _settings = slice_once(
+                    Path(work), printer, flow, _fitting(catalog, alias, printer, flow), process, entry["usable_area"],
+                    overrides, filament_overrides)
+            rows.append((printer, flow, what, *_verdict(entry, flow, report, summary)))
+            print(f"{printer}, {WORDS[flow]}, {what}: {rows[-1][3]}: {rows[-1][4]}", file=out, flush=True)
+    return rows
 
 
 def calibrate(work_root, out=sys.stdout):
@@ -115,15 +163,7 @@ def calibrate(work_root, out=sys.stdout):
         with tempfile.TemporaryDirectory(dir=work_root) as work:
             report, summary, _settings = slice_once(Path(work), printer, flow, filament, entry["default_process"],
                                                     entry["usable_area"])
-        if summary is None:
-            verdict, sentence = "fails", _sentence(report)
-        elif (summary["nozzle_diameter_mm"], summary["nozzle_flow"]) != (entry["nozzle_diameter_mm"], flow):
-            verdict = "fails"
-            sentence = (f"the summary names a {summary['nozzle_diameter_mm']} mm "
-                        f"{WORDS.get(summary['nozzle_flow'], summary['nozzle_flow'])} nozzle")
-        else:
-            verdict, sentence = "slices", (f"the summary names a {summary['nozzle_diameter_mm']:g} mm "
-                                           f"{WORDS[summary['nozzle_flow']]} nozzle and {summary['printer_model']}")
+        verdict, sentence = _verdict(entry, flow, report, summary)
         rows.append((printer, flow, verdict, sentence))
         print(f"{printer}, {WORDS[flow]}: {verdict}: {sentence}", file=out, flush=True)
 
@@ -145,13 +185,28 @@ def calibrate(work_root, out=sys.stdout):
     return rows, (filament, printer, standard)
 
 
-def record(rows, no_form, orca_version, day):
+def _other_makers_lines(rows):
+    """The record's section of the printers of other makers: for each printer type and nozzle
+    how many slices were done, and each failure."""
+    lines = ["", "## The printers of other makers", "",
+             f"Each printer type and nozzle with every set of its row of the table of layers, in "
+             f"{', '.join(OTHER_MAKERS_FILAMENTS[:-1])} and {OTHER_MAKERS_FILAMENTS[-1]}, and each 0.4 mm nozzle "
+             "also with every profile of the built-in default configuration.", "",
+             "| Printer type and nozzle | Flow | Slices done |", "|---|---|---|"]
+    for pair in dict.fromkeys(row[:2] for row in rows):
+        verdicts = [row[3] for row in rows if row[:2] == pair]
+        lines.append(f"| {pair[0]} | {WORDS[pair[1]]} | {verdicts.count('slices')} of {len(verdicts)} |")
+    failing = [row for row in rows if row[3] != "slices"]
+    return lines + ["", f"{len(rows) - len(failing)} of {len(rows)} slices were done."] + [
+        f"- {printer}, {WORDS[flow]}, {what}: {sentence}" for printer, flow, what, _verdict, sentence in failing]
+
+
+def record(rows, no_form, orca_version, day, other_rows=()):
     lines = [f"# The one-off slice per printer type and nozzle, {day}", "",
              "A calibration run of the catalog against the real Orca "
              f"{orca_version} (`make -C slice catalog-calibration`, the wider profile catalog's details, "
              "\"The one-off slice per printer type and nozzle\"). Each printer type and nozzle sliced the sample part "
-             f"with its default Orca print settings and the filament profile of {FILAMENT} that fits it, or of "
-             f"{OTHER_FILAMENT} where none does.", "",
+             f"with its default Orca print settings and the filament profile of {FILAMENT} that fits it.", "",
              "| Printer type and nozzle | Flow | Verdict | Sentence |", "|---|---|---|---|"]
     lines += [f"| {printer} | {WORDS[flow]} | {verdict} | {sentence} |" for printer, flow, verdict, sentence in rows]
     failing = [row for row in rows if row[2] != "slices"]
@@ -161,7 +216,7 @@ def record(rows, no_form, orca_version, day):
     lines += [f"- {printer}, {WORDS[flow]}: not offered, \"the one-off slice: {sentence}\"."
               for printer, flow, _verdict, sentence in failing] or ["Every printer type and nozzle slices: "
                                                                       "nothing goes into `not_offered`."]
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines + (_other_makers_lines(other_rows) if other_rows else [])) + "\n"
 
 
 def main(argv=None):
@@ -172,8 +227,10 @@ def main(argv=None):
     from penguin_slice.catalog import load_catalog
     with tempfile.TemporaryDirectory(prefix="catalog-calibration-") as work_root:
         rows, no_form = calibrate(work_root)
+        other_rows = calibrate_other_makers(work_root)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(record(rows, no_form, load_catalog().orca_version, day.strftime("%a %Y-%m-%d")),
+    args.out.write_text(record(rows, no_form, load_catalog().orca_version, day.strftime("%a %Y-%m-%d"),
+                               other_rows),
                         encoding="utf-8")
     print(f"catalog-calibration: wrote {args.out.relative_to(REPO_ROOT)}")
     return 0

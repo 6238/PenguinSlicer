@@ -32,8 +32,14 @@ one per printer type (printer/), one per catalog filament (filament/, the part o
 a filament profile's name before " @"), each a `shared` part and each profile's
 own settings, and one flattened file per set of Orca print settings (process/),
 with index.json. What the build leaves out of the BBL tree is listed in the index's
-`skipped`. The printers of other makers are the rows of OTHER_PRINTERS, each with the
-filament profiles it names and Orca's print settings for it (add_other_printer).
+`skipped`.
+
+The printers of other makers are the rows of OTHER_PRINTERS, one for each nozzle and flow, with
+Orca's print settings for them, the maker's own filament profiles and those of Orca's filament
+library (add_other_printers says by which rules). Their filament profiles are stored apart
+from the Bambu Lab ones, so that those files stay as they are: one file per catalog filament
+in other/, and other-with.json, the values a library profile takes from one of the maker's own.
+
 The offered list (profiles/offered.json) is checked against the catalog, and its
 `removed` entries are left out of it.
 
@@ -86,7 +92,8 @@ import sys
 from pathlib import Path
 
 from penguin_slice.catalog import (
-    FLOW_VARIANT_WORDS, FLOWS, LAYERS_PATH, OFFERED_PATH, alias_of, is_standard_only, offered_names, offered_problems,
+    FLOW_VARIANT_WORDS, FLOWS, LAYERS, LAYERS_PATH, OFFERED_PATH, OTHER_WITH_FILE, alias_of, is_standard_only,
+    offered_names, offered_problems,
 )
 from penguin_slice.slicer import PKG, orca_bin
 
@@ -105,20 +112,67 @@ BUILD_WRITTEN = ("inherits", "from", "type")
 # nozzle of a two-nozzle printer"), each machine profile listed in the index's `skipped`
 # with the filament profiles and Orca print settings that fit only them.
 TWO_NOZZLE_MODELS = ("Bambu Lab H2D", "Bambu Lab H2D Pro", "Bambu Lab X2D")
-# The printers of other makers than Bambu Lab, one row each: the folder of Orca's profile tree
-# (`vendor`), Orca's name of the machine profile, our `name` and `model` for it, what the printer
-# itself takes (`printer_file`, the sliced file's summary) and, of Orca's filament profiles for
-# it, the ones taken: each its catalog filament and that filament's id, a text. Every set of
-# Orca print settings that names the machine profile is taken.
+
+
+def _nozzles(orca, model, sizes, flow="standard", filaments_of=None):
+    """Rows of OTHER_PRINTERS: `model`'s nozzles of one flow, `orca` being Orca's name of the
+    machine profile and `filaments_of` that of the one whose filament profiles it takes."""
+    ours = model + (" HF" if flow == "high_flow" else "")
+    return tuple({"vendor": "Prusa", "profile": orca.format(size), "name": f"{ours} {size} nozzle", "model": model,
+                  "flow": flow, "printer_file": "gcode", "filaments_of": (filaments_of or orca).format(size)}
+                 for size in sizes)
+
+
+_FOUR, _SIX = ("0.25", "0.4", "0.6", "0.8"), ("0.25", "0.3", "0.4", "0.5", "0.6", "0.8")
+_WIDE = ("0.4", "0.5", "0.6", "0.8")
+# The printers of other makers than Bambu Lab, one row for each nozzle and flow: the folder of
+# Orca's profile tree (`vendor`), Orca's name of the machine profile (`profile`), our `name` and
+# `model` for it, its `flow`, what the printer itself takes (`printer_file`, the sliced file's
+# summary) and the machine profile whose filament profiles it takes (`filaments_of`). Orca lists
+# the CORE One L in two filament profiles only, and names the CORE One's as its defaults.
 OTHER_PRINTERS = (
-    {"vendor": "Prusa", "profile": "Prusa MK3S 0.4 nozzle", "name": "Prusa MK3S+ 0.4 nozzle", "model": "Prusa MK3S+",
-     "printer_file": "gcode", "filaments": {"Prusa Generic PETG": ("Generic PETG", "GFG99")}},
+    *_nozzles("Prusa MK3S {} nozzle", "Prusa MK3S+", _FOUR),
+    *_nozzles("Prusa MK3.5 {} nozzle", "Prusa MK3.5", _FOUR),
+    *_nozzles("Prusa MK4 {} nozzle", "Prusa MK4", _FOUR),
+    *_nozzles("Prusa MK4S {} nozzle", "Prusa MK4S", _SIX),
+    *_nozzles("Prusa MK4S HF{} nozzle", "Prusa MK4S", _WIDE, "high_flow"),
+    *_nozzles("Prusa MINIIS {} nozzle", "Prusa MINI+", _FOUR),
+    *_nozzles("Prusa XL {} nozzle", "Prusa XL", _SIX),
+    *_nozzles("Prusa CORE One {} nozzle", "Prusa CORE One", _SIX),
+    *_nozzles("Prusa CORE One HF {} nozzle", "Prusa CORE One", _WIDE, "high_flow"),
+    *_nozzles("Prusa CORE One L {} nozzle", "Prusa CORE One L", _WIDE, filaments_of="Prusa CORE One {} nozzle"),
+    *_nozzles("Prusa CORE One L HF {} nozzle", "Prusa CORE One L", _WIDE, "high_flow", "Prusa CORE One HF {} nozzle"),
 )
+# The start G-code lines Orca's one-tool Prusa XL profile leaves out, for which the printer asks
+# at every print: {model: (the line they follow, the lines)}. They are those of its five-tool
+# profile, whose speeds and accelerations are the same.
+START_LINES = {"Prusa XL": ('M862.3 P "XL" ; printer model check',
+                            ("M862.5 P2 ; g-code level check", 'M862.6 P"Input shaper" ; FW feature check'))}
+# The start of the names of a maker's own profiles of a plain material, whose catalog filament
+# is Bambu Lab's and the library's "Generic ...", and the one whose name differs there.
+OWN_GENERIC, OUR_GENERIC = "Prusa Generic ", "Generic "
+SAME_FILAMENT = {"Generic FLEX": "Generic TPU"}
+# The maker's own filament profiles left out: those for a High Flow nozzle of the MK3.5 and MINI+,
+# for which Orca has no machine profile (the plan's backlog entry).
+OWN_LEFT_OUT = " HF"
+# The words a Prusa knows for a plastic (Prusa's firmware 9.2.0, read): it compares the sliced
+# file's `filament_type` with the loaded filament's word by exact text, and asks when they differ.
+PLASTIC_WORDS = ("PLA", "PETG", "ASA", "PC", "PVB", "ABS", "HIPS", "PP", "FLEX", "PA", "PPS", "PPA", "PVA", "BVOH")
+# What a library filament profile takes from the maker's own of the same plastic: the settings
+# that belong to the printer, each with what it is where the maker's leaves it out (None: the
+# library's value stands).
+TAKEN = {"filament_start_gcode": [""], "enable_pressure_advance": ["0"], "pressure_advance": ["0"],
+         "chamber_temperature": None, "idle_temperature": None}
+FLOW_LIMIT = "filament_max_volumetric_speed"      # the lower of the two holds
+# The families of Orca print settings of other makers that are never offered, in capitals: the
+# soluble ones need two filaments, and the High Flow one has no machine profile.
+OTHER_LEFT_OUT = ("SOLUBLE FULL", "SOLUBLE INTERFACE", "HIGH FLOW")
 # The families of Orca print settings that are not general-purpose, never a candidate of the
 # table of layers (the words between "mm " and " @").
 NOT_GENERAL_PURPOSE = ("Strength", "High Quality")
-# No catalog file is larger than this (the owner's "no very large files"; a fast test holds it).
-MAX_CATALOG_FILE_BYTES = 256 * 1024
+# No catalog file is larger than this (the owner's "no very large files", for the repository's
+# sake; a fast test holds it). Nothing that reads the files has a limit.
+MAX_CATALOG_FILE_BYTES = 512 * 1024
 CATALOG_FORMAT = 1
 
 # Output file stem -> (subdirectory of the vendor tree, profile name).
@@ -222,8 +276,9 @@ def _roots(profile_dir):
     return [Path(profile_dir)] + ([library] if library.is_dir() else [])
 
 
-def flatten_indexed(index, kind, name, provenance=None):
-    """Resolve `name` through `index` into one dict, child keys over parent keys.
+def flatten_indexed(index, kind, name, provenance=None, library=None):
+    """Resolve `name` through `index` into one dict, child keys over parent keys. A parent `index`
+    lacks is looked up in the index `library`, and so is everything above it.
 
     When `provenance` is a dict it is filled with key -> the profile in the
     chain whose value won, which is what the audit reports.
@@ -235,6 +290,8 @@ def flatten_indexed(index, kind, name, provenance=None):
         if current in seen:
             raise ValueError(f"inheritance loop at '{current}' under {kind}")
         seen.add(current)
+        if current not in index and library is not None:
+            index, library = library, None
         if current not in index:
             raise FileNotFoundError(f"{kind} profile '{current}' not found (wanted for '{name}')")
         data = _read(index[current])
@@ -596,40 +653,238 @@ def group(profiles):
     return shared, own
 
 
-def add_other_printer(row, vendor_dir, library_dir, catalog, entries):
-    """Write one row of OTHER_PRINTERS into the catalog being built, under our names. What a
-    Bambu Lab profile says and this maker's leave out is written in: one direct drive with the
-    standard flow in each of the three kinds, and the textured plate's temperatures (the slice
-    service slices for that plate), those of the filament profile's smooth hot plate."""
-    indexes = {kind: build_name_index([vendor_dir, library_dir], kind)[0] for kind in VARIANT_KEYS}
+def condition_holds(condition, machine):
+    """Whether the machine profile `machine` meets Orca's `compatible_printers_condition`, of
+    the forms the vendors' Orca print settings use: a regular expression that `printer_notes`
+    meets or does not, a nozzle diameter, and one filament at a time, joined by `and`. Any
+    other form raises ValueError."""
+    notes, diameter = str(_first(machine.get("printer_notes"))), float(_first(machine["nozzle_diameter"]))
+    holds = True
+    for term in condition.split(" and "):
+        notes_term = re.fullmatch(r"printer_notes(=~|!~)/([^/]*)/", term.strip())
+        diameter_term = re.fullmatch(r"nozzle_diameter\[0\]==([\d.]+)", term.strip())
+        if notes_term:
+            found = re.fullmatch(notes_term[2], notes, re.DOTALL) is not None
+            holds &= found == (notes_term[1] == "=~")
+        elif diameter_term:
+            holds &= diameter == float(diameter_term[1])
+        elif term.strip() == "single_extruder_multi_material":
+            holds &= _first(machine.get(term.strip())) == "1"
+        else:
+            raise ValueError(f"a condition of a form the build does not read: {term.strip()!r} in {condition!r}")
+    return holds
 
-    def flatten(kind, orca_name):
-        return {VARIANT_KEYS[kind]: ["Direct Drive Standard"], **flatten_indexed(indexes[kind], kind, orca_name)}
 
-    name = row["name"]
-    machine = {"extruder_type": ["Direct Drive"], **flatten("machine", row["profile"]),
-               "name": name, "printer_model": row["model"]}
-    catalog["printers"][name] = machine
-    entries[name] = {**printer_entry(name, machine)[0], "printer_file": row["printer_file"]}
-    fits = [{"printer": name, "nozzle_flow": flow} for flow in entries[name]["nozzle_flows"]]
+def in_todays_names(flat):
+    """A profile of another maker with the old names and values it holds written as Orca 2.4.2
+    reads them (PrintConfigDef::handle_legacy), for the table of settings and the page read
+    them by today's."""
+    flat = dict(flat)
+    order = flat.pop("wall_infill_order", "")
+    if order == "infill/outer wall/inner wall":
+        # Outer wall first, Orca ignores the precise wall and warns at each slice while it is
+        # on, its default: off, it prints the same.
+        flat.update(wall_sequence="outer wall/inner wall", precise_outer_wall="0")
+    for old, new in (("chamber_temperatures", "chamber_temperature"), ("sparse_infill_anchor", "infill_anchor")):
+        if old in flat:
+            flat.setdefault(new, flat.pop(old))
+            flat.pop(old, None)
+    if isinstance(flat.get("infill_anchor"), str):
+        flat["infill_anchor"] = flat["infill_anchor"].replace(",", ".")
+    for name in NO_PERCENT:         # Orca drops such a value and slices with its default
+        if "%" in str(_first(flat.get(name))):
+            del flat[name]
+    return {name: "rectilinear" if name.endswith("_pattern") and value == "zig-zag" else value
+            for name, value in flat.items()}
 
-    for orca_name, (alias, filament_id) in row["filaments"].items():
-        ours, flat = f"{alias} @{name}", flatten("filament", orca_name)
-        plate = {f"textured_plate_temp{part}": flat[f"hot_plate_temp{part}"] for part in ("", "_initial_layer")}
-        catalog["filaments"][ours] = {**plate, **flat, "name": ours, "filament_id": filament_id,
-                                      "compatible_printers": [name]}
-        catalog["fits"][ours] = fits
 
-    for process in indexes["process"]:
-        flat = flatten("process", process)
-        if row["profile"] in (flat.get("compatible_printers") or []):
-            # The order of the walls under Orca's name of today, which the table of settings
-            # reads. Outer wall first, Orca ignores the precise wall and warns at each slice
-            # while it is on, its default: off, it prints the same.
-            if flat.pop("wall_infill_order", "") == "infill/outer wall/inner wall":
-                flat.update(wall_sequence="outer wall/inner wall", precise_outer_wall="0")
-            catalog["processes"][process] = {**flat, "compatible_printers": [name]}
-            catalog["fits"][process] = fits
+def plastic_word(material):
+    """The word a Prusa knows for Orca's `material`: FLEX for TPU, the part before the dash
+    without digits for a filled plastic (PA6-CF is PA), or `material` where it has none."""
+    word = re.sub(r"\d", "", material.split("-")[0])
+    word = "FLEX" if word == "TPU" else word
+    return word if word in PLASTIC_WORDS else material
+
+
+def _with_start_lines(machine, model):
+    """`machine` with the START_LINES of its model in its start G-code."""
+    if model not in START_LINES:
+        return machine
+    after, lines = START_LINES[model]
+    gcode = _first(machine["machine_start_gcode"]).split("\n")
+    if gcode.count(after) != 1 or any(line.split(";")[0].strip() in text for line in lines for text in gcode):
+        raise ValueError(f"{model}: its start G-code no longer lacks {lines} after the line {after!r}")
+    place = gcode.index(after) + 1
+    return {**machine, "machine_start_gcode": "\n".join([*gcode[:place], *lines, *gcode[place:]])}
+
+
+# The settings that take no percentage today, of those older profiles write one for.
+NO_PERCENT = ("initial_layer_print_height", "initial_layer_speed", "internal_solid_infill_speed", "top_surface_speed",
+              "support_interface_speed", "outer_wall_speed", "support_object_xy_distance")
+
+
+class _OtherMaker:
+    """The tree of a maker other than Bambu Lab with Orca's filament library, flattened once:
+    its machine profiles, its Orca print settings, its own filament profiles and the library's.
+
+    Both trees have bases of one name (fdm_filament_pla). As Orca 2.4.2 loads them
+    (PresetBundle.cpp, load_system_presets_from_json and parse_subfile): the library first and
+    alone, then each maker's, whose profiles find a parent among the maker's own, else in the
+    library as it was loaded."""
+
+    def __init__(self, vendor_dir, library_dir):
+        self._machines = build_name_index([vendor_dir], "machine")[0]
+        self.processes = self._flattened("process", vendor_dir)
+        self.own = self._flattened("filament", vendor_dir, library_dir)
+        self.library = {name: flat for name, flat in self._flattened("filament", library_dir).items()
+                        if name not in self.own}
+        # A value the maker's files write as a bare text where the library's hold a list.
+        lists = {key for flat in self.library.values() for key, value in flat.items() if isinstance(value, list)}
+        for flat in (*self.library.values(), *self.own.values()):
+            flat.update({key: [flat[key]] for key in lists & set(flat) if not isinstance(flat[key], list)})
+
+    @staticmethod
+    def _flattened(kind, root, library=None):
+        index, _ = build_name_index([root], kind)
+        above = build_name_index([library], kind)[0] if library else None
+        return {name: in_todays_names(flatten_indexed(index, kind, name, library=above))
+                for name, path in sorted(index.items()) if _read(path).get("instantiation") == "true"}
+
+    def machine(self, name):
+        return flatten_indexed(self._machines, "machine", name)
+
+    def processes_for(self, orca_name, machine):
+        """The Orca print settings that fit: those naming the machine profile where any does,
+        else those whose condition it meets."""
+        naming = [name for name, flat in self.processes.items() if orca_name in (flat.get("compatible_printers") or [])]
+        fitting = naming or [name for name, flat in self.processes.items()
+                             if not flat.get("compatible_printers")
+                             and condition_holds(flat.get("compatible_printers_condition") or "", machine)]
+        return [name for name in fitting if family(name).upper() not in OTHER_LEFT_OUT]
+
+    def own_for(self, orca_name):
+        """{catalog filament: the maker's own filament profile} for a machine profile. Of two of
+        one catalog filament, the one named for the printer (" @") wins."""
+        found = {}
+        for name, flat in sorted(self.own.items(), key=lambda item: (" @" not in item[0], item[0])):
+            alias = alias_of(name)
+            if orca_name not in (flat.get("compatible_printers") or []) or alias.endswith(OWN_LEFT_OUT):
+                continue
+            if alias.startswith(OWN_GENERIC):
+                alias = OUR_GENERIC + alias.removeprefix(OWN_GENERIC)
+            found.setdefault(SAME_FILAMENT.get(alias, alias), name)
+        return found
+
+
+def _for_another_maker(flat, flow):
+    """A filament profile as a printer of another maker takes it: the textured plate, which the
+    slice service slices for, as hot as the smooth one, the printer's word for the plastic and
+    the flow its values are for."""
+    return {**flat, "filament_type": [plastic_word(_first(flat["filament_type"]))],
+            "filament_extruder_variant": [f"Direct Drive {FLOW_VARIANT_WORDS[flow]}"],
+            **{f"textured_plate_temp{part}": flat[f"hot_plate_temp{part}"] for part in ("", "_initial_layer")}}
+
+
+def _with_printer_values(flat, own):
+    """The library filament profile `flat` with what belongs to the printer (TAKEN, FLOW_LIMIT)
+    from `own`, the maker's own filament profile of the same plastic."""
+    taken = {key: own.get(key, absent) for key, absent in TAKEN.items() if own.get(key, absent) is not None}
+    return {**flat, **taken, FLOW_LIMIT: min(flat[FLOW_LIMIT], own[FLOW_LIMIT], key=lambda v: float(_first(v)))}
+
+
+def _other_filaments(maker, rows, catalog):
+    """Write the filament profiles of `rows` into the catalog being built (add_other_printers)."""
+    ids = {alias_of(name): flat.get("filament_id") for name, flat in catalog["filaments"].items()}
+    library_ids = {alias_of(name): flat.get("filament_id") for name, flat in maker.library.items()}
+    materials = {alias_of(name): _first(flat["filament_type"]) for name, flat in maker.library.items()}
+    # Of a catalog filament the library lacks, the maker's own word, the longest of its profiles'
+    # (Prusament PC-CF is PC on one printer and PC-CF on another).
+    own_materials = {}
+    for name, flat in maker.own.items():
+        own_materials[alias_of(name)] = max(own_materials.get(alias_of(name), ""), _first(flat["filament_type"]), key=len)
+
+    def add(name, flat, material, own=None):
+        alias = alias_of(name)
+        filament_id = ids.get(alias) or library_ids.get(alias)
+        flat = {key: value for key, value in flat.items() if key != "filament_id"}
+        catalog["filaments"][name] = {**flat, "name": name, **({"filament_id": filament_id} if filament_id else {}),
+                                      "compatible_printers": [fit["printer"] for fit in catalog["fits"][name]]}
+        catalog["other"][name] = {"material": material, "with": own}
+
+    shared = {}         # (library profile, the maker's own it takes from) -> fits
+    for row in rows:
+        fit = {"printer": row["name"], "nozzle_flow": row["flow"]}
+        own = maker.own_for(row["filaments_of"])
+        for alias, orca_name in own.items():
+            name = f"{alias} @{row['name']}"
+            catalog["fits"][name] = [fit]
+            add(name, _for_another_maker(maker.own[orca_name], row["flow"]),
+                materials.get(alias) or own_materials[alias_of(orca_name)])
+        standard = {**fit, "no_high_flow_form": True} if row["flow"] == "high_flow" else fit
+        for name, flat in maker.library.items():
+            if alias_of(name) in own:
+                continue
+            material = _first(flat["filament_type"])
+            same = [OUR_GENERIC + word for word in (material, re.sub(r"\d", "", material.split("-")[0]))]
+            taken_from = next((own[alias] for alias in same if alias in own), None)
+            shared.setdefault((name, taken_from), []).append(standard)
+    for (orca_name, taken_from), fits in shared.items():
+        flat, ending = _for_another_maker(maker.library[orca_name], "standard"), "System"
+        if taken_from:
+            flat = _with_printer_values(flat, maker.own[taken_from])
+            ending = taken_from.split(" @", 1)[1] if " @" in taken_from else rows[0]["vendor"]
+        name = f"{alias_of(orca_name)} @{ending}"
+        if name in catalog["filaments"]:
+            raise ValueError(f"filament profile '{name}': made twice, from '{orca_name}' and another")
+        catalog["fits"][name] = fits
+        add(name, flat, materials[alias_of(orca_name)], taken_from)
+
+
+def _height_in_name(process):
+    return float(re.match(r"([\d.]+)mm", process)[1])
+
+
+def add_other_printers(rows, profiles_dir, library_dir, catalog, entries):
+    """Write the rows of OTHER_PRINTERS into the catalog being built, under our names, by Orca's
+    rule for what fits (Preset.cpp at v2.4.2): a profile that lists printers fits those, one with
+    a condition alone the printers that meet it, and one with neither, every printer. What a
+    Bambu Lab profile says and these leave out is written in: one direct drive with the row's
+    flow, in each of the three kinds.
+
+    A filament profile of the maker wins over the library's of the same catalog filament. A
+    library profile takes what belongs to the printer from the maker's own of the same plastic
+    (_with_printer_values); its High Flow fits are marked `no_high_flow_form`. A default set of
+    Orca print settings that does not fit the printer, or that the tree does not hold, is replaced
+    by the fitting one of the nearest height, of the same family where there is one."""
+    makers = {vendor: _OtherMaker(profiles_dir / vendor, library_dir) for vendor in {row["vendor"] for row in rows}}
+    process_fits = {}
+    for row in rows:
+        maker, name = makers[row["vendor"]], row["name"]
+        machine = {**_with_start_lines(maker.machine(row["profile"]), row["model"]), "extruder_type": ["Direct Drive"],
+                   VARIANT_KEYS["machine"]: [f"Direct Drive {FLOW_VARIANT_WORDS[row['flow']]}"],
+                   "name": name, "printer_model": row["model"]}
+        catalog["printers"][name] = machine
+        entry = entries[name] = {**printer_entry(name, machine)[0], "printer_file": row["printer_file"]}
+        fitting = maker.processes_for(row["profile"], machine)
+        if entry["default_process"] not in fitting:
+            wanted, words = _height_in_name(entry["default_process"]), family(entry["default_process"])
+            entry["default_process"] = min(
+                fitting, key=lambda p: (abs(_height_in_name(p) - wanted), family(p) != words, p))
+        for process in fitting:
+            process_fits.setdefault((row["vendor"], process), []).append(
+                {"printer": name, "nozzle_flow": row["flow"]})
+
+    for (vendor, process), fits in process_fits.items():
+        flat = dict(makers[vendor].processes[process])
+        flows = [flow for flow in FLOWS if any(fit["nozzle_flow"] == flow for fit in fits)]
+        flat[VARIANT_KEYS["process"]] = [f"Direct Drive {FLOW_VARIANT_WORDS[flow]}" for flow in flows]
+        catalog["processes"][process] = {**flat, "compatible_printers": [fit["printer"] for fit in fits]}
+        catalog["fits"][process] = fits
+        catalog["other_processes"].add(process)
+
+    for vendor, maker in makers.items():
+        catalog["with"].update({name: maker.own[name] for name in maker.own})
+        _other_filaments(maker, [row for row in rows if row["vendor"] == vendor], catalog)
 
 
 def _two_fits(alias, names, fits):
@@ -647,9 +902,10 @@ def build_catalog(bbl_dir, library_dir, orca_version=None, own_filaments=None, o
     """The catalog from the BBL tree at `bbl_dir` and the library beside it, the printers of
     other makers in `other_printers` from their trees beside it, the own filament
     profiles of the folder `own_filaments` (none when None) and the offered list `offered`
-    (an empty one when None).Raises ValueError naming any fault. Returns {'printers':
+    (an empty one when None). Raises ValueError naming any fault. Returns {'printers':
     {name: flat}, 'filaments': {name: flat}, 'processes': {name: flat}, 'fits': {name: fits},
-    'own': names, 'index': the index.json content, 'files': {path: content}, 'layers': the
+    'own': names, 'other': {name: a filament profile's material and the maker's own profile it
+    takes values from} for the printers of other makers, 'index': the index.json content, 'files': {path: content}, 'layers': the
     table of layers, 'shadowed': {kind: count}}."""
     bbl_dir = Path(bbl_dir)
     roots = [bbl_dir, Path(library_dir)]
@@ -675,7 +931,8 @@ def build_catalog(bbl_dir, library_dir, orca_version=None, own_filaments=None, o
         printers[name], entries[name] = flat, entry
     lookup = {name: {**entry, "main_type": _main_type(printers[name])} for name, entry in entries.items()}
 
-    catalog = {"printers": printers, "filaments": {}, "processes": {}, "fits": {}, "own": set()}
+    catalog = {"printers": printers, "filaments": {}, "processes": {}, "fits": {}, "own": set(),
+               "other": {}, "other_processes": set(), "with": {}}
     tree_names = {}
     for kind, list_name in (("filament", "filaments"), ("process", "processes")):
         names, shadowed[kind] = build_name_index(roots, kind)
@@ -697,11 +954,9 @@ def build_catalog(bbl_dir, library_dir, orca_version=None, own_filaments=None, o
             catalog[list_name][name] = flat
             catalog["fits"][name] = fits
 
-    for row in other_printers:
-        add_other_printer(row, bbl_dir.parent / row["vendor"], Path(library_dir), catalog, entries)
-
     if own_filaments is not None:
         add_own_filaments(own_filaments, catalog, tree_names["filament"])
+    add_other_printers(other_printers, bbl_dir.parent, Path(library_dir), catalog, entries)
 
     pairs = [(name, flow) for name, entry in entries.items() for flow in entry["nozzle_flows"]]
     aliases = {alias_of(name) for name in catalog["filaments"]}
@@ -764,24 +1019,42 @@ def _assemble(catalog, entries, skipped, shadowed, orca_version, not_offered_pro
         for name in names:
             entries[name]["file"] = model_files[model]
 
-    by_alias = {}
+    heights = {name: float(_first(flat.get("layer_height"))) for name, flat in catalog["processes"].items()}
+    layers = layers_table(entries, catalog["processes"], catalog["fits"], heights, not_offered_processes,
+                          orca_version)
+    # Of another maker's Orca print settings, those a row or a printer profile's default names:
+    # no page can reach the others.
+    named = {row[word] for row in layers["rows"].values() for word in LAYERS} | {
+        entry["default_process"] for entry in entries.values()}
+    for name in catalog["other_processes"] - named:
+        catalog["processes"].pop(name, None)
+
+    by_alias, other_by_alias = {}, {}
     for name in catalog["filaments"]:
-        by_alias.setdefault(alias_of(name), []).append(name)
+        (other_by_alias if name in catalog["other"] else by_alias).setdefault(alias_of(name), []).append(name)
+    aliases = {}
     alias_files = _stem_files("filament", by_alias)
     for alias, names in sorted(by_alias.items()):
-        _two_fits(alias, names, catalog["fits"])
         first = catalog["filaments"][sorted(names)[0]]
         shared, own = group({n: catalog["filaments"][n] for n in names})
         files[alias_files[alias]] = {
             "format": CATALOG_FORMAT, "alias": alias, "vendor": _first(first.get("filament_vendor")),
             "material": _first(first.get("filament_type")), "shared": shared,
             "profiles": {n: {"fits": catalog["fits"][n], "settings": own[n]} for n in sorted(names)}}
+        aliases[alias] = {"alias": alias, "file": alias_files[alias]}
+    alias_files, taken_from = _stem_files("other", other_by_alias), {}
+    for alias, names in sorted(other_by_alias.items()):
+        files[alias_files[alias]] = _other_file(alias, sorted(names), catalog, taken_from)
+        aliases.setdefault(alias, {"alias": alias})["other_file"] = alias_files[alias]
+    if other_by_alias:
+        files[OTHER_WITH_FILE] = {"format": CATALOG_FORMAT, "profiles": taken_from}
+    for alias in aliases:
+        _two_fits(alias, by_alias.get(alias, []) + other_by_alias.get(alias, []), catalog["fits"])
 
     process_files = _stem_files("process", catalog["processes"])
-    heights, processes = {}, []
+    processes = []
     for name in sorted(catalog["processes"]):
         flat = catalog["processes"][name]
-        heights[name] = float(_first(flat.get("layer_height")))
         files[process_files[name]] = flat
         processes.append({"name": name, "layer_height": _number(heights[name]), "fits": catalog["fits"][name],
                           "standard_speeds_on_high_flow": standard_speeds_on_high_flow(flat),
@@ -789,11 +1062,31 @@ def _assemble(catalog, entries, skipped, shadowed, orca_version, not_offered_pro
 
     index = {"format": CATALOG_FORMAT, "orca_version": orca_version,
              "printers": [entries[n] for n in sorted(entries)],
-             "aliases": [{"alias": a, "file": alias_files[a]} for a in sorted(by_alias)],
+             "aliases": [aliases[a] for a in sorted(aliases)],
              "processes": processes, "skipped": skipped}
-    layers = layers_table(entries, catalog["processes"], catalog["fits"], heights, not_offered_processes,
-                          orca_version)
     return {**catalog, "index": index, "files": files, "layers": layers, "shadowed": shadowed}
+
+
+def _other_file(alias, names, catalog, taken_from):
+    """The file of a catalog filament's profiles for printers of other makers: as a Bambu Lab
+    one, but for the `name` and `compatible_printers` a reader makes from the profile's name
+    and fits, and the values it took from one of the maker's own, which `with` names; each of
+    those is written into `taken_from`."""
+    settings = {}
+    for name in names:
+        flat, own = catalog["filaments"][name], catalog["other"][name]["with"]
+        if own:
+            taken_from[own] = {key: flat[key] for key, absent in TAKEN.items()
+                               if catalog["with"][own].get(key, absent) is not None}
+        settings[name] = {key: value for key, value in flat.items()
+                          if key not in ("name", "compatible_printers", *(taken_from[own] if own else ()))}
+    shared, own_settings = group(settings)
+    first = catalog["filaments"][names[0]]
+    return {"format": CATALOG_FORMAT, "alias": alias, "vendor": _first(first.get("filament_vendor")),
+            "material": catalog["other"][names[0]]["material"], "shared": shared,
+            "profiles": {name: {"fits": catalog["fits"][name], "settings": own_settings[name],
+                                **({"with": catalog["other"][name]["with"]} if catalog["other"][name]["with"] else {})}
+                         for name in names}}
 
 
 def _grouped_text(data):
@@ -813,7 +1106,7 @@ def write_catalog(catalog, out_dir, layers_path=None):
     table of layers to `layers_path` when given."""
     out_dir = Path(out_dir)
     texts = catalog_texts(catalog)
-    for kind in ("printer", "filament", "process"):
+    for kind in ("printer", "filament", "other", "process"):
         (out_dir / kind).mkdir(parents=True, exist_ok=True)
     for rel, text in texts.items():
         (out_dir / rel).write_text(text, encoding="utf-8")

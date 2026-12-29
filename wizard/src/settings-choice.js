@@ -8,7 +8,7 @@
 // Also the page's two lines of the wider catalog: `catalog_lost_shown` (what the catalog entries
 // answer lists as lost) and `printer_type_none` (a supported printer whose fitted nozzle
 // PenguinSlicer cannot slice for).
-import { choiceStateOf, defaultNozzle, isConnected, supported } from './printer-choice.js';
+import { choiceStateOf, defaultNozzle, fittedAmong, isConnected, supported } from './printer-choice.js';
 import { stateOf } from './printer-model.js';
 import { nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
 import {
@@ -157,7 +157,7 @@ export function nozzleField(state) {
   const held = (n) => !('reason' in printerTypeAndNozzle(ctx.catalogPrinters, model, n));
   const p = target?.printer ? ctx.printers.find((x) => x.id === target.printer) ?? null : null;
   let list = p && Array.isArray(p.nozzles) && p.nozzles.length ? p.nozzles.filter(held) : nozzlesOf(ctx.catalogPrinters, model);
-  const fitted = p && p.nozzle && held(p.nozzle) ? p.nozzle : null;
+  const fitted = p && p.nozzle && held(p.nozzle) ? fittedAmong(p, list) : null;
   if (fitted && !list.some((n) => sameNozzle(n, fitted))) list = [...list, { diameter_mm: fitted.diameter_mm, flow: flowOf(fitted) }];
   const markAt = fitted ? list.findIndex((n) => sameNozzle(n, fitted)) : -1;
   const rows = list.map((n, i) => {

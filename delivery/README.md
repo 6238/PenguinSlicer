@@ -1,7 +1,7 @@
 # Printer delivery
 
-Printer delivery takes a sliced file and gets it printed on a Bambu Lab printer or a Prusa
-MK3S+, and says at every moment how that is going. An Onshape group may have several printers, reached
+Printer delivery takes a sliced file and gets it printed on a Bambu Lab printer or a
+Prusa, and says at every moment how that is going. An Onshape group may have several printers, reached
 through one or more printer connectors, each serving up to ten printers
 ([Printer connectors and printers](#printer-connectors-and-printers)). One printer has
 been seen printing from PenguinSlicer: **the H2S**, the Bambu Lab H2S of FRC Team 6238.
@@ -346,22 +346,26 @@ code.
 ## A Prusa printer
 
 [PrusaLink](https://github.com/prusa3d/Prusa-Link) is Prusa's own program that puts an MK3S+ on
-the network; it runs on a small Raspberry Pi attached to the printer. The printer connector talks
+the network; it runs on a small Raspberry Pi attached to the printer. The MK3.5, MK4, MK4S, MINI+, XL, CORE One and
+CORE One L have a PrusaLink of their own [in their firmware](https://github.com/prusa3d/Prusa-Firmware-Buddy),
+which answers a little differently. The printer connector talks
 to it, and everything above it is the same: the same delivery job, the same start gate, the same
-states ([the design](../docs/specs/2026-12-29-prusa-printers-design.md)).
+states ([the design](../docs/specs/2026-12-29-prusa-printers-design.md), and
+[that of the other models](../docs/specs/2026-12-29-prusa-filaments-and-models-models.md)).
 
-- **Adding it** takes a name, the IP address, and the username and password of PrusaLink's own
-  page. The printer connector signs in, checks that the printer is an MK3S+, and learns its serial
-  number there. The password is kept only by the printer connector, as an access code is, and
+- **Adding it** takes its model, a name, the IP address, and the username and password of PrusaLink's own
+  page. The printer connector signs in and learns the printer's serial number there. The model
+  chosen stands; the page says so when the printer names another. The password is kept only by the printer connector, as an access code is, and
   PrusaLink is sent only a proof of it.
 - **Which printer connector can.** Only one that says so among the things it can do: the single
   executable, not the Python program. Another one's Bambu Lab printers go on as before; a user who
-  picks a Prusa for it reads what would help, a restart, a wait or another download.
+  picks a Prusa for it reads what would help, a restart, a wait or another download. The connector
+  released on the morning of Tue 2026-12-29 can serve an MK3S+ and none of the others.
 - **What is sent** is the plain G-code taken out of the stored sliced file, which stays one file for
   both kinds of printer.
 - **What the user sees** is what PrusaLink tells: the percent and the time left, no layer and no
   preparation. A pause, a change of filament and any question on the printer's screen all read
-  "Waiting for a person". A print can be stopped while it prints or is paused; while the printer
+  "Waiting for a person". A print can be stopped while it prints or is paused; while an MK3S+
   waits for a person PrusaLink refuses it, and the page says so.
 - **When it cannot be reached,** the printer details tell PrusaLink not answering from PrusaLink
   answering with no printer behind it. A changed IP address is typed by the user: a search would
@@ -382,7 +386,7 @@ Onshape group; ten printers for a printer connector; five printers being added t
 printer connector at once. A name is one to forty characters, unique among the Onshape
 group's printer connectors, or among its printers, whatever the letters' case. A rename is
 taken as the last one typed, never refused because someone else changed the printer
-meanwhile. A printer's list of nozzles holds one to eight, each of 0.2, 0.4, 0.6 or 0.8 mm,
+meanwhile. A printer's list of nozzles holds one to eight, each of 0.2, 0.25, 0.3, 0.4, 0.5, 0.6 or 0.8 mm,
 standard or High Flow (a 0.2 mm nozzle standard only); two users adding a nozzle at once
 both keep theirs.
 
@@ -507,7 +511,7 @@ user's choice:
 |---|---|---|
 | Seen | H2S | Printed from PenguinSlicer and read right from its own messages |
 | Believed | X1 Carbon, X1, X1E, P1P, P1S, A1, A1 mini | Sent to on the family's believed facts; its first prints are read from the log to move it to seen |
-| Believed, of another maker | Prusa MK3S+ | Sent to through PrusaLink ([A Prusa printer](#a-prusa-printer)) |
+| Believed, of another maker | Prusa MK3S+, MK3.5, MK4, MK4S, MINI+, XL, CORE One, CORE One L | Sent to through PrusaLink ([A Prusa printer](#a-prusa-printer)) |
 | Slicing only | P2S | Sliced for and downloaded, never sent to: nothing read says how it reports or starts a print |
 | Two nozzles | H2D, H2D Pro, X2D | Neither sliced for nor sent to ([the backlog entry](../docs/plans/penguin-slicer-plan.md#one-nozzle-of-a-two-nozzle-printer)) |
 | Not in the catalog | H2C, A2L, and any model no table names | Neither sliced for nor sent to |
@@ -2627,7 +2631,8 @@ Never run with two real printers, nor at any model but the H2S.
 
 **Built: Prusa printers (Tue 2026-12-29).** A Prusa MK3S+ beside the Bambu Lab printers of a
 printer connector ([A Prusa printer](#a-prusa-printer)), joined with the real page and front
-server against a simulated PrusaLink. No real Prusa has been met.
+server against a simulated PrusaLink. No real Prusa has been met. The
+seven models with their own PrusaLink came the same day, on the same terms.
 
 **Built: setting up, the screen, and from the log to a test.** The first part of
 [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md)

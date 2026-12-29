@@ -38,13 +38,13 @@ fn answers(state: &str, file: &str) -> Value {
     const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/fixtures/prusalink-answers.json");
     let answers: Value = serde_json::from_str(&std::fs::read_to_string(PATH).unwrap()).unwrap();
     let state = answers["states"].as_array().unwrap().iter().find(|own| own["name"] == state).unwrap();
-    let mut said = vec![message(INFO, 200, &answers["info"])];
+    let mut said = vec![message("GET", INFO, 200, &answers["info"])];
     if state["job"].is_object() {
         let mut job = state["job"].clone();
-        job["file"]["name"] = file.into();
-        said.push(message(JOB_PATH, 200, &job));
+        (job["file"]["name"], job["file"]["display_name"]) = (file.into(), file.into());
+        said.push(message("GET", JOB_PATH, 200, &job));
     }
-    said.push(message(STATUS, 200, &state["status"]));
+    said.push(message("GET", STATUS, 200, &state["status"]));
     said.into()
 }
 

@@ -54,9 +54,8 @@ from the top down:
   printer the filament cannot be printed on is greyed. Under **For download** come any
   [printer types](glossary.md#printer-type) the Onshape group added for printers PenguinSlicer
   does not send to. A printer type is a printer model as PenguinSlicer slices for it. You slice
-  for it and download the file. If your Onshape group has a Bambu Lab printer and a Prusa
-  MK3S+, you can switch between them here: with PETG, the profile and your changes stay. With
-  PLA the Prusa is greyed, because PenguinSlicer has only PETG for it.
+  for it and download the file. If your Onshape group has a Bambu Lab printer and a
+  Prusa, you can switch between them here: with PETG or PLA, the profile and your changes stay.
 - **Nozzle** is the nozzle to slice for. The one fitted on the printer now is marked. Its size
   sets the line widths and layer heights. Its flow, standard or
   [High Flow](glossary.md#high-flow), sets how fast the printer can push filament.
@@ -177,7 +176,7 @@ A card at the top lists what will be printed:
   printer feeds from: the external spool or a slot of an AMS, Bambu Lab's automatic material
   system. PenguinSlicer chooses a spool of the right material when the printer reports one;
   when none matches, Send waits for you to choose. Choosing a spool of another material shows a warning but does not stop you,
-  since you may know the label is wrong. A Prusa MK3S+ has one spool, so there is nothing to
+  since you may know the label is wrong. A Prusa prints from one spool, so there is nothing to
   choose and this row is not there.
 
 Before it lets you send, PenguinSlicer checks the nozzle the printer reports. Sam left the nozzle
@@ -199,8 +198,8 @@ the print until it ends. The next page is about it.
 
 To download instead, open the menu with the small arrow at the end of the button and choose
 **Download the sliced file**. The button then downloads in place of sending; press it to save
-the file to your computer, for printing from Bambu Studio or Orca Slicer. For a Prusa MK3S+ the
-file ends in `.gcode`, and you can copy it to the printer's SD card. For a printer type
+the file to your computer, for printing from Bambu Studio or Orca Slicer. For a Prusa the
+file ends in `.gcode`, and you can copy it to the printer's SD card or USB drive. For a printer type
 under For download, download is the only choice. [The Send step and the print card](send-step.md) covers every case.
 
 ## If the tab closes

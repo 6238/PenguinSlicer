@@ -1,7 +1,8 @@
 {
   "connector": "d3f8a61c09b27e450",
-  "name": "Bench MK3S+",
+  "name": "Bench MK4S",
   "kind": "prusa",
+  "model": "Prusa MK4S",
   "values": {"address": "192.0.2.60", "username": "maker", "password": "[password]"},
   "addition": "c2d9f4a60b83e71c5"
 }

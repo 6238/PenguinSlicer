@@ -155,7 +155,8 @@ def _profile_id(value):
 def filament_profile_names(directory=CATALOG_DIR):
     """Each filament profile id of the catalog (Orca's `filament_id`, the id a printer reports
     for a spool) with its profile's short name, sorted by id, from the catalog's files of its
-    catalog filaments (each a shared part and each profile's own settings). Raises ValueError
+    catalog filaments for Bambu Lab printers (each a shared part and each profile's own
+    settings), the only ones that report an id. Raises ValueError
     when one id has two names."""
     names = {}
     for path in sorted((Path(directory) / 'filament').glob('*.json')):
@@ -176,12 +177,14 @@ def _text(value):
 
 def plate_needs(profiles):
     """What the plate needs of the printer, for the sliced file's summary: the filament
-    profile's material, id and short name, and the printer profile's nozzle diameter, flow
+    profile's material (the catalog's word where the profile's own is the printer's, as FLEX is
+    a Prusa's for TPU), id and short name, and the printer profile's nozzle diameter, flow
     and printer type (Orca's `printer_model`), each as the profile's own value gives it. Each
     is None when missing or unreadable, never a failure: the sliced file is still good."""
-    material = _first(profiles.filament, 'filament_type')
-    flow = _first(profiles.printer, 'nozzle_volume_type')
     filament = _profile(profiles.filament)
+    material = (load_catalog().filament_material(filament.get('name'))
+                or _first(profiles.filament, 'filament_type'))
+    flow = _first(profiles.printer, 'nozzle_volume_type')
     return {'material': material if isinstance(material, str) and material else None,
             'nozzle_diameter_mm': _diameter(_first(profiles.printer, 'nozzle_diameter')),
             'nozzle_flow': NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None,

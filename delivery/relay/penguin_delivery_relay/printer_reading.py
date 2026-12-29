@@ -299,7 +299,12 @@ SERIAL_PREFIXES: dict[str, tuple[str, str]] = {
 MAKER = 'Bambu Lab '
 #: The models of Prusa the relay knows, each with its mark, and their maker's name.
 PRUSA_MAKER = 'Prusa '
-PRUSA_MODELS = {'MK3S+': 'read: PrusaLink const.py:29, one type I3MK3S for the MK3S and the MK3S+'}
+PRUSA_MODELS = {
+    'MK3S+': 'read: PrusaLink const.py:29, one type I3MK3S for the MK3S and the MK3S+',
+    **dict.fromkeys(('MK3.5', 'MK4', 'MK4S', 'MINI+', 'XL', 'CORE One', 'CORE One L'),
+                    'read: Prusa-Firmware-Buddy 9.2.0, include/common/printer_model_data.hpp')}
+#: Those that can have a High Flow nozzle (Orca 2.4.2's profiles). PrusaLink never says whether one does.
+PRUSA_HIGH_FLOW = frozenset({'MK4S', 'CORE One', 'CORE One L'})
 #: The most characters kept of a model no table lists, for its line.
 MAX_UNLISTED_CHARS = 40
 _NAMES = {name.upper(): name for name, _mark in MODEL_IDS.values()}

@@ -2,7 +2,7 @@
 
 PenguinSlicer prints parts from Onshape on a 3D printer. You pick the parts, lay them out,
 and PenguinSlicer slices them on its own server with Orca Slicer, then sends them to a Bambu
-Lab printer or a Prusa MK3S+, or gives you the file to download.
+Lab printer or a Prusa, or gives you the file to download.
 
 These pages are for someone who has 3D printed before and knows Onshape, and who wants to
 learn how PenguinSlicer works and how it handles problems. The how-to pages tell one story,
@@ -17,7 +17,7 @@ PenguinSlicer's own terms.
 
 1. [Getting started](getting-started.md): what PenguinSlicer does, where it runs, signing
    in, and how to find your way around the panel.
-2. [Set up a printer](set-up-a-printer.md): get a Bambu Lab printer or a Prusa MK3S+
+2. [Set up a printer](set-up-a-printer.md): get a Bambu Lab printer or a Prusa
    ready, run the program that links it to PenguinSlicer, and add the printer. Done once for everyone who prints.
 3. [Print parts from Onshape](print-parts.md): one print from start to end, through the five
    steps.

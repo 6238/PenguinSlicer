@@ -134,9 +134,14 @@ test('a fitted nozzle not in the list comes last; one the catalog does not hold 
   assert.deepEqual(away.rows[0], { key: '0.6|high_flow', label: '0.6 mm High Flow', state: 'last reported by Shop H2S', stateCls: 'muted' });
 });
 
-test('a printer that does not report its flow marks only the first row of its size; one with no nozzle says so', () => {
+test('a printer that does not report its flow marks the standard row of its size, a Prusa the only one of its size; one with no nozzle says so', () => {
   const flowless = nozzleField(state({ printers: [printer('p1', 'Shop H2S', { nozzle: { diameter_mm: 0.4, flow: null }, nozzles: [STD4, { diameter_mm: 0.4, flow: 'high_flow' }] })], nozzle: STD4 }));
   assert.deepEqual(flowless.rows.map((r) => r.state ?? null), ['on Shop H2S now', null]);
+  const HF4 = { diameter_mm: 0.4, flow: 'high_flow' };
+  const marks = (p) => nozzleField(state({ printers: [printer('p1', 'Shop H2S', p)] })).rows.map((r) => [r.label, r.state ?? null]);
+  assert.deepEqual(marks({ nozzle: { diameter_mm: 0.6, flow: null }, nozzles: [HF6] }), [['0.6 mm High Flow', null], ['0.6 mm standard', 'on Shop H2S now']]);
+  assert.deepEqual(marks({ kind: 'prusa', nozzle: { diameter_mm: 0.6, flow: null }, nozzles: [HF6] }), [['0.6 mm High Flow', 'on Shop H2S now']]);
+  assert.deepEqual(marks({ kind: 'prusa', nozzle: { diameter_mm: 0.4, flow: null }, nozzles: [HF4, STD4] }), [['0.4 mm High Flow', null], ['0.4 mm standard', 'on Shop H2S now']]);
   const silent = nozzleField(state({ printers: [printer('p1', 'Shop H2S', { nozzle: null })] }));
   assert.equal(silent.line, 'Shop H2S has not reported its nozzle yet.');
   assert.deepEqual(silent.rows.map((r) => r.state ?? null), [null, null]);

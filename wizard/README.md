@@ -1128,15 +1128,15 @@ update.
 
 **A Prusa** (built Tue 2026-12-29 from [its design](../docs/specs/2026-12-29-prusa-printers-design.md),
 joined with the real relay and printer connector
-against a simulated PrusaLink). Add a printer first asks the kind of printer, Bambu Lab or Prusa
-MK3S+. For a Prusa it asks for the name, the IP address, and the username and password of the
+against a simulated PrusaLink). Add a printer first asks the kind of printer, Bambu Lab or one
+of eight Prusa models. For a Prusa it asks for the name, the IP address, and the username and password of the
 printer's PrusaLink page; nothing about LAN Only Mode is said. A password is sent exactly as typed.
 When the printer connector cannot add a Prusa, one sentence stands in place of the fields and says
 what to do: restart it, wait for one that can and is not out yet for that kind of computer, or
 download it again. When another printer connector of the Onshape group can, a button moves the form
 to it. The fields come by themselves, with what was typed kept, as soon as the printer connector can
-add one. A Prusa's screen shows its IP address, username and password, each with Change, and no Add
-a nozzle, since PenguinSlicer slices for one nozzle of that printer type. When the printer connector
+add one. A Prusa's screen shows its IP address, username and password, each with Change, and its
+nozzles as any printer's. When the printer says that it is another model than the one chosen, a line says so. When the printer connector
 was put back to a program that cannot use a Prusa, the same sentence stands there, in the printer
 details and at the Send step. With a front server of before, which says nothing of kinds, Add a
 printer is as it was.

@@ -1,0 +1,637 @@
+{
+ "alias": "FilAr PLA Dorado",
+ "format": 1,
+ "material": "PLA",
+ "profiles": {
+  "FilAr PLA Dorado @CORE One": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic PLA @CORE One"
+  },
+  "FilAr PLA Dorado @CORE One 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic PLA @CORE One 0.6"
+  },
+  "FilAr PLA Dorado @CORE One 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic PLA @CORE One 0.8"
+  },
+  "FilAr PLA Dorado @CORE One HF 0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic PLA @CORE One HF 0.4"
+  },
+  "FilAr PLA Dorado @CORE One HF 0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic PLA @CORE One HF 0.5"
+  },
+  "FilAr PLA Dorado @CORE One HF 0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic PLA @CORE One HF 0.6"
+  },
+  "FilAr PLA Dorado @CORE One HF 0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    },
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "settings": {},
+   "with": "Prusa Generic PLA @CORE One HF 0.8"
+  },
+  "FilAr PLA Dorado @MINIIS": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MINIIS"
+  },
+  "FilAr PLA Dorado @MINIIS 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MINIIS 0.25"
+  },
+  "FilAr PLA Dorado @MINIIS 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MINIIS 0.6"
+  },
+  "FilAr PLA Dorado @MINIIS 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MINIIS 0.8"
+  },
+  "FilAr PLA Dorado @MK3.5": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK3.5"
+  },
+  "FilAr PLA Dorado @MK3.5 0.25": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK3.5 0.25"
+  },
+  "FilAr PLA Dorado @MK3.5 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK3.5 0.6"
+  },
+  "FilAr PLA Dorado @MK3.5 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK3.5 0.8"
+  },
+  "FilAr PLA Dorado @MK4": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4"
+  },
+  "FilAr PLA Dorado @MK4S": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4S"
+  },
+  "FilAr PLA Dorado @MK4S 0.6": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4S 0.6"
+  },
+  "FilAr PLA Dorado @MK4S 0.8": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4S 0.8"
+  },
+  "FilAr PLA Dorado @MK4S HF0.4": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4S HF0.4"
+  },
+  "FilAr PLA Dorado @MK4S HF0.5": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4S HF0.5"
+  },
+  "FilAr PLA Dorado @MK4S HF0.6": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4S HF0.6"
+  },
+  "FilAr PLA Dorado @MK4S HF0.8": {
+   "fits": [
+    {
+     "no_high_flow_form": true,
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @MK4S HF0.8"
+  },
+  "FilAr PLA Dorado @Prusa": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA"
+  },
+  "FilAr PLA Dorado @XL": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "chamber_temperature": [
+     "0"
+    ]
+   },
+   "with": "Prusa Generic PLA @XL"
+  }
+ },
+ "shared": {
+  "activate_air_filtration": [
+   "0"
+  ],
+  "additional_cooling_fan_speed": [
+   "70"
+  ],
+  "close_fan_the_first_x_layers": [
+   "1"
+  ],
+  "complete_print_exhaust_fan_speed": [
+   "70"
+  ],
+  "cool_plate_temp": [
+   "35"
+  ],
+  "cool_plate_temp_initial_layer": [
+   "35"
+  ],
+  "default_filament_colour": [
+   "#A67F00"
+  ],
+  "during_print_exhaust_fan_speed": [
+   "70"
+  ],
+  "eng_plate_temp": [
+   "0"
+  ],
+  "eng_plate_temp_initial_layer": [
+   "0"
+  ],
+  "fan_cooling_layer_time": [
+   "100"
+  ],
+  "fan_max_speed": [
+   "100"
+  ],
+  "fan_min_speed": [
+   "100"
+  ],
+  "filament_cost": [
+   "20"
+  ],
+  "filament_density": [
+   "1.24"
+  ],
+  "filament_deretraction_speed": [
+   "nil"
+  ],
+  "filament_diameter": [
+   "1.75"
+  ],
+  "filament_end_gcode": [
+   "; filament end gcode\n"
+  ],
+  "filament_extruder_variant": [
+   "Direct Drive Standard"
+  ],
+  "filament_flow_ratio": [
+   "0.98"
+  ],
+  "filament_id": "FILAR0029",
+  "filament_is_support": [
+   "0"
+  ],
+  "filament_long_retractions_when_cut": [
+   "nil"
+  ],
+  "filament_max_volumetric_speed": [
+   "12"
+  ],
+  "filament_minimal_purge_on_wipe_tower": [
+   "15"
+  ],
+  "filament_retract_before_wipe": [
+   "nil"
+  ],
+  "filament_retract_restart_extra": [
+   "nil"
+  ],
+  "filament_retract_when_changing_layer": [
+   "nil"
+  ],
+  "filament_retraction_distances_when_cut": [
+   "nil"
+  ],
+  "filament_retraction_length": [
+   "nil"
+  ],
+  "filament_retraction_minimum_travel": [
+   "nil"
+  ],
+  "filament_retraction_speed": [
+   "nil"
+  ],
+  "filament_scarf_gap": [
+   "15%"
+  ],
+  "filament_scarf_height": [
+   "10%"
+  ],
+  "filament_scarf_length": [
+   "10"
+  ],
+  "filament_scarf_seam_type": [
+   "none"
+  ],
+  "filament_settings_id": [
+   ""
+  ],
+  "filament_shrink": [
+   "100%"
+  ],
+  "filament_soluble": [
+   "0"
+  ],
+  "filament_type": [
+   "PLA"
+  ],
+  "filament_vendor": [
+   "FilAr"
+  ],
+  "filament_wipe": [
+   "nil"
+  ],
+  "filament_wipe_distance": [
+   "nil"
+  ],
+  "filament_z_hop": [
+   "nil"
+  ],
+  "filament_z_hop_types": [
+   "nil"
+  ],
+  "from": "system",
+  "full_fan_speed_layer": [
+   "0"
+  ],
+  "hot_plate_temp": [
+   "60"
+  ],
+  "hot_plate_temp_initial_layer": [
+   "60"
+  ],
+  "inherits": "",
+  "nozzle_temperature": [
+   "210"
+  ],
+  "nozzle_temperature_initial_layer": [
+   "215"
+  ],
+  "nozzle_temperature_range_high": [
+   "220"
+  ],
+  "nozzle_temperature_range_low": [
+   "200"
+  ],
+  "overhang_fan_speed": [
+   "100"
+  ],
+  "overhang_fan_threshold": [
+   "50%"
+  ],
+  "reduce_fan_stop_start_freq": [
+   "1"
+  ],
+  "required_nozzle_HRC": [
+   "3"
+  ],
+  "slow_down_for_layer_cooling": [
+   "1"
+  ],
+  "slow_down_layer_time": [
+   "4"
+  ],
+  "slow_down_min_speed": [
+   "10"
+  ],
+  "supertack_plate_temp": [
+   "45"
+  ],
+  "supertack_plate_temp_initial_layer": [
+   "45"
+  ],
+  "temperature_vitrification": [
+   "45"
+  ],
+  "textured_plate_temp": [
+   "60"
+  ],
+  "textured_plate_temp_initial_layer": [
+   "60"
+  ],
+  "type": "filament"
+ },
+ "vendor": "FilAr"
+}

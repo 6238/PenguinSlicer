@@ -2177,7 +2177,7 @@ Implements [A Prusa printer](README.md#a-prusa-printer). Contracts: "Prusa print
 [the relay and its caller](../contracts/relay-caller.md). The Python connector has none of it.
 
 - **`relay/penguin_delivery_relay/kinds.py`**: the kind of a printer's record (`kind`, left out for a
-  Bambu Lab one), the ability `prusa_link`, the word of `adds` (`adds_word`) and the report
+  Bambu Lab one), the abilities `prusa_link` and `prusa_models` and which of them a model needs (`needs`), the word of `adds` (`adds_word`) and the report
   `delivery.connector_lacks_kind` (`lacks_kind`). What a restart would bring is asked of the caller
   (`program_abilities`), which reads it from the connector version it serves.
 - **`relay/penguin_delivery_relay/prusalink_reading.py`**: PrusaLink's answers read by one table,
@@ -2188,9 +2188,13 @@ Implements [A Prusa printer](README.md#a-prusa-printer). Contracts: "Prusa print
   the connector's and the simulated PrusaLink.
 - **The simulated PrusaLink**: `python -m simulator.prusalink --scenario whole_print --port 18080`,
   its behaviours and their marks at the top of `simulator/prusalink.py`.
-- **The connector as released** knows no Prusa: `tests/test_released_rust_connector.py` runs the one
-  of commit `3717e64c` against the relay of now, built once in a checkout by
-  `make -C delivery released-connector COMMIT=3717e64c`.
+  `--model MK4S` (or another of `MODELS`) gives the PrusaLink of a printer's own firmware.
+- **The model a person chose stands** in the record; what the printer says of itself (`stated`, by the table `STATED`)
+  is the printer object's `stated_model` and the line `prusa_stated`
+  ([the design](../docs/specs/2026-12-29-prusa-filaments-and-models-models.md)).
+- **Two connectors as released**: `tests/test_released_rust_connector.py` runs the one of commit
+  `3717e64c`, which knows no Prusa, and the one of `4be4975b`, which knows the MK3S+ alone, against the relay of
+  now. Each is built once in a checkout, `make -C delivery released-connector COMMIT=3717e64c`.
 
 *Tests:* `relay/tests/test_relay_prusa.py`, `simulator/tests/test_prusalink.py`,
 `tests/test_released_rust_connector.py`, and joined, `together/tests/test_browser_prusa.py`.
@@ -2628,7 +2632,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.serial_invalid` | `add_printer`: a serial number that is not 8 to 32 ASCII letters and digits, or an addition without its three values (`422`); nothing names the value. "A serial number has 8 to 32 letters and digits.", "Copy it again from the printer's screen." | no |
 | `delivery.connector_unknown` | `add_printer`, `rename_connector`: a printer connector the Onshape group has no record `paired` of (`404`). "This printer connector is no longer in this Onshape group.", "Look at the list of printers again." | no |
 | `delivery.connector_offline` | `add_printer` and `printer_values`: the printer connector has not synced within `online_s` (120 s), or not since this relay started (`409`). "The printer connector <name> is offline.", "Start it, then press Add printer again." | yes |
-| `delivery.nozzles_invalid` | `update_printer`: a list of nozzles that would be empty, longer than 8, or hold a size other than 0.2, 0.4, 0.6 or 0.8 mm or a High Flow 0.2 mm nozzle (`422`) | no |
+| `delivery.nozzles_invalid` | `update_printer`: a list of nozzles that would be empty, longer than 8, or hold a size other than 0.2, 0.25, 0.3, 0.4, 0.5, 0.6 or 0.8 mm or a High Flow 0.2 mm nozzle (`422`) | no |
 | `delivery.values_no_answer` | `printer_values`: no answer within `values_wait_s` (15 s), the connector's `missing`, or an answer not of the contract's form (`504`). "<name> did not answer.", "Try again in a moment." | yes |
 | `delivery.camera_none` | `ask_picture`: the printer's last report names no camera the relay can read, or there is no report (`409`). "PenguinSlicer cannot show the camera of <name>.", "Check the printer in person." ([Camera pictures](#camera-pictures)) | no |
 | `delivery.camera_off` | `ask_picture`, and `picture` when the printer refused the connection to its camera: LAN Only Liveview is off (`409`). "<name> is not sharing its camera.", "On the printer's touchscreen, turn on LAN Only Liveview." | no |
@@ -2641,7 +2645,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.too_many_printers` | `add_printer`: past the 10 printers `adding` or `added` of a printer connector (`409`) | no |
 | `delivery.too_many_connectors` | `pair_connector`: past the 20 printer connectors `paired` of an Onshape group (`409`) | no |
 | `delivery.printer_not_named` | `send` without `printer` while the Onshape group has several printers `added` (`409`) | no |
-| `delivery.connector_lacks_kind` | A Prusa and a printer connector that does not list `prusa_link` (`409`): `add_printer`, `send`, `connection_change`, `stop_print` and `printer_values`, and the final report of a delivery job not yet past the start gate. Its sentence is chosen by what was asked and by the word of `adds` (`kinds.py`); the default: "The printer connector Shop cannot use a Prusa printer yet.", "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." | no |
+| `delivery.connector_lacks_kind` | A Prusa and a printer connector that does not list the abilities its model needs, `prusa_link` and, for any but the MK3S+, `prusa_models` (`409`): `add_printer`, `send`, `connection_change`, `stop_print` and `printer_values`, and the final report of a delivery job not yet past the start gate. Its sentence is chosen by what was asked and by the word of `adds` (`kinds.py`); the default: "The printer connector Shop cannot use a Prusa printer yet.", "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." | no |
 | `delivery.connector_needs_restart` | The final report of a delivery job not yet past the start gate whose connector syncs without `several_printers`, and a send to such a connector's printer (`409`). "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update.", "Restart the printer connector on its computer, then send again."; and, variant `values`, `printer_values` at once for a connector without `printer_values` (`409`, its line's `outcome` `needs_restart`): "The printer connector Shop needs a restart to take PenguinSlicer's update.", "Restart it on its computer, then try again." | no |
 | `delivery.model_cannot_be_sent_to` | `send` and `for_plate`: a printer whose model's standing is not `seen` or `believed` (`409`); its sentence by why (`errors.VARIANTS`: `model_not_known`, `model_disagrees`, `two_nozzles`, `slicing_only`, `not_in_catalog`) ([Refusals at Send](#refusals-at-send)) | no |
 | `delivery.plate_for_another_model` | `send` and `for_plate`: the plate's `printer_model` and the printer's model both known and different, compared in the one form (`409`) | no |
@@ -3710,8 +3714,8 @@ unchanged: `d` and 16 lowercase hexadecimal digits, made by the connector and ke
   (`rename_connector`, `update_printer` with `name`): never refused because the record
   changed, `renamed_by` and `renamed_at` kept, one history entry for each rename that changed
   the name.
-- **A printer's list of nozzles** holds 1 to 8 nozzles (`MAX_NOZZLES`), each of 0.2, 0.4,
-  0.6 or 0.8 mm, standard or High Flow, a 0.2 mm nozzle standard only; the relay checks only
+- **A printer's list of nozzles** holds 1 to 8 nozzles (`MAX_NOZZLES`), each of 0.2, 0.25, 0.3, 0.4,
+  0.5, 0.6 or 0.8 mm, standard or High Flow, a 0.2 mm nozzle standard only; the relay checks only
   that (which flows a printer type has is the page's, from the catalog). `update_printer`
   applies `nozzles_removed` and then `nozzles_added` to the list as the record holds it at
   that write: a nozzle added that the list holds, or removed that it no longer holds, changes

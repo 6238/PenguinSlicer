@@ -17,7 +17,6 @@ const isText = (v) => typeof v === 'string' && v.length > 0;
 
 export const NAME_MAX = 40;
 export const NOZZLES_MAX = 8;
-export const NOZZLE_SIZES = [0.2, 0.4, 0.6, 0.8];
 
 // The catalog's printers of the table in the state, or none.
 export function catalogPrintersOf(state) {

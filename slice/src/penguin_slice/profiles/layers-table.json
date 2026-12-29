@@ -253,11 +253,354 @@
    "thin": "0.32mm Standard @BBL X1C 0.8 nozzle",
    "thin_as_medium": false
   },
+  "Prusa CORE One 0.25 nozzle": {
+   "medium": "0.12mm STRUCTURAL @CORE One 0.25",
+   "thick": "0.15mm STRUCTURAL @CORE One 0.25",
+   "thick_as_medium": false,
+   "thin": "0.07mm DETAIL @CORE One 0.25",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One 0.3 nozzle": {
+   "medium": "0.16mm STRUCTURAL @CORE One 0.3",
+   "thick": "0.20mm STRUCTURAL @CORE One 0.3",
+   "thick_as_medium": false,
+   "thin": "0.12mm STRUCTURAL @CORE One 0.3",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One 0.4 nozzle": {
+   "medium": "0.15mm SPEED @CORE One 0.4",
+   "thick": "0.20mm SPEED @CORE One 0.4",
+   "thick_as_medium": false,
+   "thin": "0.10mm FAST DETAIL @CORE One 0.4",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One 0.5 nozzle": {
+   "medium": "0.20mm SPEED @CORE One 0.5",
+   "thick": "0.25mm SPEED @CORE One 0.5",
+   "thick_as_medium": false,
+   "thin": "0.15mm STRUCTURAL @CORE One 0.5",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One 0.6 nozzle": {
+   "medium": "0.25mm SPEED @CORE One 0.6",
+   "thick": "0.32mm SPEED @CORE One 0.6",
+   "thick_as_medium": false,
+   "thin": "0.20mm SPEED @CORE One 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One 0.8 nozzle": {
+   "medium": "0.40mm QUALITY @CORE One 0.8",
+   "thick": "0.55mm DRAFT @CORE One 0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm DETAIL @CORE One 0.8",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One HF 0.4 nozzle": {
+   "medium": "0.20mm SPEED @CORE One HF 0.4",
+   "thick": "0.25mm SPEED @CORE One HF 0.4",
+   "thick_as_medium": false,
+   "thin": "0.15mm SPEED @CORE One HF 0.4",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One HF 0.5 nozzle": {
+   "medium": "0.20mm SPEED @CORE One HF 0.5",
+   "thick": "0.25mm SPEED @CORE One HF 0.5",
+   "thick_as_medium": false,
+   "thin": "0.15mm STRUCTURAL @CORE One 0.5",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One HF 0.6 nozzle": {
+   "medium": "0.32mm SPEED @CORE One HF 0.6",
+   "thick": "0.40mm SPEED @CORE One HF 0.6",
+   "thick_as_medium": false,
+   "thin": "0.25mm SPEED @CORE One HF 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One HF 0.8 nozzle": {
+   "medium": "0.40mm STRUCTURAL @CORE One HF 0.8",
+   "thick": "0.55mm SPEED @CORE One HF 0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm STRUCTURAL @CORE One HF 0.8",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L 0.4 nozzle": {
+   "medium": "0.15mm SPEED @CORE One L 0.4",
+   "thick": "0.20mm SPEED @CORE One L 0.4",
+   "thick_as_medium": false,
+   "thin": "0.10mm FAST DETAIL @CORE One L 0.4",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L 0.5 nozzle": {
+   "medium": "0.20mm SPEED @CORE One L 0.5",
+   "thick": "0.25mm SPEED @CORE One L 0.5",
+   "thick_as_medium": false,
+   "thin": "0.15mm STRUCTURAL @CORE One L 0.5",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L 0.6 nozzle": {
+   "medium": "0.25mm SPEED @CORE One L 0.6",
+   "thick": "0.32mm SPEED @CORE One L 0.6",
+   "thick_as_medium": false,
+   "thin": "0.20mm SPEED @CORE One L 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L 0.8 nozzle": {
+   "medium": "0.40mm QUALITY @CORE One L 0.8",
+   "thick": "0.55mm DRAFT @CORE One L 0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm DETAIL @CORE One L 0.8",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L HF 0.4 nozzle": {
+   "medium": "0.20mm SPEED @CORE One L HF 0.4",
+   "thick": "0.25mm SPEED @CORE One L HF 0.4",
+   "thick_as_medium": false,
+   "thin": "0.15mm SPEED @CORE One L HF 0.4",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L HF 0.5 nozzle": {
+   "medium": "0.20mm SPEED @CORE One L HF 0.5",
+   "thick": "0.25mm SPEED @CORE One L HF 0.5",
+   "thick_as_medium": false,
+   "thin": "0.15mm STRUCTURAL @CORE One L 0.5",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L HF 0.6 nozzle": {
+   "medium": "0.32mm SPEED @CORE One L HF 0.6",
+   "thick": "0.40mm SPEED @CORE One L HF 0.6",
+   "thick_as_medium": false,
+   "thin": "0.25mm SPEED @CORE One L HF 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa CORE One L HF 0.8 nozzle": {
+   "medium": "0.40mm STRUCTURAL @CORE One L HF 0.8",
+   "thick": "0.55mm SPEED @CORE One L HF 0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm STRUCTURAL @CORE One L HF 0.8",
+   "thin_as_medium": false
+  },
+  "Prusa MINI+ 0.25 nozzle": {
+   "medium": "0.12mm Standard @MINIIS",
+   "thick": "0.15mm Standard @MINIIS 0.25",
+   "thick_as_medium": false,
+   "thin": "0.07mm Detail @MINIIS",
+   "thin_as_medium": false
+  },
+  "Prusa MINI+ 0.4 nozzle": {
+   "medium": "0.15mm Standard @MINIIS",
+   "thick": "0.20mm Standard @MINIIS",
+   "thick_as_medium": false,
+   "thin": "0.10mm Speed @MINIIS",
+   "thin_as_medium": false
+  },
+  "Prusa MINI+ 0.6 nozzle": {
+   "medium": "0.25mm Standard @MINIIS",
+   "thick": "0.32mm Standard @MINIIS",
+   "thick_as_medium": false,
+   "thin": "0.20mm Standard @MINIIS 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa MINI+ 0.8 nozzle": {
+   "medium": "0.40mm Standard @MINIIS",
+   "thick": "0.40mm Standard @MINIIS",
+   "thick_as_medium": true,
+   "thin": "0.30mm Detail @MINIIS",
+   "thin_as_medium": false
+  },
+  "Prusa MK3.5 0.25 nozzle": {
+   "medium": "0.12mm Standard @MK3.5",
+   "thick": "0.15mm Standard @MK3.5 0.25",
+   "thick_as_medium": false,
+   "thin": "0.07mm Detail @MK3.5",
+   "thin_as_medium": false
+  },
+  "Prusa MK3.5 0.4 nozzle": {
+   "medium": "0.15mm Standard @MK3.5",
+   "thick": "0.20mm Standard @MK3.5",
+   "thick_as_medium": false,
+   "thin": "0.10mm Speed @MK3.5",
+   "thin_as_medium": false
+  },
+  "Prusa MK3.5 0.6 nozzle": {
+   "medium": "0.25mm Standard @MK3.5",
+   "thick": "0.32mm Standard @MK3.5",
+   "thick_as_medium": false,
+   "thin": "0.20mm Standard @MK3.5 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa MK3.5 0.8 nozzle": {
+   "medium": "0.40mm Standard @MK3.5",
+   "thick": "0.40mm Standard @MK3.5",
+   "thick_as_medium": true,
+   "thin": "0.30mm Detail @MK3.5",
+   "thin_as_medium": false
+  },
+  "Prusa MK3S+ 0.25 nozzle": {
+   "medium": "0.15mm Quality @MK3S 0.25",
+   "thick": "0.15mm Quality @MK3S 0.25",
+   "thick_as_medium": true,
+   "thin": "0.10mm Detail @MK3S 0.25",
+   "thin_as_medium": false
+  },
   "Prusa MK3S+ 0.4 nozzle": {
    "medium": "0.20mm Speed @MK3S 0.4",
    "thick": "0.30mm Draft @MK3S 0.4",
    "thick_as_medium": false,
    "thin": "0.15mm Quality @MK3S 0.4",
+   "thin_as_medium": false
+  },
+  "Prusa MK3S+ 0.6 nozzle": {
+   "medium": "0.30mm Quality @MK3S 0.6",
+   "thick": "0.40mm Draft @MK3S 0.6",
+   "thick_as_medium": false,
+   "thin": "0.20mm Detail @MK3S 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa MK3S+ 0.8 nozzle": {
+   "medium": "0.40mm Quality @MK3S 0.8",
+   "thick": "0.55mm Draft @MK3S 0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm Detail @MK3S 0.8",
+   "thin_as_medium": false
+  },
+  "Prusa MK4 0.25 nozzle": {
+   "medium": "0.12mm Standard @MK4",
+   "thick": "0.16mm Standard @MK4",
+   "thick_as_medium": false,
+   "thin": "0.08mm Standard @MK4",
+   "thin_as_medium": false
+  },
+  "Prusa MK4 0.4 nozzle": {
+   "medium": "0.20mm Standard @MK4",
+   "thick": "0.24mm Standard @MK4",
+   "thick_as_medium": false,
+   "thin": "0.16mm Standard @MK4",
+   "thin_as_medium": false
+  },
+  "Prusa MK4 0.6 nozzle": {
+   "medium": "0.32mm Standard @MK4",
+   "thick": "0.40mm Standard @MK4",
+   "thick_as_medium": false,
+   "thin": "0.28mm Standard @MK4",
+   "thin_as_medium": false
+  },
+  "Prusa MK4 0.8 nozzle": {
+   "medium": "0.40mm Standard @MK4",
+   "thick": "0.56mm Standard @MK4",
+   "thick_as_medium": false,
+   "thin": "0.32mm Standard @MK4",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S 0.25 nozzle": {
+   "medium": "0.12mm STRUCTURAL @MK4S 0.25",
+   "thick": "0.15mm STRUCTURAL @MK4S 0.25",
+   "thick_as_medium": false,
+   "thin": "0.07mm DETAIL @MK4S 0.25",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S 0.3 nozzle": {
+   "medium": "0.16mm STRUCTURAL @MK4S 0.3",
+   "thick": "0.20mm STRUCTURAL @MK4S 0.3",
+   "thick_as_medium": false,
+   "thin": "0.12mm STRUCTURAL @MK4S 0.3",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S 0.4 nozzle": {
+   "medium": "0.15mm SPEED @MK4S 0.4",
+   "thick": "0.20mm SPEED @MK4S 0.4",
+   "thick_as_medium": false,
+   "thin": "0.10mm FAST DETAIL @MK4S 0.4",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S 0.5 nozzle": {
+   "medium": "0.20mm SPEED @MK4S 0.5",
+   "thick": "0.25mm SPEED @MK4S 0.5",
+   "thick_as_medium": false,
+   "thin": "0.15mm STRUCTURAL @MK4S 0.5",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S 0.6 nozzle": {
+   "medium": "0.25mm SPEED @MK4S 0.6",
+   "thick": "0.32mm SPEED @MK4S 0.6",
+   "thick_as_medium": false,
+   "thin": "0.20mm SPEED @MK4S 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S 0.8 nozzle": {
+   "medium": "0.40mm QUALITY @MK4S 0.8",
+   "thick": "0.55mm DRAFT @MK4S 0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm DETAIL @MK4S 0.8",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S HF 0.4 nozzle": {
+   "medium": "0.20mm SPEED @MK4S HF0.4",
+   "thick": "0.25mm SPEED @MK4S HF0.4",
+   "thick_as_medium": false,
+   "thin": "0.15mm SPEED @MK4S HF0.4",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S HF 0.5 nozzle": {
+   "medium": "0.20mm SPEED @MK4S HF0.5",
+   "thick": "0.25mm SPEED @MK4S HF0.5",
+   "thick_as_medium": false,
+   "thin": "0.15mm STRUCTURAL @MK4S 0.5",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S HF 0.6 nozzle": {
+   "medium": "0.32mm SPEED @MK4S HF0.6",
+   "thick": "0.40mm SPEED @MK4S HF0.6",
+   "thick_as_medium": false,
+   "thin": "0.25mm SPEED @MK4S HF0.6",
+   "thin_as_medium": false
+  },
+  "Prusa MK4S HF 0.8 nozzle": {
+   "medium": "0.40mm STRUCTURAL @MK4S HF0.8",
+   "thick": "0.55mm STRUCTURAL @MK4S HF0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm STRUCTURAL @MK4S HF0.8",
+   "thin_as_medium": false
+  },
+  "Prusa XL 0.25 nozzle": {
+   "medium": "0.15mm Speed @Prusa XL 0.25",
+   "thick": "0.15mm Speed @Prusa XL 0.25",
+   "thick_as_medium": true,
+   "thin": "0.12mm Speed @Prusa XL 0.25",
+   "thin_as_medium": false
+  },
+  "Prusa XL 0.3 nozzle": {
+   "medium": "0.16mm Speed @Prusa XL 0.3",
+   "thick": "0.20mm Speed @Prusa XL 0.3",
+   "thick_as_medium": false,
+   "thin": "0.12mm Structural @Prusa XL 0.3",
+   "thin_as_medium": false
+  },
+  "Prusa XL 0.4 nozzle": {
+   "medium": "0.20mm Speed @Prusa XL 0.4",
+   "thick": "0.25mm Structural @Prusa XL 0.4",
+   "thick_as_medium": false,
+   "thin": "0.15mm Speed @Prusa XL 0.4",
+   "thin_as_medium": false
+  },
+  "Prusa XL 0.5 nozzle": {
+   "medium": "0.25mm Speed @Prusa XL 0.5",
+   "thick": "0.25mm Speed @Prusa XL 0.5",
+   "thick_as_medium": true,
+   "thin": "0.20mm Speed @Prusa XL 0.5",
+   "thin_as_medium": false
+  },
+  "Prusa XL 0.6 nozzle": {
+   "medium": "0.32mm Speed @Prusa XL 0.6",
+   "thick": "0.32mm Speed @Prusa XL 0.6",
+   "thick_as_medium": true,
+   "thin": "0.25mm Speed @Prusa XL 0.6",
+   "thin_as_medium": false
+  },
+  "Prusa XL 0.8 nozzle": {
+   "medium": "0.40mm Quality @Prusa XL 0.8",
+   "thick": "0.55mm Draft @Prusa XL 0.8",
+   "thick_as_medium": false,
+   "thin": "0.30mm Detail @Prusa XL 0.8",
    "thin_as_medium": false
   }
  }

@@ -520,7 +520,7 @@ impl CheckPrinter for OnWire {
     }
 
     /// The harness has no Prusa: its relay's tests are of the Python connector's printers.
-    fn check_prusa(&self, _: &Place) -> (Checked, String) {
+    fn check_prusa(&self, _: &Place, _: bool) -> PrusaCheck {
         wrong("the check of a Prusa is not on the wire")
     }
 }

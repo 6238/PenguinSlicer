@@ -24,6 +24,11 @@ class PrusaCase(connections.ConnectionsCase):
         self.addCleanup(link.stop)
         return link.start()
 
+    def built_in(self, **more):
+        link = prusalink.BuiltInPrusaLink(password=PASSWORD, **more)
+        self.addCleanup(link.stop)
+        return link.start()
+
     def program(self, **waits):
         return super().program(prusa=True, **{**AT_ONCE, **waits})
 
@@ -96,9 +101,21 @@ class SigningIn(PrusaCase):
                 # Only one that is silent uses its limit up.
                 program = self.program(answer_s=0.05 if planted == {"silent": True} else NEVER_S)
                 port = nobody if planted is None else link.port
-                self.assertEqual(program.do("check_addition", **self.place(link, mqtt=port, serial="")),
-                                 found)
+                checked = program.do("check_addition", **self.place(link, mqtt=port, serial=""))
+                self.assertEqual(checked[:2], found)
+                # Why there was no answer as PrusaLink's, for the log.
+                self.assertEqual(bool(checked[3]), found[0] in (
+                    "rejected", "not_prusalink", "address_silent"))
                 link.stop()
+
+    def test_a_later_prusa_is_added_when_a_person_chose_its_model(self):
+        link = self.built_in(model="CORE One L")
+        program, place = self.program(), self.place(link, serial="")
+        self.assertEqual(program.do("check_addition", **place), ["other_model", "", "8.1.0", ""])
+        for tells, stated in ((True, "8.1.0"), (False, None)):
+            link.tells_model = tells
+            self.assertEqual(program.do("check_addition", any_model=True, **place),
+                             ["applied", SERIAL, stated, ""])
 
     def test_another_printers_prusalink_is_said_to_be_another(self):
         link = self.link(serial="CZPX4720X004XC99999")
@@ -229,6 +246,53 @@ class Printing(PrusaCase):
             link.silent = False
             link._changed.notify_all()
         self.until_state(program, "IDLE")
+
+
+class TheBuiltInOne(PrusaCase):
+    """What differs with the PrusaLink in a printer's own firmware."""
+
+    def test_a_file_goes_to_the_usb_drive_and_its_print_is_followed_and_stopped(self):
+        link = self.built_in()
+        program = self.connected(link)
+        self.assertIsNone(program.do("upload", file=self.file(GCODE), name=NAME)["failed"])
+        self.assertEqual(link.files, {NAME: GCODE})
+        self.assertEqual(program.do("send", kind="start", name=NAME), ["answered", True, 204, ""])
+        _, before = self.until_state(program, "PRINTING")
+        [job] = [said for said in before if said["path"] == prusalink.JOB]
+        self.assertEqual(job["body"]["file"]["display_name"], NAME)
+        link.set_state("attention_in_a_print")
+        self.until_state(program, "ATTENTION")
+        self.assertEqual(program.do("send", kind="stop", sequence=1), ["answered", True, 204, ""])
+        self.until_state(program, "STOPPED")
+        # It shows that until someone leaves the screen, and takes the next print all the same.
+        self.assertEqual(program.do("send", kind="start", name=NAME)[1:3], [True, 204])
+        self.assertEqual([one[2] for one in link.asked].count(401), 2, "one for the file's own challenge")
+
+    def test_a_printer_without_a_usb_drive_says_so_and_is_asked_for_its_storage(self):
+        link = self.built_in()
+        link.drive = False
+        program = self.connected(link)
+        uploaded = program.do("upload", file=self.file(GCODE), name=NAME)
+        self.assertEqual(uploaded["failed"], "Failed to create file")
+        self.assertIn("answered 507: Failed to create file", uploaded["detail"])
+        said = []
+        while not said or said[-1]["path"] != "/api/v1/storage":
+            said.append(program.until("message")[0]["message"]["prusalink"])
+        self.assertIs(said[-1]["body"]["storage_list"][0]["available"], False)
+        [sent] = [one for one in said if one["method"] == "PUT"]
+        self.assertEqual((sent["status"], sent["upload"]["bytes"], sent["upload"]["broke"]),
+                         (507, len(GCODE), None))
+
+    def test_an_upload_that_breaks_is_told_with_how_far_it_came(self):
+        link = self.built_in()
+        program = self.connected(link)
+        link.cut_upload_at = 50_000
+        self.assertTrue(program.do("upload", file=self.file(GCODE), name=NAME)["failed"])
+        while (said := program.until("message")[0]["message"]["prusalink"])["method"] != "PUT":
+            pass
+        self.assertIsNone(said["status"])
+        self.assertTrue(said["upload"]["broke"])
+        self.assertGreater(said["upload"]["bytes_sent"], 0)
 
 
 if __name__ == "__main__":

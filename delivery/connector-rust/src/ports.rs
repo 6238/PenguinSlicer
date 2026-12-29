@@ -580,8 +580,26 @@ pub trait CheckPrinter: Send + Sync {
     /// Connect to a printer not held yet, log in and wait for a first status.
     fn check(&self, place: &Place) -> Checked;
 
-    /// Ask a Prusa's PrusaLink what it is, and its printer's serial number when that is `Applied`.
-    fn check_prusa(&self, place: &Place) -> (Checked, String);
+    /// Ask a Prusa's PrusaLink what it is. Without `any_model` only an MK3S+ will do.
+    fn check_prusa(&self, place: &Place, any_model: bool) -> PrusaCheck;
+}
+
+/// What the check of a Prusa found.
+#[derive(Clone, Debug)]
+pub struct PrusaCheck {
+    pub found: Checked,
+    /// Empty but for `Applied`.
+    pub serial: String,
+    /// PrusaLink's answer about itself, or null.
+    pub version: serde_json::Value,
+    /// Why there was no answer as PrusaLink's, or empty.
+    pub detail: String,
+}
+
+impl PrusaCheck {
+    pub fn of(found: Checked) -> Self {
+        Self { found, serial: String::new(), version: serde_json::Value::Null, detail: String::new() }
+    }
 }
 
 // -- work -------------------------------------------------------------------------------------

@@ -2,26 +2,34 @@
 //! says nothing by itself, and each answer is a message to who hears the printer
 //! (`prusalink_report::message`). A file goes by one request, a start and a stop each by one more.
 //!
-//! Every line about PrusaLink marked READ is of its source at 0.8.1, and BELIEVED is a guess; none was
-//! seen from a printer.
+//! There are two of them: the Raspberry Pi's, beside an MK3S+, and the one built into the firmware of
+//! every later Prusa. `/api/version` tells which, never the model a person chose.
+//!
+//! Every line about PrusaLink marked READ is of its source, the Raspberry Pi's at 0.8.1 and the built-in one
+//! in Prusa-Firmware-Buddy 9.2.0, and BELIEVED is a guess; none was seen from a printer.
 
+use std::cell::Cell;
 use std::fs::File;
 use std::io::Read;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
 use serde_json::Value;
 
 use super::prusalink_http::{Answered, Broken, Client, Sends, escaped, not_prusalink, words};
 use super::{Failure, Heard, Waits};
 use crate::ports::{
-    Checked, Command, Hear, Place, PortName, PrinterEvent, PrinterPort, Removal, Sent, Upload, UploadError,
-    Uploaded, Watching, length,
+    Checked, Command, Hear, Place, PortName, PrinterEvent, PrinterPort, PrusaCheck, Removal, Sent, Upload,
+    UploadError, Uploaded, Watching, length,
 };
 use crate::printer_values as values;
-use crate::prusalink_report::{INFO, JOB, STATUS, is_ours, message};
+use crate::prusalink_report::{
+    INFO, JOB, STATUS, VERSION, file_name, is_built_in, is_ours, message, of_upload,
+};
 use crate::system::OnFault;
 
-const VERSION: &str = "/api/version";
+/// READ: it says there whether there is a storage to write to: the built-in one's is a USB drive.
+const STORAGE: &str = "/api/v1/storage";
 /// READ: an MK3S and an MK3S+ are one type.
 const MK3S: &str = "PrusaLink I3MK3S";
 const UNKNOWN_TYPE: &str = "Unknown printer type";
@@ -46,6 +54,9 @@ enum Model {
 
 struct Told {
     model: Model,
+    /// It is the one in the printer's own firmware.
+    built_in: bool,
+    version: Option<Answered>,
     takes_files: bool,
     /// Empty until PrusaLink has read it.
     serial: String,
@@ -64,15 +75,17 @@ fn has_no_printer(answered: &Answered) -> bool {
 
 /// Ask PrusaLink what it is, and what its printer is.
 fn identify(client: &Client) -> Result<Told, Failure> {
-    let not_told = |path, answered| Told {
+    let not_told = |path, answered, version: Option<Answered>| Told {
         model: Model::NotTold,
+        built_in: version.as_ref().is_some_and(|version| is_built_in(&version.body)),
+        version,
         takes_files: true,
         serial: String::new(),
         info: (path, answered),
     };
     let version = client.ask("GET", VERSION)?;
     if has_no_printer(&version) {
-        return Ok(not_told(VERSION, version));
+        return Ok(not_told(VERSION, version, None));
     }
     let word = |name: &str| version.body[name].as_str().unwrap_or_default();
     let is_one = ["text", "original"].iter().any(|name| word(name).contains("PrusaLink"));
@@ -82,18 +95,18 @@ fn identify(client: &Client) -> Result<Told, Failure> {
     let model = match word("original") {
         MK3S => Model::Mk3s,
         UNKNOWN_TYPE => Model::NotTold,
-        // BELIEVED: a printer with PrusaLink in its firmware has none.
         _ => Model::Other,
     };
     let takes_files = version.body["capabilities"]["upload-by-put"] == true;
     let info = client.ask("GET", INFO)?;
     if has_no_printer(&info) {
-        return Ok(not_told(INFO, info));
+        return Ok(not_told(INFO, info, Some(version)));
     }
     if info.status != 200 || !info.body.is_object() {
         return Err(not_prusalink("GET", INFO, &info));
     }
-    Ok(Told { model, takes_files, serial: serial_in(&info), info: (INFO, info) })
+    let (built_in, serial) = (is_built_in(&version.body), serial_in(&info));
+    Ok(Told { model, built_in, version: Some(version), takes_files, serial, info: (INFO, info) })
 }
 
 /// The last four characters of a serial number, as the contract has them.
@@ -109,20 +122,32 @@ fn same_printer(place: &Place, serial: &str) -> Result<(), Failure> {
     if same { Ok(()) } else { Err(Failure::OtherPrusa(serial_end(serial))) }
 }
 
-/// The check of a Prusa to be added, and its serial number when it can be.
-pub fn check(place: &Place, waits: Waits) -> (Checked, String) {
-    let found = match identify(&Client::new(place.clone(), waits)) {
-        Err(Failure::AccessCode(_)) => Checked::Rejected,
-        Err(Failure::NotPrusaLink(_)) => Checked::NotPrusalink,
-        Err(_) => Checked::AddressSilent,
-        Ok(Told { model: Model::Other, .. }) => Checked::OtherModel,
-        Ok(Told { takes_files: false, .. }) => Checked::PrusalinkTooOld,
-        Ok(Told { model: Model::Mk3s, serial, .. }) if !serial.is_empty() => {
-            return (Checked::Applied, serial);
+/// The check of a Prusa to be added. With `any_model` it is what the person chose, whatever it says it is.
+pub fn check(place: &Place, waits: Waits, any_model: bool) -> PrusaCheck {
+    let told = match identify(&Client::new(place.clone(), waits)) {
+        Ok(told) => told,
+        Err(failure) => {
+            let found = match failure {
+                Failure::AccessCode(_) => Checked::Rejected,
+                Failure::NotPrusaLink(_) => Checked::NotPrusalink,
+                _ => Checked::AddressSilent,
+            };
+            return PrusaCheck { detail: failure.to_string(), ..PrusaCheck::of(found) };
         }
-        Ok(_) => Checked::PrinterNotTold,
     };
-    (found, String::new())
+    let found = match told.model {
+        Model::Other if !any_model => Checked::OtherModel,
+        _ if !told.takes_files => Checked::PrusalinkTooOld,
+        Model::NotTold => Checked::PrinterNotTold,
+        _ if told.serial.is_empty() => Checked::PrinterNotTold,
+        _ => Checked::Applied,
+    };
+    let version = told.version.map(|version| message("GET", VERSION, version.status, &version.body));
+    PrusaCheck {
+        serial: if found == Checked::Applied { told.serial } else { String::new() },
+        version: version.map(|said| said["prusalink"]["body"].clone()).unwrap_or_default(),
+        ..PrusaCheck::of(found)
+    }
 }
 
 /// Whether the PrusaLink there takes the username and the password, and is that printer's.
@@ -142,6 +167,8 @@ struct Asked {
     soon: u32,
     /// The job PrusaLink last told of.
     job: Option<i64>,
+    /// It is the one in the printer's own firmware.
+    built_in: bool,
 }
 
 /// One PrusaLink, asked until it is closed.
@@ -196,8 +223,11 @@ impl Watch {
         held.unwrap_or_else(PoisonError::into_inner).0.closing
     }
 
-    fn say(&self, path: &str, answered: &Answered) {
-        let told = message(path, answered.status, &answered.body);
+    fn say(&self, method: &str, path: &str, answered: &Answered) {
+        self.say_message(&message(method, path, answered.status, &answered.body));
+    }
+
+    fn say_message(&self, told: &Value) {
         self.heard.say(PrinterEvent::Message(told.to_string().into_bytes()));
     }
 
@@ -235,7 +265,11 @@ impl Watch {
             }
         };
         self.heard.say(PrinterEvent::Connected { tls_version: None });
-        self.say(told.info.0, &told.info.1);
+        self.asked().built_in = told.built_in;
+        if let Some(version) = &told.version {
+            self.say("GET", VERSION, version);
+        }
+        self.say("GET", told.info.0, &told.info.1);
         let mut seen = Seen { serial_told: !told.serial.is_empty(), ..Seen::default() };
         // Said a moment ago, whoever asks for it at the connection.
         let mut info_due = false;
@@ -266,7 +300,7 @@ impl Watch {
         let serial = serial_in(&info);
         same_printer(&self.place, &serial)?;
         seen.serial_told = !serial.is_empty();
-        self.say(INFO, &info);
+        self.say("GET", INFO, &info);
         Ok(())
     }
 
@@ -276,11 +310,11 @@ impl Watch {
         let status = self.client.ask("GET", STATUS)?;
         if has_no_printer(&status) {
             (*seen, self.asked().job) = (Seen { serial_told: seen.serial_told, ..Seen::default() }, None);
-            self.say(STATUS, &status);
+            self.say("GET", STATUS, &status);
             return Ok(());
         }
         if status.status != 200 || !status.body["printer"]["state"].is_string() {
-            self.say(STATUS, &status);
+            self.say("GET", STATUS, &status);
             return Err(not_prusalink("GET", STATUS, &status));
         }
         let job = &status.body["job"];
@@ -293,17 +327,17 @@ impl Watch {
             {
                 return Ok(());
             }
-            self.say(JOB, &read);
+            self.say("GET", JOB, &read);
             if read.status != 200 {
                 return Err(not_prusalink("GET", JOB, &read));
             }
-            let file = read.body["file"]["name"].as_str().unwrap_or_default();
+            let file = file_name(&read.body);
             seen.ours = is_ours(file);
             // READ: the id and the file may come later than the job. Until both are there it is asked again.
             seen.job = Some(job["id"].clone()).filter(|id| id.is_i64() && !file.is_empty());
         }
         self.asked().job = job["id"].as_i64();
-        self.say(STATUS, &status);
+        self.say("GET", STATUS, &status);
         Ok(())
     }
 
@@ -312,13 +346,19 @@ impl Watch {
     /// Ask for something done, and pass its answer on as well.
     fn ask(&self, method: &str, path: &str) -> Result<Answered, Broken> {
         let answered = self.client.ask(method, path)?;
-        self.say(path, &answered);
+        self.say(method, path, &answered);
         Ok(answered)
+    }
+
+    fn file_path(&self, name: &str) -> String {
+        // READ: the Raspberry Pi's own storage, and the USB drive in the printer.
+        let storage = if self.asked().built_in { "usb" } else { "local" };
+        format!("/api/v1/files/{storage}/{}", escaped(name))
     }
 
     /// A start is asked for again only while PrusaLink says that it has no such file.
     fn start(&self, name: &str) -> Sent {
-        let path = file_path(name);
+        let path = self.file_path(name);
         for _ in 1..START_TRIES {
             match self.ask("POST", &path) {
                 Ok(answered) if answered.status == 404 => {}
@@ -354,24 +394,32 @@ impl Watch {
         // An empty line more, which means nothing in G-code, keeps the last block from being one byte.
         let more: &[u8] = if of_file > 1 && of_file % BLOCK_WITH_A_FAULT == 1 { b"\n" } else { b"" };
         let size = of_file + more.len() as u64;
-        let path = file_path(upload.name);
+        let path = self.file_path(upload.name);
+        let (began, gone) = (Instant::now(), Cell::new(0));
         let mut sends = Sends {
             file: &mut file.chain(more),
             size,
-            progress: &|sent| (watching.progress)(sent.min(of_file), of_file),
+            progress: &|sent| {
+                gone.set(sent);
+                (watching.progress)(sent.min(of_file), of_file);
+            },
             cancelled: watching.cancelled,
         };
-        match self.client.put(&path, &mut sends) {
+        let answer = self.client.put(&path, &mut sends);
+        let answered = answer.as_ref().map(|answered| (answered.status, &answered.body)).map_err(words);
+        self.say_message(&of_upload(&path, answered, size, gone.get(), began.elapsed()));
+        match answer {
             Err(broken) if broken.cancelled => Err(UploadError::Cancelled),
             Err(broken) => {
                 let why = words(&broken);
                 Err(failed(why.clone(), format!("PUT {path}: {why}")))
             }
             Ok(answered) => {
-                self.say(&path, &answered);
                 if answered.status == 201 {
                     return Ok(format!("PrusaLink took the whole file, {size} bytes"));
                 }
+                // For who reads of the refusal later: whether it has a storage at all.
+                let _ = self.ask("GET", STORAGE);
                 let text = answered.text();
                 let sentence = if text.is_empty() { "PrusaLink refused the file".into() } else { text };
                 Err(failed(sentence, format!("PUT {path} answered {}", answered.said())))
@@ -380,7 +428,7 @@ impl Watch {
     }
 
     fn delete(&self, name: &str) -> (Removal, String) {
-        match self.ask("DELETE", &file_path(name)) {
+        match self.ask("DELETE", &self.file_path(name)) {
             Err(broken) => (Removal::Unconfirmed, words(&broken)),
             Ok(answered) => {
                 let removal = match answered.status {
@@ -392,10 +440,6 @@ impl Watch {
             }
         }
     }
-}
-
-fn file_path(name: &str) -> String {
-    format!("/api/v1/files/local/{}", escaped(name))
 }
 
 /// What became of a start or a stop. A fault of PrusaLink's own says nothing about whether it did it.

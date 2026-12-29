@@ -29,6 +29,7 @@ const LIST = example('wizard-front/printers-prusa.json');
 const VALUES = example('wizard-front/printer-values-prusa.json');
 const ADD = example('wizard-front/printer-add-request-prusa.json');
 const [BENCH] = LIST.printers;
+const MK4S = { ...BENCH, id: 'p7d4f1b0e5a28c396', name: 'Shop MK4S', serial_end: '9A1C', model: 'Prusa MK4S', stated_model: 'Prusa MK4', nozzle: { diameter_mm: 0.4, flow: null } };
 const SHOP = LIST.connectors.find((c) => c.name === 'Shop');
 const HOUSE = LIST.connectors.find((c) => c.name === "Alex's house");
 const AT = Date.parse('2026-12-29T17:30:00Z');
@@ -51,31 +52,49 @@ function setUp(list = LIST) {
   const answered = (next) => store.set({ printers: { ...next, answeredAt: clock.now() } });
   return { clock, server, store, api, answered };
 }
-function adding(context, connector = SHOP) {
-  const task = createAddPrinterTask({ ...context, connectorId: connector.id });
-  task.setKind('prusa');
+function adding(context, { model = 'Prusa MK3S+' } = {}) {
+  const task = createAddPrinterTask({ ...context, connectorId: SHOP.id });
+  task.setKind(model);
   return task;
 }
 function fill(task) {
-  task.set('name', ADD.name);
+  task.set('name', BENCH.name);
   for (const [key, text] of Object.entries(ADD.values)) task.set(key, text);
 }
 
 // ---- Add a printer
 
-test('Prusa MK3S+ chosen: its fields, and the addition the contract gives, a password sent as typed', async () => {
+test('a model of Prusa chosen: its fields, and the addition the contract gives, a password sent as typed', async () => {
   const context = setUp(shopIs({}));
-  const task = adding(context);
+  const task = adding(context, { model: ADD.model });
   assert.deepEqual([task.model().kinds, task.model().lacks, task.model().keys], [true, null, ['name', 'address', 'username', 'password']]);
   fill(task);
   task.set('username', ' maker ');
   const typed = ' two words ';
   task.set('password', typed);
   assert.equal(task.model().canAdd, false, 'the example\'s name is taken');
+  task.set('name', ADD.name);
+  await task.add();
+  const sent = JSON.parse(context.server.made('POST', '/api/printer/printers')[0].body);
+  assert.deepEqual({ ...sent, addition: ADD.addition }, { ...ADD, values: { ...ADD.values, password: typed } });
+});
+
+test('an MK3S+ is sent without a model, as a front server of before takes it', async () => {
+  const context = setUp(shopIs({ adds: { prusa: 'yes' } }));
+  const task = adding(context);
+  fill(task);
   task.set('name', 'Third MK3S+');
   await task.add();
   const sent = JSON.parse(context.server.made('POST', '/api/printer/printers')[0].body);
-  assert.deepEqual({ ...sent, addition: ADD.addition }, { ...ADD, name: 'Third MK3S+', values: { ...ADD.values, password: typed } });
+  assert.deepEqual([sent.kind, 'model' in sent], ['prusa', false]);
+});
+
+test('a printer connector that knows the MK3S+ alone: said of the model chosen, and the MK3S+ still added', () => {
+  const task = adding(setUp(shopIs({ adds: { prusa: 'yes', prusa_models: 'restart' } })), { model: 'Prusa CORE One L' });
+  assert.equal(task.model().lacks.text, 'Shop cannot add a Prusa CORE One L yet. Restart it on its computer: it then brings itself up to date.');
+  task.setKind('Prusa MK3S+');
+  assert.equal(task.model().lacks, null);
+  assert.equal(adding(setUp(shopIs({ adds: { prusa: 'yes' } })), { model: 'Prusa XL' }).model().lacks.text.slice(0, 32), 'Shop cannot add a Prusa XL yet. ', 'a front server of before');
 });
 
 test('a front server of before names no kind: the field is not offered, and an addition carries none', async () => {
@@ -131,8 +150,8 @@ test('drawn: the kind first, the fields of the kind alone, and another printer c
   host.draw(section, 'add', { connector: HOUSE.id });
   assert.deepEqual(labels(), ['Kind of printer', 'Name', 'Serial number', 'IP address', 'Access code']);
   const [kind] = under(host.element, (n) => n.tagName === 'SELECT');
-  assert.deepEqual(kind.children.map((o) => o.textContent), ['Bambu Lab', 'Prusa MK3S+']);
-  kind.value = 'prusa';
+  assert.deepEqual(kind.children.map((o) => o.textContent), ['Bambu Lab', 'Prusa MK3S+', 'Prusa MK3.5', 'Prusa MK4', 'Prusa MK4S', 'Prusa MINI+', 'Prusa XL', 'Prusa CORE One', 'Prusa CORE One L']);
+  kind.value = 'Prusa MK3S+';
   for (const listener of kind.listeners.get('change')) listener({});
   assert.deepEqual(labels(), ['Kind of printer']);
   assert.match(said(), /Alex's house cannot add a Prusa printer yet\. The printer connector for a Mac/);
@@ -149,7 +168,7 @@ test('each result of an addition: the contract\'s two sentences, the fields kept
     rejected: ['PrusaLink rejected the username or the password.', 'Type the ones that open the PrusaLink page of the printer, then press Add printer again.'],
     address_silent: ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, and that the printer and its Raspberry Pi are on.'],
     not_prusalink: ['What answered at that IP address is not PrusaLink.', 'Check the IP address on the printer\'s screen.'],
-    other_model: ['The printer at that IP address is not a Prusa MK3S+.', 'PenguinSlicer cannot send to another Prusa yet.'],
+    other_model: ['The printer at that IP address is not a Prusa MK3S+.', 'Choose its model under Kind of printer.'],
     printer_not_told: ['PrusaLink answered, but it has not reached its printer.', 'Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again.'],
     prusalink_too_old: ['This PrusaLink is too old for PenguinSlicer.', 'Update PrusaLink to version 0.7 or later, then press Add printer again.'],
     already_added: ['The printer connector Shop already has this printer, as Bench MK3S+.'],
@@ -165,6 +184,47 @@ test('each result of an addition: the contract\'s two sentences, the fields kept
     assert.deepEqual(task.model().message, { kind: 'error', lines }, result);
     assert.equal(task.model().fields.password, ADD.values.password, result);
   }
+});
+
+test('a printer with its own PrusaLink: where its screen shows the login, and no Raspberry Pi', async () => {
+  const rows = {
+    rejected: ['PrusaLink rejected the username or the password.', 'Type the ones the printer\'s screen shows under Settings, Network, PrusaLink, then press Add printer again.'],
+    address_silent: ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, that the printer is on, and that PrusaLink is enabled there under Settings, Network, PrusaLink.'],
+    printer_not_told: ['PrusaLink answered, but it did not say which printer it is.', 'Check that the printer has finished starting, then press Add printer again.'],
+  };
+  for (const [result, lines] of Object.entries(rows)) {
+    const context = setUp(shopIs({}));
+    const task = adding(context, { model: 'Prusa MK4S' });
+    fill(task);
+    task.set('name', 'Shop MK4S');
+    await task.add();
+    const { addition } = JSON.parse(context.server.made('POST', '/api/printer/printers')[0].body);
+    context.answered({ ...shopIs({}), additions: [{ ...LIST.additions[0], id: addition, result }] });
+    assert.deepEqual(task.model().message.lines, lines, result);
+  }
+  for (const outageCase of ['access_code_rejected', 'no_answer', 'connected_no_status']) {
+    assert.doesNotMatch(JSON.stringify(view(out(outageCase, { model: MK4S.model }))), /Raspberry/, outageCase);
+  }
+});
+
+test('another model than the chosen one, as the printer says: a line after adding and on its screen; its flow is not told', async () => {
+  const catalog = ['standard', 'high_flow'].map((flow) => ({ name: 'Prusa MK4S 0.4 nozzle', model: 'Prusa MK4S', nozzle_diameter_mm: 0.4, nozzle_flow: flow, offered: true }));
+  const context = setUp(shopIs({}));
+  context.store.set({ settingsTable: { catalog: { printers: catalog } } });
+  const task = adding(context, { model: 'Prusa MK4S' });
+  const told = [];
+  task.onDone(({ lines }) => told.push(...lines));
+  fill(task);
+  task.set('name', 'Shop MK4S');
+  await task.add();
+  const { printer } = printersExample('printer-add-accepted.json');
+  context.answered({ ...shopIs({}), printers: [BENCH, { ...MK4S, id: printer }] });
+  assert.deepEqual(told.slice(1), [
+    'Watch the printer\'s own screen during the first prints.', 'The printer says that it is a Prusa MK4.',
+    'PrusaLink does not say whether its nozzle is High Flow. If it is, choose Shop MK4S here and add that nozzle.',
+  ]);
+  const form = createPrinterForm({ ...context, printerId: printer, offsetMin: PT });
+  assert.ok(form.model().notes.some((n) => n.text === 'The printer says that it is a Prusa MK4.'));
 });
 
 test('added: the lines, with no word of other nozzles, since the printer type has one', async () => {

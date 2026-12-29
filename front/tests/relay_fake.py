@@ -43,6 +43,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import penguin_delivery_relay
 import secret_watch
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "examples" / "wizard-front"
@@ -112,6 +113,8 @@ _WHEEL_TIME = (2026, 1, 1, 0, 0, 0)
 #: the contract's own example, which the relay's copy is held to.
 FILAMENT_PROFILE_NAMES = json.loads(
     (EXAMPLES.parent / "filament-profile-names.json").read_text(encoding="utf-8"))
+#: The models of Prusa a person can choose: the relay's own, which the front server reads whichever relay it runs.
+PRUSA_MODELS = penguin_delivery_relay.PRUSA_MODELS
 
 
 @dataclass(frozen=True)
@@ -531,7 +534,7 @@ class Relay:
         return self._answer("remove_connector", {"asker": asker, "connector": connector,
                                                  "pairing": pairing})
 
-    def add_printer(self, asker, connector, name, values, addition, kind="bambu"):
+    def add_printer(self, asker, connector, name, values, addition, kind="bambu", model=None):
         # The three typed values are secrets: in no line and no answer of the front server.
         if isinstance(values, dict):
             for value in values.values():
@@ -539,7 +542,8 @@ class Relay:
                     secret_watch.current.secret(value)
         return self._answer("add_printer", {"asker": asker, "connector": connector,
                                             "name": name, "values": values,
-                                            "addition": addition, "kind": kind})
+                                            "addition": addition, "kind": kind,
+                                            **({} if model is None else {"model": model})})
 
     def kind_of(self, printer):
         return self.kinds.get(printer, "bambu")

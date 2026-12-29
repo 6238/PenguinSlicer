@@ -1,0 +1,4850 @@
+{
+ "alias": "Generic ASA",
+ "format": 1,
+ "material": "ASA",
+ "profiles": {
+  "Generic ASA @Prusa CORE One 0.25 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One 0.3 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.3 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One 0.5 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "255"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "30"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "30"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One HF 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "26"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One HF 0.5 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "27"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One HF 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "34"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One HF 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "30"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "36"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "270"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "270"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "30"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L 0.5 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "255"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa CORE One L 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "30"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "30"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L HF 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "26"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L HF 0.5 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "27"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L HF 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "25"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "34"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "25"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa CORE One L HF 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa CORE One L HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "chamber_temperature": [
+     "40"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "30"
+    ],
+    "fan_min_speed": [
+     "20"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "36"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Prusa Polymers"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "110"
+    ],
+    "idle_temperature": [
+     "130"
+    ],
+    "nozzle_temperature": [
+     "270"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "270"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "30"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "110"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MINI+ 0.25 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "10"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "2"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.55"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MINI+ 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "10"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "2"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.19"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MINI+ 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "10"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "2"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.1"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MINI+ 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MINI+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "10"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "2"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.07"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3.5 0.25 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.09"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3.5 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.02"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3.5 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.012"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3.5 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3.5 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "100"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "100"
+    ],
+    "enable_pressure_advance": [
+     "1"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "100"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "100"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "pressure_advance": [
+     "0.01"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "100"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3S+ 0.25 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.6}0.02{else}0.04{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K12{elsif nozzle_diameter[0]==0.8};{else}M900 K20{endif} ; Filament gcode LA 1.0"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3S+ 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.6}0.02{else}0.04{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K12{elsif nozzle_diameter[0]==0.8};{else}M900 K20{endif} ; Filament gcode LA 1.0"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3S+ 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.6}0.02{else}0.04{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K12{elsif nozzle_diameter[0]==0.8};{else}M900 K20{endif} ; Filament gcode LA 1.0"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK3S+ 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK3S+ 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "11"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.6}0.02{else}0.04{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K12{elsif nozzle_diameter[0]==0.8};{else}M900 K20{endif} ; Filament gcode LA 1.0"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4 0.25 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "12"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if nozzle_diameter[0]==0.4}0.03{elsif nozzle_diameter[0]==0.25}0.1{elsif nozzle_diameter[0]==0.3}0.06{elsif nozzle_diameter[0]==0.35}0.05{elsif nozzle_diameter[0]==0.5}0.03{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.012{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "12"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if nozzle_diameter[0]==0.4}0.03{elsif nozzle_diameter[0]==0.25}0.1{elsif nozzle_diameter[0]==0.3}0.06{elsif nozzle_diameter[0]==0.35}0.05{elsif nozzle_diameter[0]==0.5}0.03{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.012{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "12"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if nozzle_diameter[0]==0.4}0.03{elsif nozzle_diameter[0]==0.25}0.1{elsif nozzle_diameter[0]==0.3}0.06{elsif nozzle_diameter[0]==0.35}0.05{elsif nozzle_diameter[0]==0.5}0.03{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.012{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode \n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.93"
+    ],
+    "filament_max_volumetric_speed": [
+     "12"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\nM900 K{if nozzle_diameter[0]==0.4}0.03{elsif nozzle_diameter[0]==0.25}0.1{elsif nozzle_diameter[0]==0.3}0.06{elsif nozzle_diameter[0]==0.35}0.05{elsif nozzle_diameter[0]==0.5}0.03{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.012{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "textured_plate_temp": [
+     "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S 0.25 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.25 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "12"
+    ],
+    "fan_min_speed": [
+     "12"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S 0.3 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.3 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "12"
+    ],
+    "fan_min_speed": [
+     "12"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "12"
+    ],
+    "fan_min_speed": [
+     "12"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S 0.5 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "12"
+    ],
+    "fan_min_speed": [
+     "12"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "10"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "12"
+    ],
+    "fan_min_speed": [
+     "12"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "255"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa MK4S 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "15"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "18"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S HF 0.4 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.4 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "12"
+    ],
+    "fan_min_speed": [
+     "12"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "26"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S HF 0.5 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.5 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "12"
+    ],
+    "fan_min_speed": [
+     "12"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "27"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S HF 0.6 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.6 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "34"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "265"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "265"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "15"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @Prusa MK4S HF 0.8 nozzle": {
+   "fits": [
+    {
+     "nozzle_flow": "high_flow",
+     "printer": "Prusa MK4S HF 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "bed_type": [
+     "Cool Plate"
+    ],
+    "close_fan_the_first_x_layers": [
+     "4"
+    ],
+    "cool_plate_temp": [
+     "105"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "105"
+    ],
+    "default_filament_colour": [
+     "#FFF2EC"
+    ],
+    "eng_plate_temp": [
+     "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "20"
+    ],
+    "fan_max_speed": [
+     "15"
+    ],
+    "fan_min_speed": [
+     "15"
+    ],
+    "filament_cost": [
+     "35.28"
+    ],
+    "filament_density": [
+     "1.07"
+    ],
+    "filament_end_gcode": [
+     "; Filament-specific end gcode"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive High Flow"
+    ],
+    "filament_flow_ratio": [
+     "1"
+    ],
+    "filament_max_volumetric_speed": [
+     "36"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "35"
+    ],
+    "filament_notes": [
+     ""
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_start_gcode": [
+     "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "hot_plate_temp": [
+     "110"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "idle_temperature": [
+     "0"
+    ],
+    "nozzle_temperature": [
+     "270"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "270"
+    ],
+    "nozzle_temperature_range_high": [
+     "270"
+    ],
+    "overhang_fan_speed": [
+     "20"
+    ],
+    "slow_down_layer_time": [
+     "20"
+    ],
+    "slow_down_min_speed": [
+     "15"
+    ],
+    "textured_plate_temp": [
+     "110"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  },
+  "Generic ASA @System": {
+   "fits": [
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.25 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.3 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.4 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.5 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.6 nozzle"
+    },
+    {
+     "nozzle_flow": "standard",
+     "printer": "Prusa XL 0.8 nozzle"
+    }
+   ],
+   "settings": {
+    "activate_air_filtration": [
+     "0"
+    ],
+    "chamber_temperature": [
+     "0"
+    ],
+    "close_fan_the_first_x_layers": [
+     "3"
+    ],
+    "complete_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "cool_plate_temp": [
+     "0"
+    ],
+    "cool_plate_temp_initial_layer": [
+     "0"
+    ],
+    "during_print_exhaust_fan_speed": [
+     "70"
+    ],
+    "eng_plate_temp": [
+     "100"
+    ],
+    "eng_plate_temp_initial_layer": [
+     "105"
+    ],
+    "fan_cooling_layer_time": [
+     "35"
+    ],
+    "fan_max_speed": [
+     "80"
+    ],
+    "fan_min_speed": [
+     "10"
+    ],
+    "filament_cost": [
+     "20"
+    ],
+    "filament_density": [
+     "1.04"
+    ],
+    "filament_end_gcode": [
+     "; filament end gcode\n"
+    ],
+    "filament_extruder_variant": [
+     "Direct Drive Standard"
+    ],
+    "filament_flow_ratio": [
+     "0.926"
+    ],
+    "filament_is_support": [
+     "0"
+    ],
+    "filament_long_retractions_when_cut": [
+     "nil"
+    ],
+    "filament_max_volumetric_speed": [
+     "12"
+    ],
+    "filament_minimal_purge_on_wipe_tower": [
+     "15"
+    ],
+    "filament_retraction_distances_when_cut": [
+     "nil"
+    ],
+    "filament_retraction_minimum_travel": [
+     "nil"
+    ],
+    "filament_scarf_gap": [
+     "0%"
+    ],
+    "filament_scarf_height": [
+     "10%"
+    ],
+    "filament_scarf_length": [
+     "10"
+    ],
+    "filament_scarf_seam_type": [
+     "none"
+    ],
+    "filament_shrink": [
+     "100%"
+    ],
+    "filament_start_gcode": [
+     "; Filament gcode\n"
+    ],
+    "filament_vendor": [
+     "Generic"
+    ],
+    "filament_z_hop_types": [
+     "nil"
+    ],
+    "hot_plate_temp": [
+     "100"
+    ],
+    "hot_plate_temp_initial_layer": [
+     "105"
+    ],
+    "nozzle_temperature": [
+     "260"
+    ],
+    "nozzle_temperature_initial_layer": [
+     "260"
+    ],
+    "nozzle_temperature_range_high": [
+     "280"
+    ],
+    "overhang_fan_speed": [
+     "80"
+    ],
+    "renamed_from": "My Generic ASA",
+    "required_nozzle_HRC": [
+     "3"
+    ],
+    "slow_down_layer_time": [
+     "3"
+    ],
+    "slow_down_min_speed": [
+     "10"
+    ],
+    "supertack_plate_temp": [
+     "0"
+    ],
+    "supertack_plate_temp_initial_layer": [
+     "0"
+    ],
+    "textured_plate_temp": [
+     "100"
+    ],
+    "textured_plate_temp_initial_layer": [
+     "105"
+    ]
+   }
+  }
+ },
+ "shared": {
+  "filament_deretraction_speed": [
+   "nil"
+  ],
+  "filament_diameter": [
+   "1.75"
+  ],
+  "filament_id": "GFB98",
+  "filament_retract_before_wipe": [
+   "nil"
+  ],
+  "filament_retract_restart_extra": [
+   "nil"
+  ],
+  "filament_retract_when_changing_layer": [
+   "nil"
+  ],
+  "filament_retraction_length": [
+   "nil"
+  ],
+  "filament_retraction_speed": [
+   "nil"
+  ],
+  "filament_settings_id": [
+   ""
+  ],
+  "filament_soluble": [
+   "0"
+  ],
+  "filament_type": [
+   "ASA"
+  ],
+  "filament_wipe": [
+   "nil"
+  ],
+  "filament_wipe_distance": [
+   "nil"
+  ],
+  "filament_z_hop": [
+   "nil"
+  ],
+  "from": "system",
+  "full_fan_speed_layer": [
+   "0"
+  ],
+  "inherits": "",
+  "nozzle_temperature_range_low": [
+   "240"
+  ],
+  "overhang_fan_threshold": [
+   "25%"
+  ],
+  "reduce_fan_stop_start_freq": [
+   "1"
+  ],
+  "slow_down_for_layer_cooling": [
+   "1"
+  ],
+  "temperature_vitrification": [
+   "110"
+  ],
+  "type": "filament"
+ },
+ "vendor": "Prusa Polymers"
+}

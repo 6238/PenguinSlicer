@@ -326,6 +326,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
     if (firstPrints) notes.push({ text: firstPrints, amber: false });
     const notSupported = unsupportedLine(record, catalogPrinters);
     if (notSupported) notes.push({ text: notSupported, amber: true });
+    if (record.stated_model) notes.push({ text: P.STATED_MODEL(record.stated_model), amber: true });
     for (const text of twoConnectorLines(record, listNow()?.printers ?? [])) notes.push({ text, amber: true });
     const fields = {};
     for (const key of keys) {
@@ -364,7 +365,7 @@ export function createPrinterForm({ api, store, clock, printerId, printersList =
       nameProblem: nameText(),
       values: {
         state: values.state, serial: values.state === 'shown' ? values.serial : null,
-        ...(values.state === 'lacks_kind' ? { lacks: lacksPrusa(P.CANNOT_USE_PRUSA, connector ?? { name: connectorName }, addsPrusa(connector)) } : {}),
+        ...(values.state === 'lacks_kind' ? { lacks: lacksPrusa(P.CANNOT_USE_PRUSA, connector ?? { name: connectorName }, addsPrusa(connector, record.model), record.model) } : {}),
       },
       fields,
       nozzles: isSupported ? {

@@ -115,6 +115,20 @@ def test_no_field_holds_a_name_that_stands_alone_in_it():
                     assert [one for one in PLANTED.values() if one in kept and one not in allowed] == [], (name, held)
 
 
+@pytest.mark.parametrize("field, names", [
+    ("alias", ["Prusament PETG", "Elegoo PAHT-CF", "addnorth PA Adura", "BETA PLA", "FilAr PLA", "COEX NYLEX PA6-CF"]),
+    ("filament", ["Generic PETG @BBL H2S", "Elas ASA @MK4S HF0.4", "NIT PLA @System", "Eolas Prints PLA @CORE One"]),
+    ("process", ["0.24mm Balanced Quality @BBL H2S 0.6 nozzle", "0.20mm Speed @MK3S 0.4", "0.15mm Standard @MK3.5",
+                 "0.20mm STRUCTURAL @MK4S HF0.4", "0.15mm Standard @MINIIS", "0.10mm FAST DETAIL @CORE One L 0.4",
+                 "0.20mm Speed @Prusa XL 0.4"]),
+    ("printer_profile", ["Bambu Lab H2S 0.6 nozzle", "Prusa CORE One L HF 0.4 nozzle", "Prusa MINI+ 0.25 nozzle"]),
+    ("model", ["MK3S+", "MK3.5", "MK4", "MK4S", "MINI+", "XL", "CORE One", "CORE One L"])])
+def test_a_name_of_the_profile_catalog_is_kept(field, names):
+    record = Record(())
+    for name in names:
+        assert record.kept({"component": "front", "event": "error", field: name})[field] == name
+
+
 def test_a_file_is_kept_only_where_it_is_a_file_of_the_code():
     name = PLANTED["file"] + "_plus1-20261229-0810.gcode.3mf"
     kept = reduced("relay", "delivery_stage", file=name, frames=[{"file": "penguin_front/app.py"}, {"file": name}])

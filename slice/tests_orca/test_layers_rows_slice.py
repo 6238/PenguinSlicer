@@ -5,7 +5,7 @@ nozzle of each printer type, with the real Orca (the profiles design's "The tabl
 Protects: what no fake shows, that every set the table of layers gives a printer profile is one
 Orca slices with on it. The nozzle of each printer type is its 0.4 mm one, at its first flow
 (standard), with the filament profile of Generic PLA High Speed that fits it (a catalog
-filament with a form for every Bambu Lab printer type and nozzle)."""
+filament with a form for every printer type and nozzle)."""
 import pytest
 
 from penguin_slice.catalog import load_catalog
@@ -22,9 +22,7 @@ def _cases():
                        if catalog.printer(n)["model"] == model and catalog.printer(n)["nozzle_diameter_mm"] == 0.4)
         flow = catalog.printer(printer)["nozzle_flows"][0]
         row = catalog.layers["rows"][printer]
-        filament = next((n for n in sorted(catalog.alias(FILAMENT)["profiles"]) if catalog.fits(n, printer, flow)), None)
-        if filament is None:        # the Prusa MK3S+, whose row test_prusa.py slices with its one filament
-            continue
+        filament = next(n for n in sorted(catalog.alias(FILAMENT)["profiles"]) if catalog.fits(n, printer, flow))
         for process in dict.fromkeys(row[word] for word in ("thin", "medium", "thick")):
             cases.append((printer, flow, filament, process))
     return cases

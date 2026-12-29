@@ -391,7 +391,7 @@ EXPECTED = {
     "slice.part_too_large": Expected(
         lambda s: stl(s, box_stl(500, 500, 500)),
         "This part is 500 x 500 x 500 mm, larger than any printer here can print in any orientation (the largest "
-        "prints 340.0 x 320.0 x 340.0 mm).", "checking", False, None,
+        "prints 360.0 x 360.0 x 360.0 mm).", "checking", False, None,
         "Check the part's units, or split the part in CAD so each piece fits, and add the pieces.", "upload: "),
     "slice.placement_off_plate": Expected(
         lambda s: s.read(plate_configuration(instances=[dict(TWO[0], x=1.0)])), "Box #1 is not fully on the plate.", "checking",

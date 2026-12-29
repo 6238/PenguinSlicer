@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use crate::ports::Removal;
-use crate::print_names::{job_in_name, prusa_name, safe_file_name, strip_job_suffix, suffixed_name};
+use crate::print_names::{is_prusa_name, job_in_name, safe_file_name, strip_job_suffix, suffixed_name};
 use crate::printer_link::State;
 
 /// The outcome told of a name this connector does not write.
@@ -18,7 +18,7 @@ pub const REFUSED_NAME: &str = "refused_name";
 pub fn own_name(name: &str) -> bool {
     let Some(job) = job_in_name(name) else { return false };
     let base = strip_job_suffix(name);
-    (name.ends_with(".gcode.3mf") || prusa_name(&base) == base)
+    (name.ends_with(".gcode.3mf") || is_prusa_name(&base))
         && safe_file_name(&base) == base
         && suffixed_name(&base, job) == name
 }

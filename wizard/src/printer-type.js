@@ -11,7 +11,7 @@ export const DIAMETER_TOLERANCE_MM = 0.01;
 const FLOWS = ['standard', 'high_flow'];
 
 const rowsOf = (printers) => (Array.isArray(printers) ? printers.filter((p) => p && typeof p === 'object') : []);
-const sameDiameter = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= DIAMETER_TOLERANCE_MM + 1e-9;
+export const sameDiameter = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= DIAMETER_TOLERANCE_MM + 1e-9;
 
 // printerTypeAndNozzle(printers, model, nozzle): from a printer type (model) and a nozzle
 // ({diameter_mm, flow}: the nozzle chosen, or a fitted or listed one) to the pair

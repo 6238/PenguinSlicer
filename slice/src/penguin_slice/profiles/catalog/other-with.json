@@ -1,0 +1,2268 @@
+{
+ "format": 1,
+ "profiles": {
+  "Prusa Generic ABS": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.6}0.02{else}0.04{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K12{elsif nozzle_diameter[0]==0.8};{else}M900 K20{endif} ; Filament gcode LA 1.0"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @CORE One": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @CORE One 0.6": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @CORE One 0.8": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @CORE One HF 0.4": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @CORE One HF 0.5": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @CORE One HF 0.6": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @CORE One HF 0.8": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.19"
+   ]
+  },
+  "Prusa Generic ABS @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.55"
+   ]
+  },
+  "Prusa Generic ABS @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.1"
+   ]
+  },
+  "Prusa Generic ABS @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.07"
+   ]
+  },
+  "Prusa Generic ABS @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.02"
+   ]
+  },
+  "Prusa Generic ABS @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.09"
+   ]
+  },
+  "Prusa Generic ABS @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.012"
+   ]
+  },
+  "Prusa Generic ABS @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.01"
+   ]
+  },
+  "Prusa Generic ABS @MK4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\nM900 K{if nozzle_diameter[0]==0.4}0.03{elsif nozzle_diameter[0]==0.25}0.1{elsif nozzle_diameter[0]==0.3}0.06{elsif nozzle_diameter[0]==0.35}0.05{elsif nozzle_diameter[0]==0.5}0.03{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.012{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MK4S": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MK4S 0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MK4S 0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MK4S HF0.4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MK4S HF0.5": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MK4S HF0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @MK4S HF0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ABS @XL": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\nM900 K{if nozzle_diameter[0]==0.4}0.04{elsif nozzle_diameter[0]==0.25}0.1{elsif nozzle_diameter[0]==0.3}0.06{elsif nozzle_diameter[0]==0.35}0.05{elsif nozzle_diameter[0]==0.5}0.03{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_XLIS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.012{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.6}0.02{else}0.04{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K12{elsif nozzle_diameter[0]==0.8};{else}M900 K20{endif} ; Filament gcode LA 1.0"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @CORE One": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @CORE One 0.6": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @CORE One 0.8": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @CORE One HF 0.4": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @CORE One HF 0.5": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @CORE One HF 0.6": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @CORE One HF 0.8": {
+   "chamber_temperature": [
+    "40"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.015{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.19"
+   ]
+  },
+  "Prusa Generic ASA @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.55"
+   ]
+  },
+  "Prusa Generic ASA @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.1"
+   ]
+  },
+  "Prusa Generic ASA @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.07"
+   ]
+  },
+  "Prusa Generic ASA @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.02"
+   ]
+  },
+  "Prusa Generic ASA @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.09"
+   ]
+  },
+  "Prusa Generic ASA @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.012"
+   ]
+  },
+  "Prusa Generic ASA @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.01"
+   ]
+  },
+  "Prusa Generic ASA @MK4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\nM900 K{if nozzle_diameter[0]==0.4}0.03{elsif nozzle_diameter[0]==0.25}0.1{elsif nozzle_diameter[0]==0.3}0.06{elsif nozzle_diameter[0]==0.35}0.05{elsif nozzle_diameter[0]==0.5}0.03{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.012{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MK4S": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MK4S 0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MK4S 0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.04{elsif nozzle_diameter[filament_extruder_id]==0.25}0.1{elsif nozzle_diameter[filament_extruder_id]==0.3}0.06{elsif nozzle_diameter[filament_extruder_id]==0.35}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.03{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.02{elsif nozzle_diameter[filament_extruder_id]==0.5}0.018{elsif nozzle_diameter[filament_extruder_id]==0.6}0.012{elsif nozzle_diameter[filament_extruder_id]==0.8}0.01{elsif nozzle_diameter[filament_extruder_id]==0.25}0.09{elsif nozzle_diameter[filament_extruder_id]==0.3}0.065{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MK4S HF0.4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MK4S HF0.5": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MK4S HF0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic ASA @MK4S HF0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.02{elsif nozzle_diameter[0]==0.5}0.018{elsif nozzle_diameter[0]==0.6}0.015{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.25}0.09{elsif nozzle_diameter[0]==0.3}0.065{else}0{endif} ; Filament gcode\nM142 S40 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic FLEX @XL": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K0 ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "70"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PA": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PA @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.19"
+   ]
+  },
+  "Prusa Generic PA @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.55"
+   ]
+  },
+  "Prusa Generic PA @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.1"
+   ]
+  },
+  "Prusa Generic PA @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.07"
+   ]
+  },
+  "Prusa Generic PA @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.02"
+   ]
+  },
+  "Prusa Generic PA @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.09"
+   ]
+  },
+  "Prusa Generic PA @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.012"
+   ]
+  },
+  "Prusa Generic PA @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.01"
+   ]
+  },
+  "Prusa Generic PA-CF": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PA-CF @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.36"
+   ]
+  },
+  "Prusa Generic PA-CF @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "1.02"
+   ]
+  },
+  "Prusa Generic PA-CF @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.22"
+   ]
+  },
+  "Prusa Generic PA-CF @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.15"
+   ]
+  },
+  "Prusa Generic PA-CF @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.05"
+   ]
+  },
+  "Prusa Generic PA-CF @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.14"
+   ]
+  },
+  "Prusa Generic PA-CF @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.022"
+   ]
+  },
+  "Prusa Generic PA-CF @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.016"
+   ]
+  },
+  "Prusa Generic PC": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PC @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.19"
+   ]
+  },
+  "Prusa Generic PC @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.55"
+   ]
+  },
+  "Prusa Generic PC @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.1"
+   ]
+  },
+  "Prusa Generic PC @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.07"
+   ]
+  },
+  "Prusa Generic PC @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.05"
+   ]
+  },
+  "Prusa Generic PC @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.14"
+   ]
+  },
+  "Prusa Generic PC @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.022"
+   ]
+  },
+  "Prusa Generic PC @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; Filament gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.016"
+   ]
+  },
+  "Prusa Generic PETG": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.02{elsif nozzle_diameter[0]==0.6}0.04{else}0.08{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K24{elsif nozzle_diameter[0]==0.8};{else}M900 K45{endif} ; Filament gcode LA 1.0"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @CORE One": {
+   "chamber_temperature": [
+    "35"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.07{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.09{elsif nozzle_diameter[filament_extruder_id]==0.35}0.08{elsif nozzle_diameter[filament_extruder_id]==0.6}0.04{elsif nozzle_diameter[filament_extruder_id]==0.5}0.05{elsif nozzle_diameter[filament_extruder_id]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.053{elsif nozzle_diameter[filament_extruder_id]==0.5}0.042{elsif nozzle_diameter[filament_extruder_id]==0.6}0.032{elsif nozzle_diameter[filament_extruder_id]==0.8}0.018{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @CORE One 0.6": {
+   "chamber_temperature": [
+    "35"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.07{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.09{elsif nozzle_diameter[filament_extruder_id]==0.35}0.08{elsif nozzle_diameter[filament_extruder_id]==0.6}0.04{elsif nozzle_diameter[filament_extruder_id]==0.5}0.05{elsif nozzle_diameter[filament_extruder_id]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.053{elsif nozzle_diameter[filament_extruder_id]==0.5}0.042{elsif nozzle_diameter[filament_extruder_id]==0.6}0.032{elsif nozzle_diameter[filament_extruder_id]==0.8}0.018{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @CORE One 0.8": {
+   "chamber_temperature": [
+    "35"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.07{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.09{elsif nozzle_diameter[filament_extruder_id]==0.35}0.08{elsif nozzle_diameter[filament_extruder_id]==0.6}0.04{elsif nozzle_diameter[filament_extruder_id]==0.5}0.05{elsif nozzle_diameter[filament_extruder_id]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.053{elsif nozzle_diameter[filament_extruder_id]==0.5}0.042{elsif nozzle_diameter[filament_extruder_id]==0.6}0.032{elsif nozzle_diameter[filament_extruder_id]==0.8}0.018{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @CORE One HF 0.4": {
+   "chamber_temperature": [
+    "35"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.044{elsif nozzle_diameter[filament_extruder_id]==0.6}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.022{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @CORE One HF 0.5": {
+   "chamber_temperature": [
+    "35"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.044{elsif nozzle_diameter[filament_extruder_id]==0.6}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.022{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @CORE One HF 0.6": {
+   "chamber_temperature": [
+    "35"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.044{elsif nozzle_diameter[filament_extruder_id]==0.6}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.022{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @CORE One HF 0.8": {
+   "chamber_temperature": [
+    "35"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.5}0.044{elsif nozzle_diameter[filament_extruder_id]==0.6}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.022{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "130"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.4"
+   ]
+  },
+  "Prusa Generic PETG @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "1.02"
+   ]
+  },
+  "Prusa Generic PETG @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.22"
+   ]
+  },
+  "Prusa Generic PETG @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.15"
+   ]
+  },
+  "Prusa Generic PETG @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.052"
+   ]
+  },
+  "Prusa Generic PETG @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.18"
+   ]
+  },
+  "Prusa Generic PETG @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.025"
+   ]
+  },
+  "Prusa Generic PETG @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.018"
+   ]
+  },
+  "Prusa Generic PETG @MK4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\nM900 K{if nozzle_diameter[0]==0.4}0.035{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.09{elsif nozzle_diameter[0]==0.35}0.08{elsif nozzle_diameter[0]==0.6}0.04{elsif nozzle_diameter[0]==0.5}0.05{elsif nozzle_diameter[0]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.055{elsif nozzle_diameter[0]==0.5}0.042{elsif nozzle_diameter[0]==0.6}0.025{elsif nozzle_diameter[0]==0.8}0.018{elsif nozzle_diameter[0]==0.25}0.18{elsif nozzle_diameter[0]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MK4S": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.07{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.09{elsif nozzle_diameter[filament_extruder_id]==0.35}0.08{elsif nozzle_diameter[filament_extruder_id]==0.6}0.04{elsif nozzle_diameter[filament_extruder_id]==0.5}0.05{elsif nozzle_diameter[filament_extruder_id]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.053{elsif nozzle_diameter[filament_extruder_id]==0.5}0.042{elsif nozzle_diameter[filament_extruder_id]==0.6}0.032{elsif nozzle_diameter[filament_extruder_id]==0.8}0.018{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MK4S 0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.07{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.09{elsif nozzle_diameter[filament_extruder_id]==0.35}0.08{elsif nozzle_diameter[filament_extruder_id]==0.6}0.04{elsif nozzle_diameter[filament_extruder_id]==0.5}0.05{elsif nozzle_diameter[filament_extruder_id]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.053{elsif nozzle_diameter[filament_extruder_id]==0.5}0.042{elsif nozzle_diameter[filament_extruder_id]==0.6}0.032{elsif nozzle_diameter[filament_extruder_id]==0.8}0.018{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MK4S 0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.07{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.09{elsif nozzle_diameter[filament_extruder_id]==0.35}0.08{elsif nozzle_diameter[filament_extruder_id]==0.6}0.04{elsif nozzle_diameter[filament_extruder_id]==0.5}0.05{elsif nozzle_diameter[filament_extruder_id]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.053{elsif nozzle_diameter[filament_extruder_id]==0.5}0.042{elsif nozzle_diameter[filament_extruder_id]==0.6}0.032{elsif nozzle_diameter[filament_extruder_id]==0.8}0.018{elsif nozzle_diameter[filament_extruder_id]==0.25}0.18{elsif nozzle_diameter[filament_extruder_id]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MK4S HF0.4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.05{elsif nozzle_diameter[0]==0.5}0.044{elsif nozzle_diameter[0]==0.6}0.035{elsif nozzle_diameter[0]==0.8}0.022{elsif nozzle_diameter[0]==0.25}0.18{elsif nozzle_diameter[0]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MK4S HF0.5": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.05{elsif nozzle_diameter[0]==0.5}0.044{elsif nozzle_diameter[0]==0.6}0.035{elsif nozzle_diameter[0]==0.8}0.022{elsif nozzle_diameter[0]==0.25}0.18{elsif nozzle_diameter[0]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MK4S HF0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.05{elsif nozzle_diameter[0]==0.5}0.044{elsif nozzle_diameter[0]==0.6}0.035{elsif nozzle_diameter[0]==0.8}0.022{elsif nozzle_diameter[0]==0.25}0.18{elsif nozzle_diameter[0]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @MK4S HF0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.05{elsif nozzle_diameter[0]==0.5}0.044{elsif nozzle_diameter[0]==0.6}0.035{elsif nozzle_diameter[0]==0.8}0.022{elsif nozzle_diameter[0]==0.25}0.18{elsif nozzle_diameter[0]==0.3}0.1{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PETG @XL": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\nM900 K{if nozzle_diameter[0]==0.4}0.07{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.09{elsif nozzle_diameter[0]==0.35}0.08{elsif nozzle_diameter[0]==0.6}0.04{elsif nozzle_diameter[0]==0.5}0.05{elsif nozzle_diameter[0]==0.8}0.02{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_XLIS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.053{elsif nozzle_diameter[0]==0.5}0.042{elsif nozzle_diameter[0]==0.6}0.032{elsif nozzle_diameter[0]==0.8}0.018{elsif nozzle_diameter[0]==0.25}0.18{elsif nozzle_diameter[0]==0.3}0.1{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\nM900 K{if printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.6}0.12{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/ and nozzle_diameter[0]==0.8}0.06{elsif printer_notes=~/.*PRINTER_MODEL_MINI.*/}0.2{elsif nozzle_diameter[0]==0.8}0.01{elsif nozzle_diameter[0]==0.6}0.04{else}0.05{endif} ; Filament gcode LA 1.5\n{if printer_notes=~/.*PRINTER_MODEL_MINI.*/};{elsif printer_notes=~/.*PRINTER_HAS_BOWDEN.*/}M900 K200{elsif nozzle_diameter[0]==0.6}M900 K18{elsif nozzle_diameter[0]==0.8};{else}M900 K30{endif} ; Filament gcode LA 1.0"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @CORE One": {
+   "chamber_temperature": [
+    "20"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.25}0.14{elsif nozzle_diameter[filament_extruder_id]==0.3}0.07{elsif nozzle_diameter[filament_extruder_id]==0.35}0.06{elsif nozzle_diameter[filament_extruder_id]==0.6}0.03{elsif nozzle_diameter[filament_extruder_id]==0.5}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One|CORE One L).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.025{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.014{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @CORE One 0.6": {
+   "chamber_temperature": [
+    "20"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.25}0.14{elsif nozzle_diameter[filament_extruder_id]==0.3}0.07{elsif nozzle_diameter[filament_extruder_id]==0.35}0.06{elsif nozzle_diameter[filament_extruder_id]==0.6}0.03{elsif nozzle_diameter[filament_extruder_id]==0.5}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One|CORE One L).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.025{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.014{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @CORE One 0.8": {
+   "chamber_temperature": [
+    "20"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.25}0.14{elsif nozzle_diameter[filament_extruder_id]==0.3}0.07{elsif nozzle_diameter[filament_extruder_id]==0.35}0.06{elsif nozzle_diameter[filament_extruder_id]==0.6}0.03{elsif nozzle_diameter[filament_extruder_id]==0.5}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S|CORE One|CORE One L).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.025{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.014{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @CORE One HF 0.4": {
+   "chamber_temperature": [
+    "20"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.026{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @CORE One HF 0.5": {
+   "chamber_temperature": [
+    "20"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.026{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @CORE One HF 0.6": {
+   "chamber_temperature": [
+    "20"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.026{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @CORE One HF 0.8": {
+   "chamber_temperature": [
+    "20"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.026{elsif nozzle_diameter[filament_extruder_id]==0.6}0.022{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.27"
+   ]
+  },
+  "Prusa Generic PLA @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.85"
+   ]
+  },
+  "Prusa Generic PLA @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.17"
+   ]
+  },
+  "Prusa Generic PLA @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.12"
+   ]
+  },
+  "Prusa Generic PLA @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.035"
+   ]
+  },
+  "Prusa Generic PLA @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.12"
+   ]
+  },
+  "Prusa Generic PLA @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.02"
+   ]
+  },
+  "Prusa Generic PLA @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.014"
+   ]
+  },
+  "Prusa Generic PLA @MK4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\nM900 K{if nozzle_diameter[0]==0.4}0.026{elsif nozzle_diameter[0]==0.25}0.14{elsif nozzle_diameter[0]==0.3}0.07{elsif nozzle_diameter[0]==0.35}0.06{elsif nozzle_diameter[0]==0.6}0.03{elsif nozzle_diameter[0]==0.5}0.035{elsif nozzle_diameter[0]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_MK4IS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.026{elsif nozzle_diameter[0]==0.5}0.025{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.014{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MK4S": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.25}0.14{elsif nozzle_diameter[filament_extruder_id]==0.3}0.07{elsif nozzle_diameter[filament_extruder_id]==0.35}0.06{elsif nozzle_diameter[filament_extruder_id]==0.6}0.03{elsif nozzle_diameter[filament_extruder_id]==0.5}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.025{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.014{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MK4S 0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.25}0.14{elsif nozzle_diameter[filament_extruder_id]==0.3}0.07{elsif nozzle_diameter[filament_extruder_id]==0.35}0.06{elsif nozzle_diameter[filament_extruder_id]==0.6}0.03{elsif nozzle_diameter[filament_extruder_id]==0.5}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.025{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.014{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MK4S 0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K{if nozzle_diameter[filament_extruder_id]==0.4}0.05{elsif nozzle_diameter[filament_extruder_id]==0.25}0.14{elsif nozzle_diameter[filament_extruder_id]==0.3}0.07{elsif nozzle_diameter[filament_extruder_id]==0.35}0.06{elsif nozzle_diameter[filament_extruder_id]==0.6}0.03{elsif nozzle_diameter[filament_extruder_id]==0.5}0.035{elsif nozzle_diameter[filament_extruder_id]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*(MK4IS|XLIS|MK4S|MK3.9S).*/}\nM572 S{if nozzle_diameter[filament_extruder_id]==0.4}0.036{elsif nozzle_diameter[filament_extruder_id]==0.5}0.025{elsif nozzle_diameter[filament_extruder_id]==0.6}0.02{elsif nozzle_diameter[filament_extruder_id]==0.8}0.014{elsif nozzle_diameter[filament_extruder_id]==0.25}0.12{elsif nozzle_diameter[filament_extruder_id]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MK4S HF0.4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.036{elsif nozzle_diameter[0]==0.5}0.026{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.015{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MK4S HF0.5": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.036{elsif nozzle_diameter[0]==0.5}0.026{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.015{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MK4S HF0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.036{elsif nozzle_diameter[0]==0.5}0.026{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.015{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @MK4S HF0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M572 S{if nozzle_diameter[0]==0.4}0.036{elsif nozzle_diameter[0]==0.5}0.026{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.015{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.08{else}0{endif} ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA @XL": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\nM900 K{if nozzle_diameter[0]==0.4}0.05{elsif nozzle_diameter[0]==0.25}0.14{elsif nozzle_diameter[0]==0.3}0.07{elsif nozzle_diameter[0]==0.35}0.06{elsif nozzle_diameter[0]==0.6}0.03{elsif nozzle_diameter[0]==0.5}0.035{elsif nozzle_diameter[0]==0.8}0.015{else}0{endif} ; Filament gcode\n\n{if printer_notes=~/.*PRINTER_MODEL_XLIS.*/}\nM572 S{if nozzle_diameter[0]==0.4}0.036{elsif nozzle_diameter[0]==0.5}0.025{elsif nozzle_diameter[0]==0.6}0.02{elsif nozzle_diameter[0]==0.8}0.014{elsif nozzle_diameter[0]==0.25}0.12{elsif nozzle_diameter[0]==0.3}0.08{else}0{endif} ; Filament gcode\n{endif}\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA-CF": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PLA-CF @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.27"
+   ]
+  },
+  "Prusa Generic PLA-CF @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.85"
+   ]
+  },
+  "Prusa Generic PLA-CF @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.17"
+   ]
+  },
+  "Prusa Generic PLA-CF @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.12"
+   ]
+  },
+  "Prusa Generic PLA-CF @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.052"
+   ]
+  },
+  "Prusa Generic PLA-CF @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.18"
+   ]
+  },
+  "Prusa Generic PLA-CF @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.025"
+   ]
+  },
+  "Prusa Generic PLA-CF @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.018"
+   ]
+  },
+  "Prusa Generic PVA": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic PVA @MINIIS": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.19"
+   ]
+  },
+  "Prusa Generic PVA @MINIIS 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.55"
+   ]
+  },
+  "Prusa Generic PVA @MINIIS 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.1"
+   ]
+  },
+  "Prusa Generic PVA @MINIIS 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.07"
+   ]
+  },
+  "Prusa Generic PVA @MK3.5": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.02"
+   ]
+  },
+  "Prusa Generic PVA @MK3.5 0.25": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.09"
+   ]
+  },
+  "Prusa Generic PVA @MK3.5 0.6": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.012"
+   ]
+  },
+  "Prusa Generic PVA @MK3.5 0.8": {
+   "enable_pressure_advance": [
+    "1"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0.01"
+   ]
+  },
+  "Prusa Generic TPU": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @CORE One": {
+   "chamber_temperature": [
+    "30"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K0 ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @CORE One 0.6": {
+   "chamber_temperature": [
+    "30"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K0 ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @CORE One 0.8": {
+   "chamber_temperature": [
+    "30"
+   ],
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K0 ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "150"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @MINIIS": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @MK3.5": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @MK4": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "; filament start gcode\n"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @MK4S": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K0 ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @MK4S 0.6": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K0 ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  },
+  "Prusa Generic TPU @MK4S 0.8": {
+   "enable_pressure_advance": [
+    "0"
+   ],
+   "filament_start_gcode": [
+    "M900 K0 ; Filament gcode\n\nM142 S36 ; set heatbreak target temp"
+   ],
+   "idle_temperature": [
+    "0"
+   ],
+   "pressure_advance": [
+    "0"
+   ]
+  }
+ }
+}

@@ -18,7 +18,7 @@ use crate::connections::prusalink;
 use crate::connections::secure::{Secure, Tls};
 use crate::connections::status_port::Session;
 use crate::connections::{Failure, LOGIN_LIMIT_S, Waits, file_port, reach, within, without};
-use crate::ports::{CheckPrinter, Checked, Clock, Place, PortName, Sent};
+use crate::ports::{CheckPrinter, Checked, Clock, Place, PortName, PrusaCheck, Sent};
 use crate::printer_values::{self as values, CONNECT_LIMIT_S};
 use crate::python_json;
 use crate::timing::Timing;
@@ -381,8 +381,8 @@ impl CheckPrinter for PrinterCheck {
         }
     }
 
-    fn check_prusa(&self, place: &Place) -> (Checked, String) {
-        prusalink::check(place, self.waits)
+    fn check_prusa(&self, place: &Place, any_model: bool) -> PrusaCheck {
+        prusalink::check(place, self.waits, any_model)
     }
 }
 

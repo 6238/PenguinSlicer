@@ -12,7 +12,7 @@
 import { DOCS_LINKS } from './docs-links.js';
 import * as U from './outage-prusa-sentences.js';
 import * as O from './outage-sentences.js';
-import { kindOf, lacksPrusa } from './printer-kind.js';
+import { hasRaspberryPi, kindOf, lacksPrusa } from './printer-kind.js';
 import * as P from './sentences/printers-sentences.js';
 import { timeOfDay } from './time-words.js';
 
@@ -133,7 +133,9 @@ const step = (text, link = null) => ({ text, link });
 function prusaView(view, printer, o, last) {
   const name = printer.name;
   const address = step(U.PRUSA_ADDRESS_STEP(name));
-  const network = step(U.PRUSA_NETWORK_STEP);
+  const beside = hasRaspberryPi(printer.model);
+  const network = step(beside ? U.PRUSA_NETWORK_STEP : U.BUILT_IN_NETWORK_STEP);
+  const on = step(beside ? U.PRUSA_ON_STEP : U.BUILT_IN_ON_STEP);
   const say = (first, steps, more = []) => {
     view.first = first;
     view.paragraphs = [[first, ...more, ...last].join(' ')];
@@ -143,7 +145,7 @@ function prusaView(view, printer, o, last) {
   switch (o.case) {
     case LACKS_KIND: {
       const connector = { name: printer.printer_connector?.name ?? '', connector_os: printer.connector_os };
-      const { text, link } = lacksPrusa(P.CANNOT_USE_PRUSA, connector, printer.connector_adds);
+      const { text, link } = lacksPrusa(P.CANNOT_USE_PRUSA, connector, printer.connector_adds, printer.model);
       view.first = text.slice(0, text.indexOf('. ', connector.name.length) + 1);
       view.paragraphs = [text];
       view.link = link;
@@ -152,12 +154,12 @@ function prusaView(view, printer, o, last) {
       break;
     }
     case WITHOUT_PRINTER: say(U.PRUSA_WITHOUT_PRINTER_FIRST, [step(U.PRUSA_WITHOUT_PRINTER_STEP)]); break;
-    case 'connected_no_status': say(U.PRUSA_NO_STATUS_FIRST, [step(U.PRUSA_WITHOUT_PRINTER_STEP)]); break;
-    case 'access_code_rejected': say(U.PRUSA_REJECTED_FIRST, U.PRUSA_REJECTED_STEPS(name).map((s) => step(s))); break;
+    case 'connected_no_status': say(U.PRUSA_NO_STATUS_FIRST, [step(beside ? U.PRUSA_WITHOUT_PRINTER_STEP : U.BUILT_IN_NO_STATUS_STEP)]); break;
+    case 'access_code_rejected': say(U.PRUSA_REJECTED_FIRST, U.PRUSA_REJECTED_STEPS(name, beside).map((s) => step(s))); break;
     case 'printer_not_accepting':
       // The port is open and its answer was no PrusaLink's; otherwise nothing answered there.
       if (o.ports?.status_port === 'open' && o.last_reason === 'other') say(U.PRUSA_NOT_PRUSALINK_FIRST(name), [address, network]);
-      else say(U.PRUSALINK_SILENT_FIRST(name), [step(U.PRUSA_ON_STEP), address, network]);
+      else say(U.PRUSALINK_SILENT_FIRST(name), [on, address, network]);
       break;
     case 'other_device':
       // Told by the serial number PrusaLink gives, or by the hardware address alone.
@@ -167,7 +169,7 @@ function prusaView(view, printer, o, last) {
     case 'connector_offline':
     case NEEDS_RESTART:
     case 'blocked_on_computer': break;
-    default: say(O.CANNOT_CONNECT(O.namesOf(printer)), [step(U.PRUSA_ON_STEP), address, network]);
+    default: say(O.CANNOT_CONNECT(O.namesOf(printer)), [on, address, network]);
   }
   view.trouble = [];
   view.open = null;
