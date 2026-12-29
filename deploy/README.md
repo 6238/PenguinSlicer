@@ -77,11 +77,13 @@ Railway and the hosted address where the release is, and goes on from there.
    is no code: Markdown files, `tests/`, `Makefile`, `.gitignore` and `rustfmt.toml`. Anything else in
    the folder is code. The code id is still of the whole folder.
 7. **The deploy,** by the deploy command's own code, of `main`'s newest commit, with the deploy check and
-   the walk. When `main` holds other merges not deployed yet, they go with it; their checks are not
-   looked at.
+   the walk. When `main` holds other pull requests not deployed yet, they go with it: the line
+   `ships along:` names each, before the merge and in a dry run too. Their checks are not looked at.
 8. **What runs:** both services answer as the commit recorded for each; the programs served were
-   each fetched and held to their SHA-256 by the deploy check; each paired printer connector heard in the ten
-   minutes before the front server's start is heard again within ten; no issue at Sentry is
+   each fetched and held to their SHA-256 by the deploy check; of the paired printer connectors
+   heard in the ten minutes before the front server's start, at least one is heard again within ten. One not
+   heard three minutes on, while another is, is named in a `WARNING` line and in the last line, and stops
+   nothing: users' computers sleep. No issue at Sentry is
    new or came back since the deploy. An issue marked resolved, and the deploy command's own errors,
    do not count.
 

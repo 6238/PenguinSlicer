@@ -16,6 +16,9 @@ CONNECTOR_FOLDER = "delivery/connector-rust"
 #: is code, so a file nobody thought of counts as a change. A release waits for new programs only
 #: when code changed; the code id is still of the whole folder.
 NOT_CODE = re.compile(r".*\.md|tests/.*|Makefile|\.gitignore|rustfmt\.toml")
+#: How GitHub words a merge's commit (SEEN), and a squashed one's (BELIEVED).
+_MERGE = re.compile(r"Merge pull request #(\d+) from ")
+_SQUASHED = re.compile(r"\(#(\d+)\)$")
 _FULL = re.compile(r"[0-9a-f]{40}")
 
 
@@ -99,6 +102,23 @@ class Git:
         """origin's `main`, fetched first."""
         self._git("fetch", "--quiet", "origin", "main")
         return self.resolve("origin/main")
+
+    def merged_since(self, old, new):
+        """`(commit, number, title)` of each change that reached `main` after `old`, up to `new`,
+        oldest first; the number of its pull request, None for a commit that names none. None when
+        `old` is not known."""
+        if self.changed(old, new) is None:
+            return None
+        out = self._git("log", "--first-parent", "--reverse", "--format=%H%x00%s%x00%b%x1e",
+                        f"{old}..{new}").stdout.decode("utf-8", "replace")
+        found = []
+        for entry in filter(None, (each.strip("\n") for each in out.split("\x1e"))):
+            commit, subject, body = entry.split("\0")
+            merge = _MERGE.match(subject)
+            named = merge or _SQUASHED.search(subject)
+            title = next(iter(body.splitlines()), "") if merge else ""
+            found.append((commit, int(named[1]) if named else None, title or subject))
+        return found
 
     def checkout_problem(self, main):
         """Why this checkout cannot be brought to `main` by moving it forward, or None."""

@@ -27,6 +27,7 @@ from typing import Callable
 from . import checks, config, web
 from .connector_version import NotHad
 from .deploy import FRONT, SLICE, changed_services
+from .git import CONNECTOR_FOLDER
 from .railway import FINAL
 from .sentry import moment, pacific
 
@@ -45,6 +46,9 @@ NOT_PRINTING = {"IDLE", "FINISH", "FAILED"}
 HEARD_BEFORE_S = 10 * 60
 HEARD_WAIT_S = 10 * 60
 HEARD_POLL_S = 30
+#: Once one is heard again, how long the others are waited for: each asks within a minute, and the
+#: log runs a minute or two behind.
+HEARD_OTHERS_S = 3 * 60
 #: How long after a deploy Sentry is read: an error is readable about a minute after it is sent.
 SENTRY_SETTLE_S = 120
 ANSWER_S = (0, 5, 10, 20)
@@ -139,7 +143,7 @@ class Release:
         self.say, self.clock, self.sleep, self.now = say, clock, sleep, now
         self.step = "start"
         #: Whether the pull request is merged (None: not known), what GitHub says of it, its head.
-        self.merged = self.pull = self.head = None
+        self.merged = self.pull = self.head = self.main = None
         self.paths, self.wanted, self.checks_due = set(), (), False
 
     def run(self, number, argv, *, dry_run=False):
@@ -214,6 +218,7 @@ class Release:
                 stop = self._stop_of(exc)
                 self.say(f"{step}: NOT READY: {stop.why}")
                 stops.append((step, stop))
+        self.say(f"ships along: {self._ships_along(number)}")
         if stops:
             self.step, stop = stops[0]
             more = f" (and {', '.join(step for step, _ in stops[1:])}, above)" if stops[1:] else ""
@@ -226,6 +231,35 @@ class Release:
                          or any(s in self.settings.service_of(path) for path in self.paths)]
             self.say("plan: would deploy " + (" and ".join(names) or "neither service")
                      + (", the connector's programs waited for" if programs else ""))
+
+    def _ships_along(self, number):
+        """The other changes on main that this release deploys, by pull request: those neither
+        service runs, and those one of them does not run and is built from. Never a stop."""
+        try:
+            running = self._running()
+            lacks = {name: self.git.merged_since(commit, self.main)
+                     for name, commit in running.items()}
+            if None in lacks.values():
+                return "not known, since a service runs a commit that git does not know"
+            new = self._new_settings(running, self.main)
+            others = {}
+            for name, changes in lacks.items():
+                elsewhere = {change for each, found in lacks.items() if each != name
+                             for change in found}
+                for change in changes:
+                    commit, pull, title = change
+                    if pull != number and (change in elsewhere or self._reaches(commit, name, new)):
+                        others[commit] = f"#{pull} {title}" if pull else f"{commit[:12]} {title}"
+        except Exception as exc:  # noqa: BLE001 - a line, never a stop
+            return f"not known ({type(exc).__name__})"
+        return "; ".join(others.values()) or "no other pull request"
+
+    def _reaches(self, commit, name, new_settings):
+        """Whether a commit of main changed what the service `name` is made of."""
+        return any(name in self.settings.service_of(path)
+                   or (name == FRONT and path.startswith(f"{CONNECTOR_FOLDER}/"))
+                   or (path == SETTINGS_FILE and name in new_settings)
+                   for path in self.git.changed_between(f"{commit}^", commit))
 
     def _pull(self, number):
         pull = self.github.pull(number)
@@ -527,7 +561,7 @@ class Release:
         after = started + self.settings.services[FRONT].draining_s
         before = heard(self._log(started - HEARD_BEFORE_S, started), started - HEARD_BEFORE_S,
                        started)
-        end = self.clock() + HEARD_WAIT_S
+        start = self.clock()
         if self.now() <= after:
             self.sleep(after - self.now() + 1)
         while True:
@@ -537,9 +571,15 @@ class Release:
             if not missing:
                 return (f"{len(before)} of {len(before)} heard again" if before
                         else "none was heard before, so none is waited for")
-            if self.clock() >= end:
-                raise Stop(f"{len(missing)} of {len(before)} not heard since the front server "
-                           f"started at {pacific(started)}: {', '.join(sorted(missing))}",
+            waited, names = self.clock() - start, ", ".join(sorted(missing))
+            if missing != before and waited >= HEARD_OTHERS_S:
+                # A computer that sleeps is no fault of the release: others are heard.
+                self.say(f"WARNING: printer connectors not heard again: {names}")
+                return (f"{len(before) - len(missing)} of {len(before)} heard again, "
+                        f"not heard again: {names}")
+            if waited >= HEARD_WAIT_S:
+                raise Stop(f"none of {len(before)} heard in {HEARD_WAIT_S // 60} minutes since the "
+                           f"front server started at {pacific(started)}: {names}",
                            "find out whether its computer was switched off or the release broke it "
                            "(make -C front log ARGS=\"--report connectors --since 1h\"), then "
                            + AGAIN)

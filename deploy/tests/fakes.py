@@ -340,6 +340,16 @@ class FakeGit:
     def main_tip(self):
         return self.tip
 
+    #: old commit -> what `merged_since` gives of it, `(commit, number, title)` each.
+    merges = {}
+
+    def merged_since(self, old, new):
+        return self.merges.get(old, []) if old in self.commits else None
+
+    def changed_between(self, old, new):
+        assert old == f"{new}^"
+        return sorted(self.commits[new])
+
     def checkout_problem(self, main):
         return self.problem
 

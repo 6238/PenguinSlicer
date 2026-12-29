@@ -17,7 +17,7 @@ from penguin_deploy import checks, config
 from penguin_deploy.__main__ import main
 from penguin_deploy.git import Git as RealGit
 from penguin_deploy.github import GitHub, GitHubError
-from penguin_deploy.release import HEARD_WAIT_S, Outside, busy
+from penguin_deploy.release import HEARD_OTHERS_S, HEARD_WAIT_S, Outside, busy
 from penguin_deploy.web import WebError
 from test_deploy import ENV, EVERYTHING, FRONT, SETTINGS, SLICE, ready
 
@@ -583,6 +583,39 @@ def test_a_dry_run_of_a_merged_pull_request_says_what_is_still_to_be_deployed():
     assert "plan: would deploy neither service, the connector's programs waited for" in world.text
 
 
+# What ships along.
+
+def test_each_other_pull_request_that_ships_is_named_and_stops_nothing():
+    world = World("slice/Dockerfile")
+    words, page, plate, rust, ours = ("e" * 40, "f" * 40, "3" * 40, "4" * 40, NEW)
+    world.git.commits |= {words: {"docs/architecture.md"}, page: {PAGE},
+                          plate: {"slice/Dockerfile"}, rust: {README}}
+    changes = {commit: (commit, number, title) for commit, number, title in (
+        (words, 3, "Words"), (page, 4, "The page"), (plate, None, "A plate by hand"),
+        (rust, 5, "The connector"), (ours, 7, "Ours"))}
+    # Neither service runs the words. The front server alone has the page and the slice service
+    # does not need it; the slice service lacks its own change; the front server its connector's.
+    world.railway.set_variable(FRONT, ENV, config.DEPLOYED_VARIABLE, page)
+    world.git.merges = {OLD: [changes[c] for c in (words, page, plate, ours)],
+                        page: [changes[c] for c in (words, rust, ours)]}
+    ok(world, "--pr", "7", "--dry-run")
+    [line] = [line for line in world.text.splitlines() if line.startswith("ships along: ")]
+    assert set(line.removeprefix("ships along: ").split("; ")) == {
+        "#3 Words", f"{plate[:12]} A plate by hand", "#5 The connector"}
+
+
+def test_what_ships_along_when_it_cannot_be_told():
+    world = World()
+    ok(world, "--pr", "7", "--dry-run")
+    assert "ships along: no other pull request" in world.text
+    world.railway.delete_variable(FRONT, ENV, config.DEPLOYED_VARIABLE)
+    ok(world, "--pr", "7", "--dry-run")
+    assert "ships along: not known, since a service runs a commit" in world.text
+    world.git.merged_since = None
+    ok(world, "--pr", "7", "--dry-run")
+    assert "ships along: not known (TypeError)" in world.text
+
+
 # The merge.
 
 def test_a_head_pushed_after_its_checks_is_not_merged():
@@ -812,11 +845,25 @@ def test_programs_served_that_could_not_be_read_are_a_stop():
 def test_a_printer_connector_not_heard_again():
     world = World()
     world.back = False
-    stopped(world, "printer connectors", "1 of 1 not heard since the front server started",
+    stopped(world, "printer connectors", "none of 1 heard in 10 minutes since the front server",
             "merged, deployed")
     assert sum(world.slept) >= HEARD_WAIT_S
     world.back = True
     ok(world)
+
+
+def test_a_printer_connector_that_sleeps_is_named_and_stops_nothing_while_another_is_heard():
+    world = World()
+
+    def lines(at):
+        yield from World.lines(world, at)
+        if at < world.front_started:
+            yield {"event": "connector_request", "verified": True, "connector": "a laptop"}
+
+    world.lines = lines
+    assert "1 of 2 heard again, not heard again: a laptop" in ok(world)
+    assert "WARNING: printer connectors not heard again: a laptop" in world.text
+    assert HEARD_OTHERS_S <= sum(world.slept) < HEARD_WAIT_S
 
 
 def test_no_printer_connector_before_is_none_to_wait_for():
@@ -956,6 +1003,25 @@ def test_a_checkout_that_cannot_be_moved_forward_says_why(clone):
     assert "commits that GitHub's main does not" in checkout.checkout_problem(first)
     git(here, "switch", "-q", "-c", "feature")
     assert checkout.checkout_problem(first) == "the checkout is on feature, not on main"
+
+
+def test_the_pull_requests_merged_since_a_commit(clone):
+    origin, here, first, commit, git = clone
+    git(origin, "switch", "-q", "-c", "side")
+    commit(origin, page="1")
+    git(origin, "switch", "-q", "main")
+    git(origin, "merge", "-q", "--no-ff", "-m", "Merge pull request #8 from a/side", "-m",
+        "The page", "side")
+    merge = git(origin, "rev-parse", "HEAD")
+    commit(origin, other="1")
+    git(origin, "commit", "-q", "--amend", "-m", "Squashed (#9)")
+    squashed, by_hand = git(origin, "rev-parse", "HEAD"), commit(origin, other="2")
+    checkout = RealGit(here)
+    assert checkout.merged_since(first, checkout.main_tip()) == [
+        (merge, 8, "The page"), (squashed, 9, "Squashed (#9)"), (by_hand, None, "a change")]
+    assert checkout.merged_since(by_hand, by_hand) == []
+    assert checkout.merged_since(None, by_hand) is None
+    assert checkout.changed_between(f"{merge}^", merge) == ["page"]
 
 
 def test_what_of_the_connectors_folder_is_code(clone):
