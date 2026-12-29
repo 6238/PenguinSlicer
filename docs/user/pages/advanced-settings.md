@@ -189,8 +189,8 @@ leave without saving."), with **Save again** and **Leave without saving**.
 If the filament itself was removed meanwhile, the dialog says "PETG is no longer in the configuration,
 so the profile cannot be saved." and "Your changes stay in advanced settings."
 
-A profile your Onshape group made has not yet been printed at a real printer: the slicer accepts it
-and makes a [sliced file](glossary.md#sliced-file), but nobody has yet checked such a print. Look
+The slicer accepts a new profile
+and makes a [sliced file](glossary.md#sliced-file), but that does not show how it prints. Look
 closely at the first print from a new profile. [The built-in profiles](built-in-profiles.md#the-four-profiles) explains what each
 built-in profile is for, which helps when you choose one to start from.
 

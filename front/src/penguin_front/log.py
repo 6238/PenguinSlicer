@@ -29,6 +29,10 @@ row can make a Sentry error first gets an `incident`, whether or not a limit the
 error back. The gathered lines are never handed on: the slice service sends its own. After
 each minute's file, the sender's round (`Sender.round`) writes its record of faults sent.
 
+What a line keeps depends on the Onshape group in use (`reduced_log.Record`): whole for a group
+whose record is kept in full, reduced for every other and for none known. It is decided here,
+once, before a line is printed, kept or handed to Sentry.
+
 A request that holds values no line may carry (a printer's serial number, IP address and
 access code, typed for an addition or a connection change, or fetched for a printer's
 screen) holds them in its thread (`withholding`): while it does, every line that thread
@@ -46,6 +50,7 @@ import threading
 from datetime import datetime, timezone
 
 from .buckets import ConditionFailed
+from .reduced_log import Record
 
 #: About once a minute, the gathered lines are written as one file.
 LOG_FLUSH_S = 60
@@ -60,6 +65,9 @@ MAX_PENDING_BYTES = 67_108_864
 #: Attempts at a free file name before a minute's file waits for the next minute.
 NAME_ATTEMPTS = 5
 
+
+#: The line written in place of a printer's messages in the reduced record.
+PRINTER_STATE = "printer_state"
 
 #: What a withheld value is written as, by this writer and by the relay's log
 #: (`relaying.relay_log`).
@@ -206,8 +214,11 @@ def utc_milliseconds(moment):
 class Log:
     def __init__(self, clock, stdout, bucket, *, flush_s=LOG_FLUSH_S,
                  max_pending=MAX_PENDING_LINES, max_pending_bytes=MAX_PENDING_BYTES,
-                 on_flush=None):
+                 on_flush=None, record=None):
         self.clock = clock
+        #: What a line keeps, by the Onshape group in use (`reduced_log.Record`): every line
+        #: written or gathered passes it before it is printed, kept or handed to Sentry.
+        self.record = record or Record()
         self.stdout = stdout
         self.bucket = bucket
         self.flush_s = flush_s
@@ -242,8 +253,13 @@ class Log:
         held = held_here()
         if held:
             line = _replaced(jsonable(line), held)
-            fields = {k: v for k, v in line.items() if k not in ("time", "component",
-                                                                  "event")}
+        whole = jsonable(line)
+        line = self.record.kept(whole)
+        if line is None:
+            return whole
+        event = line["event"]
+        printed = printed or event == PRINTER_STATE
+        fields = {k: v for k, v in line.items() if k not in ("time", "component", "event")}
         sender = self.sentry
         if sender is not None and "incident" not in line \
                 and sender.would_error(component, event, fields):
@@ -264,6 +280,7 @@ class Log:
     def _own_failure(self, line):
         """One of the log's lines about its own failure, as text, routed like every line
         written through `write_as` (it is printed, not written through it)."""
+        line = self.record.kept(line)
         sender = self.sentry
         if sender is not None:
             line["incident"] = secrets.token_hex(6)
@@ -272,7 +289,7 @@ class Log:
 
     def gather(self, lines):
         """Keep lines another component wrote (each already a dict with its component)."""
-        self._keep([line_text(line) for line in lines])
+        self._keep([line_text(self.record.kept(jsonable(line))) for line in lines])
 
     def _print(self, text):
         with self._lock:

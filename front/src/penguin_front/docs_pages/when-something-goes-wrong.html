@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="003f47c3afcb88ebb1684e881ef59beff85d036b903c32f31ecc978cb8ea55b0">
+<meta name="penguin-docs-inputs" content="15f3d40d4bb89cf65326d14764c1274bacf3d36227086fb31d35474477193807">
 <title>7. When something goes wrong · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
 <body>
 <nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
@@ -60,6 +60,11 @@
 <li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
 <li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
 </ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
+</ul>
 </nav>
 <main class="docs">
 <p class="docs-crumb">How-to · page 7 of 7</p>
@@ -109,6 +114,10 @@ offers <strong>Try now</strong>, to try at once, and <strong>Stop</strong>, to s
 <strong>Try again</strong>.</li>
 </ul>
 <p><img src="/docs/assets/panel-line-retrying.b16189459c3f.png" alt="The line under the step tabs while a request is tried again" width="480" height="640"></p>
+<p>When Onshape asks PenguinSlicer to wait, the line says that from the start, in amber: &quot;Onshape asked
+PenguinSlicer to wait. PenguinSlicer asks again in 12 s.&quot; For a wait of more than a minute it names
+the time in your time zone: &quot;Onshape asked PenguinSlicer to wait. PenguinSlicer asks again by itself
+at 3:45 pm.&quot; Nothing is needed from you.</p>
 <p>The reason for the quiet first 20 seconds is that almost every pause is over by then, and a
 message for each would teach people to ignore messages. Your work is safe while the line shows:
 your parts, layout and settings are in the browser, and everything that needs no server, such as
@@ -148,24 +157,23 @@ rather than move your parts behind your back. <a href="/docs/errors#a-slice-that
 lists every slice failure.</p>
 <h2 id="reporting-a-problem">Reporting a problem</h2>
 <p>When a message asks you to tell PenguinSlicer developers, or something behaves in a way these
-pages do not describe, send a short report to whoever gave you access to PenguinSlicer. Put in
-it:</p>
+pages do not describe, write to penguinslicer@popcornpenguins.com. Put in your message:</p>
 <ul>
 <li>what you were doing, step by step, when it happened;</li>
-<li>the time it happened, as closely as you know it;</li>
+<li>the time it happened, as closely as you know it, and your time zone;</li>
 <li>the exact message, copied or photographed;</li>
-<li>the printer's name, if a printer was involved.</li>
+<li>the name of your <a href="/docs/glossary#onshape-group">Onshape group</a>, and the printer's name if a printer was involved.</li>
 </ul>
 <p>That is all. There is no error code to copy and no file to attach: PenguinSlicer keeps its own
-record of what happened, and the time and the message find it.</p>
+record of what happened, and the time and the message find it.
+<a href="/docs/privacy">What PenguinSlicer keeps about you</a> says what is in that record.</p>
 <h2 id="troubleshooting-the-printer-connector">Troubleshooting the printer connector</h2>
 <p>When PenguinSlicer cannot reach the printer, the cause is somewhere between the
 <a href="/docs/glossary#printer-connector">printer connector</a> and the printer: the computer, its network,
 the printer, or a setting on the printer. PenguinSlicer cannot see into that network, but the
 printer connector can, and it reports what it found. Work through these checks in order. Each
 ends with what you see once it is fixed.</p>
-<p>The printer connector is designed to tell these cases apart, but nobody has yet met most of them
-with a real printer. If what you see does not fit, follow the steps the
+<p>If what you see does not fit this list, follow the steps the
 <a href="/docs/glossary#printer-details">printer details</a> give, which name your own printer.</p>
 <ol>
 <li>
@@ -262,8 +270,6 @@ print ended, the <strong>Send</strong> button on the Send step still sends the s
 print it again without slicing. If the printer gave an error code with no sentence, the card says
 it gives no description of it. That happens most on the X1, P1 and A1 families, for which
 PenguinSlicer does not yet hold Bambu Lab's sentences.</p>
-<p>Nobody has yet seen a print fail by itself on a real printer through PenguinSlicer. When you
-first meet such a card, check it against the printer.</p>
 <h2 id="another-user-changed-the-configuration">Another user changed the configuration</h2>
 <p>The configuration is shared, so someone else may change it while you work. PenguinSlicer never
 changes your print behind your back: if you have already sliced, the result keeps the file you

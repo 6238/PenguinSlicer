@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="928456befffd851f08250a12b631254796cbede8c01762544be0a9357d334af8">
+<meta name="penguin-docs-inputs" content="f0c89bab59ca66ed6493e6942974f4d425fd4c47768f71ed6334a2a382816bc8">
 <title>The printer connector · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
 <body>
 <nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
@@ -60,6 +60,11 @@
 <li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
 <li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
 </ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
+</ul>
 </nav>
 <main class="docs">
 <p class="docs-crumb">Reference · Printers</p>
@@ -100,8 +105,8 @@ you add the printer, and again only if it changes, on the printer's screen in th
 <a href="/docs/glossary#configuration-area">configuration area</a>. PenguinSlicer passes it straight to the
 printer connector, which keeps it in its files on its computer. You never type it into the printer
 connector itself. The printer connector removes the
-access code from every message it passes on. So nobody who can read PenguinSlicer's server, or its
-records, can send a command to your printer. The cost is that the access code is shown in
+access code from every message it passes on. So nothing PenguinSlicer's server stores
+holds the code that opens your printer. The cost is that the access code is shown in
 PenguinSlicer only by asking the printer connector, and only while it is online.</p>
 <h3 id="one-or-several-printers">One or several printers</h3>
 <p>One printer connector can serve up to 10 printers on its network. An
@@ -447,8 +452,7 @@ any error. The log is at most five files of 2 MB each; the oldest is removed as 
 <code>pair</code> and <code>status</code> write no log file.</p>
 <p>You do not usually need the log. The printer connector also sends what it reports to PenguinSlicer,
 along with the printer's own messages with the access code removed, so PenguinSlicer developers can
-usually see what went wrong without asking you for the file. Those records are also how they learn
-how printer models nobody has printed on yet really behave. To report a problem, see
+usually see what went wrong without asking you for the file. To report a problem, see
 <a href="/docs/when-something-goes-wrong#reporting-a-problem">Reporting a problem</a>.</p>
 </main>
 <nav class="page-toc" aria-label="On this page">

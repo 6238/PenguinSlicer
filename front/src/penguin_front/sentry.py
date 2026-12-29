@@ -611,7 +611,7 @@ def _model_not_yet_seen(_sender, line):
     the connector's limit."""
     model = _bounded(line.get("model"))
     title = fit(f"Printer of a model not yet seen: {model} first reported by ",
-                str(line.get("printer_name")), " (relay)")
+                str(line.get("printer_name") or line.get("printer")), " (relay)")
     return [("error", _fields(line, model=model), ["relay", "model_not_yet_seen", model],
              title, _source_of(line), True)]
 
@@ -1246,7 +1246,9 @@ class Sender:
         user_key = fields.get("user_key") or (identity.user_id if identity else None)
         if user_key:
             out["user_key"] = user_key
-        if identity is not None and identity.user_id == user_key and identity.user_name:
+        if fields.get("reduced"):
+            pass                    # the reduced record names nobody (reduced_log.py)
+        elif identity is not None and identity.user_id == user_key and identity.user_name:
             out["user_name"] = identity.user_name
         elif fields.get("user_name"):
             out["user_name"] = fields["user_name"]
@@ -1931,19 +1933,21 @@ def install_hooks(log, sender):
     """The front server's own `sys.excepthook` and `threading.excepthook`: each writes the
     failure line (`unexpected_exit` in the main thread, `thread_failed` in another), whose
     row offers it to the gate, writes the record of faults sent at once, flushes for at most
-    `SENTRY_FLUSH_S`, and hands on to Python's hook. Gives a callable that puts the previous
+    `SENTRY_FLUSH_S`. Python's own hook, which would print the exception whole, runs only when
+    that line could not be written (reduced_log.py). Gives a callable that puts the previous
     hooks back."""
     previous_sys, previous_thread = sys.excepthook, threading.excepthook
 
     def on_exit(kind, value, trace):
-        _failed(log, sender, "unexpected_exit", value, trace)
-        previous_sys(kind, value, trace)
+        if not _failed(log, sender, "unexpected_exit", value, trace):
+            previous_sys(kind, value, trace)
 
     def on_thread(args):
         if args.exc_type is not SystemExit:
             name = args.thread.name if args.thread is not None else "unknown"
-            _failed(log, sender, "thread_failed", args.exc_value, args.exc_traceback,
-                    thread=name)
+            if _failed(log, sender, "thread_failed", args.exc_value, args.exc_traceback,
+                       thread=name):
+                return
         previous_thread(args)
 
     sys.excepthook, threading.excepthook = on_exit, on_thread
@@ -1955,14 +1959,18 @@ def install_hooks(log, sender):
 
 
 def _failed(log, sender, event, value, trace, **more):
+    """Write the failure's line; whether it was written."""
+    written = False
     try:
         if value is not None and value.__traceback__ is None and trace is not None:
             value = value.with_traceback(trace)
         fields = front_errors.frames_of(value) if value is not None else {}
         text = "".join(traceback.format_exception(value)) if value is not None else ""
         log.write(event, trace=text, **fields, **more)
+        written = True
         if sender is not None:
             sender.write_record()
         flush(SENTRY_FLUSH_S)
-    except Exception:  # noqa: BLE001 - Python's own hook still runs
+    except Exception:  # noqa: BLE001 - then Python's own hook says it
         pass
+    return written

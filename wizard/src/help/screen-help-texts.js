@@ -382,7 +382,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "The new profile's screen then opens. Change its layers and settings there, and save. Everyone in your Onshape group can then choose it. Nobody has yet printed with a profile made here, so watch its first print."
+            "text": "The new profile's screen then opens. Change its layers and settings there, and save. Everyone in your Onshape group can then choose it. Watch the first print with a new profile."
           }
         ]
       }
@@ -391,7 +391,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Add a filament and make your own profile",
       "href": "/docs/filaments-and-profiles#make-a-profile"
     },
-    "source": "fa89252859bbd537682a6ff5011f4ff13efc77b22214322a1ab85e5f70a2021c"
+    "source": "bf7c970fe58ebcf2014d62c7161b3d073f063153bcd9e2ef409bdd15241d5cd1"
   },
   "config-connector": {
     "title": "A printer connector",
@@ -604,7 +604,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "A Put back changes the configuration for everyone in your Onshape group. Nobody has yet tried Download or Put back from a file inside Onshape's right panel. If the file chooser does not open there, open PenguinSlicer in a browser tab and do it there."
+            "text": "A Put back changes the configuration for everyone in your Onshape group. If the file chooser does not open in Onshape's right panel, open PenguinSlicer in a browser tab and do it there."
           }
         ]
       }
@@ -613,7 +613,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The configuration area and the History",
       "href": "/docs/configuration-area#the-history"
     },
-    "source": "33167954a267503df00d9e17c836b85f9171c88ef31bb02ed8b5ab3b64a68f8d"
+    "source": "7e47ab236eea41dfa37e7ceea97e9eeeebf74d81a4213701284c50fc4aa50a4b"
   },
   "config-pair": {
     "title": "Add a printer connector",
@@ -923,7 +923,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
             "bold": "Revert"
           },
           {
-            "text": ". Nobody has yet printed with a profile made here, so watch its first print."
+            "text": ". Watch the first print with a new profile."
           }
         ]
       }
@@ -932,7 +932,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Filaments and profiles in the configuration area",
       "href": "/docs/filaments-section#a-profiles-screen"
     },
-    "source": "3b4b82af33dede8d153dc28fa2ee279cbbff2d509a34ce712705087b4118586f"
+    "source": "1fcb88db6a22a59e092eb92a3829bba3b3a13731164c2da47c424cb94d5dd621"
   },
   "config-profile-advanced": {
     "title": "A profile's advanced settings",

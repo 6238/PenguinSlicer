@@ -2245,7 +2245,10 @@ connector, its group, the run of the connector and a count that rises with each 
 that run, so that a reader can tell that none is missing and which came first. The purpose
 is that what a real printer says is known from the server: the invented sequences of the
 simulated printer are replaced from these lines, and a print that went wrong is read
-message by message afterwards, with nothing saved by hand on the connector's computer.
+message by message afterwards, with nothing saved by hand on the connector's computer. The
+front server keeps them for an Onshape group whose record is kept in full; for any other it keeps only
+what the printer does, when that changes
+([its guide](../front/README.md#where-it-goes-and-who-reads-it)).
 
 What decides whether they are sent is the relay, not the connector: at every sync the relay
 says yes or no, from one setting of the front server's, on unless it is turned off, and a
@@ -2835,10 +2838,8 @@ to be rewritten later as a single executable, which changes how it is installed.
   computer that fetches and runs new code, which is a security design of its own.
 
 **The single executable is built** since Wed 2026-12-23: the same printer connector rewritten in Rust,
-for Mac, Windows and Linux, with nothing to install beside it. It reads the settings `connector.py` reads,
-so an administrator moves to it and back by hand without pairing again, and it brings itself up to date at each start.
-[Its own page](connector-rust/README.md) says how. It printed at the H2S on Mon 2026-12-28, and is since then
-the only printer connector the documentation names. `connector.py` is still served, for the way back.
+for Mac, Windows and Linux, with nothing to install beside it. It brings itself up to date at each start.
+[Its own page](connector-rust/README.md) says how. It printed at the H2S on Mon 2026-12-28.
 
 Recommendation: record and show the version, keep the refusal as a rule that is built
 but set to refuse nothing, and leave self-updating to the design of the single

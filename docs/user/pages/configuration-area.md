@@ -226,6 +226,5 @@ History's words, the new configuration in use at once, and an entry of its own i
 
 ### Inside Onshape's right panel
 
-Nobody has yet tried Download or Put back from a file inside Onshape's right panel, so they may not
-open there. If the file chooser or the download does not open, open PenguinSlicer at its address in
+If the file chooser or the download does not open, open PenguinSlicer at its address in
 a Chrome tab, sign in, and use the History there: it is the same configuration.

@@ -13,7 +13,7 @@ from unittest import mock
 
 import pytest
 
-from helpers import (CONTRACTS, FIXTURES, Parts, bounded, box_stl, install_fake_orca, kill_fake,
+from helpers import (CONTRACTS, FIXTURES, Parts, bounded, box_stl, in_full, install_fake_orca, kill_fake,
                      part_entry, phase_2, submit, upload)
 from penguin_slice import limits, plate_configuration as plate_configuration_module, profile_check
 from penguin_slice import service as service_module, slicer
@@ -82,7 +82,7 @@ class Scene:
         pool = JobPool(slice_worker, executor=executor or mock.Mock(), error_report=error_report)
         app = create_app(self.tmp / "work", pool, start_sweeper=False)
         self.buffers.append(app.extensions["penguin_slice_log_buffer"])
-        return app.test_client(), pool
+        return in_full(app.test_client()), pool
 
     def log_lines(self):
         """Every line the HTTP interfaces this scene made have written."""
@@ -633,7 +633,7 @@ def test_the_log_line_of_each_failure_holds_its_code_and_its_detail(code, failur
         def fails(job_id, payload, context):
             raise exc
         pool = JobPool(fails, executor=ImmediateExecutor(), error_report=error_report, log=lines.append)
-        pool.submit()
+        pool.submit(full_log=True)
     if isinstance(exc, slicer.SliceCancelled):
         assert lines[-1]["state"] == "cancelled"          # never an error report: its reason instead
         return

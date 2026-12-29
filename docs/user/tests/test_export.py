@@ -97,7 +97,8 @@ def test_it_holds_no_source_no_spec_and_no_place_of_the_checkout(exported):
         if path.suffix in {".html", ".css", ".txt"}:
             text = path.read_text(encoding="utf-8")
             assert str(CHECKOUT) not in text and "docs/specs" not in text, path
-            assert "github.com/6238" not in text, path
+            # the license agreement has to say where the code and its license are
+            assert path.name == "eula.html" or "github.com/6238" not in text, path
 
 
 def test_a_folder_that_is_not_empty_is_refused_and_nothing_is_written(tmp_path):

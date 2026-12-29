@@ -76,3 +76,11 @@ PenguinSlicer's own terms.
 - [Limits and figures](limits.md): every limit, with its figure and its reason.
 - [Words PenguinSlicer uses](glossary.md): the terms these pages use, each with a link to
   where it is covered.
+
+### About PenguinSlicer
+
+- [What PenguinSlicer keeps about you](privacy.md): what it reads from Onshape, what it keeps and for
+  how long, who can see it, and how to stop using it.
+- [End User License Agreement](eula.md): the terms you use PenguinSlicer under.
+
+To ask a question or report a problem, write to penguinslicer@popcornpenguins.com.

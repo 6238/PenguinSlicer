@@ -960,14 +960,57 @@ for (const code of ['front.sign_in_renewing', 'onshape.unreachable', 'onshape.as
   });
 }
 
-test('onshape.asked_too_often is not asked again before its Retry-After', async () => {
+const askedToWait = (retryAfter) => steps.report(errorReport('onshape.asked_too_often'), { status: 429, retryAfter });
+
+test('Onshape asking to wait a short time is counted down from the start, and asked again then', async () => {
   const { clock, server, api } = setUp();
-  server.script('POST', '/api/onshape/parts', steps.report(errorReport('onshape.asked_too_often'), { status: 429, retryAfter: 12 }));
-  api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  server.script('POST', '/api/onshape/parts', askedToWait(12));
+  const answer = api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  await clock.advance(0);
+  assert.equal(api.board.state().seconds, 12);
   await clock.advance(11.9 * S);
+  assert.deepEqual([api.board.state().kind, api.board.state().seconds], ['onshape_wait', 1]);
   assert.equal(server.made('POST', '/api/onshape/parts').length, 1);
   await clock.advance(0.1 * S);
   assert.equal(server.made('POST', '/api/onshape/parts').length, 2);
+  assert.equal((await answer).ok, true);
+  assert.deepEqual(api.board.state(), { kind: 'none' });
+});
+
+test('a long wait is waited whole, whatever else is answered or pressed, and then asked again', async () => {
+  const { clock, server, api } = setUp();
+  server.script('POST', '/api/onshape/parts', askedToWait(7200));
+  const states = [];
+  api.board.subscribe((state) => states.push(state));
+  const answer = api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  await clock.advance(0);
+  assert.deepEqual(states, [{ kind: 'onshape_wait', seconds: null, at: clock.now() + 7200 * S }]);
+  await api.get('/api/configuration');
+  api.board.tryNow();
+  api.board.stopWaiting();
+  await clock.advance(7199 * S);
+  assert.equal(server.made('POST', '/api/onshape/parts').length, 1);
+  assert.equal(states.length, 61, 'once for the wait, then each of its last seconds');
+  await clock.advance(1 * S);
+  assert.equal((await answer).ok, true);
+});
+
+test('a server that is slow is told before a wait Onshape asked for', async () => {
+  const { clock, server, api } = setUp();
+  server.script('POST', '/api/onshape/parts', askedToWait(7200));
+  api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  dropAll(server, 'GET', '/api/configuration', 9);
+  api.get('/api/configuration');
+  await clock.advance(21 * S);
+  assert.equal(api.board.state().kind, 'slow');
+});
+
+test('Onshape asking to wait at each of the three tries is the answer, with its wait', async () => {
+  const { clock, server, api } = setUp();
+  server.script('POST', '/api/onshape/parts', askedToWait(400), askedToWait(400), askedToWait(600));
+  const answer = api.post('/api/onshape/parts', { json: {}, expect: 'bytes' });
+  await clock.advance(800 * S);
+  assert.deepEqual([(await answer).triesSpent, (await answer).retryAfterS], [true, 600]);
 });
 
 for (const code of ['onshape.took_too_long', 'onshape.export_failed', 'onshape.not_a_solid', 'onshape.standard_content', 'onshape.pick_unreadable',

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="2eaa58591a05f37e46255df7a686a40380260df1a91a0497c9d36e415acbcdb7">
+<meta name="penguin-docs-inputs" content="3e454652a91181e9c655d3d3521c44d0e488833466ac31d91b6ea66be4caaea6">
 <title>The printer-status icon and the printer details · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
 <body>
 <nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
@@ -59,6 +59,11 @@
 <li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
 <li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
 <li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
 </ul>
 </nav>
 <main class="docs">
@@ -171,8 +176,6 @@ walks through fixing them in order.</p>
 <a href="/docs/glossary#serial-number">serial number</a>, the details say so first, for 24 hours, for example &quot;The
 printer's IP address changed from 192.0.2.40 to 192.0.2.57 at 2:16 pm. PenguinSlicer found the printer
 by its serial number and reconnected.&quot;</p>
-<p>Nobody has yet met these cases on a real printer, so a real one may show something this page does not
-describe.</p>
 <h2 id="the-badge">The badge</h2>
 <p><img src="/docs/assets/last-ending-note.9ca3f5530e0c.png" alt="The printer details, with how the last print on Shop H2S ended on its row" width="480" height="640"></p>
 <p>A badge, a small sign on the printer glyph, shows how the printer's last print ended:</p>
@@ -316,8 +319,6 @@ those are on the printer's screen in the configuration area.</p>
 <p>In these messages, the printer's screen is its touchscreen.</p>
 <p>A printer reports a failed or stopped print until its next print starts, which can be many hours later.
 That is why the icon itself says Free, and the badge and these lines tell the ending apart from it.</p>
-<p>Nobody has yet seen, on a real printer, a print that fails by itself, or an ending given between two
-times or before a time.</p>
 <h2 id="the-camera">The camera</h2>
 <p><img src="/docs/assets/camera-picture.f91a3c296544.png" alt="The camera in the printer details, showing a drawn picture in place of a real one" width="480" height="640"></p>
 <p>A printer whose camera PenguinSlicer can read has a <strong>Show the camera</strong> button in its own details, and
@@ -361,9 +362,7 @@ the printer details show it in amber, above any line of the last ending: &quot;T
 message for a person.&quot;, then what the printer says, marked as the printer's, then &quot;Do what the
 printer's screen asks before you send a print.&quot; Both mean the touchscreen. The same lines are above
 the plate-clear line on the Send step.</p>
-<p>This is a caution and nothing more. The icon stays Free and Send stays on. Nobody has yet checked how
-PenguinSlicer reads such messages on a real printer, and a wrong reading must not stop your Onshape
-group from printing. If the printer then refuses to start, the print card says so in the printer's
+<p>This is a caution and nothing more. The icon stays Free and Send stays on. If the printer then refuses to start, the print card says so in the printer's
 words.</p>
 <h2 id="times">Times</h2>
 <p>The printer reports no time for a print's end, so PenguinSlicer gives the time it saw, in one of three

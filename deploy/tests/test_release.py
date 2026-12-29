@@ -76,6 +76,7 @@ class World:
         self.check_status, self.install_status, self.log_status, self.walked = 0, 0, 0, 0
         self.running = self.waiting = 0
         self.printer, self.delivery, self.back, self.answers_as = "FINISH", None, True, None
+        self.other_printer = "FINISH"
         self.front_started = self.sentry.now - 86400
         self.on_check = lambda: None
 
@@ -127,6 +128,8 @@ class World:
         yield {"event": "slice_service_load", "running": self.running, "waiting": self.waiting}
         yield {"event": "printer_message", "connector": "k1", "printer": "p1",
                "message": {"print": {"gcode_state": self.printer}}}
+        yield {"event": "printer_state", "connector": "k2", "printer": "p1", "reduced": True,
+               "gcode_state": self.other_printer}
         if self.delivery:
             yield {"event": "delivery_stage", "delivery": "d1", "state": self.delivery}
         if self.back or at < self.front_started:
@@ -495,6 +498,7 @@ def under_way(world):
     ("quiet", "somebody is slicing (0 running, 2 waiting)", lambda w: setattr(w, "waiting", 2)),
     ("quiet", "1 sent to a printer and not ended", lambda w: setattr(w, "delivery", "running")),
     ("quiet", "1 printers are printing (PAUSE)", lambda w: setattr(w, "printer", "PAUSE")),
+    ("quiet", "1 printers are printing (RUNNING)", lambda w: setattr(w, "other_printer", "RUNNING")),
     ("quiet", "1 printers have not said", lambda w: setattr(w, "printer", None)),
     ("quiet", "the log could not be read: penguin_front log: no bucket",
      lambda w: setattr(w, "log_status", 1)),

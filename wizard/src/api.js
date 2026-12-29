@@ -10,7 +10,7 @@
 // the transport seam and the time only through the clock seam.
 import { ATTEMPT_TIMEOUT_S, ONSHAPE_TRIES, RETRY_TOTAL_S, ROW_SLOW_S, UPLOAD_ATTEMPT_TIMEOUT_S } from './page-constants.js';
 import {
-  SPENDS_NO_CALL, createRetryBoard, isOlderServersRefusal, isQuietRetry, retryWaitS, spendsOnshapeCall, windowOpensAt,
+  ASKED_TO_WAIT, SPENDS_NO_CALL, createRetryBoard, isOlderServersRefusal, isQuietRetry, retryWaitS, spendsOnshapeCall, windowOpensAt,
 } from './retry.js';
 import { isNewer } from './reloading.js';
 import { badAnswer } from './sentences.js';
@@ -21,7 +21,7 @@ const NOT_SIGNED_IN = 'front.not_signed_in';
 const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
 // The requests that act for no group (the contract's "Group: none"; the catalog's two
 // pass-throughs are "none" in its table of the requests of stage 1).
-const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines', '/api/catalog/entries', '/api/catalog/offered']);
+const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/catalog/entries', '/api/catalog/offered']);
 // The requests that change something carry the wizard's mark; PATCH from several printers (a
 // printer's form, a printer connector's rename).
 const CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -350,12 +350,19 @@ export function createApi({ transport, clock, version, currentGroup = () => null
               board.done(entry);
               entry = null;
               const report = lastReport ?? badAnswer(path, 0, `no answer within ${timeoutS ?? (upload ? UPLOAD_ATTEMPT_TIMEOUT_S : ATTEMPT_TIMEOUT_S)} s`);
-              return { ok: false, status: outcome.status ?? 0, report, triesSpent: true };
+              return { ok: false, status: outcome.status ?? 0, report, triesSpent: true, ...(outcome.retryAfterS > 0 ? { retryAfterS: outcome.retryAfterS } : {}) };
             }
           }
           const now = clock.now();
           if (!entry && onSlow && slowTimer === null) slowTimer = clock.after(slowAfterS * 1000, onSlow);
           entry = board.failed(entry, null, life);
+          if (outcome.report && outcome.report.code === ASKED_TO_WAIT && outcome.retryAfterS > 0) {
+            waiting += 1;
+            try { await board.waitForOnshape(entry, now + outcome.retryAfterS * 1000); } finally { waiting -= 1; }
+            entry = null;
+            index = 0;
+            continue;
+          }
           if (entry.stopAsked) { await parkIt(true); continue; }
           // The next attempt: after the wait, but never later than the end of the 300 s, so
           // that the line always counts down to an attempt that will be made; and never before

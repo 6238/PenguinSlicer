@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="a6192e1ae24427ae01cc1351cf24e0569c7e0cd3da14823c7b0a2b4f0eb45dd0">
+<meta name="penguin-docs-inputs" content="7dda06d7af4d3970028760a10c3729d8f61a3a70a5eed96923b9b4f5a1bde381">
 <title>Signing in, signing out and your Onshape group · PenguinSlicer documentation</title>
-<link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
 <body>
 <nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
@@ -60,6 +60,11 @@
 <li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
 <li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
 </ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
+</ul>
 </nav>
 <main class="docs">
 <p class="docs-crumb">Reference · Using PenguinSlicer</p>
@@ -72,7 +77,7 @@ filaments, profiles and printers.</p>
 <p>You can open PenguinSlicer at its address in a Chrome tab. The first time, PenguinSlicer sends the
 tab to Onshape, and Onshape asks you to allow PenguinSlicer to read three things: your name, the
 companies you belong to, and your documents. PenguinSlicer never asks to change anything in
-Onshape. Once you allow it, Onshape sends the tab back and PenguinSlicer opens on its first step,
+Onshape. <a href="/docs/privacy">What PenguinSlicer keeps about you</a> says what it reads and keeps. Once you allow it, Onshape sends the tab back and PenguinSlicer opens on its first step,
 the Parts step.</p>
 <p>After that, PenguinSlicer does not ask again as long as you use it at least once every 30 days in
 that browser. Each visit extends the sign-in by another 30 days.</p>
@@ -90,7 +95,7 @@ Its one button, <strong>Sign in with Onshape</strong>, tries again.</p>
 <p>What went wrong is one of these:</p>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w40"><col class="w35"><col class="w25"></colgroup>
+<colgroup><col class="w35"><col class="w35"><col class="w25"></colgroup>
 <thead>
 <tr>
 <th class="cell-text">You see</th>
@@ -119,10 +124,15 @@ Its one button, <strong>Sign in with Onshape</strong>, tries again.</p>
 <td class="cell-text">After many failed sign-ins in one minute, from your network or from everyone at once, PenguinSlicer stops asking Onshape until the minute is over.</td>
 <td class="cell-mid">&quot;Wait a minute, then sign in again.&quot;</td>
 </tr>
+<tr>
+<td class="cell-text">&quot;Onshape asked PenguinSlicer to wait.&quot;</td>
+<td class="cell-text">Onshape limits how fast PenguinSlicer may ask it, and said how long to wait.</td>
+<td class="cell-mid">The page names the time, as in &quot;Sign in again after 3:45 pm.&quot;</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>These messages say &quot;your CAD program&quot; rather than Onshape because PenguinSlicer's server writes
+<p>Two of these messages say &quot;your CAD program&quot; rather than Onshape because PenguinSlicer's server writes
 them, and the server cannot tell whether you are in Onshape's right panel or a tab.</p>
 <p>A fault inside PenguinSlicer shows &quot;Something went wrong inside PenguinSlicer.&quot; with &quot;Tell
 PenguinSlicer developers what you were doing when it happened.&quot;

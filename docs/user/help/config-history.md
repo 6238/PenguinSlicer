@@ -9,6 +9,6 @@ Here you see every saved change to your Onshape group's configuration, newest fi
 - Press **Put back** on an entry to return the configuration to how it was after that save. This undoes the later changes, and the History keeps them.
 - Press **Put back from a file** to load a file you saved with Download.
 
-A Put back changes the configuration for everyone in your Onshape group. Nobody has yet tried Download or Put back from a file inside Onshape's right panel. If the file chooser does not open there, open PenguinSlicer in a browser tab and do it there.
+A Put back changes the configuration for everyone in your Onshape group. If the file chooser does not open in Onshape's right panel, open PenguinSlicer in a browser tab and do it there.
 
 [Read more: The configuration area and the History](configuration-area.md#the-history)

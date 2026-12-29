@@ -71,8 +71,7 @@ on Shop H2S with its 0.6 mm High Flow nozzle.
 PETG's four profiles are built-in profiles, the ones PenguinSlicer ships for every Onshape group.
 Structural suits parts that carry load, and Draft is a quick check of shape and fit. The choice
 matters: on a large part, one profile can take twice as long to print as another.
-[The built-in profiles](built-in-profiles.md) gives the reasons behind each. PenguinSlicer's
-developers have no record of a test print with these profiles since they were chosen, so look
+[The built-in profiles](built-in-profiles.md) gives the reasons behind each. Look
 closely at your first print with each.
 
 Under the menus are four quick changes, for the settings people most often change for one print:

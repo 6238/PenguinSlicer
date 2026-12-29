@@ -15,7 +15,8 @@
     {"group": "The five steps", "pages": ["parts-step", "settings-step", "advanced-settings", "layout-step", "preview-step", "send-step", "printer-status"]},
     {"group": "The configuration area", "pages": ["configuration-area", "printers-section", "filaments-section"]},
     {"group": "Printers", "pages": ["printer-connector", "printer-models", "built-in-profiles"]},
-    {"group": "Looking something up", "pages": ["errors", "limits", "glossary"]}
+    {"group": "Looking something up", "pages": ["errors", "limits", "glossary"]},
+    {"group": "About PenguinSlicer", "pages": ["privacy", "eula"]}
   ],
   "nav_titles": {
     "print-parts": "Print parts from Onshape",

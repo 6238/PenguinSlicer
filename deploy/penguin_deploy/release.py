@@ -94,11 +94,11 @@ def busy(lines, now):
         event = line.get("event")
         if event == "slice_service_load":
             load = line
-        elif event == "printer_message":
+        elif event in ("printer_message", "printer_state"):    # Whole, or of the reduced record.
             printer = (line.get("connector"), line.get("printer"))
             heard.add(printer)
             message = line.get("message")
-            report = message.get("print") if isinstance(message, dict) else None
+            report = message.get("print") if isinstance(message, dict) else line
             state = report.get("gcode_state") if isinstance(report, dict) else None
             if state is not None:
                 states[printer] = state
