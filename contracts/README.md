@@ -81,7 +81,8 @@ its example over the as-built one of the same path under `examples/`, and delete
 `to-be-built/` with its row. Every shape of printer delivery after the first prints and of
 the three stages of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
 and of [the user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md)
-is built, so no contract has a section "To be built" and the folder holds no example.
+is built. What is not yet built is
+[Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md), whose sections name the unit that builds each shape.
 
 `python3 contracts/scripts/check_to_be_built.py` (standard library only) holds the folder to
 these rules, and the front server's fast suite runs it: every file is in

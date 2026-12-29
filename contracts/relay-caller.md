@@ -1167,3 +1167,25 @@ raises nothing.
 | `picture_ended` | `group`, `printer`, `connector`, `picture`, `outcome` (`taken`, `no_answer`, or the connector's `failed` word), `took_s` (from the first ask), and with a picture `bytes`, `format`, `light` and `taken_s`; without one `detail` |
 | `picture_given` | `group`, `printer`, `user_key`, `user_name`, `picture`, `age_s` |
 | `picture_dropped` | `group`, `connector`, `printer`, `picture`, `why` (`unknown`, `never_fetched`, `too_many`) |
+
+## To be built: Prusa printers
+
+Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md), built by unit 3.
+
+- **The printer record** gains `kind`, `"prusa"`, left out for a Bambu Lab printer, kept in an `ended` record
+  too. `model` is "Prusa MK3S+" from the addition on. `serial_end` is `null` until the addition's result gives it
+  ([printer-record-prusa.json](examples/to-be-built/relay-caller/printer-record-prusa.json)). No record holds a username, a
+  password or an address.
+- **The call that adds a printer** and the one that changes its connection take `kind` and `values` as the page
+  sent them. The values are held in memory only, as an access code is.
+- **`RelaySettings.program_abilities`**: a callable the front server supplies, given a computer's system as the
+  connector reports it (`macOS`, `Windows`, `Linux`) and answering the set of abilities a restart would give a
+  connector there, or `None` when no connector version is served or the system has none. It answers
+  the empty set for a system in `earlier`. Left out, it is `None` for every system. The relay works
+  out `adds` from it ([the page's contract](wizard-front-server.md#to-be-built-prusa-printers)).
+- **`model_families`**: `printer_family("Prusa MK3S+")` is that of the sync answer; `model_standing` is `believed`;
+  `send_refusal` asks for no storage card.
+- **The log.** `kind` is on the lines `printer_addition`, `connection_change` and `send`. A new line
+  `connector_lacks_kind` has `group`, `connector`, `printer` (or `null`), `kind`, `why` (the word of `adds`) and `on` (`add`,
+  `send`, `change`, `values`, `stop` or `job`). The front server's log withholds `username` and `password` as it does
+  `access_code`, but for a result word.

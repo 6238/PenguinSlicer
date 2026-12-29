@@ -140,3 +140,16 @@ for the relay's check of a send to another model, which does not read it yet. `n
 configuration's `nozzle_flow` chose, since the slice service writes `nozzle_volume_type`
 with that flow for every extruder when it assembles the printer profile. Its example is
 [examples/sliced-file.json](examples/sliced-file.json), `"Bambu Lab H2S"`.
+
+## To be built: Prusa printers
+
+Built by unit 1. The sliced file of a plate for a Prusa is Orca's archive as for every printer. The summary
+gains one field:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `printer_file` | string | What the printer itself takes: `"gcode"`, the plain text of `Metadata/plate_1.gcode`. Left out: the sliced file as it is |
+
+The printer connector and the front server's download take that text out of the archive; nothing stores it.
+The slice service reads the word from the printer type's entry in its catalog. Example:
+[sliced-file-prusa.json](examples/to-be-built/sliced-file-prusa.json).

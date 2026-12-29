@@ -23,6 +23,7 @@ is a contract like any other, and a change to it follows the rules of
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [A camera picture](#a-camera-picture)
+- [To be built: Prusa printers](#to-be-built-prusa-printers)
 
 ## Every request
 
@@ -937,3 +938,45 @@ Examples: [picture-taken.json](examples/connector-relay/picture-taken.json),
 The route's other answers are those of every route with a token. The connector sends an answer that
 got through to nobody twice more, then drops it. Its log file's line, sent as the event `note`, says
 what came of each ask (`picture_taken`, `picture_not_taken`), never the picture.
+
+## To be built: Prusa printers
+
+Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md) and
+[its details](../docs/specs/2026-12-29-prusa-printers-design-details.md), which hold the table of old and new
+together and what PrusaLink answers. The connector's side is unit 2's, the relay's unit 3's. Everything not named
+here is as for a Bambu Lab printer.
+
+| Shape | To be built |
+|---|---|
+| The ability `prusa_link` | The thirteenth name, listed by the relay and by the Rust connector, never by the Python one. Each side uses everything in this section only with a side that lists it. The relay does not count it when it says whether a connector is out of date |
+| `kind` | `"prusa"` on a printer's entry in the sync body, on an entry of the answer's `printers` and on an addition. Left out: a Bambu Lab printer. A kind the reader does not know: the entry is left alone, with one line in the log |
+| To a connector that does not list `prusa_link` | Nothing of a Prusa, in any list of the sync answer (`jobs`, `print_stops`, `remove`, `connection_changes`, `printers`, `forget`, `values_asked`), and nothing that waits for one keeps its sync from being held |
+| To a relay that does not list `prusa_link` | No entry of a Prusa in `printers`, no result and no `checking` of one, no message in telemetry. The connector keeps the printer and its results, and names them once the relay lists the ability |
+| The settling of a removal, and the check of what a new pairing kept | For a Prusa, only by a sync that lists `prusa_link` |
+| A Prusa's values | `address` (an IP address or a host name, with `:<port>` when it is not 80; the port from a PenguinSlicer whose address is `https` too), `username`, `password`. No serial number. A connection change holds one or more of them, and those it does not hold stay |
+| A change's `results` | A key for each value it held: `applied`, `rejected` (`username` and `password` together: PrusaLink refused them), `pending`, `address_silent`, `address_other_serial`, `not_prusalink` |
+| An addition's result | `applied`, `rejected`, `address_silent`, `already_added` (the serial number PrusaLink tells is one this connector holds), and four new ones: `not_prusalink` (something else answered), `other_model` (its type is not `I3MK3S`), `printer_not_told` (PrusaLink has not read its printer: it has no serial number or type yet), `prusalink_too_old` (no upload by `PUT`). With `applied`, `serial_end`: the last 4 characters of the serial number, upper case, which the relay writes into the printer record |
+| The addition's time | 15 seconds, as today |
+| `printer_family` | `{"standing", "start_address": null, "upload_folder": null, "whole_report_every_s": null, "reports": "prusalink"}`. No key is new; `prusalink` is a new word of `reports` |
+| `printer_report` | `{"status": <the answer of GET /api/v1/status>, "job": <that of GET /api/v1/job, or null>, "nozzle_diameter": <number or null>}`, as heard, without `name`, `hostname` and `serial` anywhere. `null` until PrusaLink answered |
+| A printer's entry | `model` `MK3S+`; `layer` and `layers` 0; `stage_code` `null`; `whole` `true` with a report; `percent` whole; `remaining_min` rounded up to whole minutes. `state` by [the table of states](../docs/specs/2026-12-29-prusa-printers-design-details.md#the-printer-connector) |
+| `outage` | The keys there are. `ports.status_port` is PrusaLink's port, `ports.file_port` is `not_read`. One new case, `prusalink_without_printer`: PrusaLink answers and its printer does not |
+| `jobs` | As they are: `filename`, `size` and `sha256` are the sliced file's. The connector takes `Metadata/plate_1.gcode` out of it and sends that, named `<the filename without .gcode.3mf>-<job id>.gcode` |
+| `remove` | The names ending in `.gcode` that the connector gave |
+| The acknowledgement | `start_answer` is `{"command": "prusalink_start", "result": <the status PrusaLink answered, as text>, "reason": <its title or text>}`. A start refused is `delivery.start_refused`; an upload refused `delivery.upload_failed`, the status in the `detail` |
+| `print_stop_answers` | `sequence_id` `null`, and `answers` one `{"result": "SUCCESS" or "FAIL", "reason": <the status PrusaLink answered, and its text>}` for each answer to the stop |
+| `printer_messages` | `{"prusalink": {"path", "status", "body"}}`: one of PrusaLink's answers. Never a request, an `Authorization` header or a challenge. The filter's ignored paths begin `prusalink.` |
+| The answer for a printer's values | `values` holds `address`, `username` and `password`, 1,024 bytes as today |
+| `warning_answers`, `pictures_asked` | Never given for a Prusa |
+| A connector version's `version.json` | `abilities`: the names the programs of this version list, in alphabetical order, written by `pack.py` from the source they were built from. Left out: none is known of, and the version is read as lacking every ability this section names. `format` stays 1, and a system in `earlier` counts as lacking it |
+
+### The examples of Prusa printers and their keys
+
+| Example | Keys |
+|---|---|
+| `connector-relay/sync-body-prusa.json` | `boot`, `os`, `hold`, `connection_changes`, `connection_changes[].id`, `connection_changes[].printer`, `connection_changes[].results`, `connection_changes[].existing`, `connection_changes[].serial_end`, `checking`, `printers`, `printers[].printer`, `printers[].kind`, `printers[].state`, `printers[].unrecognised`, `printers[].file`, `printers[].job_name`, `printers[].stage_code`, `printers[].percent`, `printers[].remaining_min`, `printers[].layer`, `printers[].layers`, `printers[].whole`, `printers[].model`, `printers[].found_by`, `printers[].found_age_s`, `printers[].report_age_s`, `printers[].job_progress`, `printers[].printer_report`, `printers[].printer_report.status`, `printers[].printer_report.job`, `printers[].printer_report.nozzle_diameter`, `printers[].printer_report_cut`, `printers[].watching`, `printers[].print_stops_sent`, `printers[].print_stop_answers`, `printers[].warning_answers_sent`, `printers[].warning_answers_held`, `printers[].warning_answer_replies`, `printers[].removed`, `printers[].outage`, `printers[].followed` |
+| `connector-relay/sync-answer-prusa.json` | `jobs`, `jobs[].id`, `jobs[].printer`, `jobs[].download_path`, `jobs[].filename`, `jobs[].created_at`, `jobs[].size`, `jobs[].sha256`, `jobs[].cancel`, `jobs[].start_granted`, `print_stops`, `warning_answers`, `remove`, `remove[].printer`, `remove[].file`, `connection_changes`, `connection_changes[].id`, `connection_changes[].printer`, `connection_changes[].add`, `connection_changes[].kind`, `connection_changes[].values`, `connection_changes[].values.address`, `connection_changes[].values.username`, `connection_changes[].values.password`, `printers`, `printers[].printer`, `printers[].name`, `printers[].kind`, `printers[].printer_family`, `printers[].printer_family.standing`, `printers[].printer_family.start_address`, `printers[].printer_family.upload_folder`, `printers[].printer_family.whole_report_every_s`, `printers[].printer_family.reports`, `forget`, `connector_name`, `model_marks`, `values_asked`, `pictures_asked`, `holds`, `stopping`, `printer_messages`, `printer_messages_filter`, `printer_messages_filter.ignored_paths`, `printer_messages_filter.pass_on_every_s` |
+| `connector-relay/printer-values-answer-prusa.json` | `ask`, `printer`, `values`, `values.address`, `values.username`, `values.password` |
+| `connector-relay/telemetry-prusa.json` | `connector`, `boot`, `platform`, `platform.os`, `platform.os_version`, `platform.machine`, `platform.runtime`, `reports`, `printer_messages`, `printer_messages[].seq`, `printer_messages[].at`, `printer_messages[].bytes`, `printer_messages[].printer`, `printer_messages[].message`, `printer_messages[].message.prusalink`, `printer_messages[].message.prusalink.path`, `printer_messages[].message.prusalink.status`, `printer_messages[].message.prusalink.body` |
+| `connector-relay/ack-start-refused-prusa.json` | `ok`, `error`, `code`, `detail`, `printer_file`, `start_answer`, `start_answer.command`, `start_answer.result`, `start_answer.reason` |
+| `connector-relay/connector-version.json` | `format`, `code`, `built`, `commit`, `abilities`, `files` |

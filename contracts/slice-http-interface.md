@@ -607,3 +607,17 @@ nothing: the same functions the slice path runs. Every report carries `where` `{
 
 Its codes, `slice.bad_filament_overrides`, `slice.unknown_filament` and
 `slice.setting_past_printer_limit`, are in [Error codes](#error-codes).
+
+## To be built: Prusa printers
+
+Built by unit 1. No route and no field is new. The catalog holds one more printer type and nozzle, `Prusa MK3S+
+0.4 nozzle`, of the model `Prusa MK3S+`:
+
+- its `nozzle_flow` is `standard` only, and the slice service's default flow for a plate that names none is `standard` where
+  the printer has no High Flow nozzle;
+- "Generic PETG" has a filament profile for it, `Generic PETG @Prusa MK3S+ 0.4 nozzle`, and no other catalog
+  filament fits it;
+- its row of the table of layers is `0.15mm Quality`, `0.20mm Speed` and `0.30mm Draft`, each with Orca's suffix for the printer;
+- its name holds a `+`: a query that carries it writes `%2B`.
+
+The figures of the catalog's size in this document (57 printer types and nozzles) become 58.

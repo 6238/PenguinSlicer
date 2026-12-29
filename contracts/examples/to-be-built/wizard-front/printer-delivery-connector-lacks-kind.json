@@ -1,0 +1,20 @@
+{
+  "progress": {
+    "job": "j7a2c0e95",
+    "state": "failed",
+    "stage": "waiting_for_connector",
+    "stage_label": "Waiting for the printer connector",
+    "elapsed_s": 12.0,
+    "sequence": 2,
+    "file": "L_Bracket-20261229-1102.gcode.3mf",
+    "error": {
+      "code": "delivery.connector_lacks_kind",
+      "message": "The print did not start, because the printer connector Shop cannot use a Prusa printer yet.",
+      "remedy": "Restart it on its computer, then send again.",
+      "retryable": false,
+      "detail": "restart: connector d3f8a61c09b27e450 lists no prusa_link; delivery job j7a2c0e95 was not started at the printer",
+      "where": {"stage": "waiting_for_connector"}
+    },
+    "sliced_file_kept": {"slice": "b71c4e09", "expires_at": "2026-12-29T21:02:30Z", "expires_in_s": 7188}
+  }
+}
