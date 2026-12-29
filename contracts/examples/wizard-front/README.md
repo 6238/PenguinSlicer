@@ -236,6 +236,15 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [report-failure-catalog-lost-shown.json](report-failure-catalog-lost-shown.json) | The page's line `catalog_lost_shown` | stage 2 |
 | [report-failure-printer-type-none.json](report-failure-printer-type-none.json) | The page's line `printer_type_none` | stage 2 |
 | [report-failure-camera-picture-not-shown.json](report-failure-camera-picture-not-shown.json) | The page's line `camera_picture_not_shown` | camera pictures |
+| [printers-prusa.json](printers-prusa.json) | The answer to `GET /api/printers`: a Prusa, two printer connectors with `adds`, an addition that failed | Prusa printers |
+| [printer-add-request-prusa.json](printer-add-request-prusa.json) | The body of `POST /api/printer/printers` for a Prusa, with made-up values | Prusa printers |
+| [printer-values-prusa.json](printer-values-prusa.json) | The answer to `GET /api/printer/printers/<id>/values` for a Prusa, made-up values | Prusa printers |
+| [printer-connection-change-request-prusa.json](printer-connection-change-request-prusa.json) | The body of `POST /api/printer/connection-change`: a new username and password | Prusa printers |
+| [printer-add-connector-lacks-kind.json](printer-add-connector-lacks-kind.json) | `delivery.connector_lacks_kind` at an addition: a restart helps | Prusa printers |
+| [printer-send-connector-lacks-kind.json](printer-send-connector-lacks-kind.json) | `delivery.connector_lacks_kind` at a send: the Mac's program is not out | Prusa printers |
+| [printer-delivery-connector-lacks-kind.json](printer-delivery-connector-lacks-kind.json) | A delivery job ended `delivery.connector_lacks_kind` | Prusa printers |
+| [printer-username-invalid.json](printer-username-invalid.json) | `delivery.username_invalid` | Prusa printers |
+| [printer-password-invalid.json](printer-password-invalid.json) | `delivery.password_invalid` | Prusa printers |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no

@@ -46,9 +46,10 @@ def test_the_printer_profile_is_written_for_the_flow_asked(catalog, flow, word):
 @pytest.mark.parametrize("printer, filament, process, flow", [
     (H2S_06, PETG_H2S, "0.24mm Balanced Quality @BBL H2S 0.6 nozzle", "high_flow"),
     (H2S_02, "Generic PETG @BBL H2S 0.2 nozzle", "0.10mm Standard @BBL H2S 0.2 nozzle", "standard"),
+    ("Prusa MK3S+ 0.4 nozzle", "Generic PETG @Prusa MK3S+ 0.4 nozzle", "0.20mm Speed @MK3S 0.4", "standard"),
 ])
-def test_nozzle_flow_left_out_is_high_flow_but_standard_for_a_0_2_mm_nozzle(catalog, printer, filament, process,
-                                                                             flow):
+def test_nozzle_flow_left_out_is_high_flow_but_standard_where_there_is_no_high_flow_nozzle(catalog, printer, filament,
+                                                                                           process, flow):
     assert plate_needs(choose_profiles(printer, filament, process, catalog))["nozzle_flow"] == flow
 
 
@@ -60,7 +61,6 @@ def test_the_summary_names_the_printer_type_sliced_for(catalog):
 
 @pytest.mark.parametrize("printer, flow", [
     (A1_04, "high_flow"),          # an A1 has no High Flow nozzle
-    (A1_04, None),                 # left out, High Flow: no pair of the catalog
     (H2S_02, "high_flow"),         # a 0.2 mm nozzle is standard only
 ])
 def test_a_printer_type_and_nozzle_the_catalog_lacks_is_an_unknown_printer(catalog, printer, flow):

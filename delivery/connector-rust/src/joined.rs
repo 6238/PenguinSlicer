@@ -13,6 +13,7 @@ use crate::camera_pictures::{self, CameraPictures, Held};
 use crate::connection_check::PrinterCheck;
 use crate::connections::Waits;
 use crate::connections::port::Connections;
+use crate::connections::prusalink::PrusaLinkPort;
 use crate::log_file::LogFile;
 use crate::observe::this_computer::ThisComputer;
 use crate::pairing;
@@ -20,6 +21,7 @@ use crate::paths::{self, Home};
 use crate::planted::Planted;
 use crate::ports::{Chance, Clock, Fault, Http, Runners, Stop, Tell};
 use crate::printer_messages::PrinterMessages;
+use crate::printer_run::made_by;
 use crate::relay_client::over_https::Https;
 use crate::relay_client::{RelayClient, RelayError};
 use crate::run_loop::{Around, RunLoop};
@@ -52,7 +54,7 @@ pub fn named(printer: &Printer) -> String {
     match (&*printer.name, &*printer.printer_model, &*printer.printer_ip) {
         ("", "", "") => "the printer".into(),
         ("", "", address) => format!("the printer at {address}"),
-        ("", model, _) => format!("Bambu Lab {model}"),
+        ("", model, _) => made_by(printer, model),
         (name, ..) => name.to_owned(),
     }
 }
@@ -199,7 +201,13 @@ pub fn run(start: Start) -> Result<(), String> {
         });
         let writer = Arc::new(SettingsWriter::new(&home, settings.clone()));
         let start_printer = starting::start_printer(starting::Around {
-            port: Box::new(move |_| Arc::new(Connections::new(Waits::default(), on_fault.clone()))),
+            port: {
+                let waits = Waits::new(&timing);
+                Box::new(move |printer| match printer.is_prusa() {
+                    true => Arc::new(PrusaLinkPort::new(waits, on_fault.clone())),
+                    false => Arc::new(Connections::new(waits, on_fault.clone())),
+                })
+            },
             clock: clock.clone(),
             stop: stop.clone(),
             chance: chance.clone(),

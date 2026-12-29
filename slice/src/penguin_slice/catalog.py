@@ -1,5 +1,5 @@
 """The profile catalog as the slice service holds it: Orca's printer profiles of every
-single-nozzle Bambu Lab model with the flows each is built for, its filament profiles grouped
+single-nozzle Bambu Lab model and of the Prusa MK3S+ with the flows each is built for, its filament profiles grouped
 by catalog filament, its Orca print settings, the offered list and the table of layers
 (the wider profile catalog's details, "How it is stored", "The offered list"; the profiles
 design's "The table of layers").
@@ -41,7 +41,7 @@ LAYERS_PATH = PROFILES_DIR / "layers-table.json"
 FLOWS = ("standard", "high_flow")
 FLOW_VARIANT_WORDS = {"standard": "Standard", "high_flow": "High Flow"}
 #: A nozzle of this diameter is standard only (Orca's Plater.cpp at v2.4.2, read on the web;
-#: believed), and a plate configuration that leaves `nozzle_flow` out slices it as standard.
+#: believed).
 STANDARD_ONLY_MM = 0.2
 DIAMETER_TOLERANCE_MM = 0.01     # printer delivery's tolerance for two nozzle diameters
 #: The plate, which no vendor profile carries (flatten_orca_profiles.py says why both).
@@ -279,9 +279,8 @@ class Catalog:
 
     def default_flow(self, name):
         """The flow a plate configuration that leaves `nozzle_flow` out slices for: High Flow,
-        but standard for a 0.2 mm nozzle."""
-        entry = self.printer(name)
-        return "standard" if entry is not None and is_standard_only(entry["nozzle_diameter_mm"]) else "high_flow"
+        but standard where the printer has no High Flow nozzle."""
+        return "high_flow" if self.has_pair(name, "high_flow") else "standard"
 
     def printer_profile(self, name, flow):
         """Orca's printer profile `name` assembled for `flow`: its type's shared settings, its

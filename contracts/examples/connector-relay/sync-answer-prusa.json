@@ -1,0 +1,43 @@
+{
+  "jobs": [
+    {
+      "id": "j7d31a9e0",
+      "printer": "p6c3e0a9d4f17b285",
+      "download_path": "/printer/download/j7d31a9e0/a9c0e1d2b3f4a5c6d7e8f90a1b2c3d4e",
+      "filename": "L_Bracket-20261229-0930.gcode.3mf",
+      "created_at": 1798565400.0,
+      "size": 2097152,
+      "sha256": "9f8e7d6c5b4a39281706f5e4d3c2b1a04b9e0c7d21f35a86e0d4c3b2a19f8e7d",
+      "cancel": false,
+      "start_granted": false
+    }
+  ],
+  "print_stops": [],
+  "warning_answers": [],
+  "remove": [
+    {"printer": "p6c3e0a9d4f17b285", "file": "Gusset_Plate-20261228-1205-j5b20e7c4.gcode"}
+  ],
+  "connection_changes": [
+    {"id": "c2d9f4a60b83e71c5", "printer": "p3b8f1d7a2c90e465", "add": true, "kind": "prusa",
+     "values": {"address": "192.168.1.60", "username": "maker", "password": "[password]"}}
+  ],
+  "printers": [
+    {"printer": "p6c3e0a9d4f17b285", "name": "Bench MK3S+", "kind": "prusa",
+     "printer_family": {"standing": "believed", "start_address": null, "upload_folder": null,
+                        "whole_report_every_s": null, "reports": "prusalink"}}
+  ],
+  "forget": [],
+  "connector_name": "Shop",
+  "model_marks": {"093": "H2S", "01P": "P1S"},
+  "values_asked": [],
+  "pictures_asked": [],
+  "holds": true,
+  "stopping": false,
+  "printer_messages": true,
+  "printer_messages_filter": {
+    "ignored_paths": ["prusalink.body.printer.temp_nozzle", "prusalink.body.printer.temp_bed",
+                      "prusalink.body.printer.axis_z", "prusalink.body.printer.fan_hotend",
+                      "prusalink.body.printer.fan_print", "prusalink.body.job.time_printing"],
+    "pass_on_every_s": 60
+  }
+}

@@ -171,8 +171,8 @@ def normalize_code(value):
 # new_job_id() draws eight hex digits; a seven-digit id such as 'j8f3a2c1' is
 # accepted too, so a name written by hand from the documentation still reads back cleanly.
 # The H2S reports the name without its extension (`subtask_name`), so a suffix at the very
-# end is a suffix too.
-_JOB_SUFFIX_RE = re.compile(r'-j[0-9a-fA-F]{7,8}(?=(\.gcode\.3mf)?$)')
+# end is a suffix too. A Prusa's file ends in '.gcode'.
+_JOB_SUFFIX_RE = re.compile(r'-j[0-9a-fA-F]{7,8}(?=(\.gcode(\.3mf)?)?$)')
 #: A delivery job's id inside a name the printer reports.
 _JOB_IDS_RE = re.compile(r'(?<=-)j[0-9a-f]{7,8}(?![0-9a-f])')
 
@@ -326,7 +326,7 @@ class PrinterRelay:
         return True
 
     def _finish(self, code, record, job, *, ok, reason, error_code=None, detail=None,
-                fields=None):
+                fields=None, variant=None):
         """Record a job's outcome and clear the job slot. Caller holds the lock.
 
         The delivery job lives on: an ok start moves it to `printing`, a cancel to
@@ -334,7 +334,7 @@ class PrinterRelay:
         now = self._clock()
         record.job = None
         report = None if ok else errors.error_report(reason, code=error_code, detail=detail,
-                                                     fields=fields)
+                                                     fields=fields, variant=variant)
         if error_code == 'delivery.cancelled':
             report = None
         delivery = self._deliveries.get(job['id'])
@@ -620,12 +620,13 @@ class PrinterRelay:
             self._note(delivery)
 
     def finish_job(self, code, job_id, *, ok, reason, error_code=None, detail=None,
-                   fields=None):
+                   fields=None, variant=None):
         """Record an acknowledgement. Returns (found, group_number); found False means the
         connector acked a job this relay no longer holds, which the connector treats as final.
 
         `error_code` is the connector's code for the failure, `detail` its evidence, `fields`
-        the figures that fill its sentence (errors.connector_fields keeps the known ones)."""
+        the figures that fill its sentence (errors.connector_fields keeps the known ones),
+        `variant` the sentence of a code that has several (errors.VARIANTS)."""
         code = self._key(code)
         if code is None:
             return False, None
@@ -643,7 +644,7 @@ class PrinterRelay:
                 error_code = 'delivery.cancelled'
             self._finish(code, record, job, ok=bool(ok), reason=reason,
                          error_code=None if ok else error_code, detail=detail,
-                         fields=fields)
+                         fields=fields, variant=variant)
             self._touch(record)
             return True, group_number
 

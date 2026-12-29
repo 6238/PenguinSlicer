@@ -38,7 +38,7 @@
     "configuration area", "Developer Mode", "filament", "filament source", "High Flow", "History",
     "instance", "LAN Only Mode", "Layers", "model", "nozzle flow", "Onshape group",
     "printer connector", "printer details", "printer type", "printer-status icon", "profile",
-    "serial number", "slice", "sliced file", "step", "view tips"
+    "PrusaLink", "serial number", "slice", "sliced file", "step", "view tips"
   ],
   "enforced_terms": [
     "Onshape group", "printer connector", "configuration area", "printer-status icon",

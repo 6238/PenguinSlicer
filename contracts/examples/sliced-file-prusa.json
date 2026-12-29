@@ -1,0 +1,17 @@
+{
+  "file": "L_Bracket-20261229-0930.gcode.3mf",
+  "printer_file": "gcode",
+  "instances": 1,
+  "print_time_s": 1635.0,
+  "filament_m": 3.41,
+  "filament_g": 10.35,
+  "layer_count": 60,
+  "warnings": [],
+  "part_warnings": [],
+  "material": "PETG",
+  "nozzle_diameter_mm": 0.4,
+  "nozzle_flow": "standard",
+  "printer_model": "Prusa MK3S+",
+  "filament_id": "GFG99",
+  "filament_profile": "Generic PETG"
+}

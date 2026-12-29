@@ -10,6 +10,8 @@ ports the system chooses, with fresh folders.
   is also written whole into its kept folder (`received`), so a test compares it with the
   sliced file. A restart starts a new simulated printer on the same two ports, with the
   scenario the test names.
+- `SimulatedPrusa`: `python -m simulator.prusalink --scenario <name> --port 0 …`, a Prusa MK3S+ behind
+  PrusaLink, held and read as `SimulatedPrinter` is. Its `address` is `127.0.0.1:<port>`.
 - `Connector`: `python -m penguin_delivery_connector pair --home <folder> --backend <front
   server>`, which asks nothing, gives the pairing code it shows; then `run --home <folder>` is
   the connector itself, stopped by Ctrl-C (`SIGINT`) as a person stops it, and started again
@@ -143,6 +145,10 @@ class SimulatedPrinter:
         """Its IP address as typed in an addition, with its two ports."""
         return f"{LOOPBACK}:{self.mqtt_port},{self.ftps_port}"
 
+    def fields(self):
+        """What is typed in Add a printer, but the name, in the order of its fields."""
+        return self.serial, self.address, self.access_code
+
     def values(self, access_code=None):
         """The three values typed in Add a printer, as the page sends them."""
         return {"serial": self.serial, "address": self.address,
@@ -194,6 +200,33 @@ class SimulatedPrinter:
     def close(self):
         for running in _each(self.previous, self.running):
             running.close()
+
+
+class SimulatedPrusa(SimulatedPrinter):
+    """The simulated PrusaLink (delivery/simulator/prusalink.py). Only the Rust connector talks to it."""
+
+    port = 0
+
+    def start(self):
+        self.starts += 1
+        self.serial = "CZPX0000X000XC00001"
+        argv = [DELIVERY_PYTHON, "-m", "simulator.prusalink", "--scenario", self.scenario, "--port", self.port,
+                "--step-seconds", self.step_s, "--serial", self.serial,
+                "--keep-files", self.kept, "--hold-while", self.print_hold]
+        self.running = Running(f"prusa-{self.starts}", argv, cwd=DELIVERY,
+                               env=_clean_environ({}), log_path=self.folder / "printer.log")
+        self.port = int(re.search(r":(\d+)$", self.wait_for(r"on 127\.0\.0\.1:\d+$", "its port").text).group(1))
+        named = self.wait_for(r"username \S+, password \S+", "its username and password")
+        self.username, self.password = re.search(r"username (\S+), password (\S+)", named.text).groups()
+        return self
+
+    @property
+    def address(self):
+        return f"{LOOPBACK}:{self.port}"
+
+    def fields(self):
+        """What is typed in Add a printer once Prusa MK3S+ is chosen, but the name."""
+        return self.address, self.username, self.password
 
 
 class Connector:

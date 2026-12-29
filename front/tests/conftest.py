@@ -311,9 +311,11 @@ def _watch_the_real_relay(monkeypatch, watch):
     real_change = relay_class.connection_change
 
     def connection_change(self, asker, printer, values, *args, **kwargs):
-        # A printer's access code entered on the page: in no line and no answer to a page.
-        if isinstance(values, dict) and isinstance(values.get("access_code"), str):
-            watch.secret(values["access_code"])
+        # A printer's access code, or a Prusa's username and password, entered on the page: in
+        # no line and no answer to a page.
+        for name in ("access_code", "username", "password"):
+            if isinstance(values, dict) and isinstance(values.get(name), str):
+                watch.secret(values[name])
         return real_change(self, asker, printer, values, *args, **kwargs)
 
     monkeypatch.setattr(relay_class, "pair_connector", pair_connector)

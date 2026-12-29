@@ -34,9 +34,14 @@ to each (`delivery/tests/test_connector_relay_contract.py` and the tests each ro
 | [telemetry-answer-printer-messages.json](telemetry-answer-printer-messages.json) | The telemetry answer to it, with the mark of the printer messages taken (`printer_messages_through`) |
 | [telemetry-connection-checked.json](telemetry-connection-checked.json) | A telemetry report of the connection check (`connection_checked`): the login refused the access code at a `pair` on Windows |
 | [telemetry-outage-reports.json](telemetry-outage-reports.json) | A telemetry request holding one report of each event of a printer that cannot be connected to: `printer_probe`, `printer_certificate`, `connection_change`, `printer_follow_refused`, `printer_followed` |
+| [sync-body-prusa.json](sync-body-prusa.json) | The body of a sync with a Prusa printing, PrusaLink's answers passed on, and the result of its addition with `serial_end` |
+| [sync-answer-prusa.json](sync-answer-prusa.json) | A sync answer with a delivery job for a Prusa, a file to remove from it and the addition of another |
+| [printer-values-answer-prusa.json](printer-values-answer-prusa.json) | The connector's answer for a Prusa's three values |
+| [ack-start-refused-prusa.json](ack-start-refused-prusa.json) | An acknowledgement of a start PrusaLink refused, with its status and its words |
+| [telemetry-prusa.json](telemetry-prusa.json) | Telemetry holding one of PrusaLink's answers |
 | [connector-entry.json](connector-entry.json) | The keyword arguments of the call that `connector.py` makes into the connector's code, at a start on Windows whose fetch failed; read by the connector's entry tests (`delivery/connector/tests/test_connector_entry.py`) |
 | [connector-current.json](connector-current.json) | The answer of `GET /connector/current`: the connector version served, each file by its download address |
-| [connector-version.json](connector-version.json) | `version.json`, a connector version's own report, each file by its name in the connector bucket |
+| [connector-version.json](connector-version.json) | `version.json`, a connector version's own report, with what its programs can do, each file by its name in the connector bucket |
 
 The ids, names and times are those of the printer's files in
 [wizard-front/](../wizard-front/README.md) and [relay-caller/](../relay-caller/README.md): the

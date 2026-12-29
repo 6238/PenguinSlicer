@@ -100,6 +100,9 @@ timing! {
     // The printer's connection.
     /// The least gap between two requests for a whole report, and the most a family's may be.
     whole_report_seconds = crate::printer_values::WHOLE_REPORT_S, Option;
+    /// Between two looks at a Prusa's PrusaLink, and while a print of ours goes on there.
+    prusa_look_seconds = 5.0, Option;
+    prusa_printing_look_seconds = 2.0, Option;
     /// The check of a printer being added: for the certificate, and for a first status.
     serial_check_seconds = 15.0, Option;
     first_status_seconds = 20.0, Option;
@@ -213,6 +216,9 @@ mod tests {
             "--address-try-seconds",
             "--serial-check-seconds",
             "--first-status-seconds",
+            // A Prusa's, which the Python connector does not serve.
+            "--prusa-look-seconds",
+            "--prusa-printing-look-seconds",
         ] {
             assert_eq!(timing.option(option, "0.25"), Some(Ok(())), "{option}");
         }

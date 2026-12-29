@@ -1564,12 +1564,29 @@ flow only where its `print_extruder_variant` holds that flow's string. The names
 machines are dropped from `compatible_printers`; every left-out profile is listed in the
 index's `skipped` (`kind`, `name`, `reason`).
 
-**As built from Orca 2.4.2** (Thu 2026-12-17): 9 printer types, 36 printer profiles, 57
+**Printers of other makers** (`OTHER_PRINTERS`, `add_other_printer`; built Tue 2026-12-29). One row a
+printer: the vendor's tree of the installed Orca, its machine profile, the name and `printer_model` the
+catalog gives it, `printer_file`, and each filament profile it gets with the alias and filament id it
+takes there. The one row is the vendor `Prusa`'s `Prusa MK3S 0.4 nozzle` as `Prusa MK3S+ 0.4 nozzle`,
+model `Prusa MK3S+`, `printer_file` `"gcode"`, with `Prusa Generic PETG` as `Generic PETG @Prusa MK3S+
+0.4 nozzle` (alias `Generic PETG`, filament id `GFG99`, so a printer's spool is matched as for the other
+printers). Every set of the vendor's Orca print settings that names the machine profile is taken, its
+`compatible_printers` the catalog's name. `printer_file` is in the printer's entry of `index.json`, and in
+no Bambu Lab printer's; the summary holds it after `file` only when the entry does (`service.py`), and
+printer delivery reads it to send G-code. The Prusa sets say the order of the walls under
+`wall_infill_order`, which Orca converts when it reads a file and the table of settings does not hold:
+the build writes it as `wall_sequence` `outer wall/inner wall`, with `precise_outer_wall` `0`, which Orca
+ignores for that order while warning at each slice that it does (the same moves either way, seen with
+the real Orca on Tue 2026-12-29). Tests: `tests/test_catalog_build.py` (a made-up maker's tree beside
+the made-up BBL tree), `tests/test_profile_check.py` (its limits), `tests/test_print_config_flows.py`,
+`tests/test_contracts.py` (the summary); with the real Orca, `tests_orca/test_prusa.py`.
+
+**As built from Orca 2.4.2** (Tue 2026-12-29): 10 printer types, 37 printer profiles, 58
 printer types and nozzles, 234 catalog filaments (233 of Orca's and the own G-Flex one) with
-1,468 filament profiles (1 own), 150 sets of Orca print settings; skipped: 12 printer
-profiles, 530 filament profiles, 48 sets. 394 files, 6,699,557 bytes; the largest
-`index.json`, 175,244 bytes (its `skipped` list), then `printer/Bambu_Lab_X1E.json`, 103,594,
-and `filament/Bambu_PC.json`, 69,797; `layers-table.json` 8,634 bytes.
+1,469 filament profiles (1 own), 158 sets of Orca print settings; skipped: 12 printer
+profiles, 530 filament profiles, 48 sets. 403 files, 6,774,601 bytes; the largest
+`index.json`, 177,830 bytes (its `skipped` list), then `printer/Bambu_Lab_X1E.json`, 103,594,
+and `filament/Generic_PETG.json`, 70,392; `layers-table.json` 8,841 bytes.
 
 **How it is stored** (`profiles/catalog/`). Grouped files, JSON indented by one with sorted
 keys: one per printer type in `printer/` (`format`, `model`, `shared`, `profiles`: each
@@ -1609,8 +1626,8 @@ happened on Thu 2026-12-17 when it did not).
 **Which printer type and nozzle.** `print_config.choose_profiles(printer, filament, process,
 catalog=None, nozzle_flow=None)`: `printer` `None` is the default set (which may name only its
 own filament and process). Otherwise (`printer`, `nozzle_flow`) must be a pair of the catalog
-(`Catalog.has_pair`), `nozzle_flow` `None` meaning `Catalog.default_flow`: High Flow, but
-standard for a 0.2 mm nozzle, which is what a plate configuration of before slices for. A
+(`Catalog.has_pair`), `nozzle_flow` `None` meaning `Catalog.default_flow`: High Flow, but standard where
+the catalog holds no High Flow for the printer, which is what a plate configuration of before slices for. A
 printer the catalog lacks is `slice.unknown_printer` with the sentence "The printer '…' is
 not one the slicer knows." and the detail "printer '…' is not in the catalog"; a pair it
 lacks the same sentence with "printer '…' with nozzle_flow '…' is not in the catalog". A
@@ -1637,7 +1654,7 @@ holds `{"alias": "Polymaker G-Flex PETG", "reason": "kept for pages of before on
 "rows"}`, one row for each printer profile, `{"thin", "medium", "thick", "thin_as_medium",
 "thick_as_medium"}`, written by the build's `layers_table` by
 [the profiles design's rule](../docs/specs/2026-12-15-group-profiles-design-details.md#the-table-of-layers);
-the rule itself is not changed. As built (36 rows): the four H2S rows equal the design's.
+the rule itself is not changed. As built (37 rows): the four H2S rows equal the design's.
 Rows whose Medium is not Orca's `default_print_profile`: the A1's 0.6 mm nozzle (its default
 "0.30mm Strength @BBL A1 0.6 nozzle" is no candidate; Medium is "0.30mm Standard @BBL A1 0.6
 nozzle", the candidate at its height) and, by the rule of three, the H2S's and the P2S's 0.6
@@ -1707,7 +1724,8 @@ agent who builds a catalog: `make -C slice catalog-calibration [OUT=<record>]`
 (`scripts/catalog_calibration.py`), under the real-Orca lock and the limits of
 `make test-orca-locked` ([Tests](#tests)). For each printer type and nozzle it slices the
 sample part through the HTTP interface with the printer profile's `default_process` and the
-filament profile of `Generic PLA High Speed` that fits it, and records the verdict: done with
+filament profile of `Generic PLA High Speed` that fits it, or of `Generic PETG` where none does (the
+Prusa MK3S+), and records the verdict: done with
 the summary's nozzle diameter and flow (a summary naming another nozzle is a failure), or the
 failure's code and sentence. It then slices `Generic PLA` on `Bambu Lab P1S 0.4 nozzle` High
 Flow, a filament with no form for that nozzle, and records whether Orca sliced with its
@@ -1852,7 +1870,7 @@ service's to check ([the configuration](../contracts/configuration.md#when-a-doc
 every profile's three names pass `choose_profiles` and its overrides pass
 `validate_overrides`; `tests/test_default_profiles_meet_the_check.py` holds every profile of
 the built-in default to the one check ([Filament settings and the one check](#filament-settings-and-the-one-check))
-on every printer type and nozzle its catalog filament fits (57 for each of Generic PETG and
+on every printer type and nozzle its catalog filament fits (58 for Generic PETG, 57 for
 Generic PLA), with no problem; and every profile of the built-in default slices with supports on
 (`supports_on`), of an automatic `support_type`, with neither `support_on_build_plate_only`
 nor `support_critical_regions_only` turned on, the owner's condition of Sat 2026-12-05,
@@ -2032,7 +2050,7 @@ the same 500. The front server passes the table to the wizard unchanged and keep
 from one start to the next.
 
 **The process values** (`catalog.process_values`, worked out once per process at the start):
-for every set of Orca print settings of the catalog (150) and every setting of the table,
+for every set of Orca print settings of the catalog (158) and every setting of the table,
 the set's own value (a list's first: Orca 2.4.2 reads a setting held for each variant as one
 value, and no table setting is `per_variant` at 2.4.2, `print_options_with_variant` holding
 none), else Orca's default (`catalog.setting_defaults`: the entry's `default`, else the kept
@@ -2132,7 +2150,7 @@ archive: verified, idempotent, a stamp with another checksum fetched again, cach
 checksum, a missing file or a failed move keeping nothing new, no member outside its folder
 written. `tests/test_settings_table.py` holds the checked-in
 table to its contract (each entry's fields for its kind, the values worked out for every set
-of the catalog (150) with every setting, each set's own value accepted, nothing
+of the catalog (158) with every setting, each set's own value accepted, nothing
 programmatic and no filament or printer setting among `settings`, the contract's
 example of the same shape) and produces every acceptance and refusal, with `per_variant`
 on a table that says a setting is; `tests/test_settings_table_formats.py` holds format 1 equal
@@ -2270,7 +2288,7 @@ that send nothing. Tests: `tests/test_profile_check.py` (every problem, at a sav
 printer type and nozzle, the limits, a percentage not held, an alias that does not fit
 passed over, a lost catalog filament, an unknown printer type or flow, at most fifty, each
 form refused, the contract's examples), `tests/test_default_profiles_meet_the_check.py`
-(every built-in default profile on each of the 57 printer types and nozzles its catalog
+(every built-in default profile on each of the 58 printer types and nozzles its catalog
 filament fits, no problem; an acceleration of 30000 planted gives 50 problems).
 
 **The H2S's 0.8 mm nozzle, an open finding.** With the real Orca on Thu 2026-12-17
@@ -2323,7 +2341,7 @@ writes `filament_values` (`alias`, `printer`, `nozzle_flow`, `filament_profile`)
 (`catalog_routes.entries`, `catalog.entries_answer`;
 [the request](../contracts/examples/slice-http/catalog-entries-request.json),
 [the answer](../contracts/examples/slice-http/catalog-entries.json)): a body of `printers`
-(each `{printer, nozzle_flow}`, at most the catalog's count of printer types and nozzles, 57,
+(each `{printer, nozzle_flow}`, at most the catalog's count of printer types and nozzles, 58,
 read from it), `filaments` (at most `MAX_ENTRIES_FILAMENTS`, 100) and optionally
 `process_names` (at most `MAX_ENTRIES_PROCESS_NAMES`, 100), each name at most
 `MAX_ENTRIES_NAME_CHARS`, 120 characters. A body that is not that, with another field, or

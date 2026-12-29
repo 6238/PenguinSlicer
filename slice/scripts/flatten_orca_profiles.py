@@ -31,7 +31,9 @@ flow only where print_extruder_variant holds its string. The files are grouped:
 one per printer type (printer/), one per catalog filament (filament/, the part of
 a filament profile's name before " @"), each a `shared` part and each profile's
 own settings, and one flattened file per set of Orca print settings (process/),
-with index.json. What the build leaves out is listed in the index's `skipped`.
+with index.json. What the build leaves out of the BBL tree is listed in the index's
+`skipped`. The printers of other makers are the rows of OTHER_PRINTERS, each with the
+filament profiles it names and Orca's print settings for it (add_other_printer).
 The offered list (profiles/offered.json) is checked against the catalog, and its
 `removed` entries are left out of it.
 
@@ -103,6 +105,15 @@ BUILD_WRITTEN = ("inherits", "from", "type")
 # nozzle of a two-nozzle printer"), each machine profile listed in the index's `skipped`
 # with the filament profiles and Orca print settings that fit only them.
 TWO_NOZZLE_MODELS = ("Bambu Lab H2D", "Bambu Lab H2D Pro", "Bambu Lab X2D")
+# The printers of other makers than Bambu Lab, one row each: the folder of Orca's profile tree
+# (`vendor`), Orca's name of the machine profile, our `name` and `model` for it, what the printer
+# itself takes (`printer_file`, the sliced file's summary) and, of Orca's filament profiles for
+# it, the ones taken: each its catalog filament and that filament's id, a text. Every set of
+# Orca print settings that names the machine profile is taken.
+OTHER_PRINTERS = (
+    {"vendor": "Prusa", "profile": "Prusa MK3S 0.4 nozzle", "name": "Prusa MK3S+ 0.4 nozzle", "model": "Prusa MK3S+",
+     "printer_file": "gcode", "filaments": {"Prusa Generic PETG": ("Generic PETG", "GFG99")}},
+)
 # The families of Orca print settings that are not general-purpose, never a candidate of the
 # table of layers (the words between "mm " and " @").
 NOT_GENERAL_PURPOSE = ("Strength", "High Quality")
@@ -585,6 +596,42 @@ def group(profiles):
     return shared, own
 
 
+def add_other_printer(row, vendor_dir, library_dir, catalog, entries):
+    """Write one row of OTHER_PRINTERS into the catalog being built, under our names. What a
+    Bambu Lab profile says and this maker's leave out is written in: one direct drive with the
+    standard flow in each of the three kinds, and the textured plate's temperatures (the slice
+    service slices for that plate), those of the filament profile's smooth hot plate."""
+    indexes = {kind: build_name_index([vendor_dir, library_dir], kind)[0] for kind in VARIANT_KEYS}
+
+    def flatten(kind, orca_name):
+        return {VARIANT_KEYS[kind]: ["Direct Drive Standard"], **flatten_indexed(indexes[kind], kind, orca_name)}
+
+    name = row["name"]
+    machine = {"extruder_type": ["Direct Drive"], **flatten("machine", row["profile"]),
+               "name": name, "printer_model": row["model"]}
+    catalog["printers"][name] = machine
+    entries[name] = {**printer_entry(name, machine)[0], "printer_file": row["printer_file"]}
+    fits = [{"printer": name, "nozzle_flow": flow} for flow in entries[name]["nozzle_flows"]]
+
+    for orca_name, (alias, filament_id) in row["filaments"].items():
+        ours, flat = f"{alias} @{name}", flatten("filament", orca_name)
+        plate = {f"textured_plate_temp{part}": flat[f"hot_plate_temp{part}"] for part in ("", "_initial_layer")}
+        catalog["filaments"][ours] = {**plate, **flat, "name": ours, "filament_id": filament_id,
+                                      "compatible_printers": [name]}
+        catalog["fits"][ours] = fits
+
+    for process in indexes["process"]:
+        flat = flatten("process", process)
+        if row["profile"] in (flat.get("compatible_printers") or []):
+            # The order of the walls under Orca's name of today, which the table of settings
+            # reads. Outer wall first, Orca ignores the precise wall and warns at each slice
+            # while it is on, its default: off, it prints the same.
+            if flat.pop("wall_infill_order", "") == "infill/outer wall/inner wall":
+                flat.update(wall_sequence="outer wall/inner wall", precise_outer_wall="0")
+            catalog["processes"][process] = {**flat, "compatible_printers": [name]}
+            catalog["fits"][process] = fits
+
+
 def _two_fits(alias, names, fits):
     """A fault when two filament profiles of one catalog filament fit one printer profile."""
     seen = {}
@@ -596,10 +643,11 @@ def _two_fits(alias, names, fits):
 
 
 def build_catalog(bbl_dir, library_dir, orca_version=None, own_filaments=None, offered=None,
-                  two_nozzle_models=TWO_NOZZLE_MODELS):
-    """The catalog from the BBL tree at `bbl_dir` and the library beside it, the own filament
+                  two_nozzle_models=TWO_NOZZLE_MODELS, other_printers=OTHER_PRINTERS):
+    """The catalog from the BBL tree at `bbl_dir` and the library beside it, the printers of
+    other makers in `other_printers` from their trees beside it, the own filament
     profiles of the folder `own_filaments` (none when None) and the offered list `offered`
-    (an empty one when None). Raises ValueError naming any fault. Returns {'printers':
+    (an empty one when None).Raises ValueError naming any fault. Returns {'printers':
     {name: flat}, 'filaments': {name: flat}, 'processes': {name: flat}, 'fits': {name: fits},
     'own': names, 'index': the index.json content, 'files': {path: content}, 'layers': the
     table of layers, 'shadowed': {kind: count}}."""
@@ -648,6 +696,9 @@ def build_catalog(bbl_dir, library_dir, orca_version=None, own_filaments=None, o
                 continue
             catalog[list_name][name] = flat
             catalog["fits"][name] = fits
+
+    for row in other_printers:
+        add_other_printer(row, bbl_dir.parent / row["vendor"], Path(library_dir), catalog, entries)
 
     if own_filaments is not None:
         add_own_filaments(own_filaments, catalog, tree_names["filament"])

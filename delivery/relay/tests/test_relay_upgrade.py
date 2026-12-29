@@ -135,7 +135,7 @@ def test_a_connector_without_several_printers_needs_a_restart():
         'failed', 'delivery.connector_needs_restart')
     printer = bench.relay.printer(ALEX).body['printer']
     assert printer['state'] == 'offline'
-    assert printer['outage'] == og.needs_restart_object()
+    assert printer['outage'] == og.connector_case(og.CONNECTOR_NEEDS_RESTART)
     listed = bench.relay.printers(ALEX).body['printers'][0]
     assert listed['outage']['case'] == 'connector_needs_restart'
     [line] = bench.log.events('printer_case')

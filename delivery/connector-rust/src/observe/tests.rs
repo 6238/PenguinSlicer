@@ -128,6 +128,7 @@ impl Kit {
             ports: Ports::default(),
             serial: paired().common_name,
             access_code: "73915820".into(),
+            username: None,
         };
         Self { clock, network, place }
     }

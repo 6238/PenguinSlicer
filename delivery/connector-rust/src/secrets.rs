@@ -336,7 +336,9 @@ impl Secrets {
             Value::Object(fields) => {
                 for (name, value) in fields {
                     match (name.as_str(), value) {
-                        ("access_code", Value::String(text)) => self.add(Secret::AccessCode, text),
+                        ("access_code" | "password", Value::String(text)) => {
+                            self.add(Secret::AccessCode, text)
+                        }
                         ("token", Value::String(text)) => self.add(Secret::Token, text),
                         (_, value) => self.add_answer(value),
                     }
@@ -485,6 +487,13 @@ mod tests {
 
     fn report(secrets: &Secrets, text: &str) -> String {
         secrets.report(text, &[])
+    }
+
+    #[test]
+    fn a_prusas_password_in_an_answer_is_a_secret_from_then_on() {
+        let secrets = Secrets::default();
+        secrets.add_answer(&json!({"connection_changes": [{"values": {"password": CODE}}]}));
+        assert_eq!(report(&secrets, &format!("before {CODE}, after")), "before <secret>, after");
     }
 
     /// `letter` in each form a library may write it in.

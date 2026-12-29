@@ -1,0 +1,60 @@
+{
+  "boot": "b71c0e2a",
+  "os": "Windows",
+  "hold": false,
+  "connection_changes": [
+    {"id": "c2d9f4a60b83e71c5", "printer": "p6c3e0a9d4f17b285",
+     "results": {"add": "applied"}, "existing": null, "serial_end": "7F2K"}
+  ],
+  "checking": [],
+  "printers": [
+    {
+      "printer": "p6c3e0a9d4f17b285",
+      "kind": "prusa",
+      "state": "running",
+      "unrecognised": null,
+      "file": "L_Bracket-20261229-0930-j7d31a9e0.gcode",
+      "job_name": "L_Bracket-20261229-0930-j7d31a9e0.gcode",
+      "stage_code": null,
+      "percent": 12,
+      "remaining_min": 41,
+      "layer": 0,
+      "layers": 0,
+      "whole": true,
+      "model": "MK3S+",
+      "found_by": "typed",
+      "found_age_s": null,
+      "report_age_s": 0,
+      "job_progress": {"id": "j7d31a9e0", "stage": "starting", "start_sent": true},
+      "printer_report": {
+        "status": {
+          "storage": [{"path": "/local", "name": "PrusaLink gcodes", "read_only": false,
+                       "free_space": 21474836480},
+                      {"path": "/sdcard", "read_only": true}],
+          "printer": {"state": "PRINTING", "temp_nozzle": 240.1, "target_nozzle": 240.0,
+                      "temp_bed": 85.0, "target_bed": 85.0,
+                      "status_printer": {"ok": true, "message": "OK"},
+                      "status_connect": {"ok": true, "message": "Connect isn't configured"}},
+          "job": {"id": 17, "progress": 12.0, "time_remaining": 2460, "time_printing": 335}
+        },
+        "job": {"id": 17, "state": "PRINTING", "progress": 12.0, "time_remaining": 2460,
+                "time_printing": 335,
+                "file": {"name": "L_Bracket-20261229-0930-j7d31a9e0.gcode",
+                         "display_name": "L_Bracket-20261229-0930-j7d31a9e0.gcode",
+                         "path": "/PrusaLink gcodes/L_Bracket-20261229-0930-j7d31a9e0.gcode",
+                         "size": 4120833}},
+        "nozzle_diameter": 0.4
+      },
+      "printer_report_cut": false,
+      "watching": {"id": "w0c4e8a2f6b1d3957", "job": "j7d31a9e0"},
+      "print_stops_sent": [],
+      "print_stop_answers": null,
+      "warning_answers_sent": [],
+      "warning_answers_held": [],
+      "warning_answer_replies": null,
+      "removed": [],
+      "outage": null,
+      "followed": null
+    }
+  ]
+}

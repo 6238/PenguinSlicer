@@ -1,0 +1,76 @@
+{
+  "printers": [
+    {
+      "state": "free",
+      "name": "Bench MK3S+",
+      "pairing": "complete",
+      "silent_for_s": null,
+      "silent_at_least": null,
+      "current": null,
+      "last_print": null,
+      "connector": {"code_of": "3f9a1c2b7e04", "build_time": "2026-12-29T16:20:11Z", "outdated": false},
+      "nozzle": {"diameter_mm": 0.4, "flow": "standard"},
+      "filament_sources": null,
+      "for_plate": null,
+      "id": "p6c3e0a9d4f17b285",
+      "kind": "prusa",
+      "serial_end": "7F2K",
+      "address_source": {"found_by": "typed", "age_s": null, "by": null},
+      "connector_os": "Windows",
+      "paired": {"by": {"name": "Alex Chen", "you": true}, "at": "2026-11-28T18:12:30Z"},
+      "outage": null,
+      "followed": null,
+      "connection_change": null,
+      "last_ending": null,
+      "printer_notice": null,
+      "printer_connector": {"id": "d3f8a61c09b27e450", "name": "Shop"},
+      "model": "Prusa MK3S+",
+      "nozzles": [{"diameter_mm": 0.4, "flow": "standard"}],
+      "revision": 2,
+      "model_standing": "believed",
+      "printer_warnings": [],
+      "camera": null
+    }
+  ],
+  "connectors": [
+    {
+      "id": "d81c4e0a7b2f9d365",
+      "name": "Alex's house",
+      "revision": 2,
+      "state": "online",
+      "silent_for_s": null,
+      "silent_at_least": null,
+      "connector_os": "macOS",
+      "paired": {"by": {"name": "Sam Rivera", "you": false}, "at": "2026-12-16T20:02:11Z"},
+      "connector": {"code_of": "2bfa1dff386e", "build_time": "2026-12-24T06:51:36Z", "outdated": false},
+      "adds": {"prusa": "not_out"}
+    },
+    {
+      "id": "d3f8a61c09b27e450",
+      "name": "Shop",
+      "revision": 4,
+      "state": "online",
+      "silent_for_s": null,
+      "silent_at_least": null,
+      "connector_os": "Windows",
+      "paired": {"by": {"name": "Alex Chen", "you": true}, "at": "2026-11-28T18:12:30Z"},
+      "connector": {"code_of": "3f9a1c2b7e04", "build_time": "2026-12-29T16:20:11Z", "outdated": false},
+      "adds": {"prusa": "yes"}
+    }
+  ],
+  "additions": [
+    {
+      "id": "c1f7e3b95a08d246c",
+      "printer": "p3b8f1d7a2c90e465",
+      "kind": "prusa",
+      "connector": "d3f8a61c09b27e450",
+      "name": "Second MK3S+",
+      "state": "removing",
+      "result": "printer_not_told",
+      "existing": null,
+      "by": {"name": "Alex Chen", "you": true},
+      "asked_at": "2026-12-29T17:01:02Z"
+    }
+  ],
+  "removed": []
+}

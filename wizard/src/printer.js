@@ -18,6 +18,7 @@
 // passed; an answer that holds no printer the page can show does not end it.
 import { PAIRED_POLL_FOR_S, PAIRED_POLL_S, PRINTER_POLL_S } from './page-constants.js';
 import { supported } from './printer-choice.js';
+import { addsPrusa, kindOf } from './printer-kind.js';
 import { isPrinter } from './printer-model.js';
 
 const PATH = '/api/printer';
@@ -301,6 +302,12 @@ export function withoutAddresses(p) {
   return rest;
 }
 
+// withAdds(printers, connectors): each Prusa with `connector_adds`, its printer connector's word on
+// whether it can use one (printer-kind.js's addsPrusa), which the case connector_lacks_kind is told
+// from wherever the printer is shown.
+export const withAdds = (printers, connectors) => printers.map((p) => (kindOf(p) === 'prusa'
+  ? { ...p, connector_adds: addsPrusa(connectors.find((c) => c && p.printer_connector && c.id === p.printer_connector.id)) } : p));
+
 // keepPrinters({shown, lacking, answer, dropped}): the printers to show after an answer of
 // GET /api/printers, {printers, lacking}: every printer the answer lists, and each printer shown
 // before that it lacks, while fewer than two answers in a row have lacked it (`lacking`, by id, the
@@ -407,7 +414,7 @@ export function createPrintersList({ api, clock, store, pollS = PRINTER_POLL_S, 
         const chosen = chosenOf({ printers: kept.printers }, store.get());
         if (chosen && !quickWhile(chosen)) { quickUntil = null; quickWhile = null; }
       }
-      store.set({ printers: { printers: kept.printers, connectors, additions, removed, answeredAt, slice, before: false } });
+      store.set({ printers: { printers: withAdds(kept.printers, connectors), connectors, additions, removed, answeredAt, slice, before: false } });
     } else if (!answer.ok && answer.report && answer.report.code === 'front.no_such_request') {
       refusedInRow += 1;
       if (before === null || refusedInRow >= 2) {

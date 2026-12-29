@@ -64,11 +64,11 @@ def test_each_file_is_served_with_no_sign_in_and_saved_under_its_name(
 
 
 def test_what_is_served_now_is_said_by_address(tmp_path, clock):
-    app = app_with(tmp_path, clock, make_version(tmp_path / "version"))
+    app = app_with(tmp_path, clock, make_version(tmp_path / "version", abilities=["prusa_link"]))
     answer = app.test_client().get("/connector/current")
     assert answer.status_code == 200 and answer.headers["Cache-Control"] == "no-store"
     assert answer.json == {
-        "code": CODE, "built": BUILT,
+        "code": CODE, "built": BUILT, "abilities": ["prusa_link"],
         "files": {"mac": sized(FILES["mac"]), "mac.zip": sized(FILES["mac.zip"]),
                   "windows": sized(FILES["windows.exe"]), "linux": sized(FILES["linux"]),
                   "names.json": sized(FILES["names.json"])}}
@@ -224,7 +224,7 @@ def test_the_folder_must_be_there_and_the_checkouts_and_the_images_are_the_defau
 
 def test_the_contracts_example_of_the_report_is_what_the_folder_takes(tmp_path):
     example = json.loads((EXAMPLES / "connector-version.json").read_text())
-    made = json.loads((make_version(tmp_path / "version") / "version.json").read_text())
+    made = json.loads((make_version(tmp_path / "version", abilities=["prusa_link"]) / "version.json").read_text())
     assert set(example) == set(made) and set(example["files"]) == set(made["files"])
 
 

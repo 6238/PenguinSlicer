@@ -1,0 +1,27 @@
+{
+ "plate_id": "21e46e66-03c0-5195-b1b8-4206b318cd37",
+ "submission_id": "a0c2fc48-0ce5-50bf-9d37-165f64f44ec9",
+ "parts": {
+  "hex-spacer": {
+   "name": "Hex Spacer",
+   "sha256": "4e9493b4171a6efa92e1fc43e02597706647967e8e224be310164e987e913d44",
+   "units": "mm"
+  }
+ },
+ "instances": [
+  {
+   "ref": "hex-spacer",
+   "orientation": "+z",
+   "angle": 0,
+   "x": 125.0,
+   "y": 105.0
+  }
+ ],
+ "overrides": {
+  "enable_support": "0"
+ },
+ "printer": "Prusa MK3S+ 0.4 nozzle",
+ "nozzle_flow": "standard",
+ "filament": "Generic PETG @Prusa MK3S+ 0.4 nozzle",
+ "process": "0.20mm Speed @MK3S 0.4"
+}

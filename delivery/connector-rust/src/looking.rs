@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use serde_json::{Value, json};
 
+use crate::additions::read_prusa_address;
 use crate::connection_change::{Changes, Outcome, Part, Report, Try};
 use crate::connections::Failure;
 use crate::connections::announcements::{self, Announced};
@@ -149,6 +150,11 @@ impl Hears for Hearing {
         self.outage.heard();
         self.heard.store(true, Ordering::SeqCst);
     }
+
+    fn without_printer(&self) {
+        self.outage.without_printer();
+        self.heard.store(true, Ordering::SeqCst);
+    }
 }
 
 // -- one search for every printer -------------------------------------------------------------------
@@ -258,6 +264,7 @@ impl Drop for Busy {
 impl Looking {
     pub fn new(around: Around) -> Arc<Self> {
         let printer = around.settings.printer(around.key).unwrap_or_default();
+        let printer_is_prusa = printer.is_prusa();
         let known = [ENTERED, SEARCHED].contains(&printer.printer_found_by.as_str());
         let found_at = (known && printer.printer_found_at != 0.0)
             .then(|| around.clock.now() - (around.clock.wall() - printer.printer_found_at).max(0.0));
@@ -277,7 +284,10 @@ impl Looking {
         };
         let changes = Changes::new(around.clock.clone(), around.tell.clone());
         let looking = Arc::new(Self { around, changes, state: Mutex::new(state) });
-        held(&looking.around.searcher.0).push(Arc::downgrade(&looking));
+        // A Prusa has no certificate a search could know it by.
+        if !printer_is_prusa {
+            held(&looking.around.searcher.0).push(Arc::downgrade(&looking));
+        }
         looking
     }
 
@@ -358,7 +368,13 @@ impl Looking {
             self.state().printer_answered = true;
         }
         let answered = self.state().printer_answered;
-        if let Some(tried) = self.changes.next(answered) {
+        let is_prusa = self.around.link.place().is_prusa();
+        if is_prusa {
+            if let Some(tried) = self.changes.next_together(answered) {
+                self.state().printer_answered = false;
+                return Some(Box::new(move |own| own.try_prusa(&tried)));
+            }
+        } else if let Some(tried) = self.changes.next(answered) {
             self.state().printer_answered = false;
             return Some(Box::new(move |own| own.try_value(&tried)));
         }
@@ -372,7 +388,7 @@ impl Looking {
         if self.outage().probe_due() {
             return Some(Box::new(Self::probe));
         }
-        if self.outage().search_due() && !self.outage().passes_by() {
+        if !is_prusa && self.outage().search_due() && !self.outage().passes_by() {
             return Some(Box::new(|own| drop(own.search())));
         }
         None
@@ -497,7 +513,7 @@ impl Looking {
         };
         let seen = observe::probe(&*self.around.network, &*self.around.clock, &asked);
         self.outage().take_probe(seen.clone(), last_try.wish);
-        let search = if self.outage().search_due() { self.search() } else { None };
+        let search = if !place.is_prusa() && self.outage().search_due() { self.search() } else { None };
         self.note_probe(&seen, search.as_ref());
     }
 
@@ -684,6 +700,8 @@ impl Looking {
         let outcome = match tried.part {
             Part::Address => self.try_address(&tried.value),
             Part::AccessCode => self.try_access_code(&tried.value),
+            // A Prusa's.
+            Part::Username | Part::Password => Outcome::NotThisPrinter,
         };
         let pending = outcome == Outcome::Pending;
         self.changes.ended(tried, outcome);
@@ -707,6 +725,70 @@ impl Looking {
             Some(found) if !found.common_name.is_empty() => Outcome::AddressOtherSerial(found.serial_end()),
             _ => Outcome::AddressSilent,
         }
+    }
+
+    /// A Prusa's values are tried together, since only together are they a login: at the address typed, or
+    /// where the Prusa is.
+    fn try_prusa(&self, tried: &[Try]) {
+        let typed = |part: Part| tried.iter().find(|one| one.part == part).map(|one| one.value.clone());
+        let mut place = self.around.link.place();
+        let mut found = Ok(());
+        if let Some(address) = typed(Part::Address) {
+            match read_prusa_address(&address) {
+                Some((host, ports)) => (place.host, place.ports) = (host, ports),
+                None => found = Err(Failure::Name(String::new())),
+            }
+        }
+        place.username = typed(Part::Username).or(place.username);
+        place.access_code = typed(Part::Password).unwrap_or(place.access_code);
+        let found = found.and_then(|()| self.around.network.log_in(&place));
+        let at_another = typed(Part::Address).is_some();
+        let outcome = |part: Part| match &found {
+            Ok(()) => Outcome::Applied,
+            Err(Failure::AccessCode(_)) => Outcome::Rejected,
+            // Not tried where the Prusa is: they are, when it answers next.
+            Err(_) if at_another && part != Part::Address => Outcome::Pending,
+            Err(Failure::NotPrusaLink(_)) => Outcome::NotPrusalink,
+            Err(_) if part != Part::Address => Outcome::Pending,
+            Err(Failure::OtherPrusa(end)) => Outcome::AddressOtherSerial(end.clone()),
+            Err(_) => Outcome::AddressSilent,
+        };
+        if found.is_ok() {
+            self.take_place(&place);
+        }
+        let outcomes: Vec<_> = tried.iter().map(|one| outcome(one.part)).collect();
+        let pending = outcomes.contains(&Outcome::Pending);
+        tried.iter().zip(outcomes).for_each(|(one, outcome)| self.changes.ended(one, outcome));
+        if pending {
+            self.outage().take_answered();
+        }
+        self.state().version += 1;
+    }
+
+    /// Write where a Prusa is and its login to the settings, and connect so.
+    fn take_place(&self, place: &Place) {
+        let before = self.around.link.place();
+        let moved = (&before.host, before.ports) != (&place.host, place.ports);
+        let wall = self.around.clock.wall();
+        let written = self.around.settings.update(self.around.key, |own| {
+            own.printer_ip.clone_from(&place.host);
+            own.printer_mqtt_port = place.ports.status();
+            own.username.clone_from(&place.username);
+            own.access_code.clone_from(&place.access_code);
+            if moved {
+                (own.printer_found_by, own.printer_found_at) = (ENTERED.to_owned(), wall);
+            }
+        });
+        if !self.is_saved(written) {
+            return;
+        }
+        if moved {
+            let mut state = self.state();
+            (state.found_by, state.found_at) = (ENTERED.to_owned(), Some(self.around.clock.now()));
+            drop(state);
+            self.around.watch.moved(&place.host, ENTERED);
+        }
+        self.around.link.use_place(place);
     }
 
     /// `Network::log_in` sends the code only to a device whose certificate names the serial number.

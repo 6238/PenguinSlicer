@@ -5,20 +5,25 @@ that the parts `run` joins agree with each other and with this system."""
 
 import base64
 import json
+import io
 import os
 import re
 import unittest
+import zipfile
 
 import test_connections as connections
 from programs import MAC, OWN, SYSTEM, ProgramCase
-from relay_stand_in import FAMILY, Relay
+from relay_stand_in import FAMILY, PRUSA_FAMILY, Relay
+
+from simulator.prusalink import LOGIN, SimulatedPrusaLink  # test_connections puts its folder on the path
 
 PRINTER = "p0123456789abcdef"
 SERIAL, CODE = connections.SERIAL, connections.CODE
 #: Short, so that the run waits on no interval (src/timing.rs).
 INTERVALS = ("--pairing-offer-seconds=0.05", "--tick-seconds=0.02", "--sync-taking-seconds=0.05",
              "--start-poll-seconds=0.02", "--sync-printing-seconds=0.05",
-             "--restart-jitter-seconds=0.05", "--retry-seconds=0.05")
+             "--restart-jitter-seconds=0.05", "--retry-seconds=0.05", "--prusa-look-seconds=0.02",
+             "--prusa-printing-look-seconds=0.02")
 WARNING, MARK = 83918962, "405008072"
 
 
@@ -45,13 +50,7 @@ class Whole(ProgramCase):
 
     def pair_and_add(self, printer, family=FAMILY):
         """The connector paired by the code it shows, and the printer added from the page."""
-        (self.home / "config.toml").unlink()
-        self.server.serve(OWN, self.installed)
-        status, said = self.run_it("pair", "--backend", self.server.address)
-        self.assertEqual(status, 0, said)
-        self.server.typed = re.search(r"Pairing code:  (\w{4}-\w{4})\n", said)[1].replace("-", "")
-        process = self.run_whole()
-        self.server.wait_for("sync", process=process)
+        process = self.pair()
         self.server.printers = [{"printer": PRINTER, "name": "Shop H2S", "printer_family": family}]
         self.server.say(connection_changes=[{
             "id": "c0123456789abcdef", "printer": PRINTER, "add": True, "values": {
@@ -59,6 +58,16 @@ class Whole(ProgramCase):
                 "address": f"127.0.0.1:{printer.mqtt_port},{printer.ftps_port}"}}])
         # `report_age_s` is there before any report is, counted from the first look.
         self.of_printer(process, lambda entry: entry.get("whole"))
+        return process
+
+    def pair(self):
+        (self.home / "config.toml").unlink()
+        self.server.serve(OWN, self.installed)
+        status, said = self.run_it("pair", "--backend", self.server.address)
+        self.assertEqual(status, 0, said)
+        self.server.typed = re.search(r"Pairing code:  (\w{4}-\w{4})\n", said)[1].replace("-", "")
+        process = self.run_whole()
+        self.server.wait_for("sync", process=process)
         return process
 
     def of_printer(self, process, test):
@@ -162,6 +171,59 @@ class Whole(ProgramCase):
             "case", "not_known") != "not_known")
         self.assertEqual(entry["state"], "unreachable")
         self.assertEqual(self.stop(process)[0], 0)
+
+    def test_a_prusa_is_added_prints_and_its_password_goes_nowhere(self):
+        """The whole way of a Prusa's print through the program as it is run, and every place a person or
+        PenguinSlicer reads: the modules' tests hold each rule alone."""
+        password = LOGIN[1]
+        link = SimulatedPrusaLink()
+        # The file is found as soon as it is sent, and an ending stays.
+        link.clock = lambda: 1000 if link.files else 0
+        self.addCleanup(link.stop)
+        link.start()
+        process = self.pair()
+        self.server.printers = [{"printer": PRINTER, "name": "Bench MK3S+", "kind": "prusa",
+                                 "printer_family": PRUSA_FAMILY}]
+        self.server.say(connection_changes=[{
+            "id": "c0123456789abcdef", "printer": PRINTER, "add": True, "kind": "prusa", "values": {
+                "address": f"127.0.0.1:{link.port}", "username": link.username, "password": password}}])
+        added = self.server.wait_for("sync", lambda body: body.get("connection_changes"), process=process)
+        self.assertEqual((added["connection_changes"][0]["results"],
+                          added["connection_changes"][0]["serial_end"]), ({"add": "applied"}, "4242"))
+        self.assertTrue((self.home / "prusa-printers.toml").exists())
+        self.assertNotIn(PRINTER, (self.home / "config.toml").read_text(encoding="utf-8"))
+
+        gcode = b"G1 X1 Y1\n" * 30_000
+        sliced = io.BytesIO()
+        with zipfile.ZipFile(sliced, "w", zipfile.ZIP_DEFLATED) as file:
+            file.writestr("Metadata/plate_1.gcode", gcode)
+        self.server.job("j01234567", PRINTER, sliced.getvalue())
+        ack = self.server.wait_for("jobs/j01234567/ack", process=process)
+        self.assertEqual((ack["ok"], ack["printer_file"]), (True, "bracket-20261223-1200-j01234567.gcode"))
+        self.assertEqual((link.files, link.started), ({ack["printer_file"]: gcode}, [ack["printer_file"]]))
+        while link.step():
+            pass
+        ended = self.of_printer(process, lambda entry: entry["state"] == "finished")
+        self.assertEqual((ended["kind"], ended["file"]), ("prusa", ack["printer_file"]))
+
+        # Refused from now on, which each of them tells in its own words.
+        link.password = link.username
+        self.of_printer(process, lambda entry: (entry.get("outage") or {}).get("case")
+                        == "access_code_rejected")
+        self.server.say(values_asked=[{"ask": "v0123456789abcdef", "printer": PRINTER}])
+        values = self.server.wait_for("printer-values", process=process)["values"]
+        self.assertEqual(values, {"address": f"127.0.0.1:{link.port}", "username": link.username,
+                                  "password": password})
+        status, said = self.stop(process)
+        self.assertEqual(status, 0, said)
+        said += self.run_it("status")[1]
+        self.assertIn("PrusaLink did not accept the username and password", said)
+        logs = "".join(file.read_text(encoding="utf-8") for file in (self.home / "logs").iterdir())
+        told = json.dumps([one for one in self.server.heard if one[0] != "printer-values"])
+        self.assertIn("/api/v1/status", told)
+        for place, text in (("the log", logs), ("the screen", said), ("what is sent", told)):
+            for secret in (password, "Digest username", "cnonce", "response="):
+                self.assertNotIn(secret, text, place)
 
     def the_next_process_is_another_to_the_start_gate(self, printer):
         """The start gate tells two connectors with one token apart by `instance` alone, so two

@@ -9,7 +9,8 @@ served, as the way back.
 
 It does all that `connector.py` does but for its temporary debug mode:
 it brings itself up to date, pairs, prints, stops, answers a warning, takes a picture, says what is in the way of
-a printer that does not answer, and says how it stands (`status`).
+a printer that does not answer, and says how it stands (`status`). It alone serves a Prusa printer, by
+[PrusaLink](#a-prusa-printer).
 [Set up a printer](../../docs/user/pages/set-up-a-printer.md#run-the-printer-connector-the-first-time)
 tells a person how to install it.
 
@@ -58,6 +59,8 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/faults.rs` | A panic on a thread of its own, told or handed to the thread that waits |
 | `src/system.rs` | The computer's clock, threads and chance, and where a panic happened |
 | `src/connections/` | The connections to a printer. `secure.rs` is the only file that names the TLS library, and gives a connection only once the certificate has named the printer's serial number (`certificate.rs`), so the access code goes to no other device. `status_port.rs` is a small MQTT client that never sends a command twice, `file_port.rs` the visits to the file port, `port.rs` the two as one interface, and `announcements.rs` hears a printer announce itself |
+| `src/connections/prusalink.rs`, `src/connections/prusalink_http.rs`, `src/prusalink_report.rs` | A Prusa's PrusaLink as the same interface as `port.rs`: what is asked and sent, the HTTP under it with its digest signing, and a report made of PrusaLink's answers in the form of the other printers' |
+| `src/sliced_file.rs` | The G-code taken out of a sliced file, which is what PrusaLink prints |
 | `src/connection_check.rs` | The six steps of the connection check with their sentences, and the check of a printer to be added |
 | `src/camera_reader.rs`, `src/chamber_light.rs`, `src/camera_pictures.rs` | A picture from the printer's camera, the light turned on for it and put back, and the asks PenguinSlicer makes |
 | `src/looking.rs` | What is done while a printer does not answer: the probe, the search, following the printer to another address once its certificate names the serial number, a changed address or access code, and the file of the last connection. One `Looking` for each printer, and one `Searcher` for them all |
@@ -68,7 +71,20 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
 | `scripts/shipped.py` | Holds every built file to having nothing of the feature `test-build`, the variable `PENGUIN_CONNECTOR_LIMITS` included |
-| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, and `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs` |
+| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, and `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs`. `test_prusalink.py` drives a Prusa's connection against printer delivery's simulated PrusaLink |
+
+## A Prusa printer
+
+- **It has a settings file of its own,** `prusa-printers.toml`, one `[[printers]]` for each with `printer`, `pairing`,
+  `name`, `address`, `username`, `password`, `serial` and `model`. A printer connector of before, and `connector.py`,
+  read `config.toml`, write it whole and know of no other file, so they leave the Prusas where they are. An entry of
+  another pairing than `config.toml`'s is not served, and is dropped at the first sync PenguinSlicer answers.
+- **Nothing of a Prusa is sent to a PenguinSlicer that does not list the ability `prusa_link`.** The printer and its
+  results are kept, and named once it does.
+- **PrusaLink's answers are written once,** in `../tests/fixtures/prusalink-answers.json`, which the simulated PrusaLink
+  serves and the tests of the report read. Each is marked as read in PrusaLink's source or believed.
+- **The password goes only into the digest's hash.** Neither it nor an `Authorization` header is in a line, a
+  report or a message; `tests/test_whole.py` looks through all of them.
 
 ## Rules the code keeps
 
@@ -85,7 +101,8 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
   `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing.
 - **These never change their form,** since programs already downloaded read them: the first line
   that `version` prints, `penguinslicer-connector code <code id>`; the answer of
-  `/connector/current`; and the download addresses.
+  `/connector/current`; and the download addresses. That answer names a system whose program could not be built this
+  time under `earlier`, with the code of its own that it is of, and the update takes it from there.
 - **A file is never written over.** The old program is renamed aside, and removed at the start
   after.
 - **The settings are read alike by both connectors.** `tests/fixtures/settings/` holds each form
@@ -134,6 +151,9 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 
 ## Which code a file is of
 
+`scripts/pack.py` writes into `version.json` the code id and `abilities`, the names in `src/abilities.rs`, by which
+PenguinSlicer knows what a connector version can do before any runs.
+
 The code id is the first twelve digits of git's hash of this folder at a commit:
 `git rev-parse <commit>:delivery/connector-rust`. Any change in this folder, this page included,
 gives a new one, and so a new connector version. The build time is the time of the last commit
@@ -169,8 +189,9 @@ connector with its settings: it connected without a new pairing; the status port
 arrived, none needing the light; a print was sent, paused twice on a warning, was resumed twice, and finished.
 
 **Not yet seen** at a printer: a stop, Try again and Ignore and continue from PenguinSlicer, the light turned on
-for a picture, and any printer but the H2S. What else is believed is marked in `src/printer_values.rs` and
-`src/camera_reader.rs`.
+for a picture, and any printer but the H2S. No Prusa printer
+was seen: all of PrusaLink is read in its source or believed. What else is believed is marked in
+`src/printer_values.rs` and `src/camera_reader.rs`.
 
 **Believed** of the program:
 

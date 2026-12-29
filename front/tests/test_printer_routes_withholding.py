@@ -93,15 +93,28 @@ def test_an_additions_values_are_in_no_line_when_the_relay_fails_with_them(
     assert_withheld(tmp_path, log, stdout)
 
 
+def test_a_prusas_username_and_password_are_in_no_line_when_the_relay_fails_with_them(
+        tmp_path, client, relay, log, stdout):
+    login = ("bob", "planted made up words")
+    values = {"address": ADDRESS, "username": login[0], "password": login[1]}
+    relay.fail("add_printer", RuntimeError(f"could not add {values!r}"))
+    answer = open_(client, "POST", "/api/printer/printers",
+                   data=json.dumps(dict(ADDITION, kind="prusa", values=values)))
+    assert (answer.status_code, answer.get_json()["code"]) == (500, "front.unexpected")
+    [error] = [line for line in kept_lines(tmp_path, log) if line["event"] == "error"]
+    assert "RuntimeError: could not add" in error["trace"] and WITHHELD in error["trace"]
+    assert_withheld(tmp_path, log, stdout, *values.values())
+
+
 def test_a_line_the_relay_writes_while_an_addition_runs_holds_none_of_its_values(
         tmp_path, client, relay, log, stdout, monkeypatch):
     answered = relay.add_printer
 
-    def add_printer(asker, connector, name, values, addition):
+    def add_printer(asker, connector, name, values, addition, kind):
         relay.write("relay", "printer_addition_held",
                     {"group": asker.group, "note": f"at {values['address']} code "
                      f"{values['access_code']} serial {values['serial']}"})
-        return answered(asker, connector, name, values, addition)
+        return answered(asker, connector, name, values, addition, kind)
 
     monkeypatch.setattr(relay, "add_printer", add_printer)
     assert open_(client, "POST", "/api/printer/printers",
@@ -282,26 +295,27 @@ def test_every_printed_event_is_one_the_relay_takes_with_no_free_text_from_the_c
 
 def test_a_thread_withholds_its_values_only_while_it_holds_them(tmp_path, clock, stdout):
     log = Log(clock, stdout, FolderBucket(tmp_path / "log", clock))
-    with log_module.withholding(lambda: [SERIAL, "abc"]):
-        log.write("held", note=f"{SERIAL} abc", **{SERIAL: 1})
+    with log_module.withholding(lambda: [SERIAL, "ab"]):
+        log.write("held", note=f"{SERIAL} ab", **{SERIAL: 1})
     log.write("free", note=SERIAL)
     held, free = [json.loads(text) for text in stdout.getvalue().splitlines()]
-    # a value shorter than the relay's shortest access code (4) is not looked for
-    assert held["note"] == f"{WITHHELD} abc" and WITHHELD in held and SERIAL not in held
+    # a value shorter than the relay's shortest username (3) is not looked for
+    assert held["note"] == f"{WITHHELD} ab" and WITHHELD in held and SERIAL not in held
     assert free["note"] == SERIAL
 
 
-def test_an_access_code_of_the_shortest_length_the_relay_takes_is_withheld_in_any_text(
+def test_a_value_of_the_shortest_length_the_relay_takes_is_withheld_in_any_text(
         tmp_path, clock, stdout):
-    """The relay takes an access code of 4 to 32 characters (the design's rule), so the log
-    looks for a held value from 4 characters: one of 4 or 5 is withheld in free text and a
-    trace, not only under the names the log withholds (the stage 2 review's F13)."""
-    from penguin_delivery_relay.connection_change import access_code_refusal
+    """The relay takes an access code from 4 characters and a username from 3, so the log looks
+    for a held value from 3: one is withheld in free text and a trace, not only under the names
+    the log withholds (the stage 2 review's F13)."""
+    from penguin_delivery_relay.connection_change import access_code_refusal, username_refusal
 
     assert access_code_refusal("Ab3$") is None and access_code_refusal("Ab3") is not None
-    assert log_module.SHORTEST_WITHHELD == 4
+    assert username_refusal("Zq9") is None and username_refusal("Zq") is not None
+    assert log_module.SHORTEST_WITHHELD == 3
     log = Log(clock, stdout, FolderBucket(tmp_path / "log", clock))
-    with log_module.withholding(lambda: ["Ab3$", "Zq9!x"]):
-        log.write("held", trace="failed with Ab3$ and Zq9!x")
+    with log_module.withholding(lambda: ["Ab3$", "Zq9"]):
+        log.write("held", trace="failed with Ab3$ and Zq9")
     [held] = [json.loads(text) for text in stdout.getvalue().splitlines()]
     assert held["trace"] == f"failed with {WITHHELD} and {WITHHELD}"

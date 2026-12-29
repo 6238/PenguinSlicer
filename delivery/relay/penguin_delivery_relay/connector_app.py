@@ -37,6 +37,7 @@ from werkzeug.exceptions import HTTPException
 from . import abilities
 from . import camera_pictures
 from . import debug_mode
+from . import kinds
 from . import printer_reading
 from . import telemetry as tm
 from .contract import SlicedFileGone, StoreUnavailable
@@ -443,7 +444,8 @@ def make_connector_app(relay):
         if 'printer_messages' in listed:
             answer['printer_messages'] = settings.printer_messages
             if settings.printer_messages:
-                answer['printer_messages_filter'] = printer_reading.message_filter()
+                answer['printer_messages_filter'] = printer_reading.message_filter(
+                    prusalink=kinds.ABILITY in listed)
         # `token`: a new token, signed with the current secret key, for a connector whose
         # token was signed with the previous one.
         if g.get('new_token'):
@@ -496,7 +498,8 @@ def make_connector_app(relay):
             reason = reason or refused
         found, _number = relay.engine.finish_job(printer, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
-                                               fields=body.get('fields'))
+                                               fields=body.get('fields'),
+                                               variant=relay.kind_of(printer))
         # A repeat of an acknowledgement answered 503: the engine took it the first time and
         # holds the job no more; its moment is written now.
         repeat = not found and relay.ack_unwritten(printer, job_id)

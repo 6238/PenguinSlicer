@@ -36,14 +36,13 @@ import secrets
 import threading
 
 from . import errors
+from . import kinds
 from .contract import Answer
 
 #: An ask id: `v` and 16 lowercase hexadecimal digits (64 random bits).
 ASK_RE = re.compile(r'v[0-9a-f]{16}')
 #: A printer id, as the relay makes them (several printers' details, "New entities").
 PRINTER_RE = re.compile(r'p[0-9a-f]{16}')
-#: The three values, by their names in the connector's answer and the page's.
-VALUE_NAMES = ('serial', 'address', 'access_code')
 #: The most characters of each value (the page's limit on what it sends at an addition).
 MAX_VALUE_CHARS = 256
 #: What stands in a fault's message for a value.
@@ -208,21 +207,24 @@ def fetch(relay, asker, printer, connector, connector_name) -> Answer:
 
 def _shown(given):
     """The page's answer with the three values, which the relay keeps no copy of."""
-    return Answer(200, {name: given[name] for name in VALUE_NAMES})
+    return Answer(200, dict(given))
 
 
 # -- the parts ------------------------------------------------------------------------------
 
 def _values_of(body):
-    """The three values of an answer of the contract's form (each a string of at most
+    """The three values of an answer of the contract's form, a Bambu Lab printer's or a
+    Prusa's (each a string of at most
     MAX_VALUE_CHARS characters, no other key), else None."""
     values = body.get('values') if isinstance(body, dict) else None
-    if not isinstance(values, dict) or set(values) != set(VALUE_NAMES):
+    names = next((names for names in kinds.VALUES.values()
+                  if isinstance(values, dict) and set(values) == set(names)), None)
+    if names is None:
         return None
     if not all(isinstance(values[name], str) and len(values[name]) <= MAX_VALUE_CHARS
-               for name in VALUE_NAMES):
+               for name in names):
         return None
-    return {name: values[name] for name in VALUE_NAMES}
+    return {name: values[name] for name in names}
 
 
 def _id(value, pattern):

@@ -46,7 +46,8 @@ CONNECTOR_STATES = ('paired', 'removed')
 PRINTER_STATES = ('adding', 'added', 'removing', 'ended')
 #: The results of an addition (the sync body's `results.add`, the record's `result`).
 ADDITION_RESULTS = ('applied', 'rejected', 'address_silent', 'address_other_serial',
-                    'already_added', 'not_accepting', 'not_added', 'removed')
+                    'already_added', 'not_accepting', 'not_added', 'removed', 'not_prusalink',
+                    'other_model', 'printer_not_told', 'prusalink_too_old')
 #: What an ended record keeps: the contract's fields, and what `GET /api/printers` lists of
 #: an addition whose result was written within its ten minutes (`result_at`, `existing`,
 #: `added_by`, `asked_at`), never a typed value.
@@ -179,6 +180,8 @@ def nozzles_refusal(nozzles):
 def ended(record):
     """The record as an ended record keeps it."""
     kept = {key: record.get(key) for key in ENDED_KEYS}
+    if record.get('kind') is not None:
+        kept['kind'] = record['kind']
     kept['state'] = 'ended'
     return kept
 

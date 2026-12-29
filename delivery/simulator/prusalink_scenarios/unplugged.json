@@ -1,0 +1,8 @@
+{
+  "description": "The printer is switched off in the middle of a print.",
+  "marked": "read",
+  "print": [
+    {"state": "printing", "progress": 40.0},
+    {"state": "unplugged_in_a_print"}
+  ]
+}

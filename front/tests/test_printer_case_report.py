@@ -24,23 +24,25 @@ def test_the_line_of_a_case_shown_is_the_examples(client, log):
 
 
 @pytest.mark.parametrize("case", reports.PRINTER_CASES)
-def test_each_of_the_nine_cases_is_taken(client, log, case):
+def test_each_of_the_cases_is_taken(client, log, case):
     assert send(client, "failure", dict(EXAMPLE, printer_case=case)).status_code == 204
     assert written(log, "failure_report")[0]["printer_case"] == case
 
 
-def test_the_nine_cases_are_the_designs():
+def test_the_cases_are_the_designs():
     assert reports.PRINTER_CASES == (
         "connector_offline", "access_code_rejected", "connected_no_status",
         "connector_computer_moved", "other_device", "blocked_on_computer",
         "printer_not_accepting", "no_answer", "not_known",
         # the tenth, of several printers (contracts/wizard-front-server.md, "To be built:
         # several printers and other Bambu Lab models")
-        "connector_needs_restart")
+        "connector_needs_restart",
+        # a Prusa's two
+        "connector_lacks_kind", "prusalink_without_printer")
 
 
 @pytest.mark.parametrize("case", [None, "the printer is haunted", 7, ["no_answer"]])
-def test_a_case_shown_without_a_case_of_the_nine_is_refused(client, log, case):
+def test_a_case_shown_without_one_of_the_cases_is_refused(client, log, case):
     body = {k: v for k, v in EXAMPLE.items() if k != "printer_case"}
     if case is not None:
         body["printer_case"] = case

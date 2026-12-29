@@ -13,8 +13,8 @@ Every shape of
 of [the build plan for a printer that cannot be connected to](../../../docs/plans/2026-12-08-printer-unreachable-plan.md),
 of [the build plan for the last print's ending](../../../docs/plans/2026-12-08-last-print-ending-plan.md),
 of the three stages of [the plan before other Onshape groups](../../../docs/plans/2026-12-17-before-other-groups-plan.md#units)
-and of [the build plan of the user documentation](../../../docs/plans/2026-12-21-documentation-plan.md)
-is built, so the folder holds no example and the table below no row.
+of [the build plan of the user documentation](../../../docs/plans/2026-12-21-documentation-plan.md)
+and of [Prusa printers](../../../docs/specs/2026-12-29-prusa-printers-design.md) is built, so the table is empty.
 
 `python3 contracts/scripts/check_to_be_built.py` holds this folder to the table: every file
 here has its row, and every row its file.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="a2c9c6404046f4b4dca511a306ea79e3c8620448d0a7b305d433002ea44f9f96">
+<meta name="penguin-docs-inputs" content="529b41b53175abc48db0644d70be40d944d5b60444a4656aeac4a70f065da3bd">
 <title>What PenguinSlicer keeps about you · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -148,9 +148,10 @@ kept in full. They also hold the names of people, parts and printers, what Onsha
 that the printer reports, with its serial number and its address on the network.</p>
 <h3 id="what-it-never-keeps">What it never keeps</h3>
 <ul>
-<li>A printer's <a href="/docs/glossary#access-code">access code</a> is kept only by the printer
-connector, on its own computer. It passes through the server when you type it or look at it, and
-is not stored there.</li>
+<li>A Bambu Lab printer's <a href="/docs/glossary#access-code">access code</a>, and the username and password of a
+Prusa's <a href="/docs/glossary#prusalink">PrusaLink</a>, are kept only by the printer connector, on its own
+computer. They pass through the server when you type them or look at them, and are not stored
+there.</li>
 <li>Camera pictures: a picture you ask for passes through the server's memory on its way to your page,
 and is dropped within 2 minutes. It is not saved.</li>
 <li>Your Onshape password: you type it only on Onshape's own page.</li>
@@ -158,8 +159,9 @@ and is dropped within 2 minutes. It is not saved.</li>
 <h2 id="who-can-see-it">Who can see it</h2>
 <ul>
 <li>People in your Onshape group see its configuration, who changed it, what its printers are printing
-and who sent it. They also see each printer's serial number, IP address and access code, while its
-printer connector is online, and can take a picture with its camera.</li>
+and who sent it. While a printer's printer connector is online, they also see the printer's IP address
+and what opens it: the serial number and access code of a Bambu Lab printer, or the PrusaLink username
+and password of a Prusa. On a printer whose camera PenguinSlicer can read, they can take a picture.</li>
 <li>Someone who leaves your Onshape group may keep all of that access until they sign in to
 PenguinSlicer again. Their sign-in lasts for as long as they use PenguinSlicer at least once every
 30 days.</li>

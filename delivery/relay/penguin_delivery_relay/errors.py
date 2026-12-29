@@ -193,6 +193,17 @@ CODES = {
         'That is not an IP address.',
         'Read the IP address on the printer\'s screen under Settings, then LAN Only, and '
         'enter it again.', False),
+    # -- a Prusa printer (contracts/error-report.md, Printer delivery's) -----------------
+    'delivery.username_invalid': Code(
+        'That is not a username PrusaLink can have.',
+        'Type the username that opens the PrusaLink page of the printer.', False),
+    'delivery.password_invalid': Code(
+        'That is not a password PrusaLink can have.',
+        'Type the password that opens the PrusaLink page of the printer.', False),
+    'delivery.connector_lacks_kind': Code(
+        '[The printer connector {name}|The printer connector] cannot use a Prusa printer yet.',
+        'Restart it on its computer. If that does not help, the printer connector that can is '
+        'not out yet for that computer.', False),
     # A failure of the service: the service's words (contracts/error-report.md).
     'delivery.request_too_large': Code(SERVICE_MESSAGE, SERVICE_REMEDY, False),
     # -- several printers (docs/specs/2026-12-15-several-printers-design-details.md, "When
@@ -387,6 +398,28 @@ CODES = {
         'did not.', False, 'printing'),
 }
 
+def _lacks_kind():
+    """The sentences of `delivery.connector_lacks_kind`, by `<what was asked>:<the word of
+    adds>` (kinds.py)."""
+    who = '[The printer connector {name}|The printer connector]'
+    use = f'{who} cannot use a Prusa printer yet.'
+    job = ('The print did not start, because [the printer connector {name}|the printer '
+           'connector] cannot use a Prusa printer yet.')
+    forms = {}
+    for said, message, again in (
+            ('add', f'{who} cannot add a Prusa printer yet.', 'add the printer again'),
+            ('send', use, 'send again'), ('job', job, 'send again'), ('use', use, 'try again')):
+        for word, remedy in (
+                ('restart', f'Restart it on its computer, then {again}.'),
+                ('not_out', 'The printer connector for [{computer}|that computer] that can is not '
+                            'out yet. Choose another printer until it is.'),
+                ('other_program', 'Download the printer connector again and run it in place of '
+                                  'this one.'),
+                ('not_known', CODES['delivery.connector_lacks_kind'].remedy)):
+            forms[f'{said}:{word}'] = (message, remedy)
+    return forms
+
+
 #: The codes whose sentence depends on which rule or case it is: `variant` -> (message,
 #: remedy), each filled as the code's own. The code's own sentence in CODES is the first.
 #: `report_for_code(code, variant=...)` picks one; a variant not listed gives the code's own.
@@ -438,7 +471,26 @@ VARIANTS = {
                          'Choose another printer.'),
         'not_in_catalog': ('PenguinSlicer does not slice for [a {model}|this printer] yet.',
                            'Choose another printer.'),
+        'prusa': ('PenguinSlicer cannot send to [{name}|this Prusa printer] yet.',
+                  'Choose another printer.'),
     },
+    # The second forms for a Prusa, chosen by the printer's kind (kinds.PRUSA).
+    'delivery.address_invalid': {
+        'prusa': (CODES['delivery.address_invalid'].message,
+                  'Read the IP address on the printer\'s screen and enter it again.'),
+    },
+    'delivery.upload_failed': {
+        'prusa': (CODES['delivery.upload_failed'].message,
+                  'Check that the printer and its Raspberry Pi are on, that the Raspberry Pi is '
+                  'connected to the same network as the computer running the printer connector, '
+                  'and that its storage has room, then send the print again.'),
+    },
+    'delivery.start_timeout': {
+        'prusa': (CODES['delivery.start_timeout'].message,
+                  'Look at the printer before sending again, because the part may be printing '
+                  'already.'),
+    },
+    'delivery.connector_lacks_kind': _lacks_kind(),
 }
 
 
@@ -476,6 +528,8 @@ AT_THE_PRINTER = ("Fix the error showing on the printer's screen, then resume th
 #: Said after it for a warning the printer lets a person ignore (pause_warnings.ANSWERABLE).
 IGNORE_AT_THE_PRINTER = (" If the same warning comes back and nothing is wrong, ignore it on the "
                          "printer's screen.")
+#: The sentence for a Prusa: PrusaLink does not say what the printer waits for.
+LOOK_AT_THE_PRINTER = "Look at the printer's screen."
 STOP_INSTEAD = ' To stop the print instead, press Stop print.'
 AT_THE_PRINTER_WITH_STOP = AT_THE_PRINTER + STOP_INSTEAD
 
@@ -656,19 +710,20 @@ def rule_for(text):
     return FALLBACK, None
 
 
-def error_report(text, *, code=None, detail=None, fields=None):
+def error_report(text, *, code=None, detail=None, fields=None, variant=None):
     """The error report for one failure the relay reported as `text`.
 
     With `code` (a connector that names its failure) the code decides, filled from the
     connector's `fields` (see connector_fields); the text is the detail unless a detail is
-    given. Without it the text is matched against RULES."""
+    given. Without it the text is matched against RULES. `variant` picks the sentence of a code
+    of VARIANTS."""
     if text is None:
         text = ''
     elif not isinstance(text, str):
         text = reason_text(text) or ''
     if code:
         values = connector_fields(fields)
-        return report_for_code(code, detail=detail if detail else text, **values)
+        return report_for_code(code, detail=detail if detail else text, variant=variant, **values)
     matched, match = rule_for(text)
     fields = match.groupdict() if match else {}
-    return report_for_code(matched, detail=text, **fields)
+    return report_for_code(matched, detail=text, variant=variant, **fields)
