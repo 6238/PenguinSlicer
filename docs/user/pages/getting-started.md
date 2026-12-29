@@ -39,10 +39,15 @@ You can open PenguinSlicer in two places:
 - In a Chrome tab, at https://penguinslicer.popcornpenguins.com/app. You then add parts as
   STL files.
 
-The icon is in Onshape only once whoever runs PenguinSlicer's app in Onshape has made it available
-to your Onshape account, or to the company or classroom you work in; you cannot add it yourself. If
-it is not among the panels, write to penguinslicer@popcornpenguins.com, and use the Chrome tab
-meanwhile: it does everything Onshape's right panel does except take clicks from Onshape.
+If the icon is not there, add PenguinSlicer to your Onshape account:
+
+1. Open the [Onshape App Store](https://appstore.onshape.com) while you are signed in to Onshape.
+2. Find PenguinSlicer and subscribe to it. It is free.
+3. Reload the page of your Onshape document.
+
+PenguinSlicer is not public in the store yet: you see it there only once it has been shared with
+you. If you do not find it, write to penguinslicer@popcornpenguins.com, and use the Chrome tab
+meanwhile. The tab does everything Onshape's right panel does except take clicks from Onshape.
 
 Chrome is the browser PenguinSlicer is built for, and Edge works too. Safari, Firefox and Brave
 are expected to work but nobody has tested them, and signing in inside Onshape takes one more step
