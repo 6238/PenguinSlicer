@@ -275,8 +275,8 @@ it comes.
 The print card of a Prusa MK3S+ shows what PrusaLink reports, which is less than a Bambu Lab printer
 does:
 
-- Preparing is not told apart from Printing. The card says Printing from the time the printer starts,
-  heating and levelling included.
+- The track has no Preparing. The card says Printing from the time the printer starts, heating and
+  levelling included.
 - The percent and the time left are there. The layer number is not.
 - "Waiting for a person" covers a pause, a change of filament and anything else the printer waits for.
   The card says "Look at the printer's screen.", and what the printer asks is on its own screen.

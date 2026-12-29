@@ -2237,7 +2237,7 @@ and [the catalog's search](../docs/specs/2026-12-15-wider-profile-catalog-design
   `FILAMENTS_HIGH_FLOW_STANDARD` (a High Flow fit with `no_high_flow_form` on a printer type and
   nozzle of `groupScope`'s `highFlow`: this Onshape group's printers' High Flow nozzles and its High
   Flow printer types for download, else the built-in default's; the entries' answer carries fits on
-  all 57 printer types and nozzles whatever was asked, the stage 3 review's F2). A profile's row whose profile
+  all 58 printer types and nozzles whatever was asked, the stage 3 review's F2). A profile's row whose profile
   holds a lost setting or a refused value carries 3W2's `ADVANCED_SETTING_LOST` or
   `ADVANCED_VALUE_REFUSED` in amber (3W3).
 - **One form**: Save renames by one save (`renameFilament`, line `filament`/`renamed`, `onItem:
@@ -6031,7 +6031,7 @@ Against a front server of now:
   the printer's status follows the printers list for the plate's target.
 
 **As built, a Prusa** (Tue 2026-12-29, [the contract's "Prusa printers"](../contracts/wizard-front-server.md),
-against the fakes only). `src/printer-kind.js` holds what differs by kind: `kindOf(printer)` (no
+and the joined suite's `test_browser_prusa.py`). `src/printer-kind.js` holds what differs by kind: `kindOf(printer)` (no
 `kind` is `bambu`), `VALUE_KEYS`, `asSent` (a password is not trimmed), `addsPrusa(connector)` (the
 word of `adds`, an unknown one `not_known`, null from a front server of before) and
 `lacksPrusa(texts, connector, word)`, the sentence with its link for each word but `yes`, from
@@ -6049,6 +6049,7 @@ word of `adds`, an unknown one `not_known`, null from a front server of before) 
   the first is told. A Prusa has no troubleshooting details.
 - **Download** asks `file?as=printer` for every printer; when the summary's `printer_file` is
   `gcode` the name loses `.3mf` and the notification gives no size.
+- **The print card** (`printing.js`, `trackSteps`): no Preparing on a Prusa's track.
 - Tests: `tests/printer-prusa.test.js`, `tests_browser/test_prusa_printer.py`.
 
 ### Pairing a printer

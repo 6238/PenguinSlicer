@@ -17,16 +17,17 @@ import { CASES, caseView, sendLines } from '../src/outage-model.js';
 import { withAdds } from '../src/printer.js';
 import { addsPrusa } from '../src/printer-kind.js';
 import { detailsOf, iconOf } from '../src/printer-model.js';
+import { currentCard, printCard } from '../src/printing.js';
 import { createStore } from '../src/state.js';
 import { FakeClock, settle } from './fakes/clock.js';
 import { FakeConfigHost } from './fakes/config-host.js';
 import { installDocument } from './fakes/dom.js';
-import { FakeFrontServer, printersExample, prusaExample, steps } from './fakes/front_server.js';
+import { FakeFrontServer, example, printersExample, steps } from './fakes/front_server.js';
 import { CATALOG, PT, stateOf } from './printers-fixtures.js';
 
-const LIST = prusaExample('wizard-front/printers-prusa.json');
-const VALUES = prusaExample('wizard-front/printer-values-prusa.json');
-const ADD = prusaExample('wizard-front/printer-add-request-prusa.json');
+const LIST = example('wizard-front/printers-prusa.json');
+const VALUES = example('wizard-front/printer-values-prusa.json');
+const ADD = example('wizard-front/printer-add-request-prusa.json');
 const [BENCH] = LIST.printers;
 const SHOP = LIST.connectors.find((c) => c.name === 'Shop');
 const HOUSE = LIST.connectors.find((c) => c.name === "Alex's house");
@@ -183,7 +184,7 @@ test('each refusal of the request: under its field, or the message', async () =>
   for (const [name, status, field] of [
     ['printer-username-invalid.json', 422, 'username'], ['printer-password-invalid.json', 422, 'password'], ['printer-add-connector-lacks-kind.json', 409, null],
   ]) {
-    const report = prusaExample(`wizard-front/${name}`);
+    const report = example(`wizard-front/${name}`);
     const context = setUp(shopIs({}));
     context.server.script('POST', '/api/printer/printers', steps.report(report, { status }));
     const task = adding(context);
@@ -218,7 +219,7 @@ test('a new username and password: one change of both; refused, said once, and b
   const change = { id: 'c4e1a9b07d2f3c681', state: 'sending', results: { username: null, password: null }, by: { name: 'Alex Chen', you: true }, asked_at: '2026-12-29T17:30:00Z' };
   context.server.script('POST', '/api/printer/connection-change', steps.answer(202, { printer: { ...BENCH, connection_change: change } }));
   const form = await screen(context);
-  const asked = prusaExample('wizard-front/printer-connection-change-request-prusa.json');
+  const asked = example('wizard-front/printer-connection-change-request-prusa.json');
   for (const [key, text] of Object.entries(asked.values)) { form.openField(key); form.type(key, text); }
   assert.equal((await form.save()).ok, true);
   assert.deepEqual(JSON.parse(context.server.made('POST', '/api/printer/connection-change')[0].body), asked);
@@ -232,7 +233,7 @@ test('a new username and password: one change of both; refused, said once, and b
 
 test('its printer connector cannot use a Prusa: said in place of the values, which are asked for once it can', async () => {
   const context = setUp(shopIs({ adds: { prusa: 'restart' } }));
-  context.server.script('GET', /\/values$/, steps.report(prusaExample('wizard-front/printer-send-connector-lacks-kind.json'), { status: 409 }), steps.answer(200, VALUES));
+  context.server.script('GET', /\/values$/, steps.report(example('wizard-front/printer-send-connector-lacks-kind.json'), { status: 409 }), steps.answer(200, VALUES));
   const form = await screen(context);
   assert.deepEqual(form.model().values.lacks, {
     text: 'Shop cannot use a Prusa printer yet. Restart it on its computer: it then brings itself up to date.',
@@ -289,6 +290,16 @@ test('a printer connector put back to a program that cannot use a Prusa: Not con
     assert.ok(!rows.some((r) => r.heading || r.steps), word);
     const lines = sendLines(view(printer), { now: AT, offsetMin: PT });
     assert.equal(lines.what, text.slice(0, text.indexOf('.') + 1));
+  }
+});
+
+test('the track of its print has no Preparing, for the sender and for another user', () => {
+  const steps = [['Sending', 'done'], ['Starting', 'done'], ['Printing', 'now'], ['Done', '']];
+  const printing = { ...BENCH, state: 'printing', current: { percent: 12, printer_stages_seen: ['printing'], started_at_printer: true } };
+  const report = { state: 'running', stage: 'printing', percent: 12, printer_stages_seen: ['printing'] };
+  const job = { id: 'j1', report, arrivedAt: AT, sentAt: AT, busy: null, refusal: null };
+  for (const card of [currentCard(printing, { answeredAt: AT, offsetMin: PT }), printCard(job, { printer: printing, offsetMin: PT })]) {
+    assert.deepEqual(card.track.map((s) => [s.label, s.state]), steps);
   }
 });
 

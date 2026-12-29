@@ -19,6 +19,7 @@ import { followJob } from './following.js';
 import { lastEndingOf, whenOf, whenWords, windowFrom } from './last-ending.js';
 import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { faultLine, hintLine, hoursMinutes, isPrinter, timeOfDay } from './printer-model.js';
+import { kindOf as printerKind } from './printer-kind.js';
 import { createPauseWarning, warningParts } from './pause-warning.js';
 import { createPrintPicture, pictureParts } from './print-picture.js';
 import * as T from './printer-sentences.js';
@@ -94,14 +95,15 @@ function kindOf(r, printerAt = null) {
 // was seen in (`printer_stages_seen`, the relay's stable names, which never hold a stage of a wait):
 // `printing` under Printing, every other under Preparing. `seen` not a list (a connector that does
 // not pass on the printer's report, or a relay before it): every step before the present one.
+// A Prusa never says that it prepares, so its track has no Preparing.
 const stepOfStage = (name) => (name === 'printing' ? PRINTING_AT : PREPARING_AT);
-function trackSteps(at, mark, seen) {
+function trackSteps(at, mark, seen, printer) {
   const stages = Array.isArray(seen) ? seen.filter((s) => typeof s === 'string') : null;
   return T.TRACK.map((label, i) => {
     let state = i < at ? 'done' : i === at ? mark : '';
     if (state === 'done' && stages && (i === 2 || i === 3) && !stages.some((s) => stepOfStage(s) === i)) state = '';
     return { label, state };
-  });
+  }).filter((_, i) => i !== PREPARING_AT || printerKind(printer) !== 'prusa');
 }
 
 // The amber message of a print waiting for a person: the printer's sentence for the fault, our
@@ -328,7 +330,7 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
     pct: kind === 'preparing' || share === null ? '' : `${Math.floor(share * 100)}%`,
     bar: share ?? 0,
     file: isNumber(job.instances) ? T.PLATE_ON(job.instances, name) : (name || ''),
-    track: trackSteps(at, mark, Array.isArray(r.printer_stages_seen) ? r.printer_stages_seen : job.seen),
+    track: trackSteps(at, mark, Array.isArray(r.printer_stages_seen) ? r.printer_stages_seen : job.seen, p),
     stage,
     cells,
     cancel: {
@@ -395,7 +397,7 @@ export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = 
     pct: kind === 'preparing' || share === null ? '' : `${Math.floor(share * 100)}%`,
     bar: share ?? 0,
     file,
-    track: trackSteps(CURRENT_AT[kind], kind === 'waiting' ? 'wait' : 'now', c.printer_stages_seen),
+    track: trackSteps(CURRENT_AT[kind], kind === 'waiting' ? 'wait' : 'now', c.printer_stages_seen, p),
     stage: null,
     cells: figureCells(c, kind, { asOf, time, sentAt: timeOf(c.sent_at) }),
     cancel: {

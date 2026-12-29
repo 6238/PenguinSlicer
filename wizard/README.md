@@ -1127,7 +1127,8 @@ update.
   access codes." For Prusas it says "passwords", and for both kinds "access codes and passwords".
 
 **A Prusa** (built Tue 2026-12-29 from [its design](../docs/specs/2026-12-29-prusa-printers-design.md),
-against the fake front servers). Add a printer first asks the kind of printer, Bambu Lab or Prusa
+joined with the real relay and printer connector
+against a simulated PrusaLink). Add a printer first asks the kind of printer, Bambu Lab or Prusa
 MK3S+. For a Prusa it asks for the name, the IP address, and the username and password of the
 printer's PrusaLink page; nothing about LAN Only Mode is said. A password is sent exactly as typed.
 When the printer connector cannot add a Prusa, one sentence stands in place of the fields and says
@@ -1140,8 +1141,8 @@ was put back to a program that cannot use a Prusa, the same sentence stands ther
 details and at the Send step. With a front server of before, which says nothing of kinds, Add a
 printer is as it was.
 
-A plate for a Prusa is sent, followed and stopped as any other. The print card shows no layer
-number, since a Prusa reports none, and no camera is offered. Download gives a Prusa's plate as plain
+A plate for a Prusa is sent, followed and stopped as any other. The print card's track has no
+Preparing and the card no layer number, since a Prusa reports neither, and no camera is offered. Download gives a Prusa's plate as plain
 G-code, the kind of file the printer itself reads.
 
 ### Filaments and their profiles
