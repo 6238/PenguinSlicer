@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="84185dc28b46cfd54feb77bc4cf043cd73a9fc24debb604fe297cd73ad1772ce">
+<meta name="penguin-docs-inputs" content="b1e79ca7113adefef52a87d65680cf30d4573edf3718836eec9e617385734d99">
 <title>The printer connector · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.8ab1d264a7d8.css">
 </head>
@@ -127,8 +127,8 @@ not work. A computer that is on all the time, or set not to sleep while plugged 
 with an Arm processor.</li>
 <li>A window that shows text: PowerShell or a window of its own on Windows, Terminal on macOS, a
 terminal on Linux. The printer connector has no icon: it is the text in that window.</li>
-<li>A folder of its own, not synced to a cloud service, since its files hold the printers' access
-codes.</li>
+<li>A place for its settings that is not synced to a cloud service, since they hold the printers' access
+codes. The home folder, where the steps on page 2 put it, is normally such a place.</li>
 </ul>
 <p>Nothing starts the printer connector by itself when the computer starts, unless someone sets the
 computer up to do that. See
@@ -136,13 +136,14 @@ computer up to do that. See
 <h2 id="the-program">The program</h2>
 <h3 id="one-file">One file</h3>
 <p>The printer connector is one program, <code>penguinslicer-connector</code>, on Windows
-<code>penguinslicer-connector.exe</code>. It needs nothing else on the computer. The line you paste on
-<a href="/docs/set-up-a-printer#run-the-printer-connector-the-first-time">page 2</a> makes a folder named
-<code>penguinslicer</code> in your home folder, downloads the program into it and starts it. The program
-already knows PenguinSlicer's address, so you never type it.</p>
+<code>penguinslicer-connector.exe</code>. It needs nothing else on the computer. The lines you paste on
+<a href="/docs/set-up-a-printer#run-the-printer-connector-the-first-time">page 2</a> download it into your home
+folder and start it. The program already knows PenguinSlicer's address, so you never type it.</p>
 <h3 id="on-linux">On Linux</h3>
-<p>Open a terminal, paste this line and press Enter:</p>
-<pre><code>mkdir -p ~/penguinslicer &amp;&amp; cd ~/penguinslicer &amp;&amp; curl -fLo download https://penguinslicer.popcornpenguins.com/connector/linux &amp;&amp; chmod +x download &amp;&amp; mv -f download penguinslicer-connector &amp;&amp; ./penguinslicer-connector
+<p>Open a terminal, paste these lines and press Enter:</p>
+<pre><code>curl -o penguinslicer-connector https://penguinslicer.popcornpenguins.com/connector/linux
+chmod +x penguinslicer-connector
+./penguinslicer-connector
 </code></pre>
 <p>The rest is as on a Mac. It runs on 64-bit Intel and AMD processors.</p>
 <h3 id="downloading-it-with-a-browser">Downloading it with a browser</h3>
@@ -153,7 +154,7 @@ already knows PenguinSlicer's address, so you never type it.</p>
 </ul>
 <p>Move it into a folder of its own before you start it, since it keeps its settings beside itself.
 Then double-click it. A computer is more careful with a program that came from a browser, so you
-are more likely to meet one of the warnings below than with the pasted line.</p>
+are more likely to meet one of the warnings below than with the pasted lines.</p>
 <h3 id="what-your-computer-may-say">What your computer may say</h3>
 <p>The program does not carry a publisher's name that Windows and macOS know, so they may warn you
 about it, or refuse to start it. Your computer may use other words than these.</p>
@@ -165,7 +166,7 @@ about it, or refuse to start it. Your computer may use other words than these.</
 the printer connector works without it.</li>
 <li>Smart App Control, on some computers with Windows 11, blocks the program and offers no way round.
 Use another computer.</li>
-<li>A virus scanner may remove the program or stop it. Allow the program there, then paste the line
+<li>A virus scanner may remove the program or stop it. Allow the program there, then paste the lines
 again.</li>
 </ul>
 <p>On a Mac:</p>
@@ -221,8 +222,6 @@ connector that worked before keeps working while PenguinSlicer cannot be reached
 </tbody>
 </table>
 </div>
-<p><a href="/docs/run-the-printer-connector">Keep the printer connector running</a> has lines to paste that go to
-the folder first.</p>
 <h3 id="no-version-number">No version number</h3>
 <p>Instead of a version number, the program is named by a code id, twelve letters and digits, and by
 when it was built. Both appear on its first line, as in <code>The printer connector (code fd9f31483dc2, built Sat 2026-12-05 14:03 PST)</code>. Whoever helps you with a problem may ask for them. An older copy

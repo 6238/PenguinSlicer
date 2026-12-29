@@ -67,8 +67,8 @@ does not need the printer connector to finish a print.
   with an Arm processor.
 - A window that shows text: PowerShell or a window of its own on Windows, Terminal on macOS, a
   terminal on Linux. The printer connector has no icon: it is the text in that window.
-- A folder of its own, not synced to a cloud service, since its files hold the printers' access
-  codes.
+- A place for its settings that is not synced to a cloud service, since they hold the printers' access
+  codes. The home folder, where the steps on page 2 put it, is normally such a place.
 
 Nothing starts the printer connector by itself when the computer starts, unless someone sets the
 computer up to do that. See
@@ -79,17 +79,18 @@ computer up to do that. See
 ### One file
 
 The printer connector is one program, `penguinslicer-connector`, on Windows
-`penguinslicer-connector.exe`. It needs nothing else on the computer. The line you paste on
-[page 2](set-up-a-printer.md#run-the-printer-connector-the-first-time) makes a folder named
-`penguinslicer` in your home folder, downloads the program into it and starts it. The program
-already knows PenguinSlicer's address, so you never type it.
+`penguinslicer-connector.exe`. It needs nothing else on the computer. The lines you paste on
+[page 2](set-up-a-printer.md#run-the-printer-connector-the-first-time) download it into your home
+folder and start it. The program already knows PenguinSlicer's address, so you never type it.
 
 ### On Linux
 
-Open a terminal, paste this line and press Enter:
+Open a terminal, paste these lines and press Enter:
 
 ```
-mkdir -p ~/penguinslicer && cd ~/penguinslicer && curl -fLo download https://penguinslicer.popcornpenguins.com/connector/linux && chmod +x download && mv -f download penguinslicer-connector && ./penguinslicer-connector
+curl -o penguinslicer-connector https://penguinslicer.popcornpenguins.com/connector/linux
+chmod +x penguinslicer-connector
+./penguinslicer-connector
 ```
 
 The rest is as on a Mac. It runs on 64-bit Intel and AMD processors.
@@ -103,7 +104,7 @@ You can also download the program with a browser, without a sign-in:
 
 Move it into a folder of its own before you start it, since it keeps its settings beside itself.
 Then double-click it. A computer is more careful with a program that came from a browser, so you
-are more likely to meet one of the warnings below than with the pasted line.
+are more likely to meet one of the warnings below than with the pasted lines.
 
 ### What your computer may say
 
@@ -118,7 +119,7 @@ On Windows:
   the printer connector works without it.
 - Smart App Control, on some computers with Windows 11, blocks the program and offers no way round.
   Use another computer.
-- A virus scanner may remove the program or stop it. Allow the program there, then paste the line
+- A virus scanner may remove the program or stop it. Allow the program there, then paste the lines
   again.
 
 On a Mac:
@@ -152,9 +153,6 @@ You type them in the folder that holds the program:
 | run | `.\penguinslicer-connector.exe` | `./penguinslicer-connector` | Starts the printer connector. Leave the window open. A double-click on the program does the same. |
 | status | `.\penguinslicer-connector.exe status` | `./penguinslicer-connector status` | The connection check of each printer, then what PenguinSlicer sees. Changes nothing. |
 | pair | `.\penguinslicer-connector.exe pair` | `./penguinslicer-connector pair` | Shows a new [pairing code](glossary.md#pairing-code), keeping the printers. It asks nothing, and it does not run while the printer connector is running. |
-
-[Keep the printer connector running](run-the-printer-connector.md) has lines to paste that go to
-the folder first.
 
 ### No version number
 
