@@ -149,7 +149,8 @@ export function createResult({ api, slicing, store, panel, geometry, save, takeW
     },
 
     // Download: the details asked first (their expiry counted afresh), then the file saved by a
-    // plain link, and a notification of the plate and the file's true size. {ok: true}, {ok:
+    // plain link (`as=printer`: the file the printer itself takes, contracts/wizard-front-server.md,
+    // "Prusa printers"), and a notification of the plate and the file's true size. {ok: true}, {ok:
     // false, expired: true} (the expired message in place of Send), {ok: false, report} (shown by
     // the Send step), or {ok: false} with no sliced plate.
     async download() {
@@ -174,9 +175,12 @@ export function createResult({ api, slicing, store, panel, geometry, save, takeW
       // the plate in words by what it holds, as the Send step's card counts it, worked out before
       // anything is saved
       const instances = m.body.instances.length;
-      const what = Number.isSafeInteger(details.size_bytes) && details.size_bytes >= 0 ? R.DOWNLOADED(instances, fileSize(details.size_bytes)) : R.DOWNLOADED_NO_SIZE(instances);
+      // what the printer itself takes: for a Prusa the G-code out of the sliced file, whose size the
+      // details do not give
+      const gcode = details.summary.printer_file === 'gcode';
+      const what = !gcode && Number.isSafeInteger(details.size_bytes) && details.size_bytes >= 0 ? R.DOWNLOADED(instances, fileSize(details.size_bytes)) : R.DOWNLOADED_NO_SIZE(instances);
       slicing.takeDetails(details);
-      save(api.link(path(m.slice, 'file')), details.file);
+      save(api.link(`${path(m.slice, 'file')}?as=printer`), gcode ? details.file.replace(/\.3mf$/, '') : details.file);
       panel.notify({ kind: 'info', what, key: 'downloaded' });
       return { ok: true };
     },

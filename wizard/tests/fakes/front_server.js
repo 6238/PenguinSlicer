@@ -4,7 +4,7 @@
 // held, dropped, or answered without the front server's version, so that it puts the events in
 // an exact order. Every request is recorded with its headers.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,13 @@ export const BEFORE_VERSION = '20261120T090000Z-0000000';
 
 export function example(name) {
   return JSON.parse(readFileSync(join(EXAMPLES, name), 'utf8'));
+}
+
+// An example of a Prusa printer (contracts/README.md, "Shapes not yet built"): from the folder of
+// shapes not yet built while it is there, then from its as-built place.
+export function prusaExample(name) {
+  const waiting = join('to-be-built', name);
+  return example(existsSync(join(EXAMPLES, waiting)) ? waiting : name);
 }
 
 // An answer of a front server of before, whose example the contract no longer holds (the state

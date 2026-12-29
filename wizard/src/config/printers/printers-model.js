@@ -6,6 +6,7 @@
 // of a printer's screen stay in that screen's form (printer-form.js).
 import { moment, dateText } from '../../outage-model.js';
 import { choiceStateOf, supported } from '../../printer-choice.js';
+import { kindOf } from '../../printer-kind.js';
 import { iconOf } from '../../printer-model.js';
 import { nozzlesOf, printerTypeAndNozzle, DIAMETER_TOLERANCE_MM } from '../../printer-type.js';
 import { YOU } from '../../printer-sentences.js';
@@ -202,7 +203,8 @@ export function printerTitleLine(printer, connector, { valuesShown = false, cata
   const parts = [first];
   if (isText(printer.model)) parts.push(printer.model);
   if (supported(printer, catalogPrinters)) parts.push(stateWord(printer, timing));
-  if (!valuesShown && isText(printer.serial_end)) parts.push(P.SERIAL_ENDING_PART(printer.serial_end));
+  // (a Prusa's values never hold the whole serial number)
+  if ((!valuesShown || kindOf(printer) === 'prusa') && isText(printer.serial_end)) parts.push(P.SERIAL_ENDING_PART(printer.serial_end));
   return parts.join(P.PRINTERS_JOIN);
 }
 
@@ -235,7 +237,9 @@ export function removePrinterQuestion(printer, onshapeGroup) {
 
 // The question of removing a printer connector with its printers: {question, line}.
 export function removeConnectorQuestion(connector, printers) {
-  const question = printers.length ? P.REMOVE_CONNECTOR_QUESTION(connector.name, P.PRINTER_COUNT(printers.length)) : P.REMOVE_CONNECTOR_ALONE(connector.name);
+  const kinds = new Set(printers.map(kindOf));
+  const secrets = P.REMOVE_CONNECTOR_SECRETS[kinds.size > 1 ? 'both' : [...kinds][0]];
+  const question = printers.length ? P.REMOVE_CONNECTOR_QUESTION(connector.name, P.PRINTER_COUNT(printers.length), secrets) : P.REMOVE_CONNECTOR_ALONE(connector.name);
   const lines = [...printers].sort(byName).flatMap((p) => {
     const sender = followedSender(p);
     if (sender === undefined) return [];

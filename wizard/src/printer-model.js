@@ -243,8 +243,9 @@ export function detailsOf(printer, { now, answeredAt = now, offsetMin, unpairedA
     // the case's text: what was observed, when the printer was last connected, what to do
     view = caseView(printer, { now, answeredAt, offsetMin });
     for (const p of view.paragraphs) rows.push({ note: p });
+    if (view.link) rows[rows.length - 1].link = view.link;
     if (view.computer) rows.push({ note: view.computer });
-    rows.push({ heading: O.WHAT_TO_DO }, { steps: view.steps }, { note: view.works });
+    if (view.steps.length) rows.push({ heading: O.WHAT_TO_DO }, { steps: view.steps }, { note: view.works });
   } else if (state === 'not_understood') rows.push({ note: T.NOT_UNDERSTOOD(name) });
   if (state === 'not_heard_from') {
     rows.push({ note: printer.pairing === 'awaiting_connector' ? T.NOT_FINISHED_PAIRING : T.WAITING_TO_HEAR(name) });

@@ -262,7 +262,7 @@ def test_download_saves_the_file_by_a_link_with_the_group_and_leaves_a_notificat
         w.page.click("#btn-do")
     download = caught.value
     assert download.suggested_filename == "Bracket_plus1-20261009-1432.gcode.3mf"
-    assert download.url.endswith(f"{FILE}?group={group}")
+    assert download.url.endswith(f"{FILE}?as=printer&group={group}")
     with open(download.path(), "rb") as saved:
         assert saved.read() == SLICED.read_bytes()
     asked = [p for (m, p, _) in front_server.bodies if p.startswith(SUMMARY)]
