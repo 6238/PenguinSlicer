@@ -29,11 +29,14 @@
 #                        the printer connector's package as it was at that commit, copied
 #                        from git (never the working tree) into tests/previous_connector/ as
 #                        test data, importable as `previous_connector`; commit what it writes
+#   make released-connector COMMIT=3717e64c
+#                        the Rust printer connector as released, once in a checkout: built from
+#                        git for tests/test_released_rust_connector.py, kept in .released/
 
 .PHONY: install test test-parallel test-repeat slowest coverage test-properties test-sim \
         test-upstream upgrade-printer-library test-together together test-uv \
         hardware-smoke printer-messages scenario-from-log \
-        fault-tables previous-connector
+        fault-tables previous-connector released-connector
 
 # The printer connector as released, for the test of it against a newer relay: the package at
 # COMMIT, taken with `git archive`, its own absolute imports turned from
@@ -49,6 +52,22 @@ previous-connector:
 		| tar -x -C $(PREVIOUS) --strip-components=3
 	find $(PREVIOUS) -name '*.py' -exec sed -i 's/\bpenguin_delivery_connector\b/previous_connector/g' {} +
 	git -C $(CURDIR) rev-parse "$(COMMIT)^{commit}" > $(PREVIOUS)/COMMIT
+
+# The Rust printer connector as released, for tests/test_released_rust_connector.py: the test build
+# of delivery/connector-rust/ at COMMIT, kept outside git in .released/<COMMIT>/.
+CARGO ?= cargo
+released-connector:
+	@test -n "$(COMMIT)" || { echo "usage: make released-connector COMMIT=<commit>"; exit 2; }
+	git -C $(CURDIR) cat-file -e "$(COMMIT)^{commit}"
+	@set -e; scratch=$$(mktemp -d); trap 'rm -rf "$${scratch:?}"' EXIT; \
+	git -C $(CURDIR)/.. archive "$(COMMIT)" -- delivery/connector-rust \
+		delivery/connector/tests/fixtures | tar -x -C "$$scratch"; \
+	cd "$$scratch/delivery/connector-rust"; \
+	$(CARGO) fetch --locked; \
+	CARGO_TARGET_DIR="$$scratch/target" $(CARGO) build -q --locked --offline --features test-build \
+		--bin connector-test-build; \
+	mkdir -p "$(CURDIR)/.released/$(COMMIT)"; echo '*' > "$(CURDIR)/.released/.gitignore"; \
+	cp "$$scratch/target/debug/connector-test-build" "$(CURDIR)/.released/$(COMMIT)/"
 
 UV := uv run --project $(CURDIR)
 FAST := -m "not threads and not simulator and not properties and not uv"
