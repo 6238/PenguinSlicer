@@ -477,7 +477,7 @@ the others do.
 
 | Code | Kind | Note |
 |---|---|---|
-| `delivery.connector_lacks_kind` | Can act on | "The printer connector <connector> cannot add a Prusa printer yet." (an addition), "… cannot use a Prusa printer yet." (every other). The `remedy` by the word in the `detail`: `restart` "Restart it on its computer, then add the printer again."; `not_out` "The printer connector for a Mac that can is not out yet. Choose another printer until it is." (by the system: "a Windows computer", "a Linux computer"); `other_program` "Download the printer connector again and run it in place of the file connector.py."; `not_known` "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." |
+| `delivery.connector_lacks_kind` | Can act on | "The printer connector <connector> cannot add a Prusa printer yet." (an addition), "… cannot use a Prusa printer yet." (every other). The `remedy` by the word in the `detail`: `restart` "Restart it on its computer, then add the printer again."; `not_out` "The printer connector for a Mac that can is not out yet. Choose another printer until it is." (by the system: "a Windows computer", "a Linux computer"); `other_program` "Download the printer connector again and run it in place of this one."; `not_known` "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." |
 | `delivery.username_invalid` | Can act on | "That is not a username PrusaLink can have." / "Type the username that opens the PrusaLink page of the printer." |
 | `delivery.password_invalid` | Can act on | "That is not a password PrusaLink can have." / "Type the password that opens the PrusaLink page of the printer." |
 

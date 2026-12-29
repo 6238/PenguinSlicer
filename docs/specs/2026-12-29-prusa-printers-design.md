@@ -59,7 +59,7 @@ In their place stands one of these, before anything is typed. Shop and Workshop 
 |---|---|
 | A restart gives Shop the ability | "Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date." and the link **How to restart the printer connector** |
 | Shop runs on a Mac, and the new Mac program is not out | "Shop cannot add a Prusa printer yet. The printer connector for a Mac that can add one is not out yet, so a restart does not help. Look here again later." |
-| Shop is the first kind of printer connector, the file `connector.py` | "Shop cannot add a Prusa printer. It runs from the file connector.py, which cannot do this. Download the printer connector again and run it in place of connector.py." and the link **How to run it** |
+| Shop runs an earlier kind of program that no restart can bring up to date | "Shop cannot add a Prusa printer. Download the printer connector again and run it in place of this one." and the link **How to run it** |
 | It cannot tell which | "Shop cannot add a Prusa printer yet. Restart it on its computer. If this line is still here after that, the printer connector that can add one is not out yet for that computer." |
 | Workshop of the same group can do it, whatever holds for Shop | One more line: "Workshop can add it." and the button **Add it to Workshop** |
 

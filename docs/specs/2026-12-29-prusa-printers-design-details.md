@@ -205,7 +205,7 @@ break the rule "no message, nothing lost", and each changes:
 | **A Mac's connector restarted, its new program not out** | It lists what it did | "…is not out yet, so a restart does not help." Never "restart it" |
 | **A connector put back to an earlier program** | It reads `config.toml` and does not know the other file. The relay sends it nothing of the Prusa | Bambu Lab printers as before. The Prusa: case `connector_lacks_kind`. A job not started ends with `delivery.connector_lacks_kind`. A print going shows no news until the ability is back |
 | **The same, then able again** | It reads both files and names the Prusa | The Prusa is back, nothing typed |
-| **A connector that is `connector.py`** | As an old one | The text for the earlier kind |
+| **A connector that is `connector.py`** | As an old one | The text for the earlier kind, which never names the file: users are not told of it |
 | **A page of before, the new server** | It sends no `kind`, which is Bambu Lab | No Prusa to add. One added by another page can be chosen and sent to |
 | **A new page, the server of before** | `adds` is missing | The kind of printer is not shown |
 
