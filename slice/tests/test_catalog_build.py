@@ -99,6 +99,50 @@ def test_two_filament_profiles_of_one_catalog_filament_fitting_one_printer_fail_
         build(tmp_path / "tree")
 
 
+def test_a_printer_of_another_maker_is_taken_under_our_names_and_leaves_the_others_as_they_were(tmp_path, catalog):
+    from catalog_tree import STD, _write, filament, machine, process, write_tree
+    other = write_tree(tmp_path / "tree")[0].parent / "Other"
+    theirs, ours = "Other One 0.4 nozzle", "Other One+ 0.4 nozzle"
+    _write(other / "machine" / "one.json", machine(
+        theirs, printer_model="Other One", nozzle_diameter=["0.4"], printable_height="210",
+        printable_area=["0x0", "250x0", "250x210", "0x210"], default_print_profile="0.20mm Speed @One"))
+    for name in ("Other PETG", "Other PLA"):
+        _write(other / "filament" / f"{name}.json", filament(
+            name, [theirs, "Other Two 0.4 nozzle"], filament_type=["PETG"], filament_vendor=["Plain"],
+            filament_id="OTH00", hot_plate_temp=["85"], hot_plate_temp_initial_layer=["80"]))
+    _write(other / "process" / "common.json", {"name": "fdm_process_common", "instantiation": "false"})
+    for name, printer, height in (("0.15mm Quality @One", theirs, "0.15"), ("0.20mm Speed @One", theirs, "0.20"),
+                                  ("0.30mm Draft @One", theirs, "0.30"), ("0.20mm Speed @Two", "Other Two", "0.20")):
+        _write(other / "process" / f"{name}.json", process(name, [printer], height,
+                                                             wall_infill_order="infill/outer wall/inner wall"))
+
+    built = build(tmp_path / "tree", other_printers=(
+        {"vendor": "Other", "profile": theirs, "name": ours, "model": "Other One+", "printer_file": "gcode",
+         "filaments": {"Other PETG": ("Plain PETG", "PLP00")}},))
+
+    assert next(p for p in built["index"]["printers"] if p["name"] == ours) == {
+        "name": ours, "model": "Other One+", "nozzle_diameter_mm": 0.4, "nozzle_flows": ["standard"],
+        "usable_area": [[0, 0], [250, 0], [250, 210], [0, 210]], "usable_height": 210,
+        "default_process": "0.20mm Speed @One", "printer_file": "gcode", "file": "printer/Other_One_.json"}
+    petg = f"Plain PETG @{ours}"
+    assert set(built["filaments"]) - set(catalog["filaments"]) == {petg}
+    assert built["filaments"][petg] == {
+        "name": petg, "type": "filament", "inherits": "", "from": "system", "compatible_printers": [ours],
+        "filament_type": ["PETG"], "filament_vendor": ["Plain"], "filament_id": "PLP00",
+        "filament_extruder_variant": [STD], "hot_plate_temp": ["85"], "hot_plate_temp_initial_layer": ["80"],
+        "textured_plate_temp": ["85"], "textured_plate_temp_initial_layer": ["80"]}
+    assert fits_of(built, petg) == [(ours, "standard", False)]
+    assert built["layers"]["rows"][ours] == {
+        "thin": "0.15mm Quality @One", "medium": "0.20mm Speed @One", "thick": "0.30mm Draft @One",
+        "thin_as_medium": False, "thick_as_medium": False}
+    speed = built["processes"]["0.20mm Speed @One"]
+    assert (speed["wall_sequence"], speed["precise_outer_wall"], speed["compatible_printers"]) == (
+        "outer wall/inner wall", "0", [ours])
+    assert "wall_infill_order" not in speed
+    for kind in ("printers", "filaments", "processes"):
+        assert {name: built[kind][name] for name in catalog[kind]} == catalog[kind]
+
+
 def test_write_catalog_writes_every_file_and_the_table_of_layers_and_removes_the_stale(tmp_path, catalog):
     out = tmp_path / "catalog"
     (out / "filament").mkdir(parents=True)

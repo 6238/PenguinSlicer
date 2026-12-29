@@ -450,7 +450,8 @@ both checks and for a wizard that computes with less precision.
 
 ### Offer profiles: the profile catalog
 
-*Built; widened in stage 1 to every Bambu Lab printer with one nozzle.*
+*Built; widened in stage 1 to every Bambu Lab printer with one nozzle, and on Tue 2026-12-29 by
+the Prusa MK3S+.*
 
 Orca's profiles inherit from one another, and Orca run without a window does not resolve
 that inheritance. So the slice service carries the **profile catalog**: Orca's printer
@@ -459,6 +460,17 @@ filament profile and set of Orca print settings that names one, each resolved so
 nothing is left to inherit. The three Bambu Lab printers with two nozzles (the H2D, the H2D
 Pro and the X2D) are left out
 ([the wider profile catalog's design](../docs/specs/2026-12-15-wider-profile-catalog-design.md)).
+
+**Printers of other makers** are added one at a time, each by one row of a short list the build
+reads: today the Prusa MK3S+ with its 0.4 mm nozzle, which is Orca's profile of the MK3S under the
+name of the printer people have. The row names the catalog filaments the printer gets, Generic PETG
+alone, so a plate in PLA cannot be sliced for it yet. Its filament values, its Orca print settings and
+its layer heights are Orca's own for that printer. One thing is written another way than in Orca's
+file: its sets print the outer wall before the inner walls, which the file says under a name Orca has
+since replaced, so the catalog says it under the name of today, where the page shows it. Such a
+printer takes plain G-code rather than Bambu Lab's file, and the summary of its sliced file says so
+([the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md)). No print has been
+made on one.
 
 A **printer type** is a model, such as the Bambu Lab H2S. Orca has one printer profile for
 each printer type and nozzle size (0.2, 0.4, 0.6 or 0.8 mm), and a nozzle of one size comes
@@ -472,12 +484,12 @@ files say so for that flow. A filament profile with no High Flow form for a nozz
 is still offered there, and Orca slices it with its standard values: seen with the real
 Orca on Thu 2026-12-17, with Generic PLA on the P1S's 0.4 mm High Flow nozzle.
 
-As built from Orca 2.4.2 the catalog holds 9 printer types (the A1, A1 mini, H2S, P1P,
-P1S, P2S, X1, X1 Carbon and X1E), 36 printer profiles and 57 printer types and nozzles;
-234 catalog filaments, 233 of Orca's and one of the slice service's own, with 1,468
-filament profiles; and 150 sets of Orca print settings. It lists the 590 profiles of
+As built from Orca 2.4.2 the catalog holds 10 printer types (the A1, A1 mini, H2S, P1P,
+P1S, P2S, X1, X1 Carbon, X1E and the Prusa MK3S+), 37 printer profiles and 58 printer types and nozzles;
+234 catalog filaments, 233 of Orca's and one of the slice service's own, with 1,469
+filament profiles; and 158 sets of Orca print settings. It lists the 590 profiles of
 Orca's it leaves out (12 printer profiles, 530 filament profiles and 48 sets of Orca print
-settings), with the reason for each. It is 394 files, about 6.7 MB, kept in the
+settings), with the reason for each. It is 403 files, about 6.8 MB, kept in the
 repository and read once when the slice service starts. It is regenerated from Orca's own
 files whenever the Orca version moves, by the same command that moves the version.
 
@@ -499,7 +511,8 @@ with what the slice showed. It is a calibration run outside every suite, run by 
 builds the catalog. On Thu 2026-12-17 all 57 sliced, each sliced file naming its own
 nozzle, flow and printer type
 ([the record](../docs/orchestration/catalog/records/2026-12-17-one-off-slice.md)), so the
-offered list names none. It shows that Orca accepts each printer type and nozzle, not that
+offered list names none. The Prusa MK3S+ came after that run and is sliced by the real-Orca suite
+instead, with each PETG profile of the built-in default. It shows that Orca accepts each printer type and nozzle, not that
 the prints are good.
 
 **The table of layers.** A profile of an Onshape group's configuration names its layer
@@ -742,7 +755,7 @@ filament settings, built in stage 1.*
 
 The slice service holds the table of settings and supplies it to the front server in two
 forms. The second form, which the page reads since stage 1, holds the accepted settings of
-the Orca print settings and the filament settings, and the catalog's 57 printer types and
+the Orca print settings and the filament settings, and the catalog's 58 printer types and
 nozzles, each with its plate size and whether it is offered; it is about 196 kilobytes. A
 set of Orca print settings' own values come with the catalog's entries for a
 configuration, only for the sets that configuration can use. The first form, about 375
@@ -794,7 +807,8 @@ nozzle: "Layer height must be at most 0.14 on a Bambu Lab H2S with a 0.2 mm nozz
 before it reaches the G-code, and no limit on the plate's temperature is held, since none
 has a source. A profile whose catalog filament does not fit that printer type and nozzle
 is passed over there, not refused. Every profile of the built-in default meets the check on
-each of the 57 printer types and nozzles its catalog filament fits.
+each of the 58 printer types and nozzles its catalog filament fits (57 for Generic PLA, which does not
+fit the Prusa MK3S+).
 
 **What the check cannot hold: the H2S's 0.8 mm nozzle and supports.** Sliced with the real
 Orca on Thu 2026-12-17, every built-in default profile slices on the H2S's 0.2 mm nozzle
