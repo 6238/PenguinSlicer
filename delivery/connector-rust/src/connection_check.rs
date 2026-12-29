@@ -14,6 +14,7 @@
 //! They are taken in order as far as the first failure. The relay cannot do this: it cannot reach
 //! the printer.
 
+use crate::connections::prusalink;
 use crate::connections::secure::{Secure, Tls};
 use crate::connections::status_port::Session;
 use crate::connections::{Failure, LOGIN_LIMIT_S, Waits, file_port, reach, within, without};
@@ -315,6 +316,9 @@ fn secure(place: &Place, limit_s: f64) -> Result<Secure, Failure> {
 /// Whether the printer takes the access code: one login on its status port, ended at once. For
 /// trying a new code.
 pub fn try_access_code(place: &Place) -> Result<(), Failure> {
+    if place.is_prusa() {
+        return prusalink::log_in(place);
+    }
     let secure = secure(place, LOGIN_LIMIT_S)?;
     let session = Session::log_in(secure, &place.access_code, &Waits::default())?;
     session.end();
@@ -376,6 +380,10 @@ impl CheckPrinter for PrinterCheck {
             _ => Checked::NotAccepting,
         }
     }
+
+    fn check_prusa(&self, place: &Place) -> (Checked, String) {
+        prusalink::check(place, self.waits)
+    }
 }
 
 #[cfg(test)]
@@ -393,7 +401,13 @@ mod tests {
 
     fn place() -> Place {
         let ports = Ports::default();
-        Place { host: "192.0.2.1".into(), ports, serial: "S1".into(), access_code: CODE.into() }
+        Place {
+            host: "192.0.2.1".into(),
+            ports,
+            serial: "S1".into(),
+            access_code: CODE.into(),
+            username: None,
+        }
     }
 
     /// Fails at one piece, and moves the clock by what each took.

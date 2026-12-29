@@ -99,11 +99,17 @@ fn remove_in(value: &mut Value, lists: usize, rest: &[(String, usize)]) {
     }
 }
 
-/// What makes two messages of one kind: their keys, each with its `command`.
+/// What makes two messages of one kind: their keys, each with its `command`, or with the `path` that
+/// PrusaLink was asked.
 fn kind(message: &Map<String, Value>) -> String {
-    let mut keys: Vec<_> = message.iter().map(|(key, value)| (key, value.get("command"))).collect();
+    let mut keys: Vec<_> =
+        message.iter().map(|(key, value)| (key, value.get("command").or(value.get("path")))).collect();
     keys.sort_by_key(|(key, _)| *key);
     format!("{keys:?}")
+}
+
+fn is_prusas(message: &Value) -> bool {
+    message.get("prusalink").is_some()
 }
 
 fn deeper_than(value: &Value, levels: usize) -> bool {
@@ -161,6 +167,8 @@ struct Entry {
 struct State {
     /// PenguinSlicer's word: None before the first sync answer.
     told: Option<bool>,
+    /// Whether PenguinSlicer reads a Prusa's messages.
+    prusas: bool,
     seq: u64,
     held: VecDeque<Entry>,
     held_bytes: usize,
@@ -235,7 +243,8 @@ impl PrinterMessages {
         });
         let now = self.clock.now();
         let mut state = self.state();
-        if state.told == Some(false) {
+        let unread = state.told.is_some() && !state.prusas && message.as_ref().is_some_and(is_prusas);
+        if state.told == Some(false) || unread {
             return;
         }
         // A filter that came meanwhile begins with the next message.
@@ -284,6 +293,17 @@ impl PrinterMessages {
             // The one a repeat is left out for may be the one that went.
             state.last.clear();
             state.count_dropped("memory", oldest.bytes);
+        }
+    }
+
+    /// Whether PenguinSlicer reads a Prusa's messages, by a sync answer. What came before that is dropped
+    /// when it does not.
+    pub fn take_prusas(&self, yes: bool) {
+        let mut state = self.state();
+        state.prusas = yes;
+        if !yes {
+            state.held.retain(|held| !held.entry.get("message").is_some_and(is_prusas));
+            state.held_bytes = state.held.iter().map(|held| held.size).sum();
         }
     }
 

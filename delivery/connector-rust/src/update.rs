@@ -265,11 +265,14 @@ fn not_as_expected() -> Reason {
     "PenguinSlicer's answer was not of the form expected".to_owned()
 }
 
-/// `GET /connector/current` for this system; None for anything of another form.
+/// `GET /connector/current` for this system; None for anything of another form. A system whose program is
+/// of an earlier connector version than the others' has it under `earlier`, with that version's code.
 fn read_current(body: &[u8]) -> Option<Current> {
     let answer: Value = serde_json::from_slice(body).ok()?;
-    let code = answer.get("code")?.as_str().filter(|code| version::is_code_id(code))?;
-    let file = answer.get("files")?.get(SYSTEM)?;
+    let earlier = || answer.get("earlier")?.get(SYSTEM);
+    let own = if answer.get("files")?.get(SYSTEM).is_some() { &answer } else { earlier()? };
+    let code = own.get("code")?.as_str().filter(|code| version::is_code_id(code))?;
+    let file = own.get("files")?.get(SYSTEM)?;
     let size = file.get("size")?.as_u64().filter(|size| (1..=MAX_PROGRAM).contains(size))?;
     let sha256 = file
         .get("sha256")?

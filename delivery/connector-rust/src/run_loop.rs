@@ -27,7 +27,7 @@ use crate::print_names::job_in_name;
 use crate::print_sighting::is_going;
 use crate::printer_link::{Picture, PrinterLink, State as PrinterState};
 use crate::printer_messages::PrinterMessages;
-use crate::printer_run::{PrinterRun, Progress, Shared, event, io_fault};
+use crate::printer_run::{ForSync, PrinterRun, Progress, Shared, event, io_fault};
 use crate::relay_client::{Ack, Paired, RelayClient, RelayError, SyncAnswer, ValuesAsked};
 use crate::secrets::Secret;
 use crate::settings::{MAX_PRINTERS, Printer, is_id};
@@ -190,6 +190,8 @@ struct Carried {
     /// Each with the printer it is of; none when that is not held here.
     changes: Vec<(Option<Arc<PrinterRun>>, Report)>,
     additions: Vec<Value>,
+    /// The endings of prints on a Prusa.
+    endings: Vec<(Arc<PrinterRun>, u64)>,
 }
 
 enum Due {
@@ -204,6 +206,11 @@ fn remember(kept: &mut VecDeque<String>, one: &str, most: usize) {
         kept.pop_front();
     }
     kept.push_back(one.to_owned());
+}
+
+/// What a printer is logged in to with, for a person.
+fn login_words(prusa: bool) -> &'static str {
+    if prusa { "username and password" } else { "access code" }
 }
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -387,7 +394,8 @@ impl RunLoop {
         };
         self.say(&format!(
             "PenguinSlicer has no record of the printer{name}. Add it again on the page, or delete this \
-             printer connector's folder to remove its access code."
+             printer connector's folder to remove its {}.",
+            login_words(printer.is_prusa())
         ));
         let id = Some(&*printer.printer).filter(|id| !id.is_empty());
         let text = format!(
@@ -425,7 +433,7 @@ impl RunLoop {
         for file in files {
             let name = file.file_name().to_string_lossy().into_owned();
             let whole = name.strip_suffix(".part").unwrap_or(&name);
-            if whole.ends_with(".gcode.3mf") && job_in_name(whole).is_some() {
+            if (whole.ends_with(".gcode.3mf") || whole.ends_with(".gcode")) && job_in_name(whole).is_some() {
                 let _ = std::fs::remove_file(file.path());
                 count += 1;
             }
@@ -887,8 +895,10 @@ impl RunLoop {
         let mut carried = Carried::default();
         let mut results = vec![];
         let mut printers: Vec<Value> = vec![];
-        for run in runs {
-            let (entry, change, progress) = run.entry_for_sync(&marks);
+        let with_prusas = self.shared.relay.relay_can("prusa_link");
+        for run in runs.iter().filter(|run| with_prusas || !run.is_prusa()) {
+            let ForSync { entry, change, progress, ending } = run.entry_for_sync(&marks);
+            carried.endings.extend(ending.map(|ending| (run.clone(), ending)));
             if let Some(model) = entry["model"].as_str().filter(|model| *model != run.entry().printer_model) {
                 let model = model.to_owned();
                 self.keep(run, |printer| printer.printer_model.clone_from(&model));
@@ -901,7 +911,7 @@ impl RunLoop {
             carried.progress.push((run.clone(), progress));
         }
         for (_, printer) in self.around.writer.printers() {
-            if printer.unknown && !printer.printer.is_empty() {
+            if printer.unknown && !printer.printer.is_empty() && !printer.is_prusa() {
                 printers.push(unknown_entry(&printer));
             }
         }
@@ -915,10 +925,10 @@ impl RunLoop {
         }
         let news = self.additions.news();
         self.state().additions_synced = news;
-        carried.additions = self.additions.reports();
+        carried.additions = self.additions.reports(with_prusas);
         results.extend_from_slice(&carried.additions);
         body.insert("connection_changes".into(), results.into());
-        body.insert("checking".into(), self.additions.checking().into());
+        body.insert("checking".into(), self.additions.checking(with_prusas).into());
         body.insert("printers".into(), printers.into());
         (body, carried)
     }
@@ -950,6 +960,7 @@ impl RunLoop {
                 run.progress_synced(progress.clone());
             }
         }
+        carried.endings.iter().for_each(|(run, ending)| run.link.ending_told(*ending));
         self.succeeded();
         self.state().not_recognised_said = false;
         let jobs = {
@@ -973,7 +984,11 @@ impl RunLoop {
         sent: &str,
     ) -> Vec<(Arc<PrinterRun>, Value)> {
         self.take_new_token(answer.token.as_deref(), sent);
+        self.written(self.around.writer.drop_unknown_prusas());
         self.state().relay_holds = answer.holds;
+        if let Some(messages) = &self.around.messages {
+            messages.take_prusas(self.shared.relay.relay_can("prusa_link"));
+        }
         if let Some(messages) = &self.around.messages
             && let Some(why) = messages.told(answer.printer_messages, Some(&answer.printer_messages_filter))
         {
@@ -998,6 +1013,14 @@ impl RunLoop {
             self.assign(printer);
         }
         for known in &answer.printers {
+            if let Some(kind) = known.kind.as_ref().filter(|kind| *kind != "prusa") {
+                if self.state().unheld_said.insert(known.printer.clone()) {
+                    let text = "PenguinSlicer names a printer of a kind this version does not know; it is left \
+                                alone";
+                    self.note("printer_kind_unknown", text, json!({"printer": known.printer, "kind": kind}));
+                }
+                continue;
+            }
             let Some(run) = self.run_for(Some(&known.printer)) else { continue };
             if !known.name.is_empty() && known.name != run.entry().name {
                 self.keep(&run, |printer| printer.name.clone_from(&known.name));
@@ -1138,7 +1161,8 @@ impl RunLoop {
             let name = run.name();
             self.drop_run(run);
             self.say(&format!(
-                "{name} was removed in PenguinSlicer. This printer connector no longer keeps its access code."
+                "{name} was removed in PenguinSlicer. This printer connector no longer keeps its {}.",
+                login_words(run.is_prusa())
             ));
         }
         if was_held || run.is_some() {

@@ -7,18 +7,20 @@
 use std::collections::BTreeSet;
 
 use crate::ports::Removal;
-use crate::print_names::{job_in_name, safe_file_name, strip_job_suffix, suffixed_name};
+use crate::print_names::{job_in_name, prusa_name, safe_file_name, strip_job_suffix, suffixed_name};
 use crate::printer_link::State;
 
 /// The outcome told of a name this connector does not write.
 pub const REFUSED_NAME: &str = "refused_name";
 
 /// Whether the name is exactly one the connector writes on the printer: plain, safe on every system,
-/// and ending in a job's id and `.gcode.3mf`.
+/// and ending in a job's id and `.gcode.3mf`, or `.gcode` for a Prusa.
 pub fn own_name(name: &str) -> bool {
     let Some(job) = job_in_name(name) else { return false };
     let base = strip_job_suffix(name);
-    name.ends_with(".gcode.3mf") && safe_file_name(&base) == base && suffixed_name(&base, job) == name
+    (name.ends_with(".gcode.3mf") || prusa_name(&base) == base)
+        && safe_file_name(&base) == base
+        && suffixed_name(&base, job) == name
 }
 
 /// No print is going or waiting. A state not known is not known to be free.

@@ -518,6 +518,11 @@ impl CheckPrinter for OnWire {
         let result = Checked::from_word(text(&answer, "result"));
         result.unwrap_or_else(|| wrong(format!("no result of a check in {answer}")))
     }
+
+    /// The harness has no Prusa: its relay's tests are of the Python connector's printers.
+    fn check_prusa(&self, _: &Place) -> (Checked, String) {
+        wrong("the check of a Prusa is not on the wire")
+    }
 }
 
 /// The system whose tools the connector asks for.

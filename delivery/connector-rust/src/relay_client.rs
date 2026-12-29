@@ -196,6 +196,8 @@ pub struct KnownPrinter {
     pub name: String,
     /// The object `printer_family`, for `PrinterLink::take_family`.
     pub family: Option<Value>,
+    /// None is a Bambu Lab printer.
+    pub kind: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -400,6 +402,7 @@ fn known_printer(item: &Value) -> Option<KnownPrinter> {
         printer: printer_id(item)?,
         name: trimmed(&item["name"]).unwrap_or_default(),
         family: item.get("printer_family").filter(|family| family.is_object()).cloned(),
+        kind: text(item, "kind").map(str::to_owned),
     })
 }
 
@@ -754,6 +757,13 @@ impl RelayClient {
         let mut body = json!({"ask": asked.ask, "printer": asked.printer});
         match printer {
             None => body["missing"] = true.into(),
+            Some(held) if held.is_prusa() => {
+                body["values"] = json!({
+                    "address": held.prusa_address(),
+                    "username": held.username,
+                    "password": held.access_code,
+                });
+            }
             Some(held) => {
                 body["values"] = json!({
                     "serial": held.printer_serial,
@@ -1151,7 +1161,12 @@ mod tests {
         let expected = SyncAnswer {
             remove: vec![Remove { printer: None, file: "b.3mf".into() }],
             connection_changes: vec![json!({"id": "c"})],
-            printers: vec![KnownPrinter { printer: P1.into(), name: String::new(), family: None }],
+            printers: vec![KnownPrinter {
+                printer: P1.into(),
+                name: String::new(),
+                family: None,
+                kind: None,
+            }],
             forget: vec![P1.into()],
             model_marks: BTreeMap::from([("093".into(), "H2S".into())]),
             values_asked: vec![asked_for("v6e2a0c4d8b1f9357")],

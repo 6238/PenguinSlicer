@@ -6,7 +6,14 @@ use std::path::Path;
 
 use toml::{Table, Value};
 
+use crate::additions::read_prusa_address;
+
 pub const FILE: &str = "config.toml";
+/// The Prusa printers, in a file of their own: a printer connector of before reads and writes `config.toml`
+/// whole, and would drop what it does not know.
+pub const PRUSA_FILE: &str = "prusa-printers.toml";
+/// The one kind of Prusa there is so far.
+pub const PRUSA_MODEL: &str = "MK3S+";
 /// The PenguinSlicer this program belongs to, used only when there are no settings.
 pub const BUILT_IN_ADDRESS: &str = "https://penguinslicer.popcornpenguins.com";
 /// The most printers a connector holds.
@@ -45,6 +52,23 @@ pub struct Printer {
     /// 0 is the printer's own port.
     pub printer_mqtt_port: u16,
     pub printer_ftps_port: u16,
+    /// A Prusa's, whose password is `access_code` and whose PrusaLink's port is `printer_mqtt_port`. None
+    /// for a Bambu Lab printer.
+    pub username: Option<String>,
+}
+
+impl Printer {
+    pub fn is_prusa(&self) -> bool {
+        self.username.is_some()
+    }
+
+    /// A Prusa's address as a person types it: with its port when that is not 80.
+    pub fn prusa_address(&self) -> String {
+        match self.printer_mqtt_port {
+            0 | 80 => self.printer_ip.clone(),
+            port => format!("{}:{port}", self.printer_ip),
+        }
+    }
 }
 
 impl fmt::Debug for Settings {
@@ -86,28 +110,67 @@ impl fmt::Display for NotRead {
     }
 }
 
-/// Read the settings file in the settings folder `home`. An unknown key is ignored.
+/// Read the settings in the settings folder `home`: `config.toml`, and the Prusa printers beside it. An
+/// unknown key is ignored.
 pub fn read(home: &Path) -> Result<Settings, NotRead> {
-    let bytes = std::fs::read(home.join(FILE)).map_err(|error| match error.kind() {
+    let mut settings = parse(&text_of(&home.join(FILE))?)?;
+    let prusas = match text_of(&home.join(PRUSA_FILE)) {
+        Ok(text) => prusas(&text),
+        Err(NotRead::NotThere) => return Ok(settings),
+        Err(error) => Err(error),
+    };
+    // A person is told of `config.toml` unless the reason names another.
+    let prusas = prusas.map_err(|error| NotRead::Other(format!("{PRUSA_FILE} beside it: {error}")))?;
+    let own = settings.pairing.as_ref().map(|pairing| pairing.paired_at.as_str()).unwrap_or_default();
+    let of_now = |printer: Printer| {
+        // A printer connector of before paired anew, and knew nothing of this printer.
+        let unknown = printer.pairing != own;
+        Printer { unknown, ..printer }
+    };
+    settings.printers.extend(prusas.into_iter().map(of_now));
+    settings.printers.truncate(MAX_PRINTERS);
+    Ok(settings)
+}
+
+fn text_of(path: &Path) -> Result<String, NotRead> {
+    let bytes = std::fs::read(path).map_err(|error| match error.kind() {
         std::io::ErrorKind::NotFound => NotRead::NotThere,
         _ => NotRead::Other(error.to_string()),
     })?;
-    parse(&String::from_utf8(bytes).map_err(|_| NotRead::NotUtf8)?)
+    String::from_utf8(bytes).map_err(|_| NotRead::NotUtf8)
+}
+
+/// The Prusa printers of their file's text. One without an address, a username or an id is none.
+fn prusas(text: &str) -> Result<Vec<Printer>, NotRead> {
+    let file = table(text)?;
+    let tables = match file.get("printers") {
+        Some(Value::Array(tables)) => tables,
+        Some(_) => return Err(NotRead::PrintersNotAList),
+        None => return Ok(vec![]),
+    };
+    let one = |table: &Table| {
+        let address = words(table, "address");
+        let (host, ports) = read_prusa_address(&address)?;
+        let printer = Printer {
+            printer: words(table, "printer"),
+            pairing: words(table, "pairing"),
+            name: words(table, "name"),
+            printer_ip: host,
+            printer_serial: words(table, "serial"),
+            access_code: words(table, "password"),
+            printer_model: words(table, "model"),
+            printer_found_by: "typed".into(),
+            printer_mqtt_port: ports.mqtt.unwrap_or(0),
+            username: Some(words(table, "username")).filter(|name| !name.is_empty()),
+            ..Printer::default()
+        };
+        (printer.is_prusa() && is_id('p', &printer.printer)).then_some(printer)
+    };
+    Ok(tables.iter().filter_map(Value::as_table).filter_map(one).collect())
 }
 
 fn parse(text: &str) -> Result<Settings, NotRead> {
-    // An editor's mark before the text, which the Python connector does not read past either.
-    if text.starts_with('\u{feff}') {
-        return Err(NotRead::NotUtf8);
-    }
-    let file: Table = text.parse().map_err(|error: toml::de::Error| {
-        // Its message alone: its long form quotes the line, which may hold an access code.
-        let line = error.span().map(|span| 1 + text[..span.start].matches('\n').count());
-        NotRead::Other(match line {
-            Some(line) => format!("line {line} is not of the form the file takes"),
-            None => "it is not of the form the file takes".to_owned(),
-        })
-    })?;
+    let file = table(text)?;
     let printers = match file.get("printers") {
         Some(Value::Array(tables)) => {
             tables.iter().filter_map(Value::as_table).map(printer).take(MAX_PRINTERS).collect()
@@ -122,6 +185,21 @@ fn parse(text: &str) -> Result<Settings, NotRead> {
         pairing: file.get("pairing").and_then(Value::as_table).and_then(pairing),
         printers,
         pairing_code: words(&file, "pairing_code"),
+    })
+}
+
+fn table(text: &str) -> Result<Table, NotRead> {
+    // An editor's mark before the text, which the Python connector does not read past either.
+    if text.starts_with('\u{feff}') {
+        return Err(NotRead::NotUtf8);
+    }
+    text.parse().map_err(|error: toml::de::Error| {
+        // Its message alone: its long form quotes the line, which may hold an access code.
+        let line = error.span().map(|span| 1 + text[..span.start].matches('\n').count());
+        NotRead::Other(match line {
+            Some(line) => format!("line {line} is not of the form the file takes"),
+            None => "it is not of the form the file takes".to_owned(),
+        })
     })
 }
 
@@ -149,6 +227,7 @@ fn printer(table: &Table) -> Printer {
         printer_found_at: 0.0,
         printer_mqtt_port: port(table, "printer_mqtt_port"),
         printer_ftps_port: port(table, "printer_ftps_port"),
+        username: None,
     };
     if matches!(entry.printer_found_by.as_str(), "entered" | "searched" | "discovered") {
         entry.printer_found_at = match table.get("printer_found_at") {

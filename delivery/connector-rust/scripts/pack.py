@@ -23,6 +23,7 @@ SYSTEMS = ("mac", "windows.exe", "linux")
 IN_ZIP = "penguinslicer-connector"
 MARK = re.compile(rb"penguinslicer-connector code ([0-9a-f]{12})")
 FORMAT = 1
+ABILITIES = re.compile(r"pub const OURS: \[&str; \d+\] = \[(.*?)\];", re.S)
 
 
 class NotPacked(Exception):
@@ -63,6 +64,15 @@ def names(source):
     return {"functions": sorted(functions), "classes": sorted(classes)}
 
 
+def abilities(source):
+    """What this connector version can do, from its own list (contracts/connector-relay.md, "A
+    connector version")."""
+    found = ABILITIES.search((source / "abilities.rs").read_text(encoding="utf-8"))
+    if not found:
+        raise NotPacked("src/abilities.rs has no list of what the connector can do")
+    return sorted(re.findall(r'"(\w+)"', found[1]))
+
+
 def pack(given, to, *, code, built, commit, source):
     programs = {}
     for name in SYSTEMS:
@@ -80,7 +90,8 @@ def pack(given, to, *, code, built, commit, source):
     for name in ("mac", "mac.zip", "windows.exe", "linux", "names.json"):
         data = (to / name).read_bytes()
         files[name] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
-    version = {"format": FORMAT, "code": code, "built": built, "commit": commit, "files": files}
+    version = {"format": FORMAT, "code": code, "built": built, "commit": commit,
+               "abilities": abilities(source), "files": files}
     (to / "version.json").write_text(json.dumps(version, indent=1) + "\n", encoding="utf-8")
     return version
 

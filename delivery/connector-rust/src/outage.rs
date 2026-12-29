@@ -36,6 +36,8 @@ pub enum Case {
     BlockedOnComputer,
     PrinterNotAccepting,
     NoAnswer,
+    /// PrusaLink answers, and its Prusa does not. PrusaLink says so itself.
+    PrusalinkWithoutPrinter,
     NotKnown,
 }
 
@@ -49,6 +51,7 @@ impl Case {
             Self::BlockedOnComputer => "blocked_on_computer",
             Self::PrinterNotAccepting => "printer_not_accepting",
             Self::NoAnswer => "no_answer",
+            Self::PrusalinkWithoutPrinter => "prusalink_without_printer",
             Self::NotKnown => "not_known",
         }
     }
@@ -98,7 +101,7 @@ fn decide(
     }
     if matches!(reason, Some(Reason::Timeout | Reason::NoRoute))
         && probe.ping == Ping::Silent
-        && ports.iter().all(|port| matches!(port, PortSeen::Silent | PortSeen::NoRoute))
+        && ports.iter().all(|port| matches!(port, PortSeen::Silent | PortSeen::NoRoute | PortSeen::HasNone))
         && matches!(probe.device, Device::Nobody | Device::NotRead)
     {
         return Case::NoAnswer;
@@ -255,6 +258,22 @@ impl Outage {
         state.answered = true;
         if state.began_at.take().is_some() {
             state.now = Now::default();
+            state.version += 1;
+        }
+    }
+
+    /// PrusaLink answers, and says that it has no printer.
+    pub fn without_printer(&self) {
+        const CASE: Case = Case::PrusalinkWithoutPrinter;
+        let now = self.clock.now();
+        let mut state = self.state();
+        state.last_message_at = Some(now);
+        state.answered = true;
+        if state.began_at.is_none() || state.now.case.is_none_or(|(case, _)| case != CASE) {
+            state.begin(now);
+            // What was wrong before is right again. There is nothing to look for on the network.
+            state.given = state.wishes;
+            state.now = Now { case: Some((CASE, now)), ..Now::default() };
             state.version += 1;
         }
     }

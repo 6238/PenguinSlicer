@@ -95,6 +95,15 @@ impl Progress {
     }
 }
 
+/// What the sync body carries of a printer.
+pub(crate) struct ForSync {
+    pub entry: Fields,
+    pub change: Option<Report>,
+    pub progress: Option<Progress>,
+    /// A Prusa's ending the entry tells, by its number (`PrinterLink::ending_told`).
+    pub ending: Option<u64>,
+}
+
 pub struct PrinterRun {
     pub(crate) run_loop: Weak<RunLoop>,
     pub(crate) shared: Arc<Shared>,
@@ -186,6 +195,11 @@ fn short_model(model: &str) -> Option<String> {
         text = text[MAKER.len()..].trim();
     }
     (!text.is_empty()).then(|| text.chars().take(64).collect())
+}
+
+/// A model with its maker, as a person names it.
+pub fn made_by(printer: &Printer, model: &str) -> String {
+    format!("{} {model}", if printer.is_prusa() { "Prusa" } else { "Bambu Lab" })
 }
 
 /// One line for a status line and a report. A download's path is a token, so any that is left in the
@@ -311,9 +325,13 @@ impl PrinterRun {
         let state = self.state();
         match (&*state.entry.name, &*state.entry.printer_model) {
             ("", "") => "The printer".into(),
-            ("", model) => format!("Bambu Lab {model}"),
+            ("", model) => made_by(&state.entry, model),
             (name, _) => name.into(),
         }
+    }
+
+    pub fn is_prusa(&self) -> bool {
+        self.state().entry.is_prusa()
     }
 
     /// A line of the screen, `[one, several]`: the first while the connector serves one printer, else the
@@ -387,10 +405,7 @@ impl PrinterRun {
 
     /// This printer's entry in the sync body, its model, and its connection change's report. No key
     /// holds its name, address or any character of its serial number.
-    pub(crate) fn entry_for_sync(
-        &self,
-        marks: &BTreeMap<String, String>,
-    ) -> (Fields, Option<Report>, Option<Progress>) {
+    pub(crate) fn entry_for_sync(&self, marks: &BTreeMap<String, String>) -> ForSync {
         // Before the state is read, so that what comes meanwhile is news again.
         let heard = self.answers_heard();
         let news = self.looks.as_ref().map(|looks| looks.news());
@@ -406,6 +421,7 @@ impl PrinterRun {
 
         let mut state = self.state();
         (state.answers_synced, state.news_synced) = (heard, news);
+        let held_by_prusa = state.entry.is_prusa();
         let held_by = &state.entry;
         let found_by = looked.as_ref().map_or(&held_by.printer_found_by, |looked| &looked.found_by);
         let mut entry: Map<_, _> = picture.to_json();
@@ -446,7 +462,15 @@ impl PrinterRun {
         if relay_can("remove_files") {
             entry.insert("removed".into(), state.named.removed().into());
         }
-        (entry, looked.and_then(|looked| looked.change), state.progress.clone())
+        if held_by_prusa {
+            entry.insert("kind".into(), "prusa".into());
+        }
+        ForSync {
+            entry,
+            change: looked.and_then(|looked| looked.change),
+            progress: state.progress.clone(),
+            ending: picture.ending,
+        }
     }
 
     /// The sync that carried this was answered.
