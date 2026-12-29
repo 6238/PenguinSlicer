@@ -452,6 +452,8 @@ def _read_pick(app, pick, identity, read):
         return held
 
     with app.app_context(), sentry.holding(tokens):
+        # What the request knew of whose work this is, for the lines written here.
+        g.penguin_identity, g.penguin_group = identity, pick.group
         try:
             response = pick.make()
             read.answer = (response.get_data(), {name: response.headers[name] for name in

@@ -354,14 +354,17 @@ def _plate_profile(needs, names):
 def slices_named(lines):
     """{slice job: (filament name, profile name)} from the slice job's lines that name them:
     any line whose `slice` or `job` is the slice job and that holds `filament_name` (the front
-    server writes the configuration's names there, never the page's), the first such line of
-    a slice job taken. A name the line does not give as text is `NAME_NOT_KNOWN`."""
+    server writes the configuration's names there, never the page's), or, in the reduced
+    record, the configuration's id in its place, the first such line of a slice job taken. A
+    name the line does not give as text is `NAME_NOT_KNOWN`."""
     named = {}
     for _moment, line in lines:
-        if not isinstance(line.get("filament_name"), str):
+        given = [line.get("filament_name"), line.get("profile_name")]
+        if line.get("reduced"):
+            given = [line.get("config_filament_id"), line.get("config_profile_id")]
+        if not isinstance(given[0], str):
             continue
-        names = tuple(line[field] if isinstance(line.get(field), str) else NAME_NOT_KNOWN
-                      for field in ("filament_name", "profile_name"))
+        names = tuple(name if isinstance(name, str) else NAME_NOT_KNOWN for name in given)
         for field in ("slice", "job"):
             if isinstance(line.get(field), str):
                 named.setdefault(line[field], names)

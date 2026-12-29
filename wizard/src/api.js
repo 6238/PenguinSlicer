@@ -21,7 +21,7 @@ const NOT_SIGNED_IN = 'front.not_signed_in';
 const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
 // The requests that act for no group (the contract's "Group: none"; the catalog's two
 // pass-throughs are "none" in its table of the requests of stage 1).
-const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/onshape/lines', '/api/catalog/entries', '/api/catalog/offered']);
+const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/catalog/entries', '/api/catalog/offered']);
 // The requests that change something carry the wizard's mark; PATCH from several printers (a
 // printer's form, a printer connector's rename).
 const CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

@@ -1458,7 +1458,8 @@ run with the real front server is unit JOIN's).
   refusal while the user is sent asks who is signed in first, and goes on without Connect when
   the guard fires.
 - **The headers** are `panelHeaders` (`src/panel-headers.js`), given to `createApi` as
-  `extraHeaders`. `/api/onshape/lines` acts for no group.
+  `extraHeaders`. `/api/onshape/lines` names the current group too, once there is one: the
+  front server keeps the page's lines by it.
 - **Quiet retries** gain `front.sign_in_renewing`, `onshape.unreachable` and
   `onshape.asked_too_often` (`src/retry.js`); a `Retry-After` holds the next attempt as before.
   `onshape.took_too_long` and every other `onshape.*` code are shown and not sent again. A

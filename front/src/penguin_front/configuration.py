@@ -556,7 +556,7 @@ def within_limits(differences, old, new, from_file):
         count = len(item["profiles"])
         if count > MAX_PROFILES and count > before.get(item["id"], 0):
             path = filament_paths.get(item["id"], "filaments")
-            refuse(Broken(4, f"{path}.profiles", f"{item['name']} would hold more than "
+            refuse(Broken(4, f"{path}.profiles", f"{json.dumps(item['name'])} would hold more than "
                                                  f"{MAX_PROFILES} profiles"), from_file)
 
 

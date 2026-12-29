@@ -105,6 +105,10 @@ PENGUIN_R2_ENDPOINT = "{r2_endpoint}"
 PENGUIN_STATE_BUCKET = "{state_bucket}"
 PENGUIN_LOG_BUCKET = "{log_bucket}"
 PENGUIN_FRONT_STOP_S = "30"
+# The Onshape groups whose record the log keeps in full, by their ids at Onshape, separated by
+# commas: that of FRC Team 6238. Every other group's record is reduced
+# (front/README-details.md, "The record of a group").
+PENGUIN_LOG_IN_FULL = "662ea778cc5acd7abe7fbfea"
 PENGUIN_BEHIND_RAILWAY_EDGE = "1"
 # The PenguinSlicer Onshape app's client identifier: not a secret (every signing-in user sees
 # it in the address bar), as Onshape's page of the app gives it, its closing `=` part of it

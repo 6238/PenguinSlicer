@@ -65,7 +65,7 @@ of every request (`X-PenguinSlicer-Page`, and the wizard's mark on a changing re
 | `X-PenguinSlicer-Page-Id` | [The page id](#the-page-id) | Always |
 | `X-PenguinSlicer-Onshape-Document` | The panel context's document id | When the panel context has one |
 | `X-PenguinSlicer-Onshape-User` | The panel context's user id | When the panel context has one, and the loop guard has not stopped it ([Inside Onshape's panel](wizard-front-server.md#inside-onshapes-panel)) |
-| `X-PenguinSlicer-Group` | The current group, as in a tab | On every request that acts for a group |
+| `X-PenguinSlicer-Group` | The current group, as in a tab | On every request that acts for a group, and on `POST /api/onshape/lines` once there is a current group, where it says only whose record the lines are of ([the record of a group](slice-http-interface.md#the-record-of-a-group)) |
 | `X-PenguinSlicer-Onshape-Company` | The panel context's company id | Only on `GET /api/me`, and only while the browser does not remember that the user is not in that company |
 
 The Connect page's script sends the first two, and the wizard's mark, on its own two

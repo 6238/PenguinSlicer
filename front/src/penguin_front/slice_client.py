@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import httpx
 
 from .errors import PassedReport
+from .reduced_log import LOG_HEADER
 from .requests_timing import slice_operation, untimed
 
 #: How long the front server waits for the slice service to connect or to send the next
@@ -88,6 +89,11 @@ class SliceClient:
     #: Times each call, around it (requests_timing.Timing.out, set by the application); none
     #: by default.
     timer = None
+
+    #: Whether a group's record is kept in full, and whether the group in use here is one: the
+    #: application gives its log's word (`reduced_log.Record`).
+    in_full = staticmethod(lambda group: False)
+    in_full_here = staticmethod(lambda: False)
 
     def __init__(self, base_url, timeout_s=SLICE_TIMEOUT_S, transport=None):
         """`transport` replaces the network in a test, which then raises what a silent or
@@ -161,7 +167,7 @@ class SliceClient:
         return (self.timer or untimed)("call", slice_operation(method, path), method)
 
     def _send(self, method, path, *, again, headers=None, params=None, content=None):
-        headers = {"Accept-Encoding": "identity", **(headers or {})}
+        headers = {"Accept-Encoding": "identity", **log_header(self.in_full_here()), **(headers or {})}
         if not isinstance(again, bool):
             raise TypeError("again must be True or False: the caller's choice")
         again = again and (content is None or isinstance(content, (bytes, bytearray)))
@@ -194,7 +200,7 @@ class SliceClient:
         connection when `again` (the caller's choice, as for `send`), then
         `SliceUnreachable`; a failure while it is read is httpx's own `TransportError`, for
         the reader."""
-        headers = {"Accept-Encoding": "identity", **(headers or {})}
+        headers = {"Accept-Encoding": "identity", **log_header(self.in_full_here()), **(headers or {})}
         if not isinstance(again, bool):
             raise TypeError("again must be True or False: the caller's choice")
         # Timed to its answer's start: what follows is the reader's.
@@ -242,6 +248,12 @@ def is_stopping(raw):
 
 def user_key_header(user_key):
     return {USER_KEY_HEADER: user_key}
+
+
+def log_header(in_full):
+    """The header that has the slice service write a request's lines whole, for an Onshape group
+    whose record is kept in full (`reduced_log.Record`); without it they are reduced."""
+    return {LOG_HEADER: "full"} if in_full else {}
 
 
 class NotOffered(Exception):
