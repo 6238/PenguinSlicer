@@ -14,15 +14,17 @@ page's limits for the user. A body that is not a JSON object, or a `code` or `sl
 missing or not a string, is `400` `front.bad_request` before the relay is called.
 
 A send is checked by the front server before the relay sees it (`_sliced_file_to_send`): the
-slice job's sliced file must be the signed-in user's, submitted under the current group
-(`404` `front.slice_unknown` otherwise, the three cases alike in status and body), finished
+slice job's sliced file must be the signed-in user's, whichever of their configurations it was
+submitted under (`404` `front.slice_unknown` otherwise, another user's and one not known alike
+in status and body), finished
 and stored (`409` `front.sliced_file_not_ready`) and not past its keeping (`410`
 `front.sliced_file_expired`). The slice service is never asked: a slice job with no record
 of a stored, expired, failed or lost sliced file is `409` while its `submitted` record or its
 following says it is the user's, and `404` otherwise, so a send never answers
 `front.slice_unreachable` or another code its table does not list. Unless the sliced file's `slice_use` is `live` (a repeat of the
 user's own send, for which nothing is written) it is then stored afresh, which restarts R2's
-three days; and the relay is handed its id, name, size, SHA-256, one-line description and
+three days; the configuration it is sent in is kept in its record when it was submitted under
+another (`_note_sent_under`); and the relay is handed its id, name, size, SHA-256, one-line description and
 what the plate needs (`plate_needs`, from the summary kept with the sliced file's details),
 with the filament source the page named, checked to be of one of its two forms first.
 `GET /api/printer?slice=<id>` hands the relay what that plate needs, found as a send finds
@@ -53,7 +55,8 @@ from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .context import context
 from .description import from_summary
 from .errors import FrontError, PassedReport
-from .identity import acts_for_group, current_group, signed_in
+from .identity import acts_for_group, current_group, group_not_allowed, signed_in
+from .last_printer import note_sent
 from .records import UnreadableRecord, read_record, write_record
 
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -146,6 +149,14 @@ def asker():
     group = current_group(identity)
     return context()["relay_package"].Asker(user_key=identity.user_id,
                                             user_name=identity.user_name, group=group)
+
+
+def _every_configuration():
+    """The relay's keyword for a request with `configurations=all`: the ids of every
+    configuration the cookie gives the user, in the order of `/api/me`; nothing without it."""
+    if request.args.get("configurations") != "all":
+        return {}
+    return {"configurations": [cid for cid, _name in signed_in().configurations]}
 
 
 def call(name, who, /, *arguments, delivery_id=None, **keywords):
@@ -268,7 +279,7 @@ def plate_needs(summary, log, **where):
 
 def _plate_for_status(who, job):
     """What the slice job's sliced plate needs, for the printer's status asked with `slice`:
-    found among the asker's sliced files of the current group as a send finds it, finished
+    found among the asker's own sliced files as a send finds it, finished
     and within its keeping. None, the status then answered as without `slice`, for any slice
     job that cannot be sent; never a refusal of the status, and nothing written or stored
     afresh. A plate whose summary says nothing of its needs is three Nones, so that the relay
@@ -283,8 +294,7 @@ def _plate_for_status(who, job):
         log.write("plate_needs_unread", user_key=who.user_key, group=who.group, slice=job,
                   why=str(exc))
         return None
-    if record is None or record.get("state") != "stored" or \
-            record.get("group") not in (None, who.group):
+    if record is None or record.get("state") != "stored":
         return None
     use = ctx["keeping"].use(record)
     if sliced.due(record, ctx["clock"].now(), use):
@@ -327,8 +337,9 @@ def stop_following(delivery):
 
 @acts_for_group
 def mine():
-    """`GET /api/printer/mine`."""
-    return answered(call("mine", asker()))
+    """`GET /api/printer/mine`, and with `configurations=all` over every configuration of the
+    user."""
+    return answered(call("mine", asker(), **_every_configuration()))
 
 
 @acts_for_group
@@ -456,8 +467,10 @@ def send():
             raise FrontError("front.bad_request",
                              "the body's 'printer' is not p and sixteen hexadecimal digits")
         named["printer"] = body["printer"]
-    return answered(call("send", who, _sliced_file_to_send(who, body["slice"]),
-                         print_from, **named))
+    answer = call("send", who, _sliced_file_to_send(who, body["slice"]), print_from, **named)
+    if answer.status < 300 and named:
+        note_sent(context(), who.user_key, named["printer"])
+    return answered(answer)
 
 
 # The send's own checks.
@@ -467,8 +480,8 @@ def _sliced_file_to_send(who, job):
     bucket, log = ctx["state_bucket"], ctx["log"]
 
     def unknown(why):
-        # The three cases (another user's, another group's, not known) answer alike: the
-        # detail names only what was asked; the `refused` line says which it was.
+        # Another user's and one not known answer alike: the detail names only what was asked;
+        # the `refused` line says which it was.
         log.write("refused", reason="slice_unknown", why=why, user_key=who.user_key,
                   group=who.group, slice=job[:_ID_CHARS], method="POST",
                   path="/api/printer/deliveries")
@@ -482,10 +495,6 @@ def _sliced_file_to_send(who, job):
         record = sliced.read(bucket, who.user_key, job, log)
     except BucketUnavailable as exc:
         raise FrontError("front.state_bucket_unreachable", str(exc)) from None
-    submitted_under = record.get("group") if record is not None else \
-        ctx["follower"].group_of(who.user_key, job)[1]
-    if submitted_under is not None and submitted_under != who.group:
-        raise unknown("a slice job of this user submitted under another group")
     state = record.get("state") if record is not None else None
     if state not in _ANSWERED_BY_THE_RECORD:
         # No sliced file stored, since every stored one has its record: decided here, never
@@ -516,6 +525,7 @@ def _sliced_file_to_send(who, job):
         except BucketUnavailable as exc:
             raise FrontError("front.state_bucket_unreachable", str(exc)) from None
     sha256 = record.get("sha256") or _sha256_once(ctx, who, record, use)
+    _note_sent_under(ctx, who, record)
     description = record.get("description") or from_summary(record.get("summary"))
     log.write("sliced_file_sent", user_key=who.user_key, group=who.group, slice=job,
               repeat=use.live, stored_afresh=not use.live, size_bytes=record["size_bytes"])
@@ -524,6 +534,42 @@ def _sliced_file_to_send(who, job):
     return ctx["relay_package"].SlicedFile(
         slice=job, user_key=who.user_key, file=record["file"],
         size_bytes=record["size_bytes"], sha256=sha256, description=description, needs=needs)
+
+
+#: Tries of a conditional write of a sliced file's record that something else changed meanwhile.
+_WRITE_TRIES = 5
+
+
+def _note_sent_under(ctx, who, record):
+    """Keep in the sliced file's record (`sent_under`) the configuration it is being sent in,
+    when that is not the one it was submitted under, before the relay is asked: the file is
+    then kept while a delivery job there uses it (`keeping.py`). A send whose configuration
+    is not written never reaches the relay."""
+    name = sliced.record_name(who.user_key, record["slice"])
+    try:
+        for _try in range(_WRITE_TRIES):
+            if who.group in (record.get("group"), *(record.get("sent_under") or ())):
+                return
+            record, marker = read_record(ctx["state_bucket"], name, sliced.KIND, ctx["log"])
+            if record.get("state") != "stored":
+                raise FrontError("front.sliced_file_expired",
+                                 f"slice {record['slice']}: its sliced file is no longer kept")
+            sent_under = list(record.get("sent_under") or ())
+            if who.group in sent_under:
+                return
+            try:
+                write_record(ctx["state_bucket"], name, sliced.KIND,
+                             dict(record, sent_under=[*sent_under, who.group]),
+                             if_marker=marker)
+                return
+            except ConditionFailed:
+                continue
+        why = "it changed at every try"
+    except (BucketUnavailable, NotFound, UnreadableRecord) as exc:
+        why = f"{type(exc).__name__}: {exc}"
+    raise FrontError("front.state_bucket_unreachable",
+                     f"slice {record['slice']}: the configuration it is sent in was not written "
+                     f"in its record: {why}")
 
 
 def _sha256_once(ctx, who, record, use):
@@ -639,11 +685,12 @@ def _nozzles(body, name):
 
 @acts_for_group
 def printers_list():
-    """`GET /api/printers`, and with `slice` each printer's verdict on that sliced plate."""
+    """`GET /api/printers`, and with `slice` each printer's verdict on that sliced plate; with
+    `configurations=all`, over every configuration of the user."""
     who = asker()
     job = request.args.get("slice")
     plate = None if job is None else _plate_for_status(who, job)
-    return answered(call("printers", who, plate))
+    return answered(call("printers", who, plate, **_every_configuration()))
 
 
 @acts_for_group
@@ -657,11 +704,26 @@ def connector_pair():
 
 @acts_for_group
 def connector_rename(connector):
-    """`PATCH /api/printer/connectors/<id>`: `{"name"}`."""
+    """`PATCH /api/printer/connectors/<id>`: `{"name"?, "configuration"?}`, at least one. Another
+    configuration of the user's moves the printer connector there with its printers; the one it
+    is in changes nothing of where it is."""
     who = asker()
     _id(connector, CONNECTOR_ID, "printer connector's id")
-    body = _fields(json_body(), ("name",))
-    return answered(call("rename_connector", who, connector, _text(body, "name")))
+    body = _fields(json_body(), (), ("name", "configuration"))
+    name = _text(body, "name") if "name" in body else None
+    if "configuration" in body:
+        identity, to = signed_in(), _text(body, "configuration")
+        to_name = identity.group_name(to)
+        if to_name is None:
+            raise group_not_allowed(identity, "a move to a configuration that is none of the "
+                                    "user's", configuration=to[:_ID_CHARS])
+        if to != who.group:
+            return answered(call("move_connector", who, connector, to, name,
+                                 from_name=identity.group_name(who.group), to_name=to_name))
+    if name is None:
+        raise FrontError("front.bad_request", "the body names neither a name nor another "
+                                              "configuration")
+    return answered(call("rename_connector", who, connector, name))
 
 
 @acts_for_group

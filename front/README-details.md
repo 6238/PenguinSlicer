@@ -87,7 +87,7 @@ interface only and not yet joined with the Onshape integration's browser half: t
 [Inside Onshape's panel](#inside-onshapes-panel-phase-4) (the page id and the Connect page,
 the small window, framing and the settings of one machine, renewing Onshape's tokens, a pick
 into a part, the page's lines, reading a page's story and the fake Onshape's interface),
-the groups read again and a different person under
+a different person under
 [Groups and the current group](#groups-and-the-current-group), and the phase 4 rows of
 [Calls to Onshape](#calls-to-onshape); and items 12 to 16, after the first use in real
 Onshape: [retrying](#retrying), the second route for an assembly, an instance id with a
@@ -700,7 +700,9 @@ the prefix demands too, and neither rule touches `SameSite`; whether Chrome send
 page's cookie at all is the open question below, the same with the prefix as without. It holds the user's Onshape id and name, each
 of their groups by id and name in a fixed order, the two tokens Onshape issued (the access
 token, which authorises calls for an hour, and the refresh token, which renews it), the
-time of its last use and a format number. It is encrypted and authenticated with the
+time of its last use, when its groups were last read (`groups_read_at`, absent from a cookie
+of before) and a format number. Only me is never in it ([Groups and the current
+group](#groups-and-the-current-group)). It is encrypted and authenticated with the
 **cookie key**, a secret only the front server has, so the browser can neither read it nor
 change it (*proposed*: AES-GCM or Fernet over the JSON of its fields).
 
@@ -890,11 +892,18 @@ Built: `tests/test_signing_in.py` (phase 3).
 Guide: [Groups and the current group](README.md#groups-and-the-current-group).
 Contract: [The current group](../contracts/wizard-front-server.md#the-current-group),
 [`GET /api/me`](../contracts/wizard-front-server.md#get-apime),
-[Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel).
+[Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel),
+[Choosing a printer](../contracts/wizard-front-server.md#choosing-a-printer).
 
 A **group** is the users who share one configuration and its printers: one Onshape company or
 classroom, or a user alone who belongs to none. Every user of a group may do everything in
-it; there are no roles. A user works in one group at a time, the **current group**: outside
+it; there are no roles.
+
+**Only me** is the configuration every user has of their own, in groups or not: its id is the
+user's own id, its name `cookie.ONLY_ME`. It is worked out from the cookie's user and never
+stored. A user's **configurations** (`Identity.configurations`) are Only me first, then the
+cookie's groups but the group of one of a user in none, which has the same id and is Only me.
+On the wire and in every record a configuration's id is still called `group`. A user works in one group at a time, the **current group**: outside
 Onshape the one the user chooses in the header when they are in several; inside Onshape's
 panel, from phase 4, the company of the document the user has open when the user is in it,
 else the group a tab would open in, chosen by the page, with no choice offered.
@@ -902,8 +911,8 @@ else the group a tab would open in, chosen by the page, with no choice offered.
 **The check.** A request that acts for a group carries the current group in the header
 `X-PenguinSlicer-Group`, a group's `id` as `/api/me` gives it; a `GET` may carry it instead
 in the query parameter `group`, and when both are present they must be equal. The front
-server accepts it only when the cookie lists it among the user's groups. A request that acts
-for a group and names none, names one the cookie does not list, or names two that differ is
+server accepts it only when it is one of the user's configurations. A request that acts
+for a group and names none, names one that is not the user's, or names two that differ is
 answered `403` `front.group_not_allowed` and the refusal is logged. The requests that act
 for a group: `GET` and `PUT /api/configuration`; `POST /api/configuration/file-preview`;
 `POST /api/profiles/check`; `GET /api/configuration/history`, `/history/<entry>` and
@@ -911,13 +920,15 @@ for a group: `GET` and `PUT /api/configuration`; `POST /api/configuration/file-p
 `GET /api/slices/<slice>`, its `/events`, `/summary` and `/file`; and from phase 5 every
 `/api/printer` request, `GET /api/printers` and every request under `/api/printer/` among
 them. The page's reports carry the group when the page has one and are
-never refused for it. `/api/me`, `/api/settings-table`, `POST /api/catalog/entries`,
+never refused for it. `/api/me`, `/api/configurations`, `/api/settings-table`, `POST /api/catalog/entries`,
 `GET /api/catalog/offered`, the page files and the sign-in requests act for no group, and an
 Onshape group header sent with one of them is ignored, neither checked nor refused
 (`tests/test_catalog_routes.py::test_an_onshape_group_sent_with_the_entries_is_ignored`).
 
-**`GET /api/me`** answers from the cookie, with no call to Onshape: `user` (`id`, the user
-key, and `name`) and `groups` (at least one, each `id` and `name`, in a fixed order; "the
+**`GET /api/me`** answers from the cookie, calling Onshape only when the groups are due to be
+read again (below): `user` (`id`, the user
+key, and `name`), `configurations` (each `id` and `name`, Only me first), `last_printer`
+([The printer a user last sent to](#the-printer-a-user-last-sent-to)) and `groups` (at least one, each `id` and `name`, in a fixed order; "the
 first of the user's groups" is the first of this list). In phase 2 it answers the
 development identity's made-up user and group. *Proposed:* the order is Onshape's order at
 sign-in, with a group of one last. The list is the groups the cookie carries: those of a
@@ -925,39 +936,31 @@ user in more groups than fit under the cookie's 3,800 bytes are cut to the first
 ([The cookie](#the-cookie), "Size: the groups capped by it"); a dropped group is never
 offered, and naming it is refused as naming any group the cookie does not list.
 
-**When the groups are read again.** The groups in the cookie are read from Onshape at every
-sign-in, and in two other cases:
+**When the groups are read again** (built, `penguin_front.groups_again`). The groups in the
+cookie are read from Onshape at every sign-in, and again at a `GET /api/me`, in a tab and in
+Onshape's panel alike, once `GROUPS_READ_AGAIN_AFTER_S` (2,592,000, 30 days) have passed since
+`groups_read_at`; a cookie without one is due at once. The reading is one call (step `groups`,
+its answer kept in `onshape_answer`) with the tokens in the cookie, renewed first when they
+are expiring. The fresh list and the time are written into the cookie in the same answer,
+which is `/api/me`'s from the groups the cookie now lists.
 
-- **Inside Onshape's panel, from phase 4 (built).** Only `GET /api/me` carrying
-  `X-PenguinSlicer-In: onshape` and `X-PenguinSlicer-Onshape-Company` (24 hexadecimal
-  characters) naming a company the cookie does not list, letter case set aside, makes the
-  front server read the user's groups again from Onshape, with the tokens in the cookie
-  (one call, step `groups`, its answer kept in `onshape_answer`), and write the fresh list
-  into the cookie in the same answer, the company moved straight after the first group
-  when Onshape lists it, so that the cut to 3,800 bytes keeps it; the answer is `/api/me`'s
-  from the groups the cookie now lists. Every other request, the group header naming a
-  company included, is accepted or refused `front.group_not_allowed` as in a tab. What the
-  browser says is never proof: it can cause one fresh read, and only Onshape's answer adds
-  a group. Onshape not answering (no answer, `429`, 500 or above, or the renewal
-  unanswered) is `503` `front.onshape_unreachable`; a refused renewal is
-  `front.sign_in_renewing`; any other refusal of Onshape's answers `/api/me` as the cookie
-  has it. Each read writes `groups_read_again` (`user_key`, `company`, `found`, `groups`
-  Onshape gave, `kept` in the cookie, `calls`; or `failed`, the code answered or `refused`
-  with `status`). With the development identity, which has no tokens, nothing is read
-  (`penguin_front.groups_again`). The front server bounds these reads itself, since the
-  page's memory of a day is in the browser's storage, which a browser may refuse and a
-  script ignores: a company Onshape did not list for the user is not read again for
-  `NOT_IN_COMPANY_S` (a day, *proposed*; at most `NOT_IN_COMPANY_ENTRIES`, 10,000, pairs
-  remembered, in memory only), and a user's groups are read again at most
-  `GROUPS_READS_PER_HOUR` (4, *proposed*) times in any hour; past either, `/api/me` answers
-  as the cookie has it, with no call, and `groups_read_again` has `calls` 0 and `failed`
-  `not_in_company` or `too_often`.
-- **Once a day, once the Onshape app is public.** How often a signed-in user's groups are
-  read again on a schedule is a setting (*proposed*: `PENGUIN_GROUPS_REREAD`, `never` or a
-  number of seconds; the cookie holds the time of the last read). Until the app is public it
-  is `never`, so a user removed from an Onshape company keeps that group for as long as they
-  keep using PenguinSlicer outside Onshape (accepted). Once the app is public it becomes one
-  day. Built when the app is public, in no phase yet.
+- **No failure of the reading fails the request.** No answer, `429`, 500 or above, any refusal
+  of Onshape's, and a renewal refused or unanswered each answer `/api/me` `200` as the cookie
+  has it, `groups_read_at` unchanged, so that a later `GET /api/me` asks again. Tokens renewed
+  for the reading are in the answer's cookie all the same.
+- **At most `GROUPS_READS_PER_HOUR` (4) readings of a user's groups in any hour;** past it
+  `/api/me` answers as the cookie has it, with no call.
+- **Each reading writes `groups_read_again`**: `user_key`, `calls`, and `groups` (how many
+  Onshape gave) and `kept` (in the cookie), or `failed` (`front.onshape_unreachable`,
+  `front.sign_in_renewing`, `front.not_signed_in`, `refused` or `too_often`) with `status` when
+  Onshape answered.
+- **Nothing is read with the development identity,** which has no tokens. The deploy walk's
+  identity holds made-up tokens, so its cookie is made with `groups_read_at` at that moment
+  (`walk_identity.py`).
+- `X-PenguinSlicer-Onshape-Company`, which a page of before sends, is ignored. Every other
+  request is accepted or refused from the cookie.
+
+The setting `PENGUIN_GROUPS_REREAD` is still checked at the start and read by nothing.
 
 **A different person at the same browser** (phase 4, built). On an `/api/` request other
 than `POST /api/onshape/lines`, an `X-PenguinSlicer-Onshape-User` of 24 hexadecimal
@@ -982,6 +985,18 @@ when both are the same id and refused when they differ. Each request that acts
 for a group is marked `@acts_for_group`, which is how the tests find them. `/api/me` keeps
 the cookie's order of groups; with the development identity that is its one group.
 
+### The printer a user last sent to
+
+`penguin_front.last_printer`. One record for each user in the state bucket,
+`last-printer/<user id>.json`, of the kind `last_printer`: `format` (1), `printer` (the
+printer's id) and `at`. It is written after the relay accepted a send that named its printer,
+and never for a refused one; a page of before the several printers names none, so its send
+changes nothing. `GET /api/me` gives it as `last_printer`, or `null`. Neither side fails its
+request: a write the state bucket refuses is the line `last_printer_unwritten` and the send
+still answers `202`; a read that fails is `last_printer_unread` and `null`, and a record of
+another form is `null`. The id is given as it was kept: the printer may since have been
+removed, which the page sees from the list of printers. Tests: `tests/test_last_printer.py`.
+
 ### Tests
 
 Built: `tests/test_groups.py`, except those marked phase 4.
@@ -992,22 +1007,21 @@ Built: `tests/test_groups.py`, except those marked phase 4.
   one whose query names two groups are each refused `403` `front.group_not_allowed` with a
   refusal line.
 - A `GET` with the group in the query alone is accepted.
-- `/api/me` answers the cookie's user and groups in order, and the stand-in for Onshape
-  receives no call.
+- `/api/me` answers the contract's example: the cookie's user and groups in order, the
+  configurations with Only me first, and the printer last sent to; a user in no group has one
+  configuration, Only me, with the id of the group of one they had; another user's Only me is
+  refused.
 - A user in many groups (built, item 24): users of 30 to 200 groups of 20- to 80-character
   names, with tokens of 40 to 1,200 characters, sign in with the first groups in Onshape's
   order, as many as keep the cookie under 3,800 bytes and not one more, and one line
   `groups_dropped`; such a user uses a kept group and is refused a dropped one
   `front.group_not_allowed`; a user in three groups with long tokens keeps all three and
   writes no line; a cookie moved on keeps the same groups and drops none again.
-- With `PENGUIN_GROUPS_REREAD` `never`, no request reads the groups again, however old the
-  cookie (fake clock).
-- In the panel, `/api/me` naming a company the cookie does not list makes one read from
-  the stand-in; the company is then accepted and the cookie holds it straight after the
-  first group through the cut; outside the panel, and on every other request, nothing is
-  read; twenty companies named by one user make 4 reads in an hour, and a company Onshape
-  did not list is not read again for a day (phase 4, built:
-  `tests/test_groups_read_again.py`).
+- The groups read again (`tests/test_groups_read_again.py`, on the fake clock): not a second
+  before 30 days and once at 30, in a tab and in the panel; a cookie of before read again once;
+  each failure of the reading answering `200` with the cookie's groups; renewed tokens kept
+  after a failed reading; 4 readings in an hour; the company header ignored; nothing read by
+  another request or with the development identity.
 - In the panel, an `X-PenguinSlicer-Onshape-User` other than the cookie's user answers `401`
   `front.not_signed_in` (phase 4, built: `tests/test_panel_user.py`).
 
@@ -1025,8 +1039,7 @@ account (Onshape's figure). **Nothing calls Onshape that can be done without it.
 | Work on one machine, with the development identity | None |
 | The automated tests, which use a stand-in for Onshape | None |
 | A sign-in to the hosted service | 2; for a user who keeps coming back, once for each browser |
-| Reading a signed-in user's groups once a day | None until the app is public |
-| Reading a user's groups again when `/api/me` names a company the cookie does not list, from phase 4 | 1 (`groups`); the page asks at most once a day for a user and a company they are not in, and the front server reads at most once a day for a user and a company Onshape did not list, and at most 4 times an hour for a user |
+| Reading a signed-in user's groups again, 30 days after the last reading | 1 (`groups`) for each browser; after a failure at most 4 in an hour for a user |
 | The first part picked in a Part Studio, from phase 4 | 4: `kind`, `parts`, `units`, `export` |
 | The first part picked in an Assembly, from phase 4 | 4: `kind`, `definition`, `units`, `export` |
 | Each further part in the same element within `KEPT_S` (600 s), a part already on the plate included | 1: `export` |
@@ -1217,7 +1230,7 @@ locks chosen by the user key), remembers the pair that replaced a spent renewal 
 `REFUSED_KEPT_S` (600: `refused_again`, `front.not_signed_in`), and each user's newest pair
 for `NEWEST_KEPT_S` (3,600, *proposed*), each memory at most `MEMORY_ENTRIES` (10,000,
 *proposed*). Onshape refusing a renewal token is `refused`, `503` `front.sign_in_renewing`;
-not answering is `unreachable`, `front.onshape_unreachable` on `/api/me` and
+not answering is `unreachable`, `front.onshape_unreachable` on the panel's opening `/api/me` and
 `onshape.unreachable` on a pick. A cookie with no renewal token is `refused_again` with a
 `detail`. `identity.extend_cookie`, moving the thirty days on, writes the newest pair when
 it is newer than the cookie's (a later expiry), with the line `cookie_tokens_newer`
@@ -1234,7 +1247,7 @@ sets the cookie with the new pair. A refusal (`refused`, and `refused_again`) is
 Connect before its Parts step asks Onshape's page for a click; no answer is `503`
 `front.onshape_unreachable`. Reading the groups again ([Groups and the current
 group](#groups-and-the-current-group)) then runs with the renewed tokens. Outside the panel,
-`GET /api/me` renews nothing.
+`GET /api/me` renews tokens only for that reading.
 
 **The renewal's form** is PenguinCAM's `refresh_access_token`, seen working in production,
 in every respect: a `POST` to `TOKEN_URL` (`https://cad.onshape.com/oauth/token`), the
@@ -2210,7 +2223,8 @@ The names and fields, within [the bucket interface](#the-bucket-interface)
   `sliced_file`, which `sliced.final_report` makes afresh each time it is given, since
   `expires_in_s` counts from that moment; or the `failed` one), `expired_at` once
   `expired` (the record keeps its other fields), and from phase 5 `description` and
-  `sha256` ([Running the relay](#running-the-relay-from-phase-5)). When the sliced file's
+  `sha256` ([Running the relay](#running-the-relay-from-phase-5)), and `sent_under`, the ids of
+  the other configurations it was sent in, absent until there is one. When the sliced file's
   last print ended is not kept here: the front server asks the relay
   (`slice_use`) each time it reckons expiry.
 
@@ -2533,7 +2547,9 @@ The front server enforces it itself, in three ways:
   records when the delivery job ended
   ([printer delivery's details](../delivery/README-details.md#the-records-of-delivery-jobs)).
   Wherever the front server reckons a sliced file's expiry for itself (the details, the
-  send's own check, the sweep) it first asks `relay.slice_use(<the record's group>, slice)`
+  send's own check, the sweep) it first asks `relay.slice_use(<configuration>, slice)` for the
+  record's `group` and each of its `sent_under`, and takes the uses together (`live` when any
+  is, the latest `last_ended_at`)
   ([the contract](../contracts/relay-caller.md#what-the-front-server-asks-of-the-relay-for-itself)):
   a sliced file whose use is `live` is never due, and otherwise its two hours count from the
   later of its slice's end and `last_ended_at`. A `StoreUnavailable` from `slice_use` counts
@@ -2565,8 +2581,8 @@ clock):
 - A sliced file is due when the front server's clock reaches `slice_ended_at` plus
   `SLICED_FILE_KEPT_S`: served one second before, refused at that second.
 - **From phase 5** (`penguin_front.keeping`): `Keeping.use(record)` asks
-  `relay.slice_use(<the record's group>, slice)` and gives a `Use` (`live`, `last_ended_at`,
-  `known`); without a relay, or for a record with no group, it asks nothing and the rule is
+  `relay.slice_use` for the record's `group` and each of its `sent_under` and gives one `Use`
+  (`live`, `last_ended_at`, `known`); without a relay, or for a record with no group, it asks nothing and the rule is
   phase 2's. `sliced.expires(record, use)` is the later of the slice's end and
   `last_ended_at`, plus `SLICED_FILE_KEPT_S`, or None while `live` or not `known` (a
   `StoreUnavailable`, written as `slice_use_failed`), which is never due and whose details
@@ -3859,7 +3875,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `slice_job_lost` | The slice job's finish line (`run`, `outcome` `lost`, `waited_s`, `duration_s`), and an error `Slice job lost with its slice service process (front server)`, fingerprint `[front, slice_job_lost]`, with `jobs` |
 | `sliced_file_lost` | Error `Sliced file lost before it was stored (front server)`, no finish line (the slice service sent the slice job's) |
 | `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable` (the slice service not answering) | Error `<Log not written, Log lines dropped, Log files or Slice service not answering> failed: <event> (front server)` |
-| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
+| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten`, `last_printer_unread`, `last_printer_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
 | `unexpected_exit`, `thread_failed` (the excepthooks, below) | An unexpected failure, as `front.unexpected`'s |
 | `loop_guard_tripped` | Error `Loop guard tripped: <where> (front server)`, fingerprint `[front, loop_guard_tripped, <where>]` |
 | `onshape_call` whose `rate_limit_remaining` is under `ONSHAPE_LEFT_ALERT` (250) | One error a Pacific year, `Onshape's allowance nearly spent: <n> calls left (front server)`, fingerprint `[front, onshape_allowance, <year>]`, kept `once` |
@@ -4963,11 +4979,12 @@ The front server:
   record without it means a slice submitted before phase 5, whose description is then
   `"<n> instances"` from its summary).
 - **Supplies the sliced file.** On a send it checks that the slice job's sliced file is the
-  signed-in user's, that its record's `group` is the request's current group, and that it
-  is not due (`404` `front.slice_unknown` for another user's, another group's or one not
-  known, alike; `409` `front.sliced_file_not_ready`; `410` `front.sliced_file_expired`), so
-  that a delivery job is always filed under the same group as the sliced file it uses and
-  `slice_use(<the record's group>, slice)` sees it. Unless that `slice_use` was `live` (a
+  signed-in user's and that it
+  is not due (`404` `front.slice_unknown` for another user's or one not
+  known, alike; `409` `front.sliced_file_not_ready`; `410` `front.sliced_file_expired`),
+  whichever of the user's configurations it was submitted in. When that is not the request's,
+  the request's is written in the record's `sent_under` before the relay is asked, so
+  that `slice_use` sees the delivery job. Unless that `slice_use` was `live` (a
   repeat of the user's own send, for which it writes nothing), it then stores it afresh; and
   it calls `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description)`. The
   SHA-256 is computed as the sliced file is stored and kept in its record (`sha256`, added
@@ -4982,8 +4999,8 @@ The front server:
   hours after its slice ended or two hours after its last print ended, whichever is later,
   and never while a delivery job that uses it has not ended: where the front server reckons
   a sliced file's expiry for itself (the details, the send's own check, the sweep) it asks
-  `relay.slice_use(<the record's group>, slice)` first, and a `StoreUnavailable` there counts
-  as "not due" ([Two hours](#two-hours-the-sweep-and-the-backstop)). Its
+  `relay.slice_use` first, for every configuration in its record, and a `StoreUnavailable`
+  there counts as "not due" ([Two hours](#two-hours-the-sweep-and-the-backstop)). Its
   `sliced_files.expiry` is the one place that never asks: the relay calls it from inside its
   own calls and passes `print_live` and `last_print_ended_at` as arguments, so `expiry`
   reckons from those and the record alone and never calls the relay
@@ -5248,9 +5265,9 @@ and then printer delivery's real one):
   and written into the record only if the record is unchanged since it was read and still
   `stored` (a failed write is the line `sliced_sha256_unwritten`, and the send goes on).
 - **The send's own checks** (`printer._sliced_file_to_send`), in order: an id of another
-  form, a record (or, without one, a following) of another group than the current one, and
+  form and
   a slice job with no record and no following of the user's, or one `asking.reckon` answers
-  unknown, are `404` `front.slice_unknown` with one `detail` for all three ("no sliced file
+  unknown, are `404` `front.slice_unknown` with one `detail` for all ("no sliced file
   of slice `<id>` for this user in group `<group>`") and a `refused` line whose `why` tells
   them apart; a record in any state but `stored`, `expired`, `failed` and `lost` (a
   `submitted` one), or a following with no record, is `409` `front.sliced_file_not_ready`.
@@ -5259,7 +5276,12 @@ and then printer delivery's real one):
   bucket alone. Then `reckon`'s answer: expired is
   `410` `front.sliced_file_expired` with the expired report's `detail`, not stored `409`
   `front.sliced_file_not_ready`. Unless `reckon`'s `slice_use` was `live`, the file is then
-  stored afresh (`copy_onto_itself`; gone is `410` and the record turned `expired`). Then
+  stored afresh (`copy_onto_itself`; gone is `410` and the record turned `expired`). When the
+  current group is neither the record's `group` nor in its `sent_under`, it is added there by a
+  conditional write (`_note_sent_under`, at most `_WRITE_TRIES`, 5, tries when the record
+  changes meanwhile); one that cannot be written is `503` `front.state_bucket_unreachable` and
+  the relay is never asked. It stays when the relay then refuses: with no delivery job there
+  it keeps the file no longer. Then
   `send` with `SlicedFile(slice, user_key, file, size_bytes, sha256, description, needs)`,
   the page's `print_from` and, only when the page named one, the keyword `printer=`, and the line `sliced_file_sent` (`repeat`, `stored_afresh`,
   `size_bytes`). Before every check, `print_from` (`printer._print_from`) is left out (the
@@ -5285,7 +5307,7 @@ and then printer delivery's real one):
   `GET /api/printer?slice=<id>` and `GET /api/printers?slice=<id>` (`printer._plate_for_status`)
   find the sliced file as a send
   does, without storing it afresh or writing anything: an id of another form, no record, a
-  record not `stored`, of another group or due by the two-hour rule calls `printer(asker)`
+  record not `stored`, or one due by the two-hour rule calls `printer(asker)`
   as without `slice`, never a refusal; a state bucket that fails is the same, with the line
   `plate_needs_unread`; otherwise `printer(asker, plate)`, a summary without any of them
   giving a `PlateNeeds` of Nones so that the relay still gives its verdict.
@@ -5483,7 +5505,7 @@ an Onshape group and, hosted, needing the wizard's mark when it changes somethin
 |---|---|---|
 | `GET /api/printers` | `printers(asker, plate)` | `?slice=<id>`: the plate found as for `GET /api/printer?slice=` (`_plate_for_status`), else `plate` None; never refused for the slice |
 | `POST /api/printer/connectors` | `pair_connector(asker, code, name)` | exactly `code` and `name`, each a string; the code as typed (the relay normalises it), in no line |
-| `PATCH /api/printer/connectors/<id>` | `rename_connector(asker, connector, name)` | exactly `name`, a string |
+| `PATCH /api/printer/connectors/<id>` | `rename_connector(asker, connector, name)`, or `move_connector(asker, connector, to, name, from_name=, to_name=)` | `name`, `configuration` or both, each a string; the two names are the cookie's ("Moving a printer connector" below) |
 | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `remove_connector(asker, connector, pairing)` | no body; the query names exactly one `pairing` of 1 to `PAIRING_CHARS` (64) printable characters; another parameter beside it is not refused |
 | `POST /api/printer/printers` | `add_printer(asker, connector, name, values, addition)` | exactly `connector`, `name`, `values` and `addition`; `values` exactly `serial`, `address` and `access_code`, each a string of at most `CONNECTION_VALUE_CHARS` (256) characters |
 | `PATCH /api/printer/printers/<id>` | `update_printer(asker, printer, save, name=, nozzles_added=, nozzles_removed=)` | `save`, and any of `name`, `nozzles_added` and `nozzles_removed`, each list at most `NOZZLES_MAX` (8) nozzles, each exactly `{"diameter_mm": <a finite number>, "flow": "standard" or "high_flow"}`; one not given is None |
@@ -5502,6 +5524,21 @@ a value over 256 characters; a connector's removal whose query names no `pairing
 not of its form; a removal with a body. No detail holds a value the page sent: each names the
 fault. Names, the serial number's form, the nozzles' diameters and every other rule of the
 design are the relay's to judge, with its own codes.
+
+**Every configuration at once** (built Fri 2027-01-01). `GET /api/printers` and
+`GET /api/printer/mine` with `configurations=all` call the relay with
+`configurations=[<id>, …]`, every configuration of the user in the order of `/api/me`, taken
+from the cookie alone; without the parameter, or with another value, the relay is called as
+before. `GET /api/configurations` (`configuration.list_configurations`) acts for no group and
+answers each configuration's `id`, `name` and `download_printers`, read from its stored
+configuration; the state bucket not answering is `503` `front.state_bucket_unreachable`.
+
+**Moving a printer connector** (built Fri 2027-01-01). A `PATCH` whose `configuration` is
+another of the user's configurations calls `move_connector`; one that is none of the user's is
+`403` `front.group_not_allowed` with a `refused` line, the relay never called; the header's own
+is no move, so `name` is then needed (else `400`). The relay writes an entry in both
+configurations' histories, its `how` `moved_out` or `moved_in` with `configuration`, the other
+one's name (`configuration_history.MOVED_HOWS`).
 
 **The send names its printer.** `POST /api/printer/deliveries` takes an optional `printer`, a
 printer's id (else `400`), passed to `send` as the keyword `printer=` only when the page names
@@ -6789,8 +6826,7 @@ phase 5 wrong pairing codes limited for each signed-in user.
 contents of the state bucket, because only it and the owner can write there; the slice
 service's results. **What it treats as hostile:** everything from a browser: the cookie until
 it decrypts and is in date; the current group until the cookie confirms it; what the page
-says Onshape told it about the user or the company, which can cause a new sign-in or a fresh
-read of the groups and grants nothing; any claim about whose a thing is; any changing request
+says Onshape told it about the user, which can cause a new sign-in and grants nothing; any claim about whose a thing is; any changing request
 without the wizard's mark; and the page's reports about itself. Uploaded parts are hostile
 too, but the front server never opens or parses them. The slice container can call the front
 server over the private network and meets the same sign-in there as anyone else
@@ -6857,8 +6893,8 @@ Its own codes are the contract's, and none other:
 | `front.sign_in_failed` | `401` | The returned value was not the one sent out, or Onshape refused the code | false | [Signing in](#signing-in) |
 | `front.sign_in_unavailable` | `503` | The reduced form: signing in not set up (`PENGUIN_ONSHAPE_CLIENT_ID` or `PENGUIN_ONSHAPE_CLIENT_SECRET` not given); `/signin` and its callback answer the failed sign-in page at once, Onshape not asked; a failure of the service | false | [Secrets and settings](#secrets-and-settings) (`tests/test_signing_in_limits.py`) |
 | `front.sign_in_limited` | `429` | More failed sign-ins in a minute than `SIGN_IN_FAILURES_PER_ADDRESS_PER_MINUTE` from the client's address or `SIGN_IN_FAILURES_PER_MINUTE` from every address; Onshape not asked | true | [Signing in](#signing-in) (`tests/test_signing_in_limits.py`) |
-| `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in or while reading the groups again | true | [Signing in](#signing-in), [Groups](#groups-and-the-current-group) |
-| `front.group_not_allowed` | `403` | No group, or one the cookie does not list, even after reading the groups again | false | [Groups](#groups-and-the-current-group) |
+| `front.onshape_unreachable` | `503` | Onshape did not answer, at sign-in or while renewing the tokens when the panel opens | true | [Signing in](#signing-in), [Groups](#groups-and-the-current-group) |
+| `front.group_not_allowed` | `403` | No group, or one that is none of the user's configurations; a move to such a one | false | [Groups](#groups-and-the-current-group) |
 | `front.not_from_wizard` | `403` | A changing request without the wizard's mark, or from another address | false | [Requests from other sites](#requests-from-other-sites) |
 | `front.configuration_changed` | `409` | A write whose `based_on` is no longer the saved document | false | [The configuration](#the-configuration) |
 | `front.configuration_invalid` | `422` | A save whose differences break a rule 1 to 12 or a limit of 20, or whose changed profile the slice service's check refuses, or a format 1 write (rule 2); a failure of the service | false | [The configuration](#the-configuration) |
@@ -7321,8 +7357,7 @@ under [Inside Onshape's panel](#inside-onshapes-panel-phase-4):
    trip's lines (built).
 4. The framing rule for every Onshape host, `PENGUIN_ONSHAPE_EXTRA_ORIGIN` (refused hosted)
    and `PENGUIN_PANEL_LINES_S` (built).
-5. A different person, and `/api/me` naming a company, the company kept after the first
-   group (built, [Groups and the current group](#groups-and-the-current-group)).
+5. A different person (built, [Groups and the current group](#groups-and-the-current-group)).
 6. Renewing the tokens, with `front.sign_in_renewing` (built).
 7. `POST /api/onshape/parts` with every refusal and its lines (built).
 8. `POST /api/onshape/lines` with its four limits (built).
@@ -7385,8 +7420,7 @@ against the simulated printer; nothing has met the H2S. The build records are
    file, and the send's own checks (`404`, `409`, `410`), storing afresh unless the send
    is a repeat (`slice_use` `live`), and `send`.
 7. **The sliced file's second rule** (built): `slice_use` wherever the front server reckons expiry
-   for itself (never inside `sliced_files.expiry`, which takes the relay's arguments), the
-   send refusing a slice job of another group, the details'
+   for itself (never inside `sliced_files.expiry`, which takes the relay's arguments), the details'
    `expires_at` `null` while a print is live, the sweep keeping a printing file,
    `sliced_files.open` (refusing only a file removed, never by the two-hour rule) and
    `sliced_files.expiry` for the relay, and the phase 5 sentence of
@@ -7680,8 +7714,19 @@ true, then `screen_help_link_followed` for that help id, then `docs_page` for it
 `--event docs_page`). Cloudflare's keeping of the assets is believed to follow their headers;
 the hash rule keeps a wrong file from being kept either way.
 
+### Choosing a printer
+
+The front server's half of [the plan of Fri 2027-01-01](../docs/plans/2027-01-01-printer-choice-plan.md),
+built that day against the stand-ins, not yet shipped:
+
+1. **Built: Only me, `configurations` and `last_printer`** in `/api/me`, and the groups read
+   again after 30 days ([Groups and the current group](#groups-and-the-current-group)).
+2. **Built: `GET /api/configurations`, `configurations=all` and the move**
+   ([Several printers](#several-printers-the-front-servers-half)).
+3. **Built: a sliced file sent from any of the user's configurations**, kept by `sent_under`
+   ([Running the relay](#running-the-relay-from-phase-5)).
+
 ### In no phase
 
-Permissions inside an Onshape group; the different kind of server for many connections; something outside the host that
-watches the service; and, until the Onshape app is public, reading a signed-in user's groups
-once a day.
+Permissions inside an Onshape group; the different kind of server for many connections; and
+something outside the host that watches the service.

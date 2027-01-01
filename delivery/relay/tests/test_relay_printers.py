@@ -87,7 +87,8 @@ def test_a_connectors_rename_is_last_write_wins_with_a_history_entry_each():
     bench, written = history_bench()
     revision = bench.connector_record()['revision']
     assert bench.relay.rename_connector(ALEX, CONNECTOR, 'Workshop').body == {
-        'connector': CONNECTOR, 'name': 'Workshop', 'revision': revision + 1}
+        'connector': CONNECTOR, 'name': 'Workshop', 'revision': revision + 1,
+        'configuration': ALEX.group}
     assert bench.relay.rename_connector(SAM, CONNECTOR, 'Garage').body['name'] == 'Garage'
     renames = [lines for _e, _u, lines in written if lines[0]['how'] == 'renamed']
     assert renames == [[{'what': 'printer_connector', 'how': 'renamed', 'name': 'Workshop',

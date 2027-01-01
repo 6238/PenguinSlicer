@@ -3888,7 +3888,7 @@ class Relay:
         self.log('rename_connector', status=200, group=asker.group, user_key=asker.user_key,
                  connector=connector)
         return Answer(200, {'connector': connector, 'name': written['name'],
-                            'revision': written['revision']})
+                            'revision': written['revision'], 'configuration': asker.group})
 
     @_uncounted_on_store_failure
     def move_connector(self, asker, connector, to, name=None, *, from_name, to_name):

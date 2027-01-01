@@ -6,10 +6,10 @@ A sliced file is kept until two hours after its slice ended or two hours after i
 ended, whichever is later, and never while a delivery job that uses it has not ended. Where
 the front server reckons a sliced file's expiry for itself (the details, the send's own
 check, the sweep, a request that refuses a due file), it asks the relay first:
-`relay.slice_use(<the record's group>, slice)`, through `Keeping.use(record)`, which gives a
-`Use`:
+`relay.slice_use(group, slice)` for the record's `group` and for each configuration of its
+`sent_under`, those it was sent in besides, through `Keeping.use(record)`, which gives a `Use`:
 
-- `live`: a delivery job of that group that uses the slice job has not ended; the sliced
+- `live`: a delivery job of any of them that uses the slice job has not ended; the sliced
   file is never due, and its details' `expires_at` is `null`;
 - `last_ended_at`: when the latest delivery job that used it ended (seconds since the
   epoch), from which its two hours also count;
@@ -52,14 +52,22 @@ class Keeping:
         self._log = log
 
     def use(self, record):
-        """The `Use` of a sliced file's record; never raises for the relay's store."""
-        group = record.get("group")
-        if self._relay is None or not isinstance(group, str):
+        """The `Use` of a sliced file's record, over every configuration it was submitted or
+        sent in; never raises for the relay's store."""
+        if self._relay is None:
             return NO_USE
-        try:
-            got = self._relay.slice_use(group, record["slice"])
-        except self._unavailable as exc:
-            self._log.write("slice_use_failed", group=group, slice=record["slice"],
-                            why=f"{type(exc).__name__}: {exc}")
-            return Use(known=False)
-        return Use(live=bool(got.live), last_ended_at=got.last_ended_at)
+        uses = []
+        for group in (record.get("group"), *(record.get("sent_under") or ())):
+            if not isinstance(group, str):
+                continue
+            try:
+                uses.append(self._relay.slice_use(group, record["slice"]))
+            except self._unavailable as exc:
+                self._log.write("slice_use_failed", group=group, slice=record["slice"],
+                                why=f"{type(exc).__name__}: {exc}")
+                return Use(known=False)
+        if not uses:
+            return NO_USE
+        return Use(live=any(use.live for use in uses),
+                   last_ended_at=max((use.last_ended_at for use in uses
+                                      if use.last_ended_at is not None), default=None))

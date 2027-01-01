@@ -51,7 +51,9 @@ BUILT = {("GET", "/signin"), ("GET", "/api/me"), ("GET", "/app"), ("GET", "/app/
          ("GET", "/api/configuration/history"), ("GET", "/api/configuration/history/<entry>"),
          ("GET", "/api/configuration/history/<entry>/file"),
          ("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered"),
-         ("GET", "/api/filament-values")}
+         ("GET", "/api/filament-values"),
+         # Choosing a printer: every configuration of the user.
+         ("GET", "/api/configurations")}
 #: The stage 1 rows of the contract's table, every one built.
 BUILT_STAGE_1 = {("POST", "/api/configuration/file-preview"), ("POST", "/api/profiles/check"),
                  ("GET", "/api/configuration/history"),
@@ -181,8 +183,9 @@ def test_the_contracts_table_is_read_whole():
     # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change; 39 with
     # the wizard's mark and the file for crawlers; 47 with stage 1's eight; 55 with stage 2's
     # eight; 59 with the documentation site's four; 60 with the warning answer; 62 with the
-    # landing page and `/app/`; 68 with the connector version's six.
-    assert len(table) == 68 and table[("GET", "/api/me")] == "2"
+    # landing page and `/app/`; 68 with the connector version's six; 69 with the
+    # configurations of the user.
+    assert len(table) == 69 and table[("GET", "/api/me")] == "2"
     assert len({request for request, phase in table.items() if phase == "stage 2"}) == 8
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
     assert {request for request, phase in table.items()
@@ -221,7 +224,8 @@ def test_the_requests_offered_are_every_phase_2_request_and_the_built_phase_3_on
     # Every request of stage 1 is a row of the stage's own table, and nothing else is offered.
     assert BUILT_STAGE_1 | NEW_SHAPES == set(stage_1_requests())
     assert offered(application) == BUILT == \
-        phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_STAGE_1 | BUILT_DOCS
+        phase_2 | BUILT_PHASE_3 | BUILT_PHASE_4 | BUILT_STAGE_1 | BUILT_DOCS | {
+            request for request, phase in rows.items() if phase == "choosing a printer"}
 
 
 def test_the_documentation_sites_routes_are_the_contracts():

@@ -19,6 +19,7 @@ from front_helpers import front
 from panel_helpers import pick_body, post_pick
 from penguin_front import reduced_log, sentry
 from penguin_front.buckets import FolderBucket
+from penguin_front.cookie import Identity
 from penguin_front.identity import GROUP_HEADER
 from penguin_front.log import Log
 from penguin_front.reduced_log import Record
@@ -309,8 +310,8 @@ def test_the_group_in_use_decides(groups, checked, header, full):
     record = Record((FULL,))
     app = flask.Flask("test")
     with app.test_request_context("/", headers={GROUP_HEADER: header} if header else {}):
-        flask.g.penguin_identity = types.SimpleNamespace(user_name=PLANTED["person"],
-                                                         groups=tuple((one, "x") for one in groups))
+        flask.g.penguin_identity = Identity("u1", PLANTED["person"],
+                                            tuple((one, "x") for one in groups), None, 0)
         flask.g.penguin_group = checked
         line = {"component": "front", "event": "error", "body": "x"}
         assert (record.kept(line) == line) is full and record.in_full_here() is full

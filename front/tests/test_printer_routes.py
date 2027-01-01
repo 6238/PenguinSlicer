@@ -128,6 +128,60 @@ def test_each_route_answers_the_relays_answer_unchanged(client, relay, call, fil
     assert answer.headers["Cache-Control"] == "no-store"
 
 
+# Every configuration, and a move to another (the contract's "Choosing a printer"). The
+# development user's configurations are Only me and the one Onshape group.
+
+def test_all_configurations_are_the_cookies_alone(client, relay):
+    relay.answer("printers", "printers-every-configuration.json")
+    relay.answer("mine", "printer-mine-every-configuration.json")
+    for call, path in (("printers", "/api/printers"), ("mine", "/api/printer/mine")):
+        answer = open_(client, "GET", f"{path}?configurations=all&group=dev-group")
+        assert answer.get_json() == example(relay._scripts[call])
+        [given] = calls(relay, call)
+        assert given["configurations"] == ["dev-user", "dev-group"]
+
+
+def move(client, **body):
+    return open_(client, "PATCH", f"/api/printer/connectors/{CONNECTOR}", data=json.dumps(body))
+
+
+@pytest.mark.parametrize("name", [{}, {"name": "Workshop"}])
+def test_a_move_reaches_the_relay_with_both_configurations_names(client, relay, name):
+    answer = move(client, configuration="dev-user", **name)
+    assert (answer.status_code, answer.get_json()) == (200, example("printer-connector-moved.json"))
+    assert calls(relay, "move_connector") == [{
+        "asker": ASKER, "connector": CONNECTOR, "to": "dev-user", "name": name.get("name"),
+        "from_name": "Development Group", "to_name": "Only me"}]
+    assert calls(relay, "rename_connector") == []
+
+
+@pytest.mark.parametrize("file", ["printer-connector-unknown.json",
+                                  "printer-connector-name-taken.json", "printer-name-taken.json",
+                                  "printer-too-many-connectors.json"])
+def test_a_moves_refusals_are_answered_unchanged(client, relay, file):
+    relay.answer("move_connector", file)
+    answer = move(client, configuration="dev-user")
+    assert answer.status_code == relay_fake.STAGE_2_ANSWERS[("move_connector", file)]
+    assert answer.get_json() == example(file)
+
+
+def test_a_move_to_a_configuration_of_someone_else_is_refused(client, relay, log):
+    answer = move(client, configuration="another-user", name="Workshop")
+    assert (answer.status_code, answer.get_json()["code"]) == (403, "front.group_not_allowed")
+    assert calls(relay, "move_connector") == calls(relay, "rename_connector") == []
+    [line] = log.events("refused")
+    assert line["configuration"] == "another-user"
+
+
+def test_the_configuration_it_is_in_is_a_rename_alone(client, relay):
+    assert move(client, configuration="dev-group", name="Workshop").status_code == 200
+    assert calls(relay, "rename_connector") == [
+        {"asker": ASKER, "connector": CONNECTOR, "name": "Workshop"}]
+    answer = move(client, configuration="dev-group")
+    assert (answer.status_code, answer.get_json()["code"]) == (400, "front.bad_request")
+    assert calls(relay, "move_connector") == []
+
+
 def test_the_three_values_are_answered_with_no_store(client, relay):
     answer = ask(client, "printer_values")
     assert answer.status_code == 200

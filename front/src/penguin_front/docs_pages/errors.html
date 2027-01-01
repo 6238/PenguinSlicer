@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="01d9371d3b50b060ddc098c1ebdb32b50ab656a9132440a32b2ddce2d33f16ba">
+<meta name="penguin-docs-inputs" content="5d1687fa8edb46966f5a71bacc8400f55823e4cf5f2ab1ef9500be56ab4fd29f">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -665,7 +665,7 @@ Slicer refused. Set the <strong>Supports</strong> menu on the Settings step to O
 </table>
 </div>
 <h2 id="the-send-step-and-a-print">The Send step and a print</h2>
-<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.connector_lacks_kind delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
+<!-- covers: codes front.delivery_unknown delivery.not_paired delivery.connector_never_reported delivery.no_printer_status delivery.connector_silent delivery.printer_busy delivery.printer_paused delivery.printer_unreachable delivery.printer_state_unrecognised delivery.job_in_flight delivery.nozzle_mismatch delivery.filament_source_gone delivery.filament_source_empty delivery.filament_source_unnamable delivery.rate_limited delivery.printer_not_named delivery.model_cannot_be_sent_to delivery.plate_for_another_model delivery.storage_card_missing delivery.storage_card_problem delivery.printer_was_removed delivery.connector_needs_restart delivery.connector_lacks_kind delivery.cancel_too_late delivery.start_being_sent delivery.start_not_shown_yet delivery.already_finished delivery.not_started delivery.still_reporting delivery.nothing_printing delivery.print_stop_unavailable delivery.print_stop_lapsed delivery.warning_gone delivery.warning_answer_lapsed delivery.warning_closed delivery.printer_refused_answer delivery.printer_ignored_answer delivery.printer_did_not_stop delivery.printer_refused_stop delivery.stop_after_removal delivery.start_without_instance delivery.job_not_picked_up delivery.job_not_confirmed delivery.cancelled delivery.printer_unreachable_at_start delivery.printer_busy_at_start delivery.printer_state_unrecognised_at_start delivery.earlier_start_unsettled delivery.start_not_recorded delivery.printer_error_at_start delivery.filament_source_empty_at_start delivery.download_failed delivery.download_corrupt delivery.upload_failed delivery.start_refused delivery.start_timeout delivery.start_other_file delivery.start_refused_unverified delivery.job_failed delivery.printer_removed delivery.printer_moved delivery.print_failed delivery.print_ended_while_waiting delivery.print_vanished delivery.outcome_unknown -->
 <p>These show on the Send step: in its lines before you press Send, when you press Send, and on the
 print card while a print goes. A print that ended shows how it ended on the last-print card, with
 the same sentences.</p>
@@ -950,6 +950,14 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <td class="cell-text">&quot;Alex Chen removed Shop H2S as the print was starting.&quot; with &quot;Check the printer's screen to see whether it started.&quot;</td>
 <td class="cell-text">The print may have started. Look at the printer's touchscreen.</td>
 </tr>
+<tr>
+<td class="cell-text">&quot;Alex Chen moved Shop H2S to another configuration before the print started.&quot; with &quot;Send it again.&quot;</td>
+<td class="cell-text">Another user moved the printer's printer connector.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;Alex Chen moved Shop H2S to another configuration as the print was starting.&quot; with &quot;Check the printer's screen to see whether it started.&quot;</td>
+<td class="cell-text">The print may have started. Look at the printer's touchscreen.</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1102,7 +1110,7 @@ Where the text here says to try again, the print card says &quot;Take a new pict
 <h3 id="how-a-print-ended">How a print ended</h3>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w50"><col class="w50"></colgroup>
+<colgroup><col class="w55"><col class="w45"></colgroup>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
@@ -1140,6 +1148,10 @@ Where the text here says to try again, the print card says &quot;Take a new pict
 </tr>
 <tr>
 <td class="cell-text">&quot;Alex Chen removed Shop H2S, and PenguinSlicer no longer follows this print.&quot; with &quot;Check the printer's screen to see how it ends.&quot;</td>
+<td class="cell-text">The print itself goes on.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;Alex Chen moved Shop H2S to another configuration, and PenguinSlicer no longer follows this print.&quot; with &quot;Check the printer's screen to see how it ends.&quot;</td>
 <td class="cell-text">The print itself goes on.</td>
 </tr>
 <tr>

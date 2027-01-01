@@ -38,6 +38,8 @@ RECORDS = {"configuration": "config/dev-group.json",
            # history writes (contracts/wizard-front-server.md, "The history").
            "configuration_history": "config-history/dev-group/k3v9q2m7x1b8n4c6p0wz.json",
            "sliced_file": "sliced/dev-user/3f9a1c2b.json",
+           # Written by hand to the form the first release with it writes.
+           "last_printer": "last-printer/dev-user.json",
            "log_cursor": CURSOR,
            "newest_front_server": NEWEST}
 JOB = "3f9a1c2b"

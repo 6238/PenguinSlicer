@@ -2,7 +2,8 @@
 tokens"; contracts/wizard-front-server.md, "Renewing Onshape's tokens").
 
 From phase 4 two requests call Onshape for a signed-in user: `POST /api/onshape/parts` and
-`GET /api/me` naming a company. Onshape's access token lasts an hour, and a renewal spends
+a `GET /api/me` that reads the user's groups again (`groups_again.py`), whose failure is never the
+request's. Onshape's access token lasts an hour, and a renewal spends
 the renewal token it used (BELIEVED: Onshape's OAuth guide, "each refresh returns a new
 refresh token"), so two renewals of one pair, or an old pair written back over a new one,
 would end the sign-in. So:
@@ -59,7 +60,7 @@ LOCKS = 64
 
 
 class RenewalUnreachable(Exception):
-    """Onshape did not answer a renewal: `front.onshape_unreachable` on `/api/me`,
+    """Onshape did not answer a renewal: `front.onshape_unreachable` at the panel's opening,
     `onshape.unreachable` on a pick."""
 
 

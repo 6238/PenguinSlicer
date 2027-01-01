@@ -64,8 +64,18 @@ def test_a_bucket_that_does_not_answer_is_false_with_no_line_and_true_once_it_do
     assert writer(GROUP, USER, ENTRY, LINES) is True
 
 
+@pytest.mark.parametrize("how", ["moved_out", "moved_in"])
+def test_a_move_is_in_both_histories(bucket, log, how):
+    line = {"what": "printer_connector", "how": how, "name": "Shop", "configuration": "Only me"}
+    assert history_writer(bucket, log)(GROUP, USER, ENTRY, [line]) is True
+    assert head(bucket)["lines"] == [line] and log.lines == []
+
+
 @pytest.mark.parametrize("user, entry, lines", [
     (USER, ENTRY, [{"what": "printer", "how": "added", "name": "H2S", "serial": "planted"}]),
+    (USER, ENTRY, [{"what": "printer", "how": "moved_in", "name": "H2S"}]),
+    (USER, ENTRY, [{"what": "printer_connector", "how": "renamed", "name": "Shop",
+                    "configuration": "Only me"}]),
     (USER, "not-an-entry", LINES),
     ({"id": "dev-user", "name": "D"}, ENTRY, LINES),
     ("dev-user", ENTRY, LINES),

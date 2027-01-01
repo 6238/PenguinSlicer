@@ -44,7 +44,9 @@ files, and printer delivery's builder checks the relay's answers against the pri
 
 | File | What it is | Phase |
 |---|---|---|
-| [me.json](me.json) | The `200` answer to `GET /api/me`: the signed-in user and their two groups | 2 |
+| [me.json](me.json) | The `200` answer to `GET /api/me`: the signed-in user, their two groups, their configurations and the printer they last sent to | 2 |
+| [me-only-me.json](me-only-me.json) | The same for a user in no Onshape group | choosing a printer |
+| [configurations.json](configurations.json) | The `200` answer to `GET /api/configurations` | choosing a printer |
 | [configuration-write-request.json](configuration-write-request.json) | The body of `PUT /api/configuration`: `based_on` and the whole document, here [the hand-written configuration](../configuration-hand-written.json) | 2 |
 | [configuration-written.json](configuration-written.json) | The `200` answer to that `PUT`: the new `revision`, `source` `"group"` and the group's name | 2 |
 | [part-record.json](part-record.json) | The `201` answer to `POST /api/parts?units=in`: the part's record, with one `slice.part_not_watertight` warning | 2 |
@@ -245,6 +247,11 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-delivery-connector-lacks-kind.json](printer-delivery-connector-lacks-kind.json) | A delivery job ended `delivery.connector_lacks_kind` | Prusa printers |
 | [printer-username-invalid.json](printer-username-invalid.json) | `delivery.username_invalid` | Prusa printers |
 | [printer-password-invalid.json](printer-password-invalid.json) | `delivery.password_invalid` | Prusa printers |
+| [printers-every-configuration.json](printers-every-configuration.json) | The answer to `GET /api/printers?configurations=all` | choosing a printer |
+| [printer-mine-every-configuration.json](printer-mine-every-configuration.json) | The answer to `GET /api/printer/mine?configurations=all` | choosing a printer |
+| [printer-connector-move-request.json](printer-connector-move-request.json) | The body of `PATCH /api/printer/connectors/<id>` that renames a printer connector and moves it | choosing a printer |
+| [printer-connector-moved.json](printer-connector-moved.json) | Its answer | choosing a printer |
+| [printer-delivery-printer-moved.json](printer-delivery-printer-moved.json) | A delivery job ended `delivery.printer_moved` | choosing a printer |
 
 The printer objects written before a printer that cannot be connected to was built carry its
 nine fields as the relay gives them for a printer connector that names no address and no

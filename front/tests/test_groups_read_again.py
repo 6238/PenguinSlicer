@@ -1,16 +1,18 @@
-"""The user's groups read again from Onshape: only `GET /api/me` inside Onshape's panel,
-naming a company the cookie does not list, reads them, once; the company is kept straight
-after the first group through the cut to 3,800 bytes (contracts/wizard-front-server.md,
-"Inside Onshape's panel", `GET /api/me`)."""
+"""The user's groups read again from Onshape: at a `GET /api/me` once 30 days have passed since
+the last reading, in a tab and in Onshape's panel alike, and no failure of the reading fails the
+request (contracts/wizard-front-server.md, "Choosing a printer")."""
+
+from dataclasses import replace
 
 import pytest
 
 from front_helpers import Lines, front, sign_in
 from onshape_standin import OnshapeStandIn
 from panel_helpers import COMPANY, OTHER_PAGE_ID, panel_app, panel_headers, signed_in
-from penguin_front.groups_again import GROUPS_READS_PER_HOUR, NOT_IN_COMPANY_S
+from penguin_front.groups_again import GROUPS_READ_AGAIN_AFTER_S, GROUPS_READS_PER_HOUR
 
 NEW = "61a9c0d2e4b7f80012345678"
+PANEL = {"X-PenguinSlicer-Page-Id": OTHER_PAGE_ID, "X-PenguinSlicer-In": "onshape"}
 
 
 @pytest.fixture
@@ -27,153 +29,155 @@ def log():
 
 
 @pytest.fixture
-def client(tmp_path, clock, log, onshape):
-    return signed_in(panel_app(tmp_path, clock, log, onshape), onshape)
+def app(tmp_path, clock, log, onshape):
+    return panel_app(tmp_path, clock, log, onshape)
 
 
-def me(client, company=NEW, inside=True):
-    headers = {"X-PenguinSlicer-Page-Id": OTHER_PAGE_ID}
-    if inside:
-        headers["X-PenguinSlicer-In"] = "onshape"
-    if company is not None:
-        headers["X-PenguinSlicer-Onshape-Company"] = company
-    return client.get("/api/me", headers=headers)
-
-
-def test_a_company_the_cookie_does_not_list_is_read_again_once(client, log, onshape):
+@pytest.fixture
+def client(app, onshape):
+    signed = signed_in(app, onshape)
     onshape.companies = onshape.companies + [{"id": NEW, "name": "Another Robotics"}]
-    answer = me(client)
-    assert answer.status_code == 200
-    assert [g["id"] for g in answer.get_json()["groups"]] == [COMPANY, NEW]
-    assert len(onshape.stepped("groups")) == 1
+    return signed
+
+
+def cookie(app, client, clock):
+    """The sign-in the client's cookie holds now."""
+    return app.extensions["penguin_front"]["cookie_key"].open(
+        client.get_cookie("penguinslicer").value, clock.now())
+
+
+def last_read(app, client, clock, seconds_ago):
+    """The client's cookie as one whose groups were last read so long ago (None: a cookie of
+    before, which does not say)."""
+    held = cookie(app, client, clock)
+    read_at = None if seconds_ago is None else int(clock.now()) - seconds_ago
+    client.set_cookie("penguinslicer", app.extensions["penguin_front"]["cookie_key"].seal(
+        replace(held, groups_read_at=read_at)))
+
+
+def groups(answer):
+    assert answer.status_code == 200, answer.get_json()
+    return [group["id"] for group in answer.get_json()["groups"]]
+
+
+@pytest.mark.parametrize("headers", [{}, PANEL], ids=["tab", "panel"])
+def test_read_again_after_30_days(app, client, clock, log, onshape, headers):
+    last_read(app, client, clock, GROUPS_READ_AGAIN_AFTER_S - 1)
+    assert groups(client.get("/api/me", headers=headers)) == [COMPANY]
+    assert onshape.stepped("groups") == []
+    clock.advance(1)
+    answer = client.get("/api/me", headers=headers)
+    assert groups(answer) == [COMPANY, NEW]
+    assert [c["id"] for c in answer.get_json()["configurations"]] == [
+        onshape.user["id"], COMPANY, NEW]
     [line] = log.events("groups_read_again")
-    assert line == {"event": "groups_read_again", "page_id": OTHER_PAGE_ID,
-                    "user_key": onshape.user["id"], "company": NEW, "found": True,
-                    "groups": 2, "kept": 2, "calls": 1}
+    assert line == {"event": "groups_read_again", "user_key": onshape.user["id"],
+                    "groups": 2, "kept": 2, "calls": 1,
+                    **({"page_id": OTHER_PAGE_ID} if headers else {})}
     [kept] = log.events("onshape_answer")
     assert kept["step"] == "groups" and "Another Robotics" in kept["body"]
-    assert kept["status"] == 200 and kept["cut"] is False
-    # The cookie now lists it: a repeat makes no call, and the group is accepted.
-    assert me(client).status_code == 200
+    # The cookie holds the fresh list and when it was read: a repeat makes no call, and the
+    # configuration is the user's.
+    assert groups(client.get("/api/me", headers=headers)) == [COMPANY, NEW]
     assert len(onshape.stepped("groups")) == 1
     assert client.post("/api/onshape/lines", json={"lines": [
         {"seq": 1, "at_ms": 1, "kind": "width", "width_px": 1}]},
         headers=panel_headers(group=NEW)).status_code == 204
 
 
-def test_a_company_onshape_does_not_list_leaves_the_fresh_list(client, log, onshape):
-    answer = me(client)
-    assert [g["id"] for g in answer.get_json()["groups"]] == [COMPANY]
-    assert log.events("groups_read_again")[0]["found"] is False
+def test_a_sign_in_is_a_reading(app, client, clock, onshape):
+    assert cookie(app, client, clock).groups_read_at == int(clock.now())
+    assert groups(client.get("/api/me")) == [COMPANY] and onshape.calls == []
 
 
-def test_a_user_onshape_now_lists_in_no_company_is_a_group_of_one(client, log, onshape):
+def test_a_cookie_of_before_is_read_again_once(app, client, clock, onshape):
+    last_read(app, client, clock, None)
+    assert groups(client.get("/api/me")) == [COMPANY, NEW]
+    assert groups(client.get("/api/me")) == [COMPANY, NEW]
+    assert len(onshape.stepped("groups")) == 1
+
+
+def test_a_user_onshape_now_lists_in_no_group_has_only_me(app, client, clock, log, onshape):
     onshape.companies = []
-    groups = me(client).get_json()["groups"]
-    assert groups == [{"id": onshape.user["id"], "name": onshape.user["name"]}]
-    line = log.events("groups_read_again")[0]
-    assert (line["found"], line["groups"], line["kept"]) == (False, 0, 1)
+    last_read(app, client, clock, None)
+    me = client.get("/api/me").get_json()
+    assert me["groups"] == [{"id": onshape.user["id"], "name": onshape.user["name"]}]
+    assert me["configurations"] == [{"id": onshape.user["id"], "name": "Only me"}]
+    [line] = log.events("groups_read_again")
+    assert (line["groups"], line["kept"]) == (0, 1)
 
 
-def test_the_company_is_kept_straight_after_the_first_group_through_the_cut(client, log,
-                                                                         onshape):
-    many = [{"id": f"{n:024x}", "name": "G" * 70 + str(n)} for n in range(1, 60)]
-    onshape.companies = onshape.companies + many + [{"id": NEW, "name": "Last Robotics"}]
-    groups = [g["id"] for g in me(client).get_json()["groups"]]
-    assert groups[:2] == [COMPANY, NEW] and len(groups) < 61
-    line = log.events("groups_read_again")[0]
-    assert (line["groups"], line["kept"]) == (61, len(groups))
-    assert [g["id"] for g in client.get("/api/me").get_json()["groups"]] == groups
+def test_the_company_header_is_ignored(client, onshape):
+    answer = client.get("/api/me", headers={**PANEL, "X-PenguinSlicer-Onshape-Company": NEW})
+    assert groups(answer) == [COMPANY]
+    assert onshape.calls == []
 
 
-@pytest.mark.parametrize("inside, company", [(False, NEW), (True, "nope"), (True, None),
-                                             (True, COMPANY), (True, COMPANY.upper())])
-def test_nothing_else_reads_the_groups_again(client, onshape, inside, company):
-    assert me(client, company, inside).status_code == 200
-    assert onshape.stepped("groups") == []
+def no_answer(onshape):
+    onshape.stop()
 
 
-def test_no_other_request_reads_them(client, onshape):
-    answer = client.post("/api/onshape/parts", json={},
-                         headers=panel_headers(group=NEW,
-                                               **{"X-PenguinSlicer-Onshape-Company": NEW}))
+def answers(status):
+    return lambda onshape: onshape.plan("groups", status, {"message": "no"}, times=2)
+
+
+def refuses_renewals(onshape):
+    onshape.expire_tokens()
+    onshape.refuse_renewals = True
+
+
+@pytest.mark.parametrize("headers", [{}, PANEL], ids=["tab", "panel"])
+@pytest.mark.parametrize("fails, failed", [
+    (no_answer, "front.onshape_unreachable"), (answers(429), "front.onshape_unreachable"),
+    (answers(500), "front.onshape_unreachable"), (answers(403), "refused"),
+    (answers(401), "front.not_signed_in"), (refuses_renewals, "front.sign_in_renewing"),
+], ids=["no answer", "429", "500", "refusal", "401 twice", "refused renewal"])
+def test_a_failure_leaves_the_cookie(app, client, clock, log, onshape, fails, failed, headers):
+    last_read(app, client, clock, None)
+    fails(onshape)
+    answer = client.get("/api/me", headers=headers)
+    assert groups(answer) == [COMPANY]
+    [line] = log.events("groups_read_again")
+    assert line["failed"] == failed
+    held = cookie(app, client, clock)
+    assert held.groups_read_at is None and held.groups[0][0] == COMPANY
+
+
+def test_tokens_renewed_for_a_reading_that_failed_are_kept(app, client, clock, onshape):
+    before = cookie(app, client, clock).tokens
+    last_read(app, client, clock, None)
+    onshape.plan("groups", 500, {"message": "no"})
+    clock.advance(3600)
+    assert groups(client.get("/api/me")) == [COMPANY]
+    after = cookie(app, client, clock).tokens
+    assert onshape.renewals == 1 and after["refresh"] != before["refresh"]
+
+
+def test_a_failed_reading_is_made_again_only_so_often_an_hour(app, client, clock, log, onshape):
+    last_read(app, client, clock, None)
+    onshape.plan("groups", 403, {"message": "no"}, times=GROUPS_READS_PER_HOUR)
+    for _ in range(GROUPS_READS_PER_HOUR + 2):
+        assert groups(client.get("/api/me")) == [COMPANY]
+    assert len(onshape.stepped("groups")) == GROUPS_READS_PER_HOUR
+    lines = log.events("groups_read_again")
+    assert [(line["failed"], line["calls"]) for line in lines[-2:]] == [("too_often", 0)] * 2
+    clock.advance(3000)
+    assert groups(client.get("/api/me")) == [COMPANY]
+    clock.advance(600)
+    assert groups(client.get("/api/me")) == [COMPANY, NEW]
+
+
+def test_no_other_request_reads_them(app, client, clock, onshape):
+    last_read(app, client, clock, None)
+    answer = client.post("/api/onshape/parts", json={}, headers=panel_headers(group=NEW))
     assert answer.get_json()["code"] == "front.group_not_allowed"
     assert onshape.stepped("groups") == []
-
-
-def test_onshape_not_answering_is_a_quiet_retry(client, log, onshape):
-    onshape.stop()
-    answer = me(client)
-    assert answer.status_code == 503
-    assert answer.get_json()["code"] == "front.onshape_unreachable"
-    assert log.events("groups_read_again")[0]["failed"] == "front.onshape_unreachable"
-
-
-@pytest.mark.parametrize("status", [429, 500])
-def test_onshape_asking_to_wait_or_failing_is_a_quiet_retry(client, log, onshape, status):
-    onshape.plan("groups", status, {"message": "later"})
-    assert me(client).get_json()["code"] == "front.onshape_unreachable"
-    assert log.events("groups_read_again")[0]["status"] == status
-
-
-def test_any_other_refusal_answers_as_the_cookie_has_it(client, log, onshape):
-    onshape.plan("groups", 403, {"message": "Forbidden"})
-    answer = me(client)
-    assert answer.status_code == 200
-    assert [g["id"] for g in answer.get_json()["groups"]] == [COMPANY]
-    line = log.events("groups_read_again")[0]
-    assert (line["failed"], line["status"]) == ("refused", 403)
-    assert log.events("onshape_answer")[0]["status"] == 403
-
-
-def test_a_user_naming_many_companies_reads_again_only_so_often_an_hour(client, log, onshape,
-                                                                         clock):
-    # The page's own memory of a day is in the browser's storage, which a browser may refuse
-    # and a script ignores: the front server bounds the reads itself.
-    answers = [me(client, f"{n:024x}") for n in range(1, 21)]
-    assert {a.status_code for a in answers} == {200}
-    assert len(onshape.stepped("groups")) == GROUPS_READS_PER_HOUR
-    assert [g["id"] for g in answers[-1].get_json()["groups"]] == [COMPANY]
-    limited = [line for line in log.events("groups_read_again")
-               if line.get("failed") == "too_often"]
-    assert len(limited) == 20 - GROUPS_READS_PER_HOUR and limited[0]["calls"] == 0
-    clock.advance(3600)
-    me(client, f"{99:024x}")
-    assert len(onshape.stepped("groups")) == GROUPS_READS_PER_HOUR + 1
-
-
-def test_a_company_onshape_does_not_list_is_not_read_again_for_a_day(client, log, onshape,
-                                                                    clock):
-    me(client)
-    assert me(client).status_code == 200
-    assert me(client, NEW.upper()).status_code == 200
-    assert len(onshape.stepped("groups")) == 1
-    assert log.events("groups_read_again")[-1] == {
-        "event": "groups_read_again", "page_id": OTHER_PAGE_ID,
-        "user_key": onshape.user["id"], "company": NEW.upper(), "calls": 0,
-        "failed": "not_in_company"}
-    clock.advance(NOT_IN_COMPANY_S)
-    me(client)
-    assert len(onshape.stepped("groups")) == 2
-
-
-def test_the_memory_of_users_not_in_a_company_is_bounded(clock):
-    from penguin_front.groups_again import NOT_IN_COMPANY_ENTRIES, NotInCompany
-
-    memory = NotInCompany(clock)
-    for n in range(NOT_IN_COMPANY_ENTRIES + 1):
-        memory.note("user", f"{n:024x}")
-    assert not memory.knows("user", f"{0:024x}") and memory.knows("user", f"{1:024x}")
-    clock.advance(NOT_IN_COMPANY_S)
-    memory.note("user", "new")
-    assert memory.held() == 1
 
 
 def test_with_the_development_identity_nothing_calls_onshape(tmp_path, clock, onshape):
     client = front(tmp_path, clock, Lines(), **onshape.settings()).test_client()
     sign_in(client)
-    answer = me(client)
-    assert [g["id"] for g in answer.get_json()["groups"]] == ["dev-group"]
+    assert groups(client.get("/api/me", headers=PANEL)) == ["dev-group"]
     assert onshape.calls == []
 
 

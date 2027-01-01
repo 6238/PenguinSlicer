@@ -299,7 +299,7 @@ def _ask_onshape(ctx, code):
     now = int(ctx["clock"].now())
     stored = {"access": tokens["access"], "refresh": tokens["refresh"],
               "expires_at": now + tokens["expires_in"]}
-    return Identity(user_id, user_name, tuple(groups), stored, now), 2
+    return Identity(user_id, user_name, tuple(groups), stored, now, now), 2
 
 
 def _signed_in(ctx, identity, return_to, calls):

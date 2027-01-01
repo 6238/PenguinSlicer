@@ -51,7 +51,7 @@ resolving, export, call, the fake Onshape, page id.
 
 What this phase changes in requests that exist is in
 [the wizard and the front server](wizard-front-server.md): `GET /` with `in=onshape`,
-`GET /signin` and its callback in the small window, `GET /api/me` naming a company, the
+`GET /signin` and its callback in the small window, `GET /api/me`, the
 framing rule and `front.sign_in_renewing`.
 
 ## The headers of a page in Onshape's panel
@@ -66,7 +66,7 @@ of every request (`X-PenguinSlicer-Page`, and the wizard's mark on a changing re
 | `X-PenguinSlicer-Onshape-Document` | The panel context's document id | When the panel context has one |
 | `X-PenguinSlicer-Onshape-User` | The panel context's user id | When the panel context has one, and the loop guard has not stopped it ([Inside Onshape's panel](wizard-front-server.md#inside-onshapes-panel)) |
 | `X-PenguinSlicer-Group` | The current group, as in a tab | On every request that acts for a group, and on `POST /api/onshape/lines` once there is a current group, where it says only whose record the lines are of ([the record of a group](slice-http-interface.md#the-record-of-a-group)) |
-| `X-PenguinSlicer-Onshape-Company` | The panel context's company id | Only on `GET /api/me`, and only while the browser does not remember that the user is not in that company |
+| `X-PenguinSlicer-Onshape-Company` | The panel context's company id. Retired: the front server ignores it ([Choosing a printer](wizard-front-server.md#choosing-a-printer)) | By a page of before, on `GET /api/me` |
 
 The Connect page's script sends the first two, and the wizard's mark, on its own two
 requests (`GET /api/me` and `POST /api/onshape/lines`).
@@ -650,7 +650,7 @@ cookie or a secret. Examples of each, one object a line:
 | `sign_in` | As now, at a sign-in | Now also `window` and `page_id`, from the trip |
 | `error` | As now, for every error report answered | On a failed trip, now also `window` and `page_id` |
 | `panel_user_mismatch` | A request whose `X-PenguinSlicer-Onshape-User` is not the cookie's user, answered `front.not_signed_in` | `user_key`. `panel_user`: the header's [shape](#the-shape-of-a-value). `user`: the cookie's user id's shape. `method`, `path` |
-| `groups_read_again` | `GET /api/me` naming a company the cookie does not list | `user_key`, `company`, `found` (whether Onshape lists it for the user), `groups` (how many Onshape gave), `kept` (how many the cookie now lists), `calls` (1), or `failed`: the code answered; or `failed` `refused`, with `status`, when Onshape refused the read with a status that is not "Onshape did not answer", the answer then being as the cookie has it; or, with `calls` 0 and the answer as the cookie has it, `failed` `not_in_company` (Onshape did not list that company for the user within the last day) or `too_often` (the user's reads of the last hour are spent) |
+| `groups_read_again` | A `GET /api/me` at which 30 days have passed since the user's groups were last read | `user_key`, `groups` (how many Onshape gave), `kept` (how many the cookie now lists) and `calls` (1). When the reading failed, the answer being as the cookie has it: `calls` and `failed`, the code of the failure, `refused` with `status` for any other answer of Onshape's, or, with `calls` 0, `too_often` (the user's 4 readings of the last hour are spent). `company` and `found` are retired: only lines of before carry them |
 | `onshape_call` | As now, every call to Onshape's interface | Now also `step`: `who`, `groups`, `kind`, `parts`, `definition`, `bom`, `sub_definition`, `units`, `export` or `download`; `hop`: on `export` and `download`, 0 for the export's own call and 1 to 3 for each redirect followed; `rate_limit_remaining`: Onshape's `X-Rate-Limit-Remaining` as a whole number, or `null`; `pick_number`, for a call of a pick. For a hop to a host other than Onshape's interface, `endpoint` is that host and its path, without the query |
 | `onshape_answer` | After every `onshape_call` of the steps `groups`, `kind`, `parts`, `definition`, `bom`, `sub_definition`, `units`, `export` and `download` that Onshape answered, but a `200` of `export` or `download`, whose body is the STL | `step`, `hop`, `endpoint`, `status`, `user_key`, `pick_number`. `body`: the answer's body as text, its first 65,536 characters, with the request's access token written `[access token]`, its renewal token `[renewal token]` (each also when percent-encoded), the value after any `code=`, `token=`, `access_token=`, `refresh_token=` or `client_secret=` `[hidden]` and the query of every address in it `[query]`; for a redirect (a `3xx`), empty, since its body may repeat the signed address. `cut`: whether it was longer. `bytes`: its whole length. For a redirect: `location_host` and `location_path`, the address it points to without its query. `retry_after`: that header, on a `429` |
 | `onshape_token` | As now, every token exchange | Now also `grant`: `authorization_code` or `refresh_token` |

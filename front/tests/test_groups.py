@@ -9,8 +9,8 @@ import pytest
 
 import relay_fake
 from front_helpers import KEY, Lines, environ, front, sign_in
-from onshape_standin import OnshapeStandIn
 from penguin_front.app import create_app
+from penguin_front.buckets import BucketUnavailable
 from penguin_front.cookie import COOKIE_NAME, CookieKey, Identity
 from penguin_front.settings import Settings
 from penguin_front.identity import acts_for_group, current_group, signed_in
@@ -99,16 +99,64 @@ FIRST, SECOND = (g["id"] for g in EXAMPLE_ME["groups"])
 
 # GET /api/me.
 
-def test_me_answers_the_cookies_user_and_groups_in_order_as_the_contracts_example(client):
-    onshape = OnshapeStandIn()
-    onshape.start()
-    try:
-        answer = client.get("/api/me")
-    finally:
-        onshape.stop()
+def test_me_lists_only_me_first_then_the_groups(app, client):
+    app.extensions["penguin_front"]["state_bucket"].put(
+        f"last-printer/{EXAMPLE_ME['user']['id']}.json",
+        json.dumps({"format": 1, "printer": EXAMPLE_ME["last_printer"],
+                    "at": "2026-11-28T18:12:30Z"}).encode())
+    answer = client.get("/api/me")
     assert answer.status_code == 200 and answer.mimetype == "application/json"
     assert answer.get_json() == EXAMPLE_ME
-    assert onshape.calls == []
+
+
+def signed_in_as_example(app, clock, name):
+    """(a client signed in as the example `name` of `/api/me`, the example)."""
+    me = json.loads((EXAMPLES / name).read_text())
+    client = app.test_client()
+    client.set_cookie(COOKIE_NAME, CookieKey(KEY).seal(identity_of(me, clock.now())))
+    return client, me
+
+
+def test_only_me_of_a_user_in_no_group_is_the_group_they_had(app, clock):
+    client, me = signed_in_as_example(app, clock, "me-only-me.json")
+    assert client.get("/api/me").get_json() == me
+    answer = client.get("/api/test-group", headers={"X-PenguinSlicer-Group": me["user"]["id"]})
+    assert answer.get_json() == {"group": me["user"]["id"]}
+
+
+def test_only_me_is_accepted_for_a_user_in_groups(client):
+    only_me = EXAMPLE_ME["user"]["id"]
+    answer = client.get("/api/configuration?shape=new",
+                        headers={"X-PenguinSlicer-Group": only_me})
+    assert answer.status_code == 200 and answer.get_json()["name"] == "Only me"
+
+
+@pytest.mark.parametrize("named", ["5f0c2a9e1b7d4c3a8e6f9999", "Only me"])
+def test_a_configuration_of_someone_else_is_refused(client, log, named):
+    refused(client.get("/api/test-group", headers={"X-PenguinSlicer-Group": named}), log,
+            "a group the cookie does not list")
+
+
+def test_the_configurations_are_the_cookies_alone(app, client):
+    expected = json.loads((EXAMPLES / "configurations.json").read_text())
+    bucket = app.extensions["penguin_front"]["state_bucket"]
+    with_a_type = expected["configurations"][1]
+    for group in (with_a_type["id"], "a-group-of-someone-else"):
+        bucket.put(f"config-2/{group}.json", json.dumps(
+            {"format": 2,
+             "download_printers": with_a_type["download_printers"]}).encode())
+    answer = client.get("/api/configurations")
+    assert (answer.status_code, answer.get_json()) == (200, expected)
+
+
+def test_the_configurations_without_the_state_bucket_are_503(app, client, monkeypatch):
+    def refuses(_name):
+        raise BucketUnavailable("by the test")
+
+    monkeypatch.setattr(app.extensions["penguin_front"]["state_bucket"], "open", refuses)
+    answer = client.get("/api/configurations")
+    assert answer.status_code == 503
+    assert answer.get_json()["code"] == "front.state_bucket_unreachable"
 
 
 def test_me_keeps_the_cookies_order_of_groups(app, clock):
@@ -123,7 +171,10 @@ def test_me_with_the_development_identity_answers_the_four_values_of_the_table(a
     sign_in(client)
     assert client.get("/api/me").get_json() == {
         "user": {"id": "dev-user", "name": "Development User"},
-        "groups": [{"id": "dev-group", "name": "Development Group"}]}
+        "groups": [{"id": "dev-group", "name": "Development Group"}],
+        "configurations": [{"id": "dev-user", "name": "Only me"},
+                           {"id": "dev-group", "name": "Development Group"}],
+        "last_printer": None}
 
 
 def test_me_without_a_cookie_is_front_not_signed_in(app):
@@ -235,19 +286,6 @@ def test_an_error_line_after_the_check_carries_the_group(app, client, log):
 
     client.get("/api/test-group-then-refuse", headers={"X-PenguinSlicer-Group": SECOND})
     assert log.events("error")[-1]["group"] == SECOND
-
-
-def test_no_request_reads_the_groups_again_however_old_the_cookie(client, clock):
-    onshape = OnshapeStandIn()
-    onshape.start()
-    try:
-        for _ in range(3):
-            clock.advance(29 * 86_400)
-            client.get("/api/me")
-            client.post("/api/test-group", headers={"X-PenguinSlicer-Group": "dev-group"})
-    finally:
-        onshape.stop()
-    assert onshape.calls == []
 
 
 # Every request that acts for a group, found from the application.

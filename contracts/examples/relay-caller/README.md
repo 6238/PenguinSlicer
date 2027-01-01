@@ -8,6 +8,7 @@ whose examples are the printer's files in [wizard-front/](../wizard-front/README
 | File | What it is |
 |---|---|
 | [connector-record.json](connector-record.json) | A printer connector record, paired, its token collected |
+| [connector-record-moved.json](connector-record-moved.json) | The printer connector record left in the configuration a printer connector was moved from, `moved` |
 | [printer-record.json](printer-record.json) | A printer record, `added`, with a history entry due (`history_due`) |
 | [printer-record-ended.json](printer-record-ended.json) | A printer record `ended` by a removal, its other fields cleared |
 | [printer-record-prusa.json](printer-record-prusa.json) | A Prusa's printer record, `added` (`kind`) |

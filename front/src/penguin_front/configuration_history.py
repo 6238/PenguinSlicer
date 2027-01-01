@@ -48,6 +48,10 @@ MAX_UNUSABLE_BYTES = 262_144
 PRINTER_WHATS = ("printer", "printer_connector", "nozzle")
 PRINTER_HOWS = ("added", "renamed", "removed")
 PRINTER_LINE_FIELDS = {"what", "how", "name", "old_name", "connector_name", "nozzle"}
+#: A printer connector moved to another configuration, its line in the history it left and in
+#: the one it went to, with `configuration`, the other one's name.
+MOVED_HOWS = ("moved_out", "moved_in")
+MOVED_LINE_FIELDS = {"what", "how", "name", "configuration"}
 #: The section a change of the units of uploaded parts is named under in a line `section`
 #: (no screen changes them; a file put back or a document placed by hand can).
 UPLOAD_UNITS_SECTION = "the units of uploaded parts"
@@ -182,13 +186,15 @@ def record_printers(bucket, log, *, group, user, entry, lines):
 def _check_printer_line(line):
     if not isinstance(line, dict):
         raise ValueError("a printer entry's line is an object")
-    unknown = set(line) - PRINTER_LINE_FIELDS
+    moved = line.get("what") == "printer_connector" and line.get("how") in MOVED_HOWS
+    unknown = set(line) - (MOVED_LINE_FIELDS if moved else PRINTER_LINE_FIELDS)
     if unknown:
         raise ValueError(f"a printer entry's line holds fields it does not take: "
                          f"{sorted(unknown)}")
-    if line.get("what") not in PRINTER_WHATS or line.get("how") not in PRINTER_HOWS:
+    if not moved and (line.get("what") not in PRINTER_WHATS
+                      or line.get("how") not in PRINTER_HOWS):
         raise ValueError("a printer entry's line is not of printer, printer_connector or "
-                         "nozzle, added, renamed or removed")
+                         "nozzle, added, renamed or removed, nor of a printer connector moved")
     for key, value in line.items():
         if not isinstance(value, str):
             raise ValueError(f"a printer entry's line's {key} is not text")

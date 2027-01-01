@@ -27,6 +27,15 @@ def test_the_printers_status_of_before_answers_the_relays_first_supported_printe
         [("printer_status", 200)]
 
 
+def test_the_page_of_before_gets_the_answers_it_had(client, relay):
+    # A page that knows no configuration asks without `configurations`: the relay is asked for
+    # the group of the header alone, as before.
+    assert open_(client, "GET", "/api/printers").get_json() == example("printers.json")
+    assert open_(client, "GET", "/api/printer/mine").status_code == 200
+    assert calls(relay, "printers") == [{"asker": ASKER, "plate": None}]
+    assert calls(relay, "mine") == [{"asker": ASKER}]
+
+
 def test_the_printers_list_of_now_writes_no_line_of_a_kept_route(client, log):
     assert open_(client, "GET", "/api/printers").status_code == 200
     assert log.events("kept_route_request") == []

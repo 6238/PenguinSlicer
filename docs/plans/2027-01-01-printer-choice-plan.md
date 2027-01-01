@@ -5,10 +5,10 @@ Written Fri 2027-01-01. It builds [the design](../specs/2027-01-01-printer-choic
 **wizard-configuration**. The design can be met as written, the move of a printer connector included.
 Branch: `feature/printer-choice`.
 
-Every shape that passes between the units is in the contracts, under "To be built: choosing a printer" of
-[the wizard and the front server](../../contracts/wizard-front-server.md#to-be-built-choosing-a-printer),
-[the relay and its caller](../../contracts/relay-caller.md#to-be-built-choosing-a-printer) and
-[the connector and the relay](../../contracts/connector-relay.md#to-be-built-choosing-a-printer). This
+Every shape that passes between the units is in the contracts:
+[the wizard and the front server](../../contracts/wizard-front-server.md#choosing-a-printer),
+[the relay and its caller](../../contracts/relay-caller.md#choosing-a-printer) and
+[the connector and the relay](../../contracts/connector-relay.md#a-token-of-a-printer-connector-that-was-moved). This
 plan does not repeat them.
 
 ## Terms
@@ -175,7 +175,7 @@ the code of both, Python and Rust:
    and `paired_at`.
 
 So the record it leaves behind says where it went, and the relay follows it
-([the move, step by step](../../contracts/relay-caller.md#to-be-built-choosing-a-printer)).
+([the move, step by step](../../contracts/relay-caller.md#moving-a-printer-connector)).
 
 ```mermaid
 sequenceDiagram

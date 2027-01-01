@@ -62,7 +62,12 @@ def test_the_front_server_answers_who_is_signed_in_from_that_cookie(tmp_path, cl
     client.set_cookie(answer["cookie_name"], answer["cookie"])
     me = client.get("/api/me")
     assert me.status_code == 200
-    assert me.get_json() == {"user": answer["user"], "groups": answer["groups"]}
+    # Its groups count as read now: with its made-up tokens nothing is asked of Onshape.
+    assert me.get_json() == {
+        "user": answer["user"], "groups": answer["groups"], "last_printer": None,
+        "configurations": [{"id": walk_identity.USER_ID, "name": "Only me"}] + answer["groups"]}
+    opened = CookieKey(KEY).open(answer["cookie"], START + 60)
+    assert opened.groups_read_at == int(START)
     configuration = client.get("/api/configuration",
                                headers={"X-PenguinSlicer-Group": walk_identity.GROUP_ID})
     assert configuration.status_code == 200 and configuration.get_json()["source"] == "default"

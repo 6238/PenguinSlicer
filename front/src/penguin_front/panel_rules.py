@@ -15,7 +15,6 @@ IN_HEADER = "X-PenguinSlicer-In"
 PAGE_ID_HEADER = "X-PenguinSlicer-Page-Id"
 DOCUMENT_HEADER = "X-PenguinSlicer-Onshape-Document"
 USER_HEADER = "X-PenguinSlicer-Onshape-User"
-COMPANY_HEADER = "X-PenguinSlicer-Onshape-Company"
 IN_ONSHAPE = "onshape"
 
 #: A page id: a version 4 UUID in lowercase, as the page's own random id is.

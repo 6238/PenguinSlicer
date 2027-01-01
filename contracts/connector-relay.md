@@ -24,7 +24,7 @@ is a contract like any other, and a change to it follows the rules of
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [A camera picture](#a-camera-picture)
 - [Prusa printers](#prusa-printers)
-- [To be built: choosing a printer](#to-be-built-choosing-a-printer)
+- [A token of a printer connector that was moved](#a-token-of-a-printer-connector-that-was-moved)
 
 ## Every request
 
@@ -986,10 +986,11 @@ Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/syn
 | `warning_answers`, `pictures_asked` | Never given for a Prusa |
 | A connector version's `version.json` | `abilities`, written by `pack.py` from the source the programs were built from. Left out: the version is read as lacking `prusa_link`. A system in `earlier` counts as lacking it too |
 
-## To be built: choosing a printer
+## A token of a printer connector that was moved
 
-Fixed by [the plan of choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md), unit "server". No
-shape on the wire is new, and no printer connector changes.
+A user can move a printer connector to another of their configurations
+([Moving a printer connector](relay-caller.md#moving-a-printer-connector)). No shape on the wire is
+new for it, and no printer connector changes.
 
 A token names its printer connector, its configuration (`group`) and its pairing (`paired`). When the
 printer connector was moved, the record the token names is `moved` and says where the printer connector went; the

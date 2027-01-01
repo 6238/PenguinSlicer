@@ -29,7 +29,6 @@ from datetime import datetime
 
 from flask import g, has_app_context, has_request_context, request
 
-from .panel_rules import COMPANY_HEADER
 
 #: The slice service's mark of a line of a request the front server made for a group kept in
 #: full (contracts/slice-http-interface.md, "The record of a group").
@@ -543,10 +542,10 @@ def group_in_use():
         return None
     groups = [gid for gid, _name in identity.groups]
     if has_request_context():
-        named = request.headers.get(GROUP_HEADER) or request.args.get(GROUP_PARAMETER) \
-            or request.headers.get(COMPANY_HEADER)
+        named = request.headers.get(GROUP_HEADER) or request.args.get(GROUP_PARAMETER)
         if named:
-            return next((gid for gid in groups if gid.lower() == named.lower()), None)
+            return next((gid for gid, _name in identity.configurations
+                         if gid.lower() == named.lower()), None)
     return groups[0] if len(groups) == 1 else None
 
 

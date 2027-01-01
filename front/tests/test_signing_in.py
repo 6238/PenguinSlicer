@@ -212,7 +212,11 @@ def test_a_sign_in_makes_two_calls_sets_the_cookie_and_goes_back_to_return(
     assert me.status_code == 200
     assert me.get_json() == {"user": {"id": onshape.user["id"], "name": "Pat Example"},
                              "groups": [{"id": "c0ffee0000000000000000aa",
-                                         "name": "Example Robotics"}]}
+                                         "name": "Example Robotics"}],
+                             "configurations": [{"id": onshape.user["id"], "name": "Only me"},
+                                                {"id": "c0ffee0000000000000000aa",
+                                                 "name": "Example Robotics"}],
+                             "last_printer": None}
     assert len(onshape.calls) == 2
 
 

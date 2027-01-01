@@ -80,9 +80,9 @@ that builds a shape moves its text out of "To be built" into the body of the con
 its example over the as-built one of the same path under `examples/`, and deletes it from
 `to-be-built/` with its row. Every shape of printer delivery after the first prints and of
 the three stages of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
-of [the user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md) and of
-[Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md) is built; those of
-[choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md) are not.
+of [the user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md), of
+[Prusa printers](../docs/specs/2026-12-29-prusa-printers-design.md) and of
+[choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md) is built.
 
 `python3 contracts/scripts/check_to_be_built.py` (standard library only) holds the folder to
 these rules, and the front server's fast suite runs it: every file is in
