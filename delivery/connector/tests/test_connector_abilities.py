@@ -15,7 +15,7 @@ from test_connector_relay_client import FakeResponse, FakeSession
 
 JSON = {'Content-Type': 'application/json'}
 #: The connector's own list, as its header writes it.
-OURS = ('camera_picture,connection_change,connection_value_access_code,connection_value_address,'
+OURS = ('build_plate,camera_picture,connection_change,connection_value_access_code,connection_value_address,'
         'fault_codes,filament_sources,print_stop,printer_messages,printer_values,remove_files,'
         'several_printers,warning_answers')
 
@@ -48,7 +48,7 @@ def seven_answers(listed=None):
 
 
 def test_the_connectors_own_list_is_every_name_the_contract_fixes():
-    assert abilities.OURS == ('camera_picture',
+    assert abilities.OURS == ('build_plate', 'camera_picture',
                               'connection_change', 'connection_value_access_code',
                               'connection_value_address', 'fault_codes', 'filament_sources',
                               'print_stop', 'printer_messages', 'printer_values',

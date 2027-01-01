@@ -97,9 +97,12 @@ fn event(event: PrinterEvent) -> Value {
 fn command(given: &Value) -> Command {
     let sequence = given["sequence"].as_u64().unwrap_or_default();
     match given["kind"].as_str() {
-        Some("start") => {
-            Command::Start { name: text(given, "name"), named: None, address: StartAddress::Store }
-        }
+        Some("start") => Command::Start {
+            name: text(given, "name"),
+            named: None,
+            build_plate: None,
+            address: StartAddress::Store,
+        },
         Some("stop") => Command::Stop { sequence },
         Some("answer") => Command::AnswerWarning {
             answer: WarningAnswer::Ignore,

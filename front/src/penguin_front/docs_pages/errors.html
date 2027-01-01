@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="0de7e8097a3a66025b68b5b588271f6292f1860d7b031472cf6e641517c1a543">
+<meta name="penguin-docs-inputs" content="12c471831a0e770d4de00c961dbf5ef9d765d8fec20a7d513213f20c3aad72bf">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -398,7 +398,7 @@ free spot, and a green message says so, as in &quot;Bracket #2 no longer fitted 
 moved to the nearest free spot.&quot; See
 <a href="/docs/layout-step#placement-rules">The Layout step</a> for every rule.</p>
 <h2 id="a-slice-that-fails">A slice that fails</h2>
-<p><img src="/docs/assets/preview-failure.27750a7acccf.png" alt="A slice that failed, with the button that fixes it and Back to Layout" width="480" height="640"></p>
+<p><img src="/docs/assets/preview-failure.3158629e86c4.png" alt="A slice that failed, with the button that fixes it and Back to Layout" width="480" height="640"></p>
 <!-- covers: codes slice.too_many_instances slice.too_many_parts slice.unknown_printer slice.profiles_not_offered slice.bad_overrides slice.bad_filament_overrides slice.unknown_filament slice.setting_past_printer_limit slice.part_too_large slice.placement_off_plate slice.placement_too_tall slice.placement_too_close slice.busy slice.stopping slice.timeout slice.out_of_memory slice.orca_too_close slice.crosses_edge slice.empty_layers slice.empty_layers_with_supports slice.no_layers slice.print_empty slice.nothing_on_plate slice.rests_on_an_edge slice.left_off_plate slice.orca_failed slice.output_too_large front.slice_unknown front.sliced_file_expired front.sliced_file_too_large front.too_many_streams wizard.plate_not_ready wizard.setting_refused wizard.preview_not_drawable -->
 <p>These show on the Preview step, where the slice runs. A failed slice says what went wrong and what
 to change, with a button that takes you to the step that fixes it: <strong>Back to Layout</strong>,
@@ -544,6 +544,16 @@ send.</p>
 <tr>
 <td class="cell-text">&quot;This plate's filament or print settings cannot be used with this printer.&quot; with &quot;Choose a filament and print settings from the lists and slice again.&quot;</td>
 <td class="cell-text">The filament or profile is not offered any more.</td>
+<td class="cell-short">Back to Settings</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;This printer does not take the build plate chosen.&quot; with &quot;Choose another build plate and slice again.&quot;</td>
+<td class="cell-text">Your printer cannot use that <a href="/docs/settings-step#build-plate">build plate</a>.</td>
+<td class="cell-short">Back to Settings</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The filament cannot be printed on the build plate chosen.&quot; with &quot;Choose another build plate and slice again.&quot;</td>
+<td class="cell-text">The filament's temperature for that build plate is 0, which means that it does not support it.</td>
 <td class="cell-short">Back to Settings</td>
 </tr>
 <tr>
@@ -792,6 +802,10 @@ Send will do.</p>
 <tr>
 <td class="cell-text">&quot;This plate was sliced for a 0.6 mm High Flow nozzle; the printer reports a 0.4 mm standard nozzle.&quot; with &quot;Fit a 0.6 mm High Flow nozzle to the printer, then send the print again.&quot;</td>
 <td class="cell-text">The Send step's nozzle line says so before you press Send. Fit the nozzle, or slice for the one fitted.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer connector Shop needs a restart before it can print on the build plate these parts were sliced for.&quot; with &quot;Restart it on its computer, then send again.&quot;</td>
+<td class="cell-text">The printer connector was started before PenguinSlicer could slice for a build plate other than Textured PEI. See <a href="/docs/run-the-printer-connector#restart-it">Restart it</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer no longer reports the filament source chosen to print from.&quot; with &quot;Choose a filament source again, then send the print.&quot;</td>

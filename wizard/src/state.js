@@ -36,6 +36,8 @@
 //                 the nozzle chosen, whether that nozzle is preselected (the nozzle chosen by
 //                 default, following the target printer's report until the user picks one), the
 //                 printer type and nozzle sliced for, and a target that went ({name, by}),
+//                 and the build plate (buildPlate, buildPlateFor, buildPlates, buildPlateReplaced and
+//                 buildPlatePicked, build-plate.js's),
 //                 which plate-target.js keeps in step with the stored plate (a step that changes
 //                 the target writes {target, nozzle, targetGone: null} here, and `group` beside
 //                 `plate`); replaced ({name, filament, profile, now: {filament, profile}} or null,

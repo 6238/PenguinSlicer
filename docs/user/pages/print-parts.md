@@ -45,8 +45,8 @@ Sam presses **Next**.
 
 ## Settings
 
-On the Settings step you choose how the parts are printed. Its four fields depend on each other,
-from the top down:
+On the Settings step you choose how the parts are printed. Its five fields come in this
+order:
 
 - **Printer** is where the print goes. The menu lists every printer you can use, under the name of the
   [configuration](glossary.md#configuration) it belongs to, whichever document is open. Each printer
@@ -58,6 +58,8 @@ from the top down:
 - **Nozzle** is the nozzle to slice for. The one fitted on the printer now is marked. Its size
   sets the line widths and layer heights. Its flow, standard or
   [High Flow](glossary.md#high-flow), sets how fast the printer can push filament.
+- **Build plate** is the removable plate on the printer. It sets the bed temperature and the height of
+  the first layer. A Prusa does not have this menu.
 - **Filament** is the material. The list holds the filaments in the configuration of the printer you
   chose.
 - The Profile menu chooses a saved set of settings for one kind of print. Each filament has its

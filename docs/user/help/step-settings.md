@@ -5,7 +5,7 @@ screens: step:settings
 
 Here you choose how the parts are printed.
 
-- Choose **Printer**, **Nozzle**, **Filament** and then the profile, in that order. Each choice narrows the next.
+- Choose **Printer**, **Nozzle**, **Build plate**, **Filament** and then the profile, in that order. Each choice narrows the next.
 - Set Infill, Walls, Supports or Bed adhesion (a brim, or a raft under the part) for these parts only.
 - Press **Advanced settings** to change any other setting.
 

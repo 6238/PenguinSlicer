@@ -41,20 +41,23 @@ Each row in the menu gives the printer's name, its state and its
 fitted nozzle, by its size and its [nozzle flow](glossary.md#nozzle-flow), standard
 or [High Flow](glossary.md#high-flow).
 
-Under the menu are two lines: the nozzle chosen on the Settings step, and what the printer reports
-fitted now, in amber when it differs. For a printer that is not connected, the second line gives what
-it last reported, for example "Last reported by Shop H2S: 0.6 mm High Flow".
+Under the menu are the nozzle chosen on the Settings step, and what the printer reports
+fitted now, in amber when it differs. For a printer that is not connected, that line gives what
+it last reported, for example "Last reported by Shop H2S: 0.6 mm High Flow". The last line names the
+[build plate](settings-step.md#build-plate) the parts were sliced for, for example "Build plate chosen:
+Textured PEI". It is not there for a Prusa.
 
 ### Choosing another printer
 
 The parts were sliced for one [printer type](glossary.md#printer-type) and nozzle. When you choose
-another printer, PenguinSlicer keeps the nozzle chosen and works out what the change means:
+another printer, PenguinSlicer keeps the nozzle and the build plate chosen and works out what the change means:
 
 | The other printer | What you see | Buttons |
 |---|---|---|
 | Same printer type and nozzle as the sliced parts | Nothing more: the sliced file goes to it as it is, whichever configuration the printer belongs to. | None |
 | A printer type without the nozzle chosen | "A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Bench A1 on the Settings step." Nothing is sliced. | **Change settings**, and Go back to with the printer before |
 | Another printer type, and its configuration lacks the filament or the profile | "Home P1P has no Structural profile for PETG." with "Choose a profile on the Settings step.", or "Home P1P has no PLA set up." with "Choose a filament on the Settings step." | **Change settings**, and Go back to |
+| A printer type that does not take the build plate chosen, or whose filament does not support it | "Bench H2S does not take the Cool build plate." or "PETG cannot be printed on the Cool build plate.", with "Choose a build plate on the Settings step." | **Change settings**, and Go back to |
 | A printer type that cannot take the profile's settings | The Settings step's amber line, such as one about acceleration. | **Change settings** |
 | A printer type whose plate is too small for the layout | "1 of 1 instances do not fit on Bambu Lab X1 Carbon (256 × 256 mm) as they are laid out." | Lay out for and the printer's name, which opens the Layout step; and Go back to |
 | Any other printer type | "Lab P1S is a Bambu Lab P1S. The parts are sliced again for it." | Slice for and the printer's name, which opens the Preview step; and Go back to |

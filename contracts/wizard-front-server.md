@@ -1696,6 +1696,7 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 | `409` | The printer has a paused print | `delivery.printer_paused`, `retryable` true, naming the file when known | [printer-send-refused-paused.json](examples/wizard-front/printer-send-refused-paused.json) |
 | `409` | Another delivery job of the group has not ended (never a repeat, 3) | `delivery.job_in_flight`, `retryable` true | [printer-send-job-in-flight.json](examples/wizard-front/printer-send-job-in-flight.json) |
 | `409` | The printer reports a nozzle whose diameter or flow differs from the one the plate was sliced for, the sentence naming both | `delivery.nozzle_mismatch`, `retryable` false | [printer-send-nozzle-mismatch.json](examples/wizard-front/printer-send-nozzle-mismatch.json) |
+| `409` | The plate was sliced for another [build plate](plate-configuration.md#the-build-plate) than Textured PEI, and the printer connector does not list the ability `build_plate`, so it would tell the printer to expect Textured PEI | `delivery.connector_needs_restart`, `retryable` false | [printer-send-connector-needs-restart.json](examples/wizard-front/printer-send-connector-needs-restart.json) |
 | `409` | The printer no longer reports the source `print_from` names | `delivery.filament_source_gone`, `retryable` false | [printer-send-filament-source-gone.json](examples/wizard-front/printer-send-filament-source-gone.json) |
 | `409` | The source `print_from` names holds no spool | `delivery.filament_source_empty`, `retryable` true | [printer-send-filament-source-empty.json](examples/wizard-front/printer-send-filament-source-empty.json) |
 | `409` | The source `print_from` names is in a kind of unit the start command cannot name, or is not the external spool and the connector lacks the ability to start from a chosen source | `delivery.filament_source_unnamable`, `retryable` false | [printer-send-filament-source-unnamable.json](examples/wizard-front/printer-send-filament-source-unnamable.json) |
@@ -1704,7 +1705,7 @@ field is ignored; a page of phase 5 sends no other. A body that is not a JSON ob
 The order, whole: the front server's `400`, `404`, `409` and `410` (step 1); then the
 repeat, `202` (step 3), or `429` past the status requests' limit; then the user's limit of
 sends, `429`; then the relay's `409` refusals in the order the table lists them, from
-`delivery.not_paired` to `delivery.filament_source_unnamable` (step 4). The last four are
+`delivery.not_paired` to `delivery.filament_source_unnamable` (step 4). The last five are
 those of the plate against the printer
 ([The send names its filament source](#the-send-names-its-filament-source-and-is-refused-for-the-nozzle)).
 
@@ -2069,7 +2070,7 @@ delivery's and the page shows them as they are; a code not listed is shown and n
 | `delivery.unpair_while_printing` | `409` | unpair | true | The sentence under the link, which stays off; asks `GET /api/printer` |
 | `delivery.not_paired`, `delivery.connector_never_reported`, `delivery.connector_silent`, `delivery.no_printer_status`, `delivery.printer_unreachable`, `delivery.printer_state_unrecognised`, `delivery.printer_busy`, `delivery.printer_paused` | `409` | send | as listed above | The sentence in place of Send; never sent again by itself; asks `GET /api/printer` at once |
 | `delivery.job_in_flight` | `409` | send | true | To a send it had sent before: asks `GET /api/printer/mine` and follows `live` when it uses the same slice job. Otherwise as the row above |
-| `delivery.nozzle_mismatch`, `delivery.filament_source_gone`, `delivery.filament_source_empty`, `delivery.filament_source_unnamable` | `409` | send | as listed in [the send's refusals for the plate](#the-send-names-its-filament-source-and-is-refused-for-the-nozzle) | As the row of `delivery.not_paired` |
+| `delivery.nozzle_mismatch`, `delivery.connector_needs_restart`, `delivery.filament_source_gone`, `delivery.filament_source_empty`, `delivery.filament_source_unnamable` | `409` | send | as listed in [the send's refusals for the plate](#the-send-names-its-filament-source-and-is-refused-for-the-nozzle) | As the row of `delivery.not_paired` |
 | `delivery.start_being_sent`, `delivery.cancel_too_late` | `409` | cancel | false | The sentence on the print card; Cancel sending goes; goes on following |
 | `delivery.already_finished` | `409` | cancel, stop-following, print stop | false | Asks the delivery job's report and shows how it ended |
 | `delivery.still_reporting`, `delivery.start_not_shown_yet` | `409` | stop-following | false | Stopping is refused; asks the delivery job's report and shows its figures |
@@ -2178,8 +2179,8 @@ page shows each as its characters and never as markup, and a colour not of the f
 | Field | Type | Meaning |
 |---|---|---|
 | `print_from` | object or null | The place of the source the relay preselects, among the choosable sources only: the source loaded in the nozzle if its material is the plate's; failing that, the first slot of the AMS whose material is the plate's; failing that, the external spool if its material is the plate's; failing that, `null`, and the page's Send waits for a choice. Two materials match when equal after trimming and upper-casing (`"PETG"` and `"PETG-CF"` do not). That order is taken first among the sources of the plate's own filament profile (the summary's `filament_id`, [the sliced file](sliced-file.md#summary), equal to the printer's id for the spool after trimming and upper-casing), then among every source of the plate's material. `null` also when `filament_sources` is `null` |
-| `send_allowed` | boolean | Whether the relay would accept a send of this plate as far as the nozzle goes; `false` exactly when `refusal` is not `null` |
-| `refusal` | object or null | The [error report](error-report.md) a send of this plate would be refused with, `delivery.nozzle_mismatch`, the same report the send answers; `null` when the nozzle allows it. Whatever of the nozzle the printer does not report, or the plate does not need, is not checked |
+| `send_allowed` | boolean | Whether the relay would accept a send of this plate as far as the nozzle and the build plate go; `false` exactly when `refusal` is not `null` |
+| `refusal` | object or null | The [error report](error-report.md) a send of this plate would be refused with, `delivery.nozzle_mismatch`, or `delivery.connector_needs_restart` for a build plate the printer connector cannot name, the same report the send answers; `null` when neither stands in the way. Whatever of the nozzle the printer does not report, or the plate does not need, is not checked |
 | `warnings` | list | `[{"place": <a place>, "message": <the relay's sentence>}]`, one for each choosable source whose material, as the printer reports it, is not the plate's ("The printer reports this spool as PLA, but the plate was sliced for PETG. Load PETG, or correct the material on the printer's screen.") or that has no material reported ("The printer reports no material for this spool. The plate was sliced for PETG. Set the spool's material on the printer's screen."), whether or not the printer read a tag. A spool of the plate's material is a match whatever its filament profile: for the warning, profiles of one material are taken as interchangeable, the profile only ordering the preselection (Polymaker G-Flex PETG beside ordinary PETG is a known case where they are not, and gets no warning either: [the design of Sun 2026-12-13](../docs/specs/2026-12-13-g-flex-petg-filament-design.md#the-send-step-and-the-g-flex-spool)). Empty when there is none. The page shows the warning of the source chosen. A warning never refuses a send, and a page never turns Send off for one: a user may know a slot's label or colour is wrong |
 
 The rules are the relay's alone; the page shows them and decides nothing.
@@ -2226,13 +2227,14 @@ the external spool; a send to it naming any other source is refused
 `delivery.filament_source_unnamable` (the `choosable` row above), so the Send step never
 says one source while the printer draws from another.
 
-Four `409` refusals of [the send's table](#post-apiprinterdeliveries--send) are of the plate
+Five `409` refusals of [the send's table](#post-apiprinterdeliveries--send) are of the plate
 against the printer, checked last, in this order, after `delivery.job_in_flight`:
-`delivery.nozzle_mismatch`, `delivery.filament_source_gone`, `delivery.filament_source_empty`
+`delivery.nozzle_mismatch`, `delivery.connector_needs_restart` (of a build plate),
+`delivery.filament_source_gone`, `delivery.filament_source_empty`
 and `delivery.filament_source_unnamable`.
 
 A send whose source carries a warning is accepted: a warning never refuses. On each of the
-four the page does as on the send's other refusals: the sentence in place of Send, never sent
+five the page does as on the send's other refusals: the sentence in place of Send, never sent
 again by itself, and `GET /api/printer` asked at once.
 
 #### A failure of a delivery job at the start

@@ -59,6 +59,13 @@ def test_the_h2ss_start_is_field_for_field_the_one_recorded():
     assert message == {'print': recorded_start()}
 
 
+def test_a_start_names_the_build_plate_it_is_given():
+    one = link(H2S_FAMILY)
+    one.start(NAME, build_plate='supertack_plate')
+    _topic, message, _qos = published(one)[-1]
+    assert message == {'print': dict(recorded_start(), bed_type='supertack_plate')}
+
+
 def test_with_no_family_named_the_start_is_the_h2ss():
     one = link()
     one.start(NAME)

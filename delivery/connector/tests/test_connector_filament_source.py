@@ -134,6 +134,7 @@ class SourcePrinter(FakePrinter):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.sources = []
+        self.build_plates = []
         self.report = None
 
     def snapshot(self):
@@ -141,8 +142,9 @@ class SourcePrinter(FakePrinter):
         snapshot['printer_report'] = self.report
         return snapshot
 
-    def start(self, remote_name, source=None):
+    def start(self, remote_name, source=None, build_plate=None):
         self.sources.append(source)
+        self.build_plates.append(build_plate)
         return super().start(remote_name)
 
 
@@ -164,8 +166,8 @@ class TestTheJob(unittest.TestCase):
                                rand=lambda: 0.0, instance='connector-a',
                                save_token=lambda token, path: None)
 
-    def run_job(self, print_from):
-        job = dict(JOB) if print_from is ... else dict(JOB, print_from=print_from)
+    def run_job(self, print_from, **more):
+        job = dict(JOB, **more) if print_from is ... else dict(JOB, print_from=print_from)
         self.relay.sync_job = job
         self.loop.tick()
 
@@ -186,7 +188,12 @@ class TestTheJob(unittest.TestCase):
     def test_a_job_naming_none_starts_as_before(self):
         self.run_job(...)
         assert self.printer.sources == [None]           # start(remote_name) alone
+        assert self.printer.build_plates == [None]
         assert self.outcome() == (True, None)
+
+    def test_a_job_naming_its_build_plate_starts_on_it(self):
+        self.run_job(..., build_plate='hot_plate')
+        assert (self.printer.sources, self.printer.build_plates) == ([None], ['hot_plate'])
 
     def test_a_source_of_another_shape_is_refused_with_no_upload(self):
         for print_from in (None, {'kind': 'ams', 'unit': 4, 'slot': 0}, {'kind': 'spool'}):

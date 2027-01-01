@@ -82,6 +82,9 @@ def write_tree(root):
         extruder_type=["Direct Drive", "Direct Drive"], master_extruder_id="2",
         printer_extruder_variant=[STD, HF, STD, HF], default_print_profile="0.20mm Standard @Maker D"))
 
+    _write(bbl / "machine" / "Maker A.json", {"type": "machine_model", "name": "Maker A",
+                                               "not_support_bed_type": "Smooth Cool Plate;Engineering Plate"})
+
     _write(bbl / "filament" / "fdm_filament_common.json", {
         "type": "filament", "name": "fdm_filament_common", "from": "system", "instantiation": "false",
         "filament_type": ["PLA"], "nozzle_temperature": ["200"], "filament_density": ["1.24"]})

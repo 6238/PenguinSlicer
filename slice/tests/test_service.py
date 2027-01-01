@@ -693,6 +693,7 @@ class TestSlice:
                                   "filament_m": 1.5, "filament_g": 4.5, "layer_count": 42, "warnings": [],
                                   "part_warnings": [], "material": "PETG", "nozzle_diameter_mm": 0.6,
                                   "nozzle_flow": "high_flow", "printer_model": "Bambu Lab H2S",
+                                  "build_plate": "textured_plate",
                                   "filament_id": "GFG99", "filament_profile": "Generic PETG"}
         assert sorted(p.name for p in out.iterdir()) == [sliced.path.name]
         assert sliced.peak_rss_kb > 0

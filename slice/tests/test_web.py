@@ -323,7 +323,7 @@ class TestSubmit:
                                       "filament_m": 1.5, "filament_g": 4.5, "layer_count": 42, "warnings": [],
                                       "part_warnings": [], "material": "PETG", "nozzle_diameter_mm": 0.6,
                                       "nozzle_flow": "high_flow", "printer_model": "Bambu Lab H2S",
-                                      "filament_id": "GFG99", "filament_profile": "Generic PETG"}
+                                      "build_plate": "textured_plate", "filament_id": "GFG99", "filament_profile": "Generic PETG"}
         from penguin_slice.service import SUMMARY_FIELDS
         assert list(json.loads(summary.data)) == list(SUMMARY_FIELDS)              # the contract's order
         assert [e["state"] for e in logs] == ["queued", "running", "done"]

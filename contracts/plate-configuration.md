@@ -71,6 +71,7 @@ How it differs from the form before phase 2, in short:
 | `instances` | array | yes | The instances on the plate (see [An instance in phase 2](#an-instance-in-phase-2)): at least one and at most `MAX_INSTANCES`, using at most `MAX_PARTS` different parts. |
 | `printer` | string | no | The printer profile's name, from the profile catalog. Left out: the default set (see [Profiles](#profiles)). |
 | `nozzle_flow` | string | no, and only with `printer` | `"standard"` or `"high_flow"`: the flow of the printer type and nozzle sliced for, the pair (`printer`, `nozzle_flow`) naming one of the catalog's printer types and nozzles. Left out: `"high_flow"`, but `"standard"` when the printer profile's nozzle is 0.2 mm (see [The nozzle's flow and the filament's changes](#the-nozzles-flow-and-the-filaments-changes)). |
+| `build_plate` | string | no, and only with `printer` | The build plate sliced for, one of six words; left out: Textured PEI ([The build plate](#the-build-plate)). |
 | `filament` | string | with `printer` | The filament profile's name, from the profile catalog, fitting the printer. |
 | `process` | string | with `printer` | The process profile's name, from the profile catalog, fitting the printer. |
 | `overrides` | object | no | Settings that replace values of the process profile, under Orca's own names (see Settings in phase 2). Left out: none. |
@@ -784,6 +785,33 @@ fitting its entry, or a name and value a profile of the built-in default holds (
   its `filament_id` too unless a profile of the built-in default sets it (G-Flex PETG's
   `PMPE20`).
 - **The slice job's line** carries `nozzle_flow`.
+
+## The build plate
+
+`build_plate` names the build plate to slice for, the removable plate in the printer that parts are
+printed on ([the design](../docs/specs/2027-01-01-build-plate-design.md)). It is one of six words, each the
+one Orca writes as `bed_type` in the sliced file:
+
+| Word | Name on the screens | The filament settings of its temperature (the first layer's with `_initial_layer` at the end) |
+|---|---|---|
+| `textured_plate` | Textured PEI | `textured_plate_temp` |
+| `hot_plate` | Smooth PEI or High Temp | `hot_plate_temp` |
+| `eng_plate` | Engineering | `eng_plate_temp` |
+| `cool_plate` | Cool | `cool_plate_temp` |
+| `textured_cool_plate` | Textured Cool | `textured_cool_plate_temp` |
+| `supertack_plate` | Cool SuperTack | `supertack_plate_temp` |
+
+- **Left out, it is Textured PEI.** The page sends it only for another build plate, so a slice job for
+  Textured PEI has the same plate configuration whether or not its page knows of build plates, and
+  only when the table of settings lists the word among the printer's `build_plates`.
+- **What it changes.** Orca heats the bed to that build plate's temperatures and the printer's start
+  G-code corrects the height of the first layer for it.
+- **Refused.** Another word, or one without `printer`, is `slice.bad_plate_configuration`. A build plate
+  the printer does not take, or that the filament does not support, is
+  `slice.profiles_not_offered`, its sentence and its remedy naming the build plate. A filament supports a build plate when its profile with
+  `filament_overrides` on top states both temperatures and neither is 0; for Textured PEI it is enough
+  that neither is 0.
+- **The summary** says which build plate the file is for ([the sliced file](sliced-file.md#summary)).
 
 The codes `slice.bad_filament_overrides` and `slice.unknown_filament` are in
 [Every code and its kind](error-report.md#every-code-and-its-kind).

@@ -91,6 +91,7 @@ import re
 import sys
 from pathlib import Path
 
+from penguin_slice.build_plates import taken_by
 from penguin_slice.catalog import (
     FLOW_VARIANT_WORDS, FLOWS, LAYERS, LAYERS_PATH, OFFERED_PATH, OTHER_WITH_FILE, alias_of, is_standard_only,
     offered_names, offered_problems,
@@ -928,6 +929,9 @@ def build_catalog(bbl_dir, library_dir, orca_version=None, own_filaments=None, o
             left_out.add(name)
             skipped.append({"kind": "printer", "name": name, "reason": reason})
             continue
+        # the printer's model, a file of its own beside its profiles, names what it does not take
+        model = machines.get(flat.get("printer_model"))
+        entry["build_plates"] = taken_by(_read(model).get("not_support_bed_type") if model else None)
         printers[name], entries[name] = flat, entry
     lookup = {name: {**entry, "main_type": _main_type(printers[name])} for name, entry in entries.items()}
 

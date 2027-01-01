@@ -399,7 +399,8 @@ body { background: #f6f8fa; }
 #wizard #p-replaced .msg { margin-bottom: 16px; }
 
 /* The summary's third line keeps its place until the printer is known. */
-#wiz-summary .sum-target { min-height: var(--lh-small); }
+/* the third line wraps, so that a narrow panel still names the whole build plate */
+#wiz-summary .sum-target { min-height: var(--lh-small); white-space: normal; overflow-wrap: anywhere; }
 
 /* ==== Phase 3: signing in and out (never drawn by the mockup; in its patterns, as the guide's
    "Designed here and not in the mockup" says). ==== */

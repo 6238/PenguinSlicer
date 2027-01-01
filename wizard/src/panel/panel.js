@@ -8,6 +8,7 @@ import { createPanelLine } from './panel-line.js';
 import { STEPS, heldBy, stepIndex } from './steps.js';
 import { summaryModel } from './summary.js';
 import { configurationComing } from '../configurations.js';
+import { buildPlateOf } from '../build-plate.js';
 import { contextOf } from '../plate-target.js';
 import { card, confirmation, el, joinedBox, line, message, notification } from './telling.js';
 import { bindTooltips } from './tooltips.js';
@@ -144,7 +145,7 @@ export function createPanel(root, { api, clock, store }) {
   function drawSummary(state) {
     const box = $('#wiz-summary');
     const ctx = contextOf(state);
-    const model = summaryModel(state.plate, ctx);
+    const model = summaryModel(state.plate, { ...ctx, buildPlate: buildPlateOf(state) });
     box.replaceChildren();
     // the three lines keep their places from the moment the plate is taken up, so that nothing
     // below them moves when the filament and the printer are known

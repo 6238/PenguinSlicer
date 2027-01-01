@@ -56,6 +56,11 @@ const EXAMPLE_PLATE = {
 };
 const AT = new Date(2026, 9, 9, 14, 32, 5).getTime();        // the browser's local time
 
+// The table's row of the examples' printer type and nozzle, with the build plates it takes.
+const tableFor = ({ printer, nozzle_flow: flow }, more = { build_plates: ['textured_plate', 'hot_plate'] }) => ({
+  ...JSON.parse(readFileSync(new URL('../../slice/src/penguin_slice/settings/table.json', import.meta.url), 'utf8')), catalog: { printers: [{ name: printer, nozzle_flow: flow, ...more }] },
+});
+
 // The page's keys renamed to the example's, so that the two can be compared whole.
 function renamed(config, names) {
   const parts = {};
@@ -65,7 +70,7 @@ function renamed(config, names) {
 
 test('the page makes the contract\'s phase 2 example from the same plate, field for field', () => {
   const { configuration, problem } = plateConfiguration({
-    plate: EXAMPLE_PLATE, configuration: EXAMPLE_CONFIGURATION, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT,
+    plate: { ...EXAMPLE_PLATE, build_plate: EXAMPLE.build_plate }, configuration: EXAMPLE_CONFIGURATION, plateId: PLATE_ID, submissionId: SUBMISSION, now: AT, table: tableFor(EXAMPLE),
   });
   assert.equal(problem, null);
   assert.deepEqual(Object.keys(configuration.parts), ['p1', 'p2']);
@@ -170,10 +175,23 @@ const SUBMIT_PLATE = {
 };
 
 test('a profile of the new form makes the contract\'s submit example: the flow, the filament changes and the configuration\'s ids, in its order', () => {
-  const { configuration, problem } = plateConfiguration({ plate: SUBMIT_PLATE, configuration: RESOLVED, plateId: SUBMIT.plate_id, submissionId: SUBMIT.submission_id, now: AT });
+  const { configuration, problem } = plateConfiguration({
+    plate: { ...SUBMIT_PLATE, build_plate: SUBMIT.build_plate }, configuration: RESOLVED, plateId: SUBMIT.plate_id, submissionId: SUBMIT.submission_id, now: AT, table: tableFor(SUBMIT),
+  });
   assert.equal(problem, null);
   assert.deepEqual(renamed(configuration, { p1: 'bracket', p2: 'spacer' }), SUBMIT);
   assert.deepEqual(Object.keys(configuration), Object.keys(SUBMIT));
+});
+
+test('the build plate is sent only when it is another than Textured PEI and the printer type and nozzle lists it, so an older slice keeps its fingerprint', () => {
+  const make = (buildPlate, table) => plateConfiguration({
+    plate: { ...SUBMIT_PLATE, ...(buildPlate ? { build_plate: buildPlate } : {}) }, configuration: RESOLVED, plateId: SUBMIT.plate_id, submissionId: SUBMIT.submission_id, now: AT, table,
+  }).configuration;
+  const before = fingerprint(make(undefined, null));
+  assert.equal(fingerprint(make('textured_plate', tableFor(SUBMIT))), before);
+  assert.equal(fingerprint(make('hot_plate', tableFor(SUBMIT, {}))), before);           // a slice service of before, or a Prusa
+  assert.equal(fingerprint(make('cool_plate', tableFor(SUBMIT))), before);              // not among those the printer takes
+  assert.notEqual(fingerprint(make('hot_plate', tableFor(SUBMIT))), before);
 });
 
 test('the profile is found by the stored ids first, so a renamed one is still the plate\'s', () => {

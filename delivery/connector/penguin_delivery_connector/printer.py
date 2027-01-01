@@ -1518,9 +1518,10 @@ class PrinterLink:
         finally:
             _LIBRARY_LOG.stop_capture()
 
-    def start(self, remote_name, source=EXTERNAL):
+    def start(self, remote_name, source=EXTERNAL, build_plate=None):
         """Start the uploaded file from the filament source `source` (a job's `print_from`;
-        the external spool by default). Plate 1 is what the slicer writes.
+        the external spool by default), on the build plate `build_plate` (a job's own;
+        Textured PEI by default). Plate 1 is what the slicer writes.
 
         `start_fields` makes the command's `use_ams` and `ams_mapping` from it: the external
         spool is `use_ams` false and `[0]`, the one form that has run on the H2S; an AMS
@@ -1539,7 +1540,7 @@ class PrinterLink:
         for `start_answer`."""
         fields = start_fields(source)
         printer = self._require_printer()
-        message = start_message(remote_name, fields, self._start_address())
+        message = start_message(remote_name, fields, self._start_address(), build_plate)
         with self._answers_lock:
             self._start_job = job_in_name(remote_name) or remote_name
             self._start_answer = None
@@ -1748,11 +1749,17 @@ def model_in_answer(document):
 START_SEQUENCE_ID = '10000000'
 
 
-def start_message(remote_name, fields, start_address='store'):
+#: The build plate a start names when its job names none.
+TEXTURED_PEI = 'textured_plate'
+
+
+def start_message(remote_name, fields, start_address='store', build_plate=None):
     """The start of `remote_name`, field for field the one the H2S took on Sat 2026-12-05
     (its echo in the scenario `first_print_at_the_h2s`, seen), but `url`: `ftp:///<name>`
     for `start_address` `store` (seen) and `file:///sdcard/<name>` for `sdcard` (claim, the
-    P1 and A1 families). `fields` are `start_fields`'s `use_ams` and `ams_mapping`."""
+    P1 and A1 families). `fields` are `start_fields`'s `use_ams` and `ams_mapping`.
+    `build_plate` is the job's word, None meaning TEXTURED_PEI, the only one seen; the others
+    are believed, being those Orca writes in the sliced file."""
     url = (f'file:///sdcard/{remote_name}' if start_address == 'sdcard'
            else f'ftp:///{remote_name}')
     return {'print': {
@@ -1760,7 +1767,7 @@ def start_message(remote_name, fields, start_address='store'):
         'param': f'Metadata/plate_{PLATE_NUMBER}.gcode',
         'file': remote_name,
         'bed_leveling': True,
-        'bed_type': 'textured_plate',
+        'bed_type': build_plate or TEXTURED_PEI,
         'flow_cali': True,
         'vibration_cali': True,
         'url': url,

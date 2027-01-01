@@ -106,11 +106,12 @@ def printer_file_refusal(value):
     return None
 
 
-def wire_job(job, chooses_source=False):
+def wire_job(job, chooses_source=False, names_build_plate=False):
     """The job as the connector receives it (as built). `print_from`, the filament source
     the send named, only to a connector that lists `filament_sources` (`chooses_source`);
     left out, the connector prints from the external spool, which is all a send to any
-    other connector can name."""
+    other connector can name. `build_plate`, likewise, only to one that lists `build_plate`
+    (`names_build_plate`): left out, the connector tells the printer to expect Textured PEI."""
     if not job:
         return None
     wired = {'id': job['id'], 'download_path': job['download_path'],
@@ -123,6 +124,8 @@ def wire_job(job, chooses_source=False):
             wired[key] = job[key]
     if chooses_source and isinstance(job.get('print_from'), dict):
         wired['print_from'] = dict(job['print_from'])
+    if names_build_plate and isinstance(job.get('build_plate'), str):
+        wired['build_plate'] = job['build_plate']
     return wired
 
 
@@ -410,7 +413,7 @@ def make_connector_app(relay):
                   'holds': True, 'stopping': relay.stopping}
         try:
             for printer, snapshot, _progress, job in heard:
-                wired = wire_job(job, chooses)
+                wired = wire_job(job, chooses, 'build_plate' in listed)
                 if wired is not None:
                     answer['jobs'].append(dict(wired, printer=printer[1]))
                 # `print_stops`: each printer's print stop, given only to a connector that

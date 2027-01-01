@@ -60,6 +60,7 @@ nozzle's diameter and flow, it reads from the summary.
 | `nozzle_diameter_mm` | number or null | What the plate needs: the printer profile's `nozzle_diameter[0]` as a number (`0.6`), read from a number or a text that is wholly a positive number. |
 | `nozzle_flow` | `"standard"`, `"high_flow"` or null | What the plate needs: from the printer profile's own `nozzle_volume_type[0]`, `Standard` is `"standard"` and `High Flow` is `"high_flow"`; any other value is null. |
 | `printer_model` | string or null | Orca's `printer_model` of the printer profile sliced for, the printer type ("Bambu Lab H2S"), or null when the profile names none ([The printer type sliced for](#the-printer-type-sliced-for)). |
+| `build_plate` | string | The build plate the plate was sliced for, a word of [the plate configuration](plate-configuration.md#the-build-plate) (`textured_plate`). Left out for a printer whose profiles make no difference between build plates (a Prusa), and in a summary stored before this field: the slice was then for Textured PEI. |
 | `filament_id` | string or null | The filament profile the plate was sliced for: its `filament_id` (`GFG99`), the id a Bambu printer reports for a spool set to that profile (its `tray_info_idx`). |
 | `filament_profile` | string or null | That filament profile's `name` without the printer it is for, from ` @` on (`Generic PETG @BBL H2S` is `Generic PETG`). |
 

@@ -31,6 +31,7 @@ import tempfile
 import threading
 from pathlib import Path
 
+from .build_plates import BUILD_PLATES, TEXTURED_PEI, temperatures
 from .scratch import PROFILES_PREFIX, STALE_PROFILES_RE, clean_stale_scratch, make_scratch
 
 PKG = Path(__file__).resolve().parent
@@ -49,9 +50,7 @@ FLOW_VARIANT_WORDS = {"standard": "Standard", "high_flow": "High Flow"}
 #: believed).
 STANDARD_ONLY_MM = 0.2
 DIAMETER_TOLERANCE_MM = 0.01     # printer delivery's tolerance for two nozzle diameters
-#: The plate, which no vendor profile carries (flatten_orca_profiles.py says why both).
-BED_TYPE = "Textured PEI Plate"
-BED_TYPE_ENUM = "4"
+
 #: The layers of a row of the table of layers.
 LAYERS = ("thin", "medium", "thick")
 
@@ -309,18 +308,24 @@ class Catalog:
         but standard where the printer has no High Flow nozzle."""
         return "high_flow" if self.has_pair(name, "high_flow") else "standard"
 
-    def printer_profile(self, name, flow):
+    def printer_profile(self, name, flow, build_plate=None):
         """Orca's printer profile `name` assembled for `flow`: its type's shared settings, its
-        own, `nozzle_volume_type` for every extruder and the plate."""
+        own, `nozzle_volume_type` for every extruder and the build plate (Textured PEI when
+        None), which no vendor profile carries (flatten_orca_profiles.py says why both)."""
         entry = self._printers[name]
         data = self._printer_files[entry["model"]]
         profile = {**data["shared"], **data["profiles"][name]}
         extruders = profile.get("extruder_type")
         count = len(extruders) if isinstance(extruders, list) and extruders else 1
         profile["nozzle_volume_type"] = [FLOW_VARIANT_WORDS[flow]] * count
-        profile["curr_bed_type"] = BED_TYPE
-        profile["default_bed_type"] = BED_TYPE_ENUM
+        plate = BUILD_PLATES[build_plate or TEXTURED_PEI]
+        profile["curr_bed_type"], profile["default_bed_type"] = plate.name, plate.number
         return profile
+
+    def build_plates(self, name):
+        """The words of the build plates the printer profile `name` takes; None for one whose
+        profiles make no difference between them (a Prusa), or that the catalog lacks."""
+        return (self.printer(name) or {}).get("build_plates")
 
     # --- Filaments and processes
 
@@ -378,14 +383,15 @@ class Catalog:
     def process_entry(self, name):
         return self._processes.get(name) if isinstance(name, str) else None
 
-    def profile_path(self, kind, name, flow=None):
+    def profile_path(self, kind, name, flow=None, build_plate=None):
         """The file Orca reads for a profile: the process's own file in the catalog, or the
-        assembled printer profile (for `flow`, its default when None) or filament profile,
-        written once by this process."""
+        assembled printer profile (for `flow`, its default when None, and `build_plate`) or
+        filament profile, written once by this process."""
         if kind == "process":
             return self.directory / self._processes[name]["file"]
         if kind == "printer":
-            return _assembled_file("printer", self.printer_profile(name, flow or self.default_flow(name)))
+            return _assembled_file("printer", self.printer_profile(name, flow or self.default_flow(name),
+                                                                    build_plate))
         return _assembled_file("filament", self.filament_profile(name))
 
 
@@ -460,8 +466,18 @@ def table_printers(catalog):
                                  "nozzle_diameter_mm": entry["nozzle_diameter_mm"],
                                  "usable_area": entry["usable_area"], "usable_height": entry["usable_height"],
                                  "default_process": entry["default_process"],
-                                 "offered": (name, flow) not in catalog.not_offered_pairs})
+                                 "offered": (name, flow) not in catalog.not_offered_pairs,
+                                 **({"build_plates": entry["build_plates"]} if "build_plates" in entry else {})})
     return printers
+
+
+def _filament_answer(catalog, name, fits):
+    """A filament profile of the entries' answer; for a printer that takes several build plates
+    also `build_plates`, the temperatures it states for each."""
+    answer = {"name": name, "fits": fits}
+    if any(catalog.build_plates(fit["printer"]) for fit in fits):
+        answer["build_plates"] = temperatures(catalog.filament_profile(name))
+    return answer
 
 
 def format_2_table(catalog, stored):
@@ -495,7 +511,7 @@ def entries_answer(catalog, request, values):
             continue
         filaments.append({"alias": alias, "vendor": data["vendor"], "material": data["material"],
                           "offered": alias not in catalog.not_offered_aliases,
-                          "profiles": [{"name": name, "fits": profile["fits"]}
+                          "profiles": [_filament_answer(catalog, name, profile["fits"])
                                        for name, profile in sorted(data["profiles"].items())]})
     layers = {}
     for printer, _flow in held:

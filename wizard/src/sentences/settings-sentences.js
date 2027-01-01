@@ -11,6 +11,7 @@ export const FILAMENT_FIELD = 'Filament';
 export const PRINTER_FIELD = 'Printer';
 export const PRINTER_TYPE_FIELD = 'Printer type';
 export const NOZZLE_FIELD = 'Nozzle';
+export const BUILD_PLATE_FIELD = 'Build plate';
 export const FOR_DOWNLOAD_HEADING = 'For download';
 
 // Under Printer type, with no supported printer.
@@ -51,6 +52,12 @@ export const NOZZLE_ON_NOW = (printer) => `on ${printer} now`;
 export const NOZZLE_LAST_REPORTED = (printer) => `last reported by ${printer}`;
 export const NOZZLE_NOT_REPORTED = (printer) => `${printer} has not reported its nozzle yet.`;
 
+// A build plate chosen that the printer or the filament does not support: on the Settings step followed by
+// what is chosen in its place, on the Send step by where to choose one.
+export const BUILD_PLATE_NOT_ON_PRINTER = (printer, name) => `${printer} does not take the ${name} build plate.`;
+export const BUILD_PLATE_NOT_FOR_FILAMENT = (filament, name) => `${filament} cannot be printed on the ${name} build plate.`;
+export const CHOOSE_A_BUILD_PLATE = 'Choose a build plate on the Settings step.';
+
 // The Filament menu's marks.
 export const NOT_FOR_THIS_PRINTER = 'Not for this printer';
 export const CANNOT_BE_PRINTED_ON = (alias, model) => `${alias} cannot be printed on a ${model}.`;
@@ -68,7 +75,8 @@ const withUnit = (value, unit) => (unit ? `${value} ${unit}` : `${value}`);
 export const PROFILE_NOT_ALLOWED = (profile, label, value, unit, model, limit) =>
   `${profile} sets ${label} to ${withUnit(value, unit)}. A ${model} takes at most ${withUnit(limit, unit)}. Choose another nozzle or profile.`;
 
-// The summary's third line: the plate's target and the nozzle chosen.
+// The summary's third line: the plate's target, the nozzle chosen and the build plate.
+export const SUMMARY_BUILD_PLATE = (line, name) => `${line} · ${name}`;
 export const SUMMARY_TARGET = (target, nozzle) => `${target} · ${nozzle} nozzle`;
 export const SUMMARY_NOZZLE_NOT_KNOWN = (target) => `${target} · Nozzle not known`;
 

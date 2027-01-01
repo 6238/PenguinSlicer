@@ -13,6 +13,7 @@ import json
 import math
 from pathlib import Path
 
+from .build_plates import WORD_OF_NAME, supported
 from .catalog import CATALOG_DIR, Catalog, load_catalog  # noqa: F401 - the catalog, as the service reads it
 from .settings_table import OverrideError, per_variant, validate_overrides  # noqa: F401 - the plate's checks
 from .slicer import DEFAULT_PROFILES, PROFILE_DIR, SliceProfiles
@@ -21,6 +22,9 @@ PKG = Path(__file__).resolve().parent      # the penguin_slice package directory
 
 UNKNOWN_PRINTER_MESSAGE = "The printer '{name}' is not one the slicer knows."
 CHOOSE_PROFILES_MESSAGE = "This plate's filament or print settings cannot be used with this printer."
+BUILD_PLATE_NOT_TAKEN_MESSAGE = "This printer does not take the build plate chosen."
+BUILD_PLATE_NOT_SUPPORTED_MESSAGE = "The filament cannot be printed on the build plate chosen."
+BUILD_PLATE_REMEDY = "Choose another build plate and slice again."
 
 SHOWN_CHARS = 120     # a value a caller sent, as a sentence or a detail shows it, at most
 
@@ -61,11 +65,19 @@ def default_names():
     return tuple(_profile_name(PROFILE_DIR / f'{kind}.json') for kind in ('printer', 'filament', 'process'))
 
 
-def choose_profiles(printer, filament, process, catalog=None, nozzle_flow=None):
+def _build_plate_refused(message, details):
+    exc = ProfileError(message, details)
+    exc.remedy = BUILD_PLATE_REMEDY
+    return exc
+
+
+def choose_profiles(printer, filament, process, catalog=None, nozzle_flow=None, build_plate=None):
     """The three files for a slice. `printer` None is the default set, whose filament and
     process may be left out (None) or named. Otherwise (`printer`, `nozzle_flow`) is a printer
     type and nozzle of the catalog, `nozzle_flow` None meaning High Flow, but standard for a printer
-    with no High Flow nozzle; the filament and process must fit it. Raises ProfileError otherwise."""
+    with no High Flow nozzle; the filament and process must fit it, and `build_plate` (a word of
+    build_plates.py, None meaning Textured PEI) be one the printer takes. Raises ProfileError
+    otherwise."""
     if printer is None:
         not_offered = f"filament {_shown(filament)} or process {_shown(process)} is not offered"
         _printer, default_filament, default_process = default_names()
@@ -87,8 +99,31 @@ def choose_profiles(printer, filament, process, catalog=None, nozzle_flow=None):
     if unfit:
         raise ProfileError(CHOOSE_PROFILES_MESSAGE, f"{' and '.join(unfit)} not offered for printer "
                                                     f"{_shown(printer)} with nozzle_flow {flow!r}")
-    return SliceProfiles(catalog.profile_path('printer', printer, flow), catalog.profile_path('filament', filament),
-                         catalog.profile_path('process', process))
+    if build_plate is not None and build_plate not in (catalog.build_plates(printer) or ()):
+        raise _build_plate_refused(BUILD_PLATE_NOT_TAKEN_MESSAGE,
+                                   f"build plate {build_plate!r} is not taken by printer {_shown(printer)}")
+    return SliceProfiles(catalog.profile_path('printer', printer, flow, build_plate),
+                         catalog.profile_path('filament', filament), catalog.profile_path('process', process))
+
+
+def build_plate_of(printer):
+    """The word of the build plate a printer profile (a dict) is written for; None for a printer
+    whose profiles make no difference between build plates."""
+    if not load_catalog().build_plates(printer.get('name')):
+        return None
+    name = printer.get('curr_bed_type')
+    return WORD_OF_NAME.get(name) if isinstance(name, str) else None
+
+
+def check_build_plate(profiles, filament_overrides):
+    """Refuse a filament that, with the plate's checked `filament_overrides`, does not support the
+    build plate the printer profile is written for, as Orca would after starting ("Plate 1: Cool
+    Plate does not support filament 1"). Raises ProfileError."""
+    word = build_plate_of(_profile(profiles.printer))
+    filament = {**_profile(profiles.filament), **filament_overrides}
+    if word is not None and not supported(filament, word):
+        raise _build_plate_refused(BUILD_PLATE_NOT_SUPPORTED_MESSAGE,
+                                   f"filament {_shown(filament.get('name'))} does not support build plate {word!r}")
 
 
 def printer_profile(profiles):
@@ -180,15 +215,18 @@ def plate_needs(profiles):
     profile's material (the catalog's word where the profile's own is the printer's, as FLEX is
     a Prusa's for TPU), id and short name, and the printer profile's nozzle diameter, flow
     and printer type (Orca's `printer_model`), each as the profile's own value gives it. Each
-    is None when missing or unreadable, never a failure: the sliced file is still good."""
-    filament = _profile(profiles.filament)
+    is None when missing or unreadable, never a failure: the sliced file is still good. Also
+    `build_plate`, the build plate's word, left out for a printer that has no such choice."""
+    filament, printer = _profile(profiles.filament), _profile(profiles.printer)
+    build_plate = build_plate_of(printer)
     material = (load_catalog().filament_material(filament.get('name'))
                 or _first(profiles.filament, 'filament_type'))
     flow = _first(profiles.printer, 'nozzle_volume_type')
     return {'material': material if isinstance(material, str) and material else None,
             'nozzle_diameter_mm': _diameter(_first(profiles.printer, 'nozzle_diameter')),
             'nozzle_flow': NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None,
-            'printer_model': _text(_profile(profiles.printer).get('printer_model')),
+            'printer_model': _text(printer.get('printer_model')),
+            **({'build_plate': build_plate} if build_plate else {}),
             'filament_id': _profile_id(filament.get('filament_id')),
             'filament_profile': short_profile_name(filament.get('name'))}
 

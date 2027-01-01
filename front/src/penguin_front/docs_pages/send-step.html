@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="cf1a9a91cb31d09ccc25f368424b3b581016270dfa3d6343f4d48025c81f011e">
+<meta name="penguin-docs-inputs" content="edd6883144388610a1ea0f87801ab0514790d09e6f6d1c7402281047e405ce36">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -93,7 +93,7 @@ printers' state on every step, and opens the <a href="/docs/glossary#printer-det
 The bar's colour says what kind it is: amber for a caution, red for a failure, blue for a fact, as
 on every step.</p>
 <h2 id="the-printer-choice">The printer choice</h2>
-<p><img src="/docs/assets/send-printer-choice.6131ac503248.png" alt="The Send step with Shop H2S chosen, its nozzle lines, the line asking you to check the plate, and the Send button" width="480" height="640"></p>
+<p><img src="/docs/assets/send-printer-choice.9346882ce5c4.png" alt="The Send step with Shop H2S chosen, its nozzle lines, the line asking you to check the plate, and the Send button" width="480" height="640"></p>
 <p>The card that shows what will be printed names the printer, the
 <a href="/docs/glossary#instance">instances</a> of each part, such as 2 × Bracket and 1 × Pulley, the print time and
 the grams of filament. Its Printer row is the same menu as on the Settings step: all the printers you
@@ -102,15 +102,17 @@ each belongs to (<a href="/docs/settings-step#printer">Printer</a>). With one pr
 <p>Each row in the menu gives the printer's name, its state and its
 fitted nozzle, by its size and its <a href="/docs/glossary#nozzle-flow">nozzle flow</a>, standard
 or <a href="/docs/glossary#high-flow">High Flow</a>.</p>
-<p>Under the menu are two lines: the nozzle chosen on the Settings step, and what the printer reports
-fitted now, in amber when it differs. For a printer that is not connected, the second line gives what
-it last reported, for example &quot;Last reported by Shop H2S: 0.6 mm High Flow&quot;.</p>
+<p>Under the menu are the nozzle chosen on the Settings step, and what the printer reports
+fitted now, in amber when it differs. For a printer that is not connected, that line gives what
+it last reported, for example &quot;Last reported by Shop H2S: 0.6 mm High Flow&quot;. The last line names the
+<a href="/docs/settings-step#build-plate">build plate</a> the parts were sliced for, for example &quot;Build plate chosen:
+Textured PEI&quot;. It is not there for a Prusa.</p>
 <h3 id="choosing-another-printer">Choosing another printer</h3>
 <p>The parts were sliced for one <a href="/docs/glossary#printer-type">printer type</a> and nozzle. When you choose
-another printer, PenguinSlicer keeps the nozzle chosen and works out what the change means:</p>
+another printer, PenguinSlicer keeps the nozzle and the build plate chosen and works out what the change means:</p>
 <div class="table-wrap">
 <table>
-<colgroup><col class="w30"><col class="w40"><col class="w30"></colgroup>
+<colgroup><col class="w30"><col class="w45"><col class="w25"></colgroup>
 <thead>
 <tr>
 <th class="cell-mid">The other printer</th>
@@ -135,6 +137,11 @@ another printer, PenguinSlicer keeps the nozzle chosen and works out what the ch
 <td class="cell-mid"><strong>Change settings</strong>, and Go back to</td>
 </tr>
 <tr>
+<td class="cell-mid">A printer type that does not take the build plate chosen, or whose filament does not support it</td>
+<td class="cell-text">&quot;Bench H2S does not take the Cool build plate.&quot; or &quot;PETG cannot be printed on the Cool build plate.&quot;, with &quot;Choose a build plate on the Settings step.&quot;</td>
+<td class="cell-mid"><strong>Change settings</strong>, and Go back to</td>
+</tr>
+<tr>
 <td class="cell-mid">A printer type that cannot take the profile's settings</td>
 <td class="cell-text">The Settings step's amber line, such as one about acceleration.</td>
 <td class="cell-mid"><strong>Change settings</strong></td>
@@ -152,7 +159,7 @@ another printer, PenguinSlicer keeps the nozzle chosen and works out what the ch
 </tbody>
 </table>
 </div>
-<p><img src="/docs/assets/send-nozzle-held.77d19b6875ab.png" alt="A printer type without the nozzle chosen, held with Change settings and the button to go back" width="480" height="640"></p>
+<p><img src="/docs/assets/send-nozzle-held.5b11d35ec5a0.png" alt="A printer type without the nozzle chosen, held with Change settings and the button to go back" width="480" height="640"></p>
 <p>While a change needs work, the Go back to button stays, so you can change your mind. Your parts keep
 their printer until you press Change settings, Lay out for or Slice for.</p>
 <p>PenguinSlicer keeps sliced files for other printer types only while the page is open. Once a send is
@@ -324,7 +331,7 @@ the expired message takes the place of Send, with <strong>Slice again</strong>. 
 the slice, the step ends with &quot;The configuration changed after these parts were sliced.&quot; and <strong>Slice
 again</strong> (<a href="/docs/preview-step#the-configuration-changed">The Preview step</a>).</p>
 <h2 id="the-print-card">The print card</h2>
-<p><img src="/docs/assets/print-card-printing.816ab4960dc8.png" alt="The print card while the printer prints, at 61%" width="480" height="640"></p>
+<p><img src="/docs/assets/print-card-printing.9577d13fa8f7.png" alt="The print card while the printer prints, at 61%" width="480" height="640"></p>
 <p>After Send, the print card is at the top of the step. It shows the print in words (the number of
 instances and the printer), its stage on a track, and its figures: percent done, layer of total, time
 left, expected finish, and when it was sent.</p>

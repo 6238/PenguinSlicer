@@ -11,6 +11,18 @@ export const LAYERS_WORDS = Object.freeze({ thin: 'Thin', medium: 'Medium', thic
 export const ON_STANDARD_NOZZLE = (value) => `${value} on a standard nozzle`;
 export const ON_HIGH_FLOW_NOZZLE = (value) => `${value} on a High Flow nozzle`;
 
+// The build plates by their word between the components, in the Build plate menu's order: the names
+// Orca gives them, without the word the wording rules keep from the user's work ("Textured PEI" for
+// Orca's "Textured PEI Plate").
+export const BUILD_PLATE_NAMES = Object.freeze({
+  textured_plate: 'Textured PEI',
+  hot_plate: 'Smooth PEI or High Temp',
+  eng_plate: 'Engineering',
+  cool_plate: 'Cool',
+  textured_cool_plate: 'Textured Cool',
+  supertack_plate: 'Cool SuperTack',
+});
+
 // A setting named in a list of changes (a profile's What it changes) where its label alone
 // reads like another's ("Fan speed" is five settings): the label with what tells it apart, "Fan speed
 // (min fan speed threshold) 50 %". The words of a setting Orca draws on one line with another, under
@@ -26,20 +38,7 @@ export const SAME_LABEL_WORDS = Object.freeze({
   tree_support_branch_distance_organic: 'organic tree supports',
   tree_support_branch_diameter_organic: 'organic tree supports',
   tree_support_branch_angle_organic: 'organic tree supports',
-  // the build surfaces Orca names in the filament's bed temperatures, without the word the wording
-  // rules keep from the user's work ("Textured PEI" for Orca's "Textured PEI Plate")
-  supertack_plate_temp_initial_layer: 'Cool SuperTack',
-  supertack_plate_temp: 'Cool SuperTack',
-  cool_plate_temp_initial_layer: 'Cool',
-  cool_plate_temp: 'Cool',
-  textured_cool_plate_temp_initial_layer: 'Textured Cool',
-  textured_cool_plate_temp: 'Textured Cool',
-  eng_plate_temp_initial_layer: 'Engineering',
-  eng_plate_temp: 'Engineering',
-  hot_plate_temp_initial_layer: 'Smooth PEI or High Temp',
-  hot_plate_temp: 'Smooth PEI or High Temp',
-  textured_plate_temp_initial_layer: 'Textured PEI',
-  textured_plate_temp: 'Textured PEI',
+  ...Object.fromEntries(Object.entries(BUILD_PLATE_NAMES).flatMap(([word, name]) => [[`${word}_temp_initial_layer`, name], [`${word}_temp`, name]])),
 });
 export const SAME_LABEL_NAME = (label, words) => `${label} (${words})`;
 

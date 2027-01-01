@@ -38,7 +38,9 @@ def test_the_index_entry_of_a_printer_profile(catalog):
     assert entries[H2_04] == {
         "name": H2_04, "model": "Maker H2", "nozzle_diameter_mm": 0.4, "nozzle_flows": ["standard", "high_flow"],
         "usable_area": [[0, 0], [340, 0], [340, 320], [0, 320]], "usable_height": 340,
-        "default_process": "0.20mm Standard @Maker H2", "file": "printer/Maker_H2.json"}
+        "default_process": "0.20mm Standard @Maker H2", "file": "printer/Maker_H2.json",
+        "build_plates": ["textured_plate", "hot_plate", "eng_plate", "cool_plate", "textured_cool_plate",
+                         "supertack_plate"]}
     # The main extruder's area where Orca gives one, else the printer's.
     assert entries[A_04]["usable_area"] == [[0, 0], [180, 0], [180, 180], [0, 180]]
     assert entries[A_04]["usable_height"] == 180
@@ -137,3 +139,10 @@ def test_the_checked_in_offered_list_keeps_its_rules_against_the_checked_in_cata
     offered = json.loads(OFFERED_PATH.read_text())
     assert offered_problems(offered, pairs, [a["alias"] for a in index["aliases"]],
                             [p["name"] for p in index["processes"]]) == []
+
+
+def test_a_printer_type_lists_the_build_plates_its_model_takes(tmp_path):
+    printers = {p["name"]: p["build_plates"] for p in build(tmp_path)["index"]["printers"]}
+    every = ["textured_plate", "hot_plate", "eng_plate", "cool_plate", "textured_cool_plate", "supertack_plate"]
+    assert printers[H2_04] == every                                                    # a model that names none
+    assert printers[A_04] == ["textured_plate", "hot_plate", "textured_cool_plate", "supertack_plate"]

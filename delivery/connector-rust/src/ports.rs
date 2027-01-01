@@ -385,10 +385,11 @@ impl WarningAnswer {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     /// `named` is the job's own `print_from`: None when it had none, which starts from the
-    /// external spool.
+    /// external spool. `build_plate` is the job's own, None meaning Textured PEI.
     Start {
         name: String,
         named: Option<Source>,
+        build_plate: Option<String>,
         address: StartAddress,
     },
     Stop {
