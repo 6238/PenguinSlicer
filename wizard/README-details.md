@@ -1885,10 +1885,23 @@ for each filament, Add a filament and the History.
 
 ### The gear, the band and the sections
 
-- **The gear** `#config-open` (`src/index.html`) stands after the name on the header's
-  configuration line. Its tooltip is "Configuration" (`GEAR_TIP`); its accessible name is
-  "Configuration of <name>" (`GEAR_NAME`), kept in step with the store's `configName`. At 320 px a
-  long name is cut with "…" before the gear (`src/css/config.css`).
+- **The gear** `#config-open` (`src/index.html`) opens the area and, pressed again, closes it. Its
+  tooltip and its accessible name are "Configuration" (`GEAR_TIP`), and it has the class `on`
+  while the area is open.
+- **The configuration shown** (of
+  [choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md)) is known to the area alone.
+  `area.open(section, screen, {configuration})` names it; left out, an area already open stays on
+  its own, and one that opens takes the configuration in use (the store's `group`), or Only me (the
+  configuration whose id is the user's own) for a user with no printer in any. Each opening has its
+  own view (`src/config/view.js`, `createConfigurationView`): `store`, in which `group`,
+  `configName`, `printers` and `catalogEntries` are the configuration shown's, and `api`, whose
+  requests name it. Sections read both from `host.context`, so an answer that comes after another
+  one is shown still belongs to the one it was asked for. While the configuration shown is not the
+  one in use, its catalog entries are asked with `POST /api/catalog/entries`, and until they
+  come no filament reads as lost.
+- **The menu of configurations** (`#cfg-conf-btn` in `.cfg-cap`, `#cfg-conf-menu`) is there when
+  the store's `configurations` has several. Choosing one goes through the guard, then opens the
+  same section in it, or Printers where it has none. Escape and a click elsewhere close it.
 - **The area** (`src/config/area.js`, the markup `#config`, the style `src/css/config.css` taken
   from the later mockup's `config.css`) is a view over the panel, as advanced settings is: what it
   covers (`#wiz-header`, `#wiz-body`, `#wiz-nav`) is inert. Opening puts the focus on the band's
@@ -1897,8 +1910,9 @@ for each filament, Add a filament and the History.
   on the first section, Printers. A section the user chooses before the configuration is read stays
   when the answer comes, and so does the menu of sections if it is open. A read that fails is said
   in place of every section's screen, with Try again where the report is `retryable`.
-- **The six rules of the navigation.** (1) One band, "Configuration · <name>" (`AREA_CAPTION`),
-  cut with "…" and whole as its tooltip, with Close at its right end. (2) The registry's sections
+- **The six rules of the navigation.** (1) One band with Close at its right end: the menu of
+  configurations, or for a user with one "Configuration · <name>" (`AREA_CAPTION`), cut with "…" and
+  whole as its tooltip. (2) The registry's sections
   (`src/config/sections.js`) as one list from 480 px and as the band's menu below it (container
   queries), each scrolling within its place; the menu closes on a choice, a click elsewhere or
   Escape, and Escape closes nothing else; it keeps the current section in view. (3) On an item or
@@ -1909,8 +1923,8 @@ for each filament, Add a filament and the History.
   column, the names `host.title(text, line, {names})` is given (what the item belongs to: the
   filament of a profile, the Onshape group, the printer connector) set apart in a `b` in the
   darker colour, as the mockup's `kindLine` (`kindParts`; the stage 3 review's N7). (5) One form with one foot. (6) A confirmation in place of the foot.
-- **One guard on every way off a form:** the back button, a section, Close, a change of the
-  current Onshape group and a screen's own `host.open`. It asks at the top of the form.
+- **One guard on every way off a form:** the back button, a section, Close, another
+  configuration and a screen's own `host.open`. It asks at the top of the form.
 - **A screen left while its save is being answered** is kept with what was typed in it, and the
   user stays where they went. Once saved, its green message waits in the section the save belongs
   to, and the screen shown, unless the user has clicked or typed in it, is drawn from the new
@@ -1925,11 +1939,10 @@ for each filament, Add a filament and the History.
   notification says what was refused ("PETG: …", the refusal's own sentences; for a conflict
   `CONFLICT_NOT_SAVED` in place of the sentence that names the form's buttons), with "Back to PETG",
   which opens the area on the screen as it was left. Opening the area by the gear shows that screen
-  too, with no new read, so that another user's save since then is met as a conflict. With the
-  current Onshape group another one by then, the notification names the group the save was made for
-  and has no button; the screen comes back when the area is opened for its own group. Changing the
-  group in the group details opens the page again and so would lose such a form: `notSaved()` names
-  it in that confirmation. `configDirty` stays true while a form is kept so.
+  too, with no new read, so that another user's save since then is met as a conflict. When the
+  save was made for another configuration than the one in use, the notification names it, and its
+  button shows that configuration again. `notSaved()` names a form kept so. `configDirty` stays
+  true while there is one.
 - **A screen's own requests** (every one of the Printers section's: a printer's name and nozzles, its
   access code and IP address, its removal, a printer connector's name and removal, a pairing, an
   addition; and the History's saves) follow the same rules through `host.refused({what, todo, gone})`,
@@ -1941,14 +1954,14 @@ for each filament, Add a filament and the History.
 - **A saved configuration that cannot be used** (a read answered with `unusable`): "The saved
   configuration of <name> cannot be used." and "PenguinSlicer uses its default until a change is
   saved here." at the top of each section's first screen, its `why` under Details.
-- **Whose area it is.** The area belongs to the Onshape group it was opened for: it reads that
-  group's configuration itself (`GET /api/configuration?shape=new` with the request option
-  `group`) when it opens, after each save and after a `409`, and every save carries that group.
-  A change of the current Onshape group closes it, asking first. The store holds only the
-  worked-out configuration, with no `differences` or `revision`, so the area keeps its own read.
-  Its state lives in the page's memory only; in the store it sets `configOpen` and `configDirty`,
-  each only when it changes. Closing the area, and every save, runs `panel.reloadConfiguration()`,
-  so the page takes the new configuration at once.
+- **The area's own read.** The area reads the configuration shown itself
+  (`GET /api/configuration?shape=new` with the request option `group`) when it opens, when another
+  one is shown, after each save and after a `409`, and every save names it. When the
+  configuration in use becomes another one, the area stays on what it shows. The store holds only
+  the worked-out configuration in use, with no `differences` or `revision`, so the area keeps its
+  own read. Its state lives in the page's memory only; in the store it sets `configOpen` and
+  `configDirty`, each only when it changes. Closing the area, and every save of the configuration
+  in use, runs `panel.reloadConfiguration()`, so the page takes the new configuration at once.
 - **The section host** that 2A's interface names (`HOST_METHODS`: `body`, `title`, `back`,
   `form`, `changed`, `confirm`, `open`, `tell`, `refused`, `during`, `groups`, `context`). `context.configuration` gives
   `current()` and `save({apply, line, item, itemName, onItem, then})`, which saves, reads again,
@@ -2100,9 +2113,14 @@ name in quotation marks.
   then additions), named with the name the server answered. Remove this printer is one `DELETE`.
 - **A printer connector's screen** (`connector-form.js`): rename (`PATCH`, last write wins, the
   green line), its refusals, the guide link "Moving this printer connector to another computer",
-  and Remove with `?pairing=<paired.at>`.
+  and Remove with `?pairing=<paired.at>`. For a user with several configurations the select
+  "Configuration" stands after Name. Once another is chosen, a line says who can send to its
+  printers there and whose filaments and profiles they use (`MOVE_TO_GROUP`, `MOVE_TO_ONLY_ME`);
+  with no printer there is none. Save sends one `PATCH` with what changed of `name` and
+  `configuration`, and after a move the Printers list of the configuration shown says what was
+  done. A refusal shows on the form, with what was chosen kept.
 - **The removal questions.** A printer: "Remove <name>? Nobody in <Onshape group> can send to it
-  until it is added again."; a printer with a print going: "Remove <name>?" and "<sender>'s print on
+  until it is added again.", in Only me "Remove <name>? You cannot send to it until it is added again."; a printer with a print going: "Remove <name>?" and "<sender>'s print on
   it keeps printing, but PenguinSlicer stops following it." (or "The print on it keeps printing, …"
   when no sender is known). A printer connector: "Remove the
   printer connector <name> and its <n> printers? If it will not run again, delete it from that

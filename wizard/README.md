@@ -1000,13 +1000,24 @@ on Thu 2026-12-17, from the approved design of
 shipped Sat 2026-12-19. Its look is the later mockup's, drawn for that plan
 ([its differences](#the-configuration-area-and-the-printers-against-the-later-mockup)).
 
-The gear after the configuration's name in the header opens the **configuration area**, a view
-over the whole panel as advanced settings is; what it covers cannot be reached until it closes,
-and closing it puts the keyboard back on the gear. Any user of the Onshape group may edit it.
-Six rules hold on every screen of it, at every width:
+The gear in the top line opens the **configuration area**, a view over the whole panel as
+advanced settings is; what it covers cannot be reached until it closes, and closing it puts the
+keyboard back on the gear. The gear is marked while the area is open.
 
-1. One band across the top, "Configuration · 6238 (Popcorn Penguins)", with Close at its right
-   end; a long name is cut with "…" and shown whole as its tooltip.
+**The configuration shown.** A user has a configuration of their own, Only me, and one for each
+of their Onshape groups. The area opens on the configuration in use, that of the plate's
+printer; for a user with no printer in any configuration it opens on Only me. The menu in the
+band shows another one. Showing another changes nothing on the plate: the printers, filaments,
+profiles and History of the area are then that configuration's, and a save goes to it. The area
+stays on what it shows when the plate's printer changes. Any user of an Onshape group may edit
+its configuration.
+
+Six rules hold on every screen of the area, at every width:
+
+1. One band across the top with Close at its right end: "Configuration" and the menu of the
+   user's configurations, a long name cut with "…". A user with one configuration sees its
+   name as plain text, "Configuration · Only me". Below 480 px of panel, Close and the menu of
+   sections stand in a second row.
 2. The sections listed in a column from 480 px of panel, and below 480 px in a menu opened from
    the band, which closes on a choice, a click elsewhere or Escape. Each list scrolls within its
    own place, so twenty sections never push the screen away.
@@ -1018,10 +1029,9 @@ Six rules hold on every screen of it, at every width:
 6. A question before something is lost stands in place of the foot.
 
 **Leaving with changes not saved.** Every way off a form (the back button, another section,
-Close, a change of the current Onshape group) asks first, at the top of the form: "Shop H2S has
+Close, another configuration) asks first, at the top of the form: "Shop H2S has
 changes that are not saved." with Save, Leave without saving and Keep editing; on a task, "Leave
-Add a printer? What you typed is not kept." with Leave and Keep going. A change of the current
-Onshape group closes the area, since it belongs to the Onshape group it was opened for. The page
+Add a printer? What you typed is not kept." with Leave and Keep going. The page
 never reloads itself for a new version while a form has changes not saved.
 
 **Saving.** One press of Save is one save, sent again unchanged when the network or a deploy
@@ -1121,8 +1131,10 @@ update.
   While nothing is typed, the screen follows another user's changes. Remove this printer asks
   "Remove Shop H2S? Nobody in 6238 (Popcorn Penguins) can send to it until it is added again.",
   and says that a print on it keeps printing but is no longer followed.
-- **A printer connector's screen** renames it, links to "Moving this printer connector to
-  another computer", and removes it with its printers: "Remove the printer connector Shop and
+- **A printer connector's screen** renames it, moves it with its printers to another of the
+  user's configurations (the screen says who can then send to them before it is saved: "Everyone
+  in FRC 1678 can send to Shop H2S. It uses the filaments and profiles of FRC 1678."), links to
+  "Moving this printer connector to another computer", and removes it with its printers: "Remove the printer connector Shop and
   its 2 printers? If it will not run again, delete it from that computer. Its files hold their
   access codes." For Prusas it says "passwords", and for both kinds "access codes and passwords".
 

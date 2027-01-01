@@ -156,6 +156,7 @@ test('removing a printer: free, a print PenguinSlicer follows, a print seen at t
   assert.deepEqual(removePrinterQuestion(SHOP_H2S, '6238 (Popcorn Penguins)'), {
     question: 'Remove Shop H2S? Nobody in 6238 (Popcorn Penguins) can send to it until it is added again.', line: null,
   });
+  assert.equal(removePrinterQuestion(SHOP_H2S, null).question, 'Remove Shop H2S? You cannot send to it until it is added again.', 'in Only me');
   assert.deepEqual(removePrinterQuestion(SHOP_P1S, '6238 (Popcorn Penguins)'), {
     question: 'Remove Shop P1S?', line: 'Sam Rivera\'s print on it keeps printing, but PenguinSlicer stops following it.',
   });

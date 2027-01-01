@@ -1,8 +1,10 @@
 // The configuration area (editing an Onshape group's configuration: the design's "The configuration
-// button" and "The configuration area", its details' "The configuration button and the area"): the
+// button" and "The configuration area", its details' "The configuration button and the area"; what
+// it shows, docs/plans/2027-01-01-printer-choice-plan.md, "The configuration screen"): the
 // view over the panel that the gear opens, drawn into the markup of index.html (#config, from the
 // mockup's), with the six rules of the approved navigation:
-//   1. one band, "Configuration · <Onshape group>", with Close at its right end;
+//   1. one band with Close at its right end: "Configuration · <name>", or, for a user with several
+//      configurations, "Configuration" and a menu of them;
 //   2. the sections of the registry (sections.js) as one list from 480 px and as the band's menu
 //      below 480 px (container queries in css/config.css), scrolling within their place;
 //      (a provider's sections, one for each filament, made from the configuration as last read;
@@ -15,8 +17,9 @@
 //   6. nothing opens below an item: a nozzle is added as a new row of the printer's list, and the
 //      access code or the IP address is changed in its own field, each inside the item's form and
 //      saved by its Save (navigation-concept-a.html's sixth rule).
-// Every way off a form (the back button, a section, Close, a change of Onshape group, a screen's own
-// host.open) goes through one guard, which asks at the top of the form when it has changes not saved.
+// Every way off a form (the back button, a section, Close, the gear, the menu of configurations, a
+// screen's own host.open) goes through one guard, which asks at the top of the form when it has
+// changes not saved.
 //
 // What the user did last wins over an answer that arrives late. A screen left while its save is being
 // answered is kept, with what was typed in it (`away`), and the user stays where they went: once
@@ -25,42 +28,51 @@
 // the area goes back to such a screen first and asks.
 //
 // Close closes the area at once, whatever is still being answered. A screen whose save has no answer
-// yet is kept beyond the closing, with the read it was made on (`left`), for the Onshape group it
-// was made for: saved, it is dropped; refused, the panel's notification says so, with a button back
-// to the screen as it was left. The area opened again for that Onshape group shows it too.
+// yet is kept beyond the closing, with the read it was made on (`left`), for the configuration it
+// was made in: saved, it is dropped; refused, the panel's notification says so, with a button back
+// to the screen as it was left. That configuration shown again shows it too. Choosing another
+// configuration in the menu keeps such a screen the same way.
 //
-// The area belongs to the Onshape group it was opened for: it reads that group's configuration
-// (saving.js) when it opens, every save carries that group, and a change of the current Onshape
-// group closes it, asking first. Its state lives in the page's memory only. It keeps three fields in
+// The configuration shown is known to the area alone: the store's `group` is the one in use, that of
+// the chosen printer, and a change of it neither closes the area nor changes what it shows. Each
+// opening has one configuration and a view of it (view.js), which its screens read and write through;
+// the area reads that configuration (saving.js) and, while it is not the one in use, its catalog
+// entries itself. Its state lives in the page's memory only. It keeps three fields in
 // the store: `configOpen` while it is open, `configDirty` while a form has changes not saved or a
 // save has no answer yet, which reloading for a new version waits on (reloading.js), and `configScreen`, the screen it
 // draws, which the help overlay's choice of help text reads (help/screen-help-choice.js). Closing it reads the page's
-// configuration again (panel.reloadConfiguration), as a save does, so the page takes the new
-// configuration at once.
+// configuration again (panel.reloadConfiguration), as a save of the configuration in use does, so the
+// page takes the new configuration at once.
 //
 // createConfigArea({root, registry, store, api, clock, storage, panel, extend, newSaveId}):
-//   open(section?, screen?, params?)  opens the area (on a section's screen when named; else on the
-//                                     first section, Printers); a section the user chooses before the
-//                                     configuration is read stays
+//   open(section?, screen?, {configuration, ...params}?)
+//                                     opens the area (on a section's screen when named; else on the
+//                                     first section, Printers) on `configuration`; left out, on the
+//                                     one in use, or on Only me for a user with no printer in any;
+//                                     open already, it stays on the one shown unless one is named. A
+//                                     section the user chooses before the configuration is read stays
 //   close()                           closes it, through the form's guard
 //   isOpen()                          whether it is open
-//   notSaved()                        the sentence about a form kept beyond the closing for the current
-//                                     Onshape group, which a change of group would lose
-//                                     (panel/group-details.js), or null
+//   notSaved()                        the sentence about a form kept beyond the closing for the
+//                                     configuration in use, or null
 // `extend` maps a section's id to a function that adds to it ({printers: withForDownload}).
+import { DEFAULT_TARGET, entriesProblem, entriesRequest } from '../configuration.js';
+import { configurationName, severalConfigurations } from '../configurations.js';
 import { el, message } from '../panel/telling.js';
 import { YOUR_GROUP } from '../printer-sentences.js';
 import { NAMED, TRY_AGAIN } from '../sentences.js';
 import {
-  AREA_BACK_TO, AREA_CAPTION, AREA_GROUPS, AREA_GROUPS_NAMED, AREA_SECTIONS, CONFLICT_NOT_SAVED, FORM_CANCEL, FORM_REVERT, GEAR_NAME, LEAVE_FORM,
-  LEAVE_TASK, SAVE_AGAIN, UNUSABLE_TODO, UNUSABLE_WHAT,
+  AREA_BACK_TO, AREA_CAPTION, AREA_CONFIGURATION, AREA_CONFIGURATION_NAMED, AREA_CONFIGURATIONS, AREA_GROUPS, AREA_GROUPS_NAMED, AREA_SECTIONS,
+  CONFLICT_NOT_SAVED, FORM_CANCEL, FORM_REVERT, GEAR_TIP, LEAVE_FORM, LEAVE_TASK, SAVE_AGAIN, UNUSABLE_TODO, UNUSABLE_WHAT,
 } from '../sentences/config-sentences.js';
 import { withForDownload } from './for-download.js';
 import { footOf, questionOf } from './form.js';
 import { createConfigSaving, makeSaveId } from './saving.js';
+import { createConfigurationView } from './view.js';
 
 // What the area covers, which the keyboard cannot reach while it is open (as advanced settings).
 const COVERED = ['#wiz-header', '#wiz-body', '#wiz-nav'];
+const ENTRIES_PATH = '/api/catalog/entries';
 
 // The line under a title as parts [{text, name}], each of `names` found in turn after the one before
 // (a name not found is left in the text): "Profile of PETG" with ['PETG'] is "Profile of " and the
@@ -96,17 +108,19 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   // ---- the area's state, in the page's memory only
   let shown = false;
-  let group = null;             // the Onshape group it was opened for
-  let session = null;           // this opening, {group, read, away}: the read its saves are based on, and
-                                // the screens left while a save of theirs was being answered
-  const left = new Map();       // Onshape group → the opening closed while a save of it was being answered
-  let read = null;              // that group's configuration as last read (saving.js)
+  let session = null;           // this opening, {group, read, away, view}: the id of the configuration
+                                // shown, the read its saves are based on, the screens left while a
+                                // save of theirs was being answered, and its view (view.js)
+  const left = new Map();       // configuration → the opening left while a save of it was being answered
+  let lastShown = null;         // the configuration shown last
+  let read = null;              // the configuration shown as last read (saving.js)
   let readFault = null;         // the report of a read that failed
   let tryRead = null;           // reads it again, for the failure's Try again
   let page = newPage(null);     // the screen shown
   let leaving = null;           // what to do once the question about changes not saved is answered
-  let menuOpen = false;
-  let steps = 0;                // counts the user's moves, so that a late answer sees one made since
+  let menuOpen = false;         // the menu of sections
+  let choosing = false;         // the menu of configurations
+  let steps = 0;              // counts the user's moves, so that a late answer sees one made since
   let told = 0;                 // counts the refusals told outside the area, for their notifications' keys
 
   // A screen's own state. An `arrived` page is only a place to go to with its green message.
@@ -168,13 +182,46 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     if (!section) return null;
     return extend[id] ? extend[id](section) : section;
   };
-  const nameOf = () => (read && read.name) || store.get().configName || YOUR_GROUP;
+  // the name of the configuration of an opening
+  function nameIn(opened) {
+    const state = store.get();
+    return configurationName(state.configurations, opened.group) || (opened.read && opened.read.name)
+      || (opened.group === state.group && state.configName) || YOUR_GROUP;
+  }
+  const nameOf = () => nameIn(session);
   const button = (label, className, onClick) => {
     const b = el('button', className, label);
     b.type = 'button';
     if (onClick) b.addEventListener('click', onClick);
     return b;
   };
+
+  // the menu of configurations, in the band's caption
+  const confName = el('span', 'cfg-conf-name');
+  const confButton = button(null, 'cfg-conf-btn', (event) => {
+    event.stopPropagation();
+    const was = choosing;
+    closeMenus();
+    choosing = !was;
+    drawConfigurations();
+  });
+  confButton.id = 'cfg-conf-btn';
+  confButton.setAttribute('aria-haspopup', 'menu');
+  confButton.setAttribute('aria-controls', 'cfg-conf-menu');
+  confButton.append(confName, el('span', 'cfg-caret'));
+  const confLabel = el('span', 'cfg-conf-label', AREA_CONFIGURATION);
+  const confMenu = el('div', 'cfg-conf-menu');
+  confMenu.id = 'cfg-conf-menu';
+  confMenu.hidden = true;
+  confMenu.setAttribute('aria-label', AREA_CONFIGURATIONS);
+  band.append(confMenu);
+
+  function closeMenus() {
+    menuOpen = false;
+    choosing = false;
+    drawMenu();
+    drawConfigurations();
+  }
 
   function setFlags() {
     const dirty = everyPage().some((p) => unsaved(p) || p.busy || p.waiting > 0);
@@ -199,8 +246,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   // ---- the guard on every way off a form
   function guarded(then) {
     steps += 1;
-    menuOpen = false;
-    drawMenu();
+    closeMenus();
     if (unsaved(page)) {
       leaving = then;
       drawAsk();
@@ -210,13 +256,14 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     then();
   }
 
-  // Leaving the area: a screen kept with changes not saved is shown again first, to be asked about.
-  function leavingArea() {
+  // Leaving the configuration shown, for `then`: closing the area, or showing another. A screen kept
+  // with changes not saved is shown again first, to be asked about.
+  function leavingArea(then = closeNow) {
     guarded(() => {
       const kept = session.away.find(unsaved);
-      if (!kept) { closeNow(); return; }
+      if (!kept) { then(); return; }
       bring(kept);
-      leavingArea();
+      leavingArea(then);
     });
   }
 
@@ -255,7 +302,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       const on = page.at && page.at.section === section.id;
       const b = button(section.label, `${prefix}-it${section.add ? ' add' : ''}${on ? ' on' : ''}`, (event) => {
         event.stopPropagation();
-        if (on && page.at.screen === sectionOf(section.id).first) { menuOpen = false; drawMenu(); return; }
+        if (on && page.at.screen === sectionOf(section.id).first) { closeMenus(); return; }
         guarded(() => go(section.id, null, {}));
       });
       b.dataset.section = section.id;
@@ -271,8 +318,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       const on = item.id === page.groups.current;
       const b = button(null, `${prefix}-it grp${on ? ' on' : ''}`, (event) => {
         event.stopPropagation();
-        menuOpen = false;
-        drawMenu();
+        closeMenus();
         page.groups.choose(item.id);
         scroller.scrollTop = 0;
       });
@@ -291,10 +337,59 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     return b;
   }
 
-  function drawBand() {
+  // the configuration shown: a menu for a user with several, plain text for one
+  function drawCaption() {
     const name = nameOf();
-    caption.textContent = AREA_CAPTION(name);
-    caption.title = AREA_CAPTION(name);
+    const several = severalConfigurations(store.get().configurations);
+    caption.classList.toggle('several', several);
+    if (!several) {
+      choosing = false;
+      const plain = el('span', null, AREA_CAPTION(name));
+      plain.title = AREA_CAPTION(name);
+      caption.replaceChildren(plain);
+      return;
+    }
+    confName.textContent = name;
+    confButton.title = name;
+    confButton.setAttribute('aria-label', AREA_CONFIGURATION_NAMED(name));
+    // (left in place, where it may have the focus)
+    if (!caption.contains(confButton)) caption.replaceChildren(confLabel, confButton);
+  }
+
+  function drawConfigurations() {
+    const { configurations } = store.get();
+    confMenu.hidden = !choosing;
+    confButton.setAttribute('aria-expanded', String(choosing));
+    confMenu.replaceChildren(...(choosing ? configurations.map(({ id, name }) => {
+      const on = id === session.group;
+      const b = button(name, `cfg-mn-it${on ? ' on' : ''}`, (event) => {
+        event.stopPropagation();
+        if (on) { closeMenus(); confButton.focus(); } else choose(id);
+      });
+      b.dataset.configuration = id;
+      if (on) b.setAttribute('aria-current', 'true');
+      return b;
+    }) : []));
+    if (choosing) {
+      // under its button, within the band's width
+      const left = confButton.offsetLeft;
+      confMenu.style.left = `${left}px`;
+      confMenu.style.top = `${confButton.offsetTop + confButton.offsetHeight + 4}px`;
+      confMenu.style.maxWidth = `calc(100% - ${left + 16}px)`;
+    }
+  }
+
+  function openMenu(event) {
+    event.stopPropagation();
+    const was = menuOpen;
+    closeMenus();
+    menuOpen = !was;
+    drawMenu();
+  }
+
+  function drawBand() {
+    drawCaption();
+    drawConfigurations();
     // the band's controls are drawn afresh: the focus stays on the one of the same kind
     const active = doc.activeElement;
     const hadFocus = active && (line.contains(active) || head.contains(active))
@@ -305,7 +400,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       // named by the group shown
       line.append(backButton());
       const name = currentGroup()?.label ?? '';
-      const m = button(name, 'cfg-b cfg-menu-btn', (event) => { event.stopPropagation(); menuOpen = !menuOpen; drawMenu(); });
+      const m = button(name, 'cfg-b cfg-menu-btn', openMenu);
       m.id = 'cfg-menu-btn';
       m.title = name;
       m.setAttribute('aria-haspopup', 'menu');
@@ -320,7 +415,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       line.append(t);
     } else if (page.at) {
       const label = sectionOf(page.at.section)?.label ?? '';
-      const m = button(label, 'cfg-b cfg-menu-btn', (event) => { event.stopPropagation(); menuOpen = !menuOpen; drawMenu(); });
+      const m = button(label, 'cfg-b cfg-menu-btn', openMenu);
       m.id = 'cfg-menu-btn';
       m.title = label;
       m.setAttribute('aria-haspopup', 'menu');
@@ -565,20 +660,21 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     if (inArea(p) && p.left) { page.flash = { kind: k, text: what }; drawChrome(); }
   }
   const nameOfPage = (p) => p.form?.task ?? p.form?.name ?? p.title ?? registry.section(p.at.section, p.opened.read)?.label ?? '';
-  // With the area closed, the panel's notification says it, naming what it is about and, once the
-  // current Onshape group is another, the one it was made for.
+  // With the area closed, or open on another configuration, the panel's notification says it, naming
+  // what it is about and, where it is not the one in use, the configuration it was made in. An open
+  // area, which covers the notification, says it in the screen shown too.
   function tellOutside(p) {
     if (!panel || typeof panel.notify !== 'function') return;
     const { kind: k, todo } = p.refusal;
     const name = nameOfPage(p);
     let { what } = p.refusal;
     if (name && !what.includes(name)) what = NAMED(name, what);
-    const ofThisGroup = p.opened.group === store.get().group;
-    if (!ofThisGroup) what = NAMED(p.opened.read.name || YOUR_GROUP, what);
+    if (!p.opened.view.inUse()) what = NAMED(nameIn(p.opened), what);
     told += 1;
     p.notice = `configuration-refused-${told}`;
-    const action = p.done || !ofThisGroup ? null : { label: AREA_BACK_TO(name), onClick: () => { panel.dropNotice?.(p.notice); openOn(p); } };
+    const action = p.done ? null : { label: AREA_BACK_TO(name), onClick: () => { panel.dropNotice?.(p.notice); openOn(p); } };
     panel.notify({ kind: k, what, todo, key: p.notice, ...(action ? { action } : {}) });
+    if (shown) { page.flash = { kind: k, text: what }; drawChrome(); }
   }
 
   async function waited(p, work) {
@@ -603,6 +699,19 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   function take(opened, newer) {
     opened.read = newer;
     if (opened === session) read = newer;
+    readEntries(opened);
+  }
+
+  // The catalog entries of a configuration not in use, for what its filaments fit and their values;
+  // those of the one in use are the page's. Without an answer the screens go on without them, as
+  // they do before it.
+  async function readEntries(opened) {
+    const { read: based, view: its } = opened;
+    if (!based || its.inUse()) return;
+    const { sliceFor } = store.get().plate ?? {};
+    const target = sliceFor && typeof sliceFor.printer === 'string' ? sliceFor : DEFAULT_TARGET;
+    const got = await its.api.post(ENTRIES_PATH, { json: entriesRequest(based.configuration, target) });
+    if (opened.read === based && got.ok && !entriesProblem(got.body)) its.setEntries(got.body);
   }
 
   // Runs one press of Save of `p`'s form, `work` resolving to whether it was saved.
@@ -631,7 +740,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
 
   function save(p, spec) {
     p.lastSave = spec;
-    const opened = session;
+    const { opened } = p;
     return waited(p, () => inTurn(() => saveNow(p, spec, opened)));
   }
   async function saveNow(p, spec, opened) {
@@ -640,8 +749,9 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       const again = await saving.read(opened.group);
       if (again.ok) take(opened, again.read);
       const flash = { kind: 'ok', text: result.message };
-      // the user's own save: the page takes it at once, even beside a sliced plate (opening.js)
-      if (opened.group === store.get().group && panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration({ ownSave: true });
+      // the user's own save of the configuration in use: the page takes it at once, even beside a
+      // sliced plate (opening.js)
+      if (opened.view.inUse() && panel && typeof panel.reloadConfiguration === 'function') panel.reloadConfiguration({ ownSave: true });
       p.form = null;
       p.done = true;
       if (!inArea(p)) return true;
@@ -677,25 +787,25 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   }
 
   // ---- the host the screens draw in (sections.js)
-  // reload(): the area reads its Onshape group's configuration again, for a screen that saved with
+  // reload(): the area reads the configuration of its opening again, for a screen that saved with
   // its own request (History's Put back and Put back from a file), so the next save of any section
   // is based on that save; it resolves to saving.read's answer and draws nothing
   // hold(work): the same for the save itself: it is made in turn with the area's, and its screen,
   // left meanwhile, is kept until it is answered, and after it when `work` resolves to true or to
   // its refusal, {kind, what, todo}
-  async function reload() {
-    const opened = session;
-    const got = await saving.read(group);
-    if (got.ok && opened) take(opened, got.read);
+  async function reload(opened) {
+    const got = await saving.read(opened.group);
+    if (got.ok) take(opened, got.read);
     return got;
   }
   // The host of the screen `p`: what it says of itself is kept in `p`, and drawn while it is shown.
   function hostOf(p) {
+    const { opened } = p;
     const ifShown = (draw) => { if (p === page) draw(); };
     const configuration = {
-      current: () => read,
+      current: () => opened.read,
       save: (spec) => save(p, spec),
-      reload,
+      reload: () => reload(opened),
       hold: (work) => waited(p, async () => {
         const kept = await inTurn(work);
         p.keep = Boolean(kept);
@@ -710,7 +820,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       // {keep: true}: the way back keeps the form (a profile's advanced settings back to its screen,
       // which reads "Changes not saved"), so it asks nothing and tells the screen with {kept: true}
       back(label, open, { keep = false } = {}) {
-        p.back = { label, open: keep ? () => { menuOpen = false; drawMenu(); open({ kept: true }); } : () => guarded(open) };
+        p.back = { label, open: keep ? () => { closeMenus(); open({ kept: true }); } : () => guarded(open) };
         ifShown(drawChrome);
       },
       form(spec) { p.form = spec; ifShown(drawFoot); },
@@ -729,7 +839,7 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       during(work) { return waited(p, work); },
       tell({ kind: k = 'ok', text }) { p.flash = { kind: k, text }; ifShown(drawTop); },
       groups(spec) { p.groups = spec ?? null; ifShown(() => { menuOpen = false; drawChrome(); }); },
-      context: { api, store, clock, storage, configuration },
+      context: { api: opened.view.api, store: opened.view.store, clock, storage, configuration },
     };
   }
 
@@ -739,12 +849,15 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     (candidates[0] ?? $('#cfg-close')).focus();
   }
 
-  // The area opened on the screen `p` it was closed on, where that is still kept.
+  // The area opened on the screen `p` it was left on, where that is still kept.
   function openOn(p) {
-    if (!shown && left.get(store.get().group)?.away.includes(p)) resume(p);
-    else open();
+    const { opened } = p;
+    const back = () => { if (left.get(opened.group)?.away.includes(p)) resume(p); else start(opened.group); };
+    if (!shown) back();
+    else if (session === opened) guarded(() => { if (opened.away.includes(p)) bring(p); });
+    else leavingArea(() => { putAside(); back(); });
   }
-  // The opening closed while a save of it was being answered goes on, on the read its screens were
+  // The opening left while a save of it was being answered goes on, on the read its screens were
   // made on, so that another user's save since is met as a conflict and never written over.
   function resume(p, sectionId = null, screenId = null, params = {}) {
     const opened = p.opened;
@@ -752,24 +865,50 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     startShowing(opened);
     if (sectionId) go(sectionId, screenId, params);
     else bring(p);
+    readEntries(opened);
     firstFocus();
   }
   function startShowing(opened) {
     shown = true;
-    group = opened.group;
     session = opened;
     read = opened.read;
     readFault = null;
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = true; }
     view.hidden = false;
+    // what another configuration's screen said is not shown under this one's name
+    if (opened.group !== lastShown) page.content.replaceChildren();
     scroller.replaceChildren(column);
+    markGear();
   }
 
-  async function open(sectionId = null, screenId = null, params = {}) {
-    if (shown) { guarded(() => go(sectionId ?? page.at?.section, screenId, params)); return; }
-    const kept = left.get(store.get().group)?.away;
+  // The configuration the area opens on: the one in use, or the user's own, Only me, while the
+  // user has no printer in any configuration.
+  function opensOn() {
+    const { group, user, printers, configurations } = store.get();
+    const none = Boolean(user) && Boolean(printers) && Array.isArray(printers.printers) && printers.printers.length === 0;
+    return none && configurationName(configurations, user.id) !== null ? user.id : group;
+  }
+
+  async function open(sectionId = null, screenId = null, { configuration = null, ...params } = {}) {
+    if (!shown) await start(configuration ?? opensOn(), sectionId, screenId, params);
+    else if (configuration === null || configuration === session.group) guarded(() => go(sectionId ?? page.at?.section, screenId, params));
+    else choose(configuration, sectionId, screenId, params);
+  }
+
+  // Another configuration shown, on the section the user is in.
+  function choose(id, sectionId = null, screenId = null, params = {}) {
+    leavingArea(() => {
+      const section = sectionId ?? page.at?.section ?? null;
+      putAside();
+      start(id, section, screenId, params);
+    });
+  }
+
+  async function start(id, sectionId = null, screenId = null, params = {}) {
+    const kept = left.get(id)?.away;
     if (kept) { resume([...kept].reverse().find((p) => p.refusal) ?? kept[kept.length - 1], sectionId, screenId, params); return; }
-    const opened = { group: store.get().group, read: null, away: [] };
+    const opened = { group: id, read: null, away: [] };
+    opened.view = createConfigurationView({ store, api, configuration: id, name: () => nameIn(opened) });
     startShowing(opened);
     const first = sectionId ?? (listed()[0] ? listed()[0].id : null);
     const opening = first ? { section: first, screen: null, params } : null;
@@ -798,13 +937,13 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     page.content.replaceChildren(message({ kind: 'error', what: readFault.message, todo: readFault.remedy, actions }));
   }
 
-  function closeNow() {
-    if (!shown) return;
+  // The opening shown ends: its screens whose save has no answer yet are kept.
+  function putAside() {
     const kept = [...(page.waiting && !page.done ? [page] : []), ...session.away.filter((p) => p.waiting)];
     for (const p of [page, ...session.away]) { if (kept.includes(p)) p.left = true; else closeHandle(p); }
     session.away = kept;
     if (kept.length) left.set(session.group, session);
-    shown = false;
+    lastShown = session.group;
     session = null;
     // the content stays until the area is opened again and its configuration read, but for a kept
     // screen's, which is its own
@@ -812,10 +951,16 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
     page = newPage(null);
     if (kept.some((p) => p.content === content)) { column.replaceChild(page.content, placed); placed = page.content; } else page.content = content;
     leaving = null;
-    menuOpen = false;
     read = null;
+  }
+
+  function closeNow() {
+    if (!shown) return;
+    putAside();
+    shown = false;
     view.hidden = true;
     for (const selector of COVERED) { const covered = $(selector); if (covered) covered.inert = false; }
+    markGear();
     setFlags();
     if (gear) gear.focus();
     // the page reads the configuration again on leaving the area
@@ -823,33 +968,38 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
   }
 
   $('#cfg-close').addEventListener('click', () => leavingArea());
+  // the gear, on while the area is open, closes it then
+  function markGear() { if (gear) gear.classList.toggle('on', shown); }
   if (gear) {
-    gear.addEventListener('click', () => open());
-    const name = () => { gear.setAttribute('aria-label', GEAR_NAME(store.get().configName || YOUR_GROUP)); };
-    name();
-    store.subscribe((state, before) => { if (state.configName !== before.configName) name(); });
+    gear.addEventListener('click', () => { if (shown) leavingArea(); else open(); });
+    gear.setAttribute('aria-label', GEAR_TIP);
   }
   menu.setAttribute('aria-label', AREA_SECTIONS);
   nav.setAttribute('aria-label', AREA_SECTIONS);
-  // the menu of sections closes on a choice, a click elsewhere or Escape; Escape closes nothing else
+  // a menu of the band closes on a choice, a click elsewhere or Escape; Escape closes nothing else
   doc.addEventListener('click', (event) => {
-    if (!menuOpen) return;
-    if (menu.contains(event.target)) return;
-    menuOpen = false;
-    drawMenu();
+    if (!menuOpen && !choosing) return;
+    if (menu.contains(event.target) || confMenu.contains(event.target)) return;
+    closeMenus();
   });
   view.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && menuOpen) {
+    if (event.key === 'Escape' && (menuOpen || choosing)) {
       event.stopPropagation();
-      menuOpen = false;
-      drawMenu();
-      const opener = $('#cfg-menu-btn');
+      const opener = choosing ? confButton : $('#cfg-menu-btn');
+      closeMenus();
       if (opener) opener.focus();
     }
   });
-  // the area belongs to the Onshape group it was opened for: a change of the current one closes it
   store.subscribe((state, before) => {
-    if (shown && state.group !== before.group && state.group !== group) leavingArea();
+    if (shown && (state.configurations !== before.configurations || state.configName !== before.configName)) { drawCaption(); drawConfigurations(); }
+    // a configuration no longer in use keeps the catalog entries the page had of it
+    if (state.group !== before.group) {
+      for (const opened of [...(session ? [session] : []), ...left.values()]) {
+        if (opened.group !== before.group) continue;
+        opened.view.setEntries(before.catalogEntries ?? null);
+        if (opened === session && !before.catalogEntries) readEntries(opened);
+      }
+    }
   });
 
   return {

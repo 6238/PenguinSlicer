@@ -39,6 +39,7 @@ async function setUp() {
   const requests = [];
   const held = (method) => (path, { json } = {}) => new Promise((resolve) => { requests.push({ method, path, json, answer: resolve }); });
   const api = {
+    forConfiguration() { return this; },
     get: async (path) => (path.startsWith('/api/configuration')
       ? { ok: true, status: 200, body: { ...builtInDefaultAnswer('6238 (Popcorn Penguins)'), revision: 'r1' } }
       : { ok: true, status: 200, body: printersExample('printer-values.json') }),

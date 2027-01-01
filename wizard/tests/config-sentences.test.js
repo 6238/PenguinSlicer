@@ -5,16 +5,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GEAR_NAME, LINE_SENTENCE, PRINTER_TYPE_AND_NOZZLE, millimetres } from '../src/sentences/config-sentences.js';
+import { LINE_SENTENCE, PRINTER_TYPE_AND_NOZZLE, millimetres } from '../src/sentences/config-sentences.js';
 
 test('a printer type and nozzle: "<model>, <d> mm <flow> nozzle", the flow always written', () => {
   assert.equal(PRINTER_TYPE_AND_NOZZLE('Bambu Lab X1 Carbon', 0.4, 'standard'), 'Bambu Lab X1 Carbon, 0.4 mm standard nozzle');
   assert.equal(PRINTER_TYPE_AND_NOZZLE('Bambu Lab H2S', 0.6, 'high_flow'), 'Bambu Lab H2S, 0.6 mm High Flow nozzle');
   assert.equal(millimetres(0.6000000001), '0.6');
-});
-
-test('the gear\'s name for a screen reader names the Onshape group', () => {
-  assert.equal(GEAR_NAME('6238 (Popcorn Penguins)'), 'Configuration of 6238 (Popcorn Penguins)');
 });
 
 test('the history\'s lines in the specs\' words', () => {
@@ -31,6 +27,8 @@ test('the history\'s lines in the specs\' words', () => {
     [{ what: 'profile_settings', how: 'changed', name: 'Structural', filament: 'PETG' }, 'Changed the settings of Structural of PETG.'],
     [{ what: 'download_printer', how: 'added', name: 'Bambu Lab X1 Carbon', printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }, 'Added Bambu Lab X1 Carbon, 0.4 mm standard nozzle under For download.'],
     [{ what: 'download_printer', how: 'removed', name: 'Bambu Lab X1 Carbon', printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }, 'Removed Bambu Lab X1 Carbon from For download.'],
+    [{ what: 'printer_connector', how: 'moved_out', name: 'Shop', configuration: 'FRC 1678' }, 'Moved the printer connector Shop to FRC 1678.'],
+    [{ what: 'printer_connector', how: 'moved_in', name: 'Shop', configuration: '6238 (Popcorn Penguins)' }, 'Moved the printer connector Shop here from 6238 (Popcorn Penguins).'],
     [{ what: 'unusable_replaced', how: 'changed', name: '' }, 'Replaced the saved configuration that could not be used.'],
     [{ what: 'section', how: 'changed', name: 'PETG' }, 'Changed PETG.'],
     [{ what: 'a_line_of_later', how: 'changed', name: 'Uploaded files' }, 'Changed Uploaded files.'],

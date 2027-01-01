@@ -34,6 +34,7 @@ import {
 import { filamentOf, removeFilament, renameFilament } from '../differences.js';
 import { rowLostLine } from '../profiles/profile-model.js';
 import { FILAMENT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
+import { isOnlyMe } from '../view.js';
 import { groupScopeOf } from './catalog-search.js';
 import {
   NAME_MAX, catalogLine, nameProblem, onlyFilament, profileRowLine, removeLine, removeQuestion, renameLine, shownName, sortedFilaments,
@@ -66,8 +67,8 @@ function field(label, control, after) {
 // The section's own screen, for the filament `filamentId`. Opened by Add a filament with
 // params.added, the green message of each filament added, told once (the save's own message names
 // one line; the params are the area's, kept for redrawing, so they are taken as they are told).
-function drawFilament(host, filamentId, params, { store }) {
-  const configuration = host.context.configuration;
+function drawFilament(host, filamentId, params, deps) {
+  const { configuration, store = deps.store } = host.context;
   const read = configuration.current();
   const filament = read ? filamentOf(read.configuration, filamentId) : undefined;
   if (!filament) return null;
@@ -146,7 +147,7 @@ function drawFilament(host, filamentId, params, { store }) {
       get confirm() {
         const now = configuration.current();
         return {
-          question: removeQuestion(filament, now ? now.name : read.name),
+          question: removeQuestion(filament, now ? now.name : read.name, { onlyMe: store ? isOnlyMe(store.get()) : false }),
           yes: FILAMENTS_REMOVE_YES,
           onYes: () => {
             const next = remaining()[0];

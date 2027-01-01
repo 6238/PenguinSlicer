@@ -2,8 +2,8 @@
 // section"), in the interface of ../sections.js: the rows of printer connectors and printers
 // (`list`), a printer's screen (`printer`), a printer connector's screen (`connector`), the task
 // Add a printer connector (`pair`) and the task Add a printer (`add`). Each screen draws in the
-// host the area's frame gives it, reads the printers list from the state (`printers`, filled by
-// printer.js's createPrintersList) and writes through the printer routes; nothing here goes through
+// host the area's frame gives it, reads the printers list of the configuration shown from the host's
+// state (`printers`, ../view.js over the list printer.js's createPrintersList fills) and writes through the printer routes; nothing here goes through
 // the configuration's save. What each screen says is worked out in printers-model.js and the
 // forms (printer-form.js, connector-form.js, pair-task.js, add-printer-task.js); this module only
 // draws it.
@@ -25,6 +25,7 @@ import { button, el, field, heading, input, message, note, openRow, pageLink, qu
 import { createPairTask } from './pair-task.js';
 import { createPrinterForm, KEYS } from './printer-form.js';
 import { PRUSA_MODELS } from '../../printer-kind.js';
+import { isOnlyMe } from '../view.js';
 import { catalogPrintersOf, connectorAboutLine, connectorRows, connectorTitleLine, removeConnectorQuestion, removePrinterQuestion } from './printers-model.js';
 
 export const PRINTERS_LABEL = 'Printers';
@@ -42,15 +43,18 @@ export const LINKS = {
 const LABELS = { access_code: P.ACCESS_CODE_LABEL, address: P.IP_ADDRESS_LABEL, username: P.USERNAME_LABEL, password: P.PASSWORD_LABEL };
 const NEW_LABELS = { access_code: P.NEW_ACCESS_CODE, address: P.NEW_IP_ADDRESS, username: P.NEW_USERNAME, password: P.NEW_PASSWORD };
 
-export function createPrintersSection({ api, store, clock, printersList = null, offsetMin, fill } = {}) {
+export function createPrintersSection({ clock, printersList = null, offsetMin, fill, ...page } = {}) {
   const now = () => clock.now();
-  const timing = () => ({ now: now(), answeredAt: store.get().printers?.answeredAt ?? now(), offsetMin });
+  // the requests and the state of the configuration a screen is of (../view.js)
+  const seenBy = ({ context }) => ({ api: context.api ?? page.api, store: context.store ?? page.store });
+  const timing = (store) => ({ now: now(), answeredAt: store.get().printers?.answeredAt ?? now(), offsetMin });
   const toList = (host, told = null) => host.open(SECTION, 'list', told ? { told } : {}, { done: Boolean(told) });
   const back = (host) => host.back(PRINTERS_LABEL, () => toList(host));
   const refusedBy = (host, report) => host.refused({ what: report.message, todo: report.remedy });
 
   // ---- the rows
   function list(host, params = {}) {
+    const { store } = seenBy(host);
     host.title(PRINTERS_LABEL, null);
     if (params.told && params.told.length) host.tell({ kind: 'ok', text: params.told.join(' ') });
     if (!store) return null;
@@ -64,7 +68,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       } else if (printers.before === true) {
         parts.push(note(P.PRINTERS_BEING_UPDATED, 'amber'));
       } else {
-        const rows = connectorRows(printers, catalogPrintersOf(state), timing());
+        const rows = connectorRows(printers, catalogPrintersOf(state), timing(store));
         if (!rows.length) parts.push(el('p', 'cfg-empty', P.PRINTERS_NONE), note(P.PRINTERS_NONE_HOW, 'cfg-empty-how'));
         for (const c of rows) {
           parts.push(openRow(c.name, [{ text: P.CONNECTOR_ROW_LINE(c.status), amber: false }], () => host.open(SECTION, 'connector', { id: c.id }), 'cfg-conn'));
@@ -84,6 +88,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
 
   // ---- a printer's screen
   function printer(host, params = {}) {
+    const { api, store } = seenBy(host);
     const form = createPrinterForm({ api, store, clock, printerId: params.id, printersList, offsetMin, fill });
     // The screen leaves once, for the list, saying why; a removal of this tab's own says its line.
     let closed = false;
@@ -195,7 +200,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     function removeConfirm() {
       const record = (store.get().printers?.printers ?? []).find((p) => p.id === params.id);
       if (!record) return null;
-      const { question, line } = removePrinterQuestion(record, groupName(store.get()));
+      const { question, line } = removePrinterQuestion(record, isOnlyMe(store.get()) ? null : groupName(store.get()));
       return {
         question, line, yes: P.PRINTERS_REMOVE, no: CANCEL,
         onYes: async () => {
@@ -236,6 +241,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
 
   // ---- a printer connector's screen
   function connector(host, params = {}) {
+    const { api, store } = seenBy(host);
     const form = createConnectorForm({ api, store, connectorId: params.id, printersList });
     let closed = false;
     let removing = false;
@@ -248,20 +254,31 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
     const about = el('div', 'cfg-notes');
     const nameBad = el('div', 'cfg-bad');
     const nameInput = input(start.draftName, (v) => form.setName(v), { max: 40 });
+    // the configuration it is in, a menu for a user with several
+    const several = start.configurations.length > 0;
+    const moveLine = el('div', 'cfg-move');
+    moveLine.setAttribute('aria-live', 'polite');
+    const inMenu = select(start.configurations.map(({ id, name }) => [id, name]), start.configuration, (v) => form.setConfiguration(v), P.CONNECTOR_CONFIGURATION);
     const printers = el('div', 'cfg-in ro');
     const moving = el('p', 'cfg-note cfg-guide');
     moving.append(pageLink(P.MOVING_LINK, LINKS.moving));
     const said = el('div', 'cfg-said');
-    body.replaceChildren(about, field(P.PRINTERS_NAME, nameInput, nameBad), field(P.ITS_PRINTERS, printers), moving, said);
+    body.replaceChildren(
+      about, field(P.PRINTERS_NAME, nameInput, nameBad),
+      ...(several ? [field(P.CONNECTOR_CONFIGURATION, inMenu, moveLine)] : []),
+      field(P.ITS_PRINTERS, printers), moving, said,
+    );
 
     function draw() {
       const m = form.model();
       if (closed) return;
       if (m.gone) { if (!removing) leave([P.GONE_CONNECTOR]); return; }
-      host.title(m.connector.name, connectorTitleLine(m.connector, groupName(store.get()), timing()), { names: [groupName(store.get())] });
+      host.title(m.connector.name, connectorTitleLine(m.connector, timing(store)));
       const line = connectorAboutLine(m.connector, { offsetMin });
       about.replaceChildren(...(line ? [note(line, 'cfg-under-kind')] : []));
       nameBad.textContent = m.nameProblem ?? '';
+      if (inMenu.value !== m.configuration) inMenu.value = m.configuration;
+      moveLine.replaceChildren(...(m.movingLine ? [message('info', [m.movingLine])] : []));
       printers.textContent = m.printers.length ? m.printers.map((p) => p.name).join(', ') : P.ITS_PRINTERS_NONE;
       said.replaceChildren(...(m.formError ? [message('error', [m.formError])] : []));
       host.changed();
@@ -294,6 +311,8 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
       save: async () => {
         const result = await form.save();
         if (result.gone) { host.refused({ what: P.GONE_CONNECTOR, gone: true }); leave([P.GONE_CONNECTOR]); return false; }
+        // in another configuration now: nothing of it is left to show here
+        if (result.moved) { leave(result.lines); return true; }
         if (result.lines.length) host.tell({ kind: 'ok', text: result.lines.join(' ') });
         if (result.report) refusedBy(host, result.report);
         return result.ok;
@@ -308,6 +327,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
 
   // ---- the task Add a printer connector
   function pair(host) {
+    const { api, store } = seenBy(host);
     const task = createPairTask({ api, store, printersList });
     const body = host.body();
     back(host);
@@ -349,6 +369,7 @@ export function createPrintersSection({ api, store, clock, printersList = null, 
 
   // ---- the task Add a printer
   function add(host, params = {}) {
+    const { api, store } = seenBy(host);
     const task = createAddPrinterTask({ api, store, clock, connectorId: params.connector, printersList, fill });
     const start = task.model();
     back(host);

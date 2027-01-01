@@ -103,6 +103,7 @@ test('Remove this filament asks naming every profile, and is off for the only fi
     'Remove PETG and its profiles Structural, Pulley, Mount and Draft? Everyone in 6238 (Popcorn Penguins) loses them.');
   const pla = DEFAULT.filaments.find((f) => f.id === 'dpla');
   assert.equal(removeQuestion(pla, null), 'Remove PLA and its profile Standard? Everyone in your Onshape group loses them.');
+  assert.equal(removeQuestion(pla, null, { onlyMe: true }), 'Remove PLA and its profile Standard?');
   assert.equal(onlyFilament(DEFAULT), false);
   assert.equal(onlyFilament({ filaments: [pla] }), true);
 });

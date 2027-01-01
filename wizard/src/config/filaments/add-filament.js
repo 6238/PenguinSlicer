@@ -44,8 +44,8 @@ function select(label, options, value, onChange) {
   return f;
 }
 
-function drawSearch(host, { api, store, newId }) {
-  const configuration = host.context.configuration;
+function drawSearch(host, { newId, ...page }) {
+  const { configuration, api = page.api, store = page.store } = host.context;
   const read = () => configuration.current();
   const groupWords = (read() && read().name) || YOUR_GROUP;
   host.title(null, ADD_FILAMENT_LINE(groupWords), { names: [groupWords] });
