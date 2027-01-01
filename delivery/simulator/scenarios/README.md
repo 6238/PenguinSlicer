@@ -89,7 +89,8 @@ reports, its start and its storage card; the marks are in
 [the design for other models](../../../docs/specs/2026-12-15-other-bambu-models-design-details.md#which-models-and-the-family-table)):
 `p1_changes_only_print` (a P1S that reports only what changed, `msg` 1 after a whole report
 marked `msg` 0, printing from its card with `file:///sdcard/<name>`, the file at the
-root of its file port, which is the card), `p1_slot_emptied_before_start` (that P1S with an AMS slot emptied by a change
+root of its file port, which is the card, and naming no file once the print finished, seen Fri
+2027-01-01 at a P1P), `p1_slot_emptied_before_start` (that P1S with an AMS slot emptied by a change
 after the Send step read it, which the whole report before the start finds),
 `p1_no_card` (that P1S with no card: `home_flag` reads 0 for the card and the file port
 refuses every file), `a1_mini_ams_lite_print` (an A1 mini with an AMS Lite, a

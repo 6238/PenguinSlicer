@@ -150,7 +150,8 @@ STALE_AFTER_SECONDS = 40
 #: The printer's own report unchanged for this long during a print, and it is marked stale.
 PRINTER_QUIET_SECONDS = 60
 #: A print the printer's own reports stop showing as under way (another file, no file, or
-#: idle with ours still named), for this long, has vanished. Only reports count: an
+#: idle with ours still named), for this long, has vanished, but for a finish that names no
+#: file (Delivery.finished_without_a_name). Only reports count: an
 #: unreachable printer or a silent connector never makes a print vanish.
 PRINT_VANISH_SECONDS = 120
 #: A print taken up from its record after a restart, its start command said sent, that this
@@ -243,6 +244,10 @@ class Delivery:
         #: this process: the last end's `ended_after`; None until it has (after a restart, an
         #: ending learned in a silence is a bound).
         self.going_at = None
+        #: The printer's report showed this print going, in this process or by its record's
+        #: marks, and no other print since: from then a finish that names no file is this
+        #: print's (finished_without_a_name). Another print seen is remembered in memory only.
+        self.last_seen_going = False
         #: When the printer's report first showed this print ended (finished or failed), the
         #: start of an end's hold: the last ending's `ended_at`; None until it has.
         self.end_read_at = None
@@ -382,6 +387,21 @@ class Delivery:
         return (self.job_id in (snapshot.get('job_name') or '')
                 or self.job_id in (snapshot.get('file') or ''))
 
+    @staticmethod
+    def _names_a_file(snapshot, reading):
+        return bool(snapshot.get('file') or snapshot.get('job_name')
+                    or (reading is not None and reading.name))
+
+    def finished_without_a_name(self, snapshot, reading):
+        """Does the printer's report say that this print finished, though it names no file (a
+        P1P after its finish, seen Fri 2027-01-01; a Prusa's connector started again)? Only
+        a whole finish, 100 percent, after a report that showed this print going and none that
+        showed another: a finish there before that is the previous print's, left over."""
+        percent = reading.percent if reading is not None else _number(snapshot.get('percent'))
+        return (self.last_seen_going and self.held_end is None
+                and snapshot.get('state') == 'finished' and percent == 100
+                and not self._names_a_file(snapshot, reading))
+
     def connector_progress(self, progress, now):
         """A stage the connector reports for the job it holds. Anything else is ignored."""
         stage = progress.get('stage')
@@ -483,9 +503,13 @@ class Delivery:
             self._change(now, extras={'unrecognised': snapshot.get('unrecognised')
                                       or f'state {state!r}'})
             return
-        if not self.printer_has_it(snapshot):
+        if (not self.printer_has_it(snapshot)
+                and not self.finished_without_a_name(snapshot, reading)):
             # Another file, no file, or the printer idle with ours still named: the print
             # is not under way. Counted only while the printer reports.
+            if state in _GOING or (self._names_a_file(snapshot, reading)
+                                   and not self._names_us(snapshot)):
+                self.last_seen_going = False            # another print
             if self.held_end is not None:
                 # It was shown ended: a cancelling code now is still the sign of its stop
                 # (a printer that names no file once a print is over), else the held end
@@ -522,6 +546,7 @@ class Delivery:
         if state in _GOING:
             # Going again: an end shown before is no end, and its moment goes with it.
             self.going_at = now
+            self.last_seen_going = True
             self.end_read_at = None
             self.left_over_until = None
         elif self.end_read_at is None:
