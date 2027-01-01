@@ -11,7 +11,6 @@ import { WINDOW_BLOCKED } from '../../onshape/src/onshape-sentences.js';
 import { WATCH_MS, createConnectTrip } from '../../onshape/src/open/connect-trip.js';
 import { createApi } from '../src/api.js';
 import { panelHeaders } from '../src/panel-headers.js';
-import { createPanelGroup } from '../src/panel-group.js';
 import { createPanelSignIn, panelHome, whoIsSignedInBy } from '../src/panel-home.js';
 import { createUserGuard } from '../src/panel-user-guard.js';
 import { readPanelContext } from '../../onshape/src/onshape-context.js';
@@ -31,7 +30,6 @@ function page({ cameFromConnect = false, opens = true, keep = new FakeKeep() } =
   const lines = [];
   const record = (kind, fields) => lines.push({ kind, ...fields });
   const guard = createUserGuard({ keep, clock, panelUser: PANEL_USER, record });
-  const group = createPanelGroup({ keep, clock, company: null, record });
   let api = null;
   const whoIsSignedIn = () => whoIsSignedInBy(api)();
   const small = { closed: false };
@@ -48,7 +46,7 @@ function page({ cameFromConnect = false, opens = true, keep = new FakeKeep() } =
     connectTrip, guard, whoIsSignedIn, cameFromConnect,
     show: (spec) => shown.push(spec), clear: () => { cleared += 1; },
   });
-  api = createApi({ transport: server.transport, clock, version: 'v', signIn, extraHeaders: panelHeaders({ context, pageId: 'p', guard, group }) });
+  api = createApi({ transport: server.transport, clock, version: 'v', signIn, extraHeaders: panelHeaders({ context, pageId: 'p', guard }) });
   const say = (data) => hearMessage({ data, origin: OWN, source: small });
   return { clock, server, api, signIn, shown, cleared: () => cleared, opened, small, say, lines, guard, keep };
 }
@@ -145,11 +143,6 @@ test('the same user after the Connect page: no guard, Connect is shown', async (
   assert.deepEqual(p.lines.filter((l) => l.kind === 'user_guard'), []);
 });
 
-test('the panel\'s home has no Sign out, offers no group, and chooses the group by the document', () => {
-  const keep = new FakeKeep();
-  const group = createPanelGroup({ keep, clock: new FakeClock(), company: ME.groups[1].id, record: () => {} });
-  const home = panelHome({ group, seenMe: () => ME.user.id });
-  assert.equal(home.signOut, false);
-  assert.equal(home.offersGroups, false);
-  assert.equal(home.chooseGroup({ own: null, stored: null, groups: ME.groups }), ME.groups[1].id);
+test('the panel\'s home has no Sign out', () => {
+  assert.equal(panelHome().signOut, false);
 });

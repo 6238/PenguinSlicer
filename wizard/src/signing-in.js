@@ -25,7 +25,7 @@ const NOT_TYPED = new Set(['button', 'checkbox', 'file', 'radio', 'range', 'rese
 // "?"), a confirmation, the Send button's menu. Each is in the document only while open, or not
 // hidden while open; one counts only while it is shown. A menu of a <select> is the browser's own and cannot be seen from the page;
 // while it is open the focus is on the <select>, which a quiet moment does not wait for.
-export const OPEN_OVER_THE_PANEL = '.confirm-pop, #do-menu:not([hidden]), #pstat-pop:not([hidden]), #chg-pop:not([hidden]), #group-pop:not([hidden]), #pv-key:not([hidden]), #preview-help:not([hidden])';
+export const OPEN_OVER_THE_PANEL = '.confirm-pop, #do-menu:not([hidden]), #pstat-pop:not([hidden]), #chg-pop:not([hidden]), #pv-key:not([hidden]), #preview-help:not([hidden])';
 
 // quietMoments(window, document): whenQuiet(run) for the trip, from the page's own events: a
 // moment is quiet when no pointer is down, nothing is open over the panel and the focus is in no

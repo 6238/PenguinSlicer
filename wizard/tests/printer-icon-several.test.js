@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { printerRowsOf, printerSubOf, severalIconOf } from '../src/several-printers.js';
-import { printersExample, printerExample } from './fakes/front_server.js';
+import { choosingExample, printersExample, printerExample } from './fakes/front_server.js';
 
 const CATALOG = ['Bambu Lab H2S', 'Bambu Lab X1 Carbon'].map((model) => ({
   name: `${model} 0.6 nozzle`, nozzle_flow: 'standard', model, nozzle_diameter_mm: 0.6, offered: true,
@@ -99,6 +99,20 @@ test('the details\' rows: each supported printer with its dot, word, one line an
     ['Shop H2S', 'printing', 'Printing 61%', 'Alex Chen (you), 21 min left', null],
     ['Zebra H2S', 'offline', 'Nozzle not known', 'Printer connector: Shop', null],
   ]);
+});
+
+const EVERY = choosingExample('wizard-front/printers-every-configuration.json').printers;
+const EVERY_CATALOG = [...CATALOG, { name: 'Bambu Lab P1S 0.4 nozzle', nozzle_flow: 'standard', model: 'Bambu Lab P1S', nozzle_diameter_mm: 0.4, offered: true }];
+const { configurations: CONFIGURATIONS } = choosingExample('wizard-front/me.json');
+
+test('headings by configuration: the rows under the names of several, and none for one', () => {
+  const rows = (configurations) => printerRowsOf(EVERY, EVERY_CATALOG, { now: NOW, configurations }).map((r) => r.heading ?? `- ${r.name}`);
+  assert.deepEqual(rows(CONFIGURATIONS), ['Only me', '- Home P1S', '6238 (Popcorn Penguins)', '- Shop H2S']);
+  assert.deepEqual(rows(CONFIGURATIONS.slice(0, 1)), ['- Home P1S', '- Shop H2S']);
+});
+
+test('the icon counts every configuration\'s printers', () => {
+  assert.equal(severalIconOf(EVERY.map((p) => ({ ...p, current: null })), EVERY_CATALOG, { now: NOW }).text, '1 of 2 free');
 });
 
 test('a printer\'s second line: model, fitted nozzle, printer connector and the serial number\'s end, each part only when known', () => {

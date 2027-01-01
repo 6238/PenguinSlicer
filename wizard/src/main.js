@@ -52,13 +52,11 @@ import { createSignInTrip, quietMoments } from './signing-in.js';
 import { createSignOut } from './signing-out.js';
 import { createGroups } from './groups.js';
 import { tabHome } from './home.js';
-import { createGroupDetails } from './panel/group-details.js';
 import { createSignOutLink, signInFailedMessage } from './panel/signing.js';
 import { webLocks } from './seams/locks.js';
 import { browserKeep, openIndexedDb, sessionTab } from './seams/browser-storage.js';
 import { panelHome, createPanelSignIn, whoIsSignedInBy } from './panel-home.js';
 import { panelHeaders } from './panel-headers.js';
-import { createPanelGroup } from './panel-group.js';
 import { joinPicks } from './panel-picks.js';
 import { createUserGuard } from './panel-user-guard.js';
 import { LOOP_STOPPED, RELOAD, TRY_AGAIN, badAnswer } from './sentences.js';
@@ -94,8 +92,8 @@ const metaOf = (name) => {
   return tag ? tag.content : null;
 };
 // The page's home: in a browser tab (home.js), or inside Onshape's panel (phase 4) when the page
-// opens with in=onshape (panel-home.js). It says how the trip to Onshape is made, whether there is
-// a Sign out link, and how the current group is chosen.
+// opens with in=onshape (panel-home.js). It says how the trip to Onshape is made and whether there
+// is a Sign out link.
 const pageQuery = new URLSearchParams(location.search);
 const inOnshape = pageQuery.get('in') === 'onshape';
 // The site's bar is a browser tab's alone: Onshape's panel has Onshape around it.
@@ -128,7 +126,7 @@ const loopGuard = createLoopGuard({
 
 // Inside Onshape's panel: the panel context read and checked from the page's address, the page id
 // the front server wrote into the page (one of the page's own when none), the page's lines sent in
-// batches, the loop guard on the user, the group that follows the document, and the trip by Connect.
+// batches, the loop guard on the user, and the trip by Connect.
 let onshape = null;
 let home;
 let signIn;
@@ -143,32 +141,23 @@ if (inOnshape) {
   const lines = { ...allLines, add: (kind, fields) => { if (loopGuard.allow('line', kind)) allLines.add(kind, fields); } };
   const record = (kind, fields) => lines.add(kind, fields);
   const guard = createUserGuard({ keep: browserKeep, clock: realClock, panelUser: context.headers.user, record });
-  const group = createPanelGroup({
-    keep: browserKeep, clock: realClock, company: context.headers.company,
-    expectedUser: () => guard.signedInAs() ?? context.headers.user, record,
-  });
-  let seenUser = null;
   const whoIsSignedIn = () => whoIsSignedInBy(lazyApi)();
   const connectTrip = createConnectTrip({
     open: (address) => window.open(address, WINDOW_NAME, WINDOW_FEATURES),
     listen: (handler) => window.addEventListener('message', (event) => handler({ data: event.data, origin: event.origin, source: event.source })),
     clock: realClock, whoIsSignedIn, record, pageId, origin: location.origin,
   });
-  home = panelHome({ group, seenMe: () => seenUser });
+  home = panelHome();
   signIn = createPanelSignIn({
     connectTrip, guard, whoIsSignedIn, cameFromConnect: pageQuery.has('after'),
     show: ({ kind, what, todo, label, press }) => panel.showInPlace(message({ kind, what, todo, actions: [{ label, primary: true, onClick: press }] }), { centred: true }),
     clear: () => panel.clearInPlace(),
   });
   onshape = {
-    context, pageId, lines, guard, group, record,
-    extraHeaders: panelHeaders({ context, pageId, guard, group }),
-    // each /api/me the page reads: the user it names, for the group's memory and the loop guard
-    seen(me) {
-      if (!me || !me.user || typeof me.user.id !== 'string') return;
-      seenUser = me.user.id;
-      guard.seen(me.user.id);
-    },
+    context, pageId, lines, guard, record,
+    extraHeaders: panelHeaders({ context, pageId, guard }),
+    // each /api/me the page reads: the user it names, for the loop guard
+    seen(me) { if (me && me.user && typeof me.user.id === 'string') guard.seen(me.user.id); },
   };
 } else {
   home = tabHome({ go: (address) => goTo(address) });
@@ -186,11 +175,11 @@ if (inOnshape) {
     },
   });
 }
-// A request answered front.group_not_allowed makes the page take the first of the user's groups.
-let groupChoice = null;
+// A request answered front.group_not_allowed makes the page read the user's configurations again.
+let groups = null;
 api = createApi({
   transport: fetchTransport, clock: realClock, version, currentGroup: () => store.get().group, signIn,
-  groupRefused: { refused: (report) => groupChoice.refused(report) },
+  groupRefused: { refused: (group) => groups.refused(group) },
   extraHeaders: onshape ? onshape.extraHeaders : null,
   guard: loopGuard,
 });
@@ -219,15 +208,20 @@ warmPreviewWorker();
 const holdMeter = createHoldMeter(steadyClock);
 
 const parts = createParts({ api, storage, geometry, store, panel, report: (what, fields) => reports.failure(what, fields) });
-// The current group (phase 3): the group details for a user in several groups, changing the group,
-// and a group the user no longer belongs to; and Sign out, where the home has it.
-groupChoice = createGroups({
-  api, store, storage, tab: sessionTab, reload: () => reloadPage(), clearWork: () => parts.newPlate(),
-  offered: home.offersGroups, notify: (n) => panel.notify(n),
+// The printers list over every configuration of the user's (GET /api/printers, kept in the store as
+// `printers`): the opening starts it, since the chosen printer says which configuration is in use.
+// On the Send step with a sliced plate, it and the printer's status are asked for that plate (PR-13).
+const pollMeta = document.querySelector('meta[name="penguinslicer-printer-poll-s"]');
+const plateSlice = () => {
+  if (store.get().step !== 'send') return null;
+  const m = slicing.model();
+  return m.kind === 'done' ? m.slice : null;
+};
+const printersList = createPrintersList({
+  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
 });
-const groupDetails = createGroupDetails(document.getElementById('wizard'), {
-  store, groups: groupChoice, confirm: (anchor, spec) => panel.tell.confirm(anchor, spec), notSaved: () => configArea.notSaved(),
-});
+// A configuration the user no longer has; and Sign out, where the home has it.
+groups = createGroups({ api, store, printersList });
 const signOut = createSignOut({ api, storage, go: (address) => goTo(address), notify: (n) => panel.notify(n), signIn });
 createSignOutLink(document.getElementById('wizard'), { signOut, present: home.signOut });
 const partsStep = createPartsStep(document.querySelector('section.step[data-step="parts"]'), {
@@ -270,7 +264,7 @@ const openingApi = onshape ? {
     return answer;
   },
 } : api;
-const opened = openWizard({ api: openingApi, store, panel, storage, choose: home.chooseGroup, groupChoice }).then(async (outcome) => {
+const opened = openWizard({ api: openingApi, store, panel, storage, printersList }).then(async (outcome) => {
   if (outcome.opened) {
     await settings.resume();
     await parts.resume();
@@ -313,22 +307,10 @@ const previewStep = createPreviewStep(document.querySelector('section.step[data-
 // Pairing and unpairing in the printer details, and Send with the printer on the Send step.
 // After Send: the user's own delivery job followed on the print card, Cancel sending and Stop
 // following, the last-print note, and the returning page's delivery job.
-const pollMeta = document.querySelector('meta[name="penguinslicer-printer-poll-s"]');
-// on the Send step with a sliced plate, the status is asked for that plate (PR-13)
-const plateSlice = () => {
-  if (store.get().step !== 'send') return null;
-  const m = slicing.model();
-  return m.kind === 'done' ? m.slice : null;
-};
 const printerStatus = createPrinterStatus({
   api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
 });
-// Several printers (stage 2): the printers list (GET /api/printers, kept in the store as `printers`),
-// started where the printer's status is; and the configuration area behind the gear, put together
-// with its sections by config/wiring.js.
-const printersList = createPrintersList({
-  api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
-});
+// The configuration area behind the gear, put together with its sections by config/wiring.js.
 const { sections: configSections, area: configArea } = createConfiguration({
   root: document.getElementById('wizard'), api, store, clock: realClock, storage, panel, printersList,
   doc: document, saveFile: saveLink, pageLine: (what, fields) => reports.pageLine(what, fields),
@@ -371,7 +353,7 @@ const printerIcon = createPrinterIcon(document.getElementById('wizard'), {
   // "How to pair a printer" opens the configuration area on Add a printer connector
   openConfig: (section, screen) => configArea.open(section, screen),
 });
-opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printersList.start(); printing.start(); } });
+opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing.start(); } });
 // The page's line when the user picks a filament source other than the preselected one.
 const sending = createSending({
   api, clock: realClock, store, slicing, printerStatus, printing,
@@ -476,7 +458,7 @@ const opening = endOpening(opened, {
   mark: (how) => { document.documentElement.dataset.opened = how; },
 });
 
-export const wizard = { version, home, signIn, onshape, onshapePanel, groupChoice, groupDetails, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, printersList, configSections, configArea, pairing, printerIcon, sending, printing, printCard, opening, reloader };
+export const wizard = { version, home, signIn, onshape, onshapePanel, groups, signOut, store, api, panel, storage, reports, geometry, holdMeter, parts, partsStep, layout, layoutStep, settings, settingsStep, slicing, result, previewStep, sendStep, printerStatus, printersList, configSections, configArea, pairing, printerIcon, sending, printing, printCard, opening, reloader };
 
 document.documentElement.dataset.version = version;
 document.documentElement.dataset.started = 'true';

@@ -3,14 +3,20 @@
 // stage 1 of the plan before other Onshape groups, the configuration's new form):
 //   1. GET /api/settings-table?format=2 and GET /api/me, at once: the table acts for no group, and
 //      the Layout step's plate, the plate summary and the change details are drawn from it;
+//      /api/me names the user's configurations and the printer of the last accepted send;
 //   2. the tab's plate from the browser's storage, for the user /api/me names (the storage module
-//      stores `owner` from the start and clears every plate for a different user) and its current
-//      group: the tab's own plate's group while the user has it, otherwise the stored current
-//      group, otherwise the first of the user's groups;
-//   3. GET /api/configuration?shape=new, with X-PenguinSlicer-Group naming that group: the built-in
-//      default merged with the Onshape group's differences; the header names its `name`, which is
-//      always the Onshape group's;
-//   4. POST /api/catalog/entries for the printer type and nozzle the page slices for (the built-in
+//      stores `owner` from the start and clears every plate for a different user), of whichever
+//      configuration;
+//   3. GET /api/printers?configurations=all (printer.js) and GET /api/configurations, at once; until
+//      they have answered the store's `group` is the plate's while the user has it, else the first
+//      of the configurations, and nothing of that configuration is read;
+//   4. the plate's target, by its own or the rule for new parts (plate-target.js), and with it the
+//      configuration in use, `group`. A list refused, or still failing ROW_SLOW_S after its first
+//      failure, is not waited for: the page goes on in the configuration of step 3, and a list that
+//      comes later with the target in another is taken as another printer chosen;
+//   5. GET /api/configuration?shape=new, with X-PenguinSlicer-Group naming that configuration: the
+//      built-in default merged with its differences;
+//   6. POST /api/catalog/entries for the printer type and nozzle the page slices for (the built-in
 //      default's, configuration.js DEFAULT_TARGET) and every catalog filament the configuration
 //      names: each profile's filament profile and Orca print settings, and the profile values.
 //      The configuration the store holds is the merged one worked out from them
@@ -20,7 +26,15 @@
 // again, when the Filament or Profile menu opens (at most once every `menuGapMs`, 1 s) and from the
 // reload glyph, every read coalesced with one in flight. A read whose revision and built-in
 // default's version equal the held ones changes nothing; another reads the catalog entries again.
-// The table of settings is read again only when it lacks the printer type and nozzle.
+// The table of settings is read again only when it lacks the printer type and nozzle. The printer
+// types for download of every configuration (GET /api/configurations) are read again with it.
+//
+// Another printer's configuration: the page holds one configuration at a time. When `group` changes,
+// that of the new one is read as above, the store's `configurationOf` naming the one still held
+// until then; an answer for a configuration no longer in use is dropped, by the id it was asked for.
+// The plate's filament and profile are then found by their names, since ids mean something within
+// one configuration only, and what is missing is said on the Settings step (`plate.replaced`) until
+// the next choice. Beside sliced parts on the Preview and Send steps it waits like a newer one.
 //
 // Older answers, during a deploy's overlap (contracts/wizard-front-server.md, "Older answers"): an
 // answer in the format 1 form from a front server older than the page, or from one older than a
@@ -44,11 +58,12 @@
 // filament then fits no longer moves to the first that fits, as a removed filament does, saying
 // so, but never on the Send step (the wider profile catalog's "A stored plate").
 import {
-  DEFAULT_TARGET, catalogPrinter, configurationNewProblem, entriesProblem, entriesRequest, firstChoice, isFormat1Answer,
-  meProblem, resolveConfiguration, settleChoice, settingsTableProblem, tableView, takesWaiting, waitsForSlice,
+  DEFAULT_TARGET, catalogPrinter, changesThePlate, configurationNewProblem, configurationsProblem, entriesProblem, entriesRequest,
+  firstChoice, isFormat1Answer, meProblem, missingFrom, resolveConfiguration, settleChoice, settingsTableProblem, tableView,
+  takesWaiting, waitsForSlice,
 } from './configuration.js';
-import { chooseByUser } from './home.js';
-import { createPlateTarget } from './plate-target.js';
+import { configurationsOf } from './configurations.js';
+import { contextOf, createPlateTarget, targetLabel } from './plate-target.js';
 import { isNewer } from './reloading.js';
 import { retryWaitS } from './retry.js';
 import { realClock } from './seams/clock.js';
@@ -61,6 +76,7 @@ const MENUS = new Set(['p-filament', 'p-profile']);
 const CONFIGURATION_PATH = '/api/configuration?shape=new';
 const TABLE_PATH = '/api/settings-table?format=2';
 const ENTRIES_PATH = '/api/catalog/entries';
+const CONFIGURATIONS_PATH = '/api/configurations';
 const VERSION_HEADER = 'X-PenguinSlicer-Version';
 // A version of the version's form older than any, so that isNewer tells a version of that form.
 const OLDEST = '19700101T000000Z-0';
@@ -101,12 +117,11 @@ export async function endOpening(opening, { report, mark }) {
   }
 }
 
-// openWizard({api, store, panel, storage, choose, groupChoice, clock, random, version, doc,
+// openWizard({api, store, panel, storage, printersList, clock, random, version, doc,
 // menuGapMs}) resolves to {opened, selfReload}: opened false when /api/me could not be used (its
-// report is shown, and nothing is asked or stored for a group); selfReload true when this load is
-// the page's own reload for a new version, which says nothing. `choose` is the page's home's way of
-// choosing the current group (home.js); `groupChoice` the current group's module (groups.js), whose
-// notice of a group the user left is shown on opening. `clock` and `random` time the quiet retries
+// report is shown, and nothing is asked or stored for a configuration); selfReload true when this
+// load is the page's own reload for a new version, which says nothing. `printersList` is printer.js's
+// createPrintersList, started here (none in a test that gives none). `clock` and `random` time the quiet retries
 // of an older answer; `version` is the page's own version (from its <meta> unless given); `doc` the
 // document whose visibility and menus start a read (none in a test that gives none).
 //
@@ -118,7 +133,7 @@ export async function endOpening(opening, { report, mark }) {
 // reloadConfiguration({ownSave: true}), takes the newer configuration at once. The outcome carries
 // takeWaiting().
 export async function openWizard({
-  api, store, panel, storage, choose = chooseByUser, groupChoice = null,
+  api, store, panel, storage, printersList = null,
   clock = realClock, random = Math.random, version = pageVersion(), doc = globalThis.document ?? null, menuGapMs = MENU_READ_GAP_MS,
   waiting = { waitsForSlice, takesWaiting },
 }) {
@@ -133,12 +148,14 @@ export async function openWizard({
   let resolvedFor = null;
 
   // What the page holds of the reads: the table and the catalog entries as answered, and of the
-  // configuration taken, its Onshape group, revision and built-in default's version, and the
+  // configuration taken, its id, revision and built-in default's version, and the
   // answer itself.
   let table = null;
   let entries = null;
   let held = null;
   let heldBody = null;
+  // The configuration the plate's filament and profile were chosen in.
+  let choiceOf = null;
   // The newest front server's version heard on any answer.
   let newest = null;
   const hear = (v) => { if (typeof v === 'string' && isNewer(v, newest ?? OLDEST)) newest = v; };
@@ -180,11 +197,49 @@ export async function openWizard({
   let ownSaves = 0;
   let ownServed = 0;
 
-  // One read of the configuration, then of the catalog entries when the configuration changed.
-  // Resolves true when the page holds a configuration read now or before. `own` is the count of the
+  // The printer types for download of every configuration, read beside each reading of the
+  // configuration in use and once more when one was asked for meanwhile. Held back, like a newer
+  // configuration, while the plate's sliced file waits for its send. A front server of before has no
+  // such request: the configuration held then gives its own (plate-target.js).
+  let downloadsReading = null;
+  let downloadsAgain = false;
+  let downloadsWaiting = null;
+  const takeDownloads = (found) => {
+    downloadsWaiting = null;
+    if (found && JSON.stringify(found) !== JSON.stringify(store.get().downloadPrinters)) store.set({ downloadPrinters: found });
+  };
+  function readDownloads({ own = false, onSlow = null } = {}) {
+    if (downloadsReading) { downloadsAgain = downloadsAgain || own; return downloadsReading; }
+    downloadsReading = (async () => {
+      const answer = usable(await api.get(CONFIGURATIONS_PATH, { onSlow }), CONFIGURATIONS_PATH, configurationsProblem);
+      if (!answer.ok) {
+        if (answer.report && answer.report.code !== 'front.no_such_request') tell(answer.report, 'configurations');
+        return;
+      }
+      const found = answer.body.configurations.flatMap((c) => c.download_printers.map((d) => ({ printer: d.printer, nozzle_flow: d.nozzle_flow, configuration: c.id })));
+      if (!own && waiting.waitsForSlice(store.get())) downloadsWaiting = found;
+      else takeDownloads(found);
+    })().finally(() => {
+      downloadsReading = null;
+      if (downloadsAgain) { downloadsAgain = false; readDownloads({ own: true }); }
+    });
+    return downloadsReading;
+  }
+
+  // The reading of the configuration under way: stopped when another comes into use, and followed
+  // then by a reading of that one (`crossed`).
+  let controller = null;
+  let crossed = false;
+
+  // One read of the configuration in use, then of the catalog entries when the configuration changed.
+  // Resolves true when the page holds a configuration read now or before, false when it could not be
+  // read or another came into use meanwhile. `own` is the count of the
   // user's own saves this read was started after, or null when none waits to be served.
   async function readConfiguration(own = null) {
-    const raw = await api.get(CONFIGURATION_PATH);
+    const { group } = store.get();
+    controller = new AbortController();
+    const raw = await api.get(CONFIGURATION_PATH, { group, signal: controller.signal });
+    if (raw.stopped || store.get().group !== group) return false;
     if (!raw.ok) { tell(raw.report, 'configuration'); return false; }
     hear(versionOf(raw));
     if (isFormat1Answer(raw.body) && (olderThan(raw, version) || olderThan(raw, newest))) {
@@ -199,7 +254,6 @@ export async function openWizard({
     if (!answer.ok) { tell(answer.report, 'configuration'); return false; }
     retries = 0;
     const body = answer.body;
-    const { group } = store.get();
     if (held && held.group === group && held.revision === body.revision && held.defaultVersion === body.default_version) {
       if (own !== null) ownServed = Math.max(ownServed, own);
       // the configuration held again: one waiting is no longer newer
@@ -207,30 +261,37 @@ export async function openWizard({
       if (store.get().configName !== body.name) store.set({ configName: body.name });
       return true;
     }
-    if (held && held.group === group && own === null && waiting.waitsForSlice(store.get())) {
-      const mark = { revision: body.revision, default_version: body.default_version };
+    const another = held !== null && held.group !== group;
+    if (held && own === null && waiting.waitsForSlice(store.get()) && !(another && changesThePlate(store.get().step))) {
+      // for another configuration also what of the plate's filament and profile it does not have,
+      // which the Send step says before the parts are sliced again (sending.js)
+      const mark = {
+        revision: body.revision, default_version: body.default_version, configuration: group,
+        missing: another ? missingFrom(body.configuration, store.get().plate) : null,
+      };
       waitingBody = body;
-      const was = store.get().configurationWaiting;
-      if (!was || was.revision !== mark.revision || was.default_version !== mark.default_version) store.set({ configurationWaiting: mark });
+      if (JSON.stringify(store.get().configurationWaiting) !== JSON.stringify(mark)) store.set({ configurationWaiting: mark });
       return true;
     }
-    if (!(await adopt(body))) return false;
+    if (!(await adopt(body, group))) return false;
     if (own !== null) ownServed = Math.max(ownServed, own);
     return true;
   }
 
-  // A configuration read taken: the catalog entries read for it, then worked out and taken into the
-  // store; any configuration waiting is superseded.
-  async function adopt(body) {
-    const { group, plate } = store.get();
+  // A configuration read for `group` taken: the catalog entries read for it, then worked out and
+  // taken into the store; any configuration waiting is superseded.
+  async function adopt(body, group) {
+    const { plate } = store.get();
     const target = targetNow();
     const found = usable(await api.post(ENTRIES_PATH, { json: entriesRequest(body.configuration, target) }), ENTRIES_PATH, entriesProblem);
+    if (store.get().group !== group) return false;
     if (!found.ok) { tell(found.report, 'catalog-entries'); return false; }
     entries = found.body;
     held = { group, revision: body.revision, defaultVersion: body.default_version };
     heldBody = body;
     if (waitingBody === body || store.get().configurationWaiting) { waitingBody = null; store.set({ configurationWaiting: null }); }
     take(target, plate);
+    if (downloadsWaiting) takeDownloads(downloadsWaiting);
     return true;
   }
 
@@ -243,7 +304,7 @@ export async function openWizard({
     taking = (async () => {
       await reading;
       const body = waitingBody;
-      return body ? adopt(body) : false;
+      return body ? adopt(body, store.get().group) : false;
     })().finally(() => { taking = null; });
     return taking;
   }
@@ -253,7 +314,9 @@ export async function openWizard({
   function take(target, plate = store.get().plate) {
     resolvedFor = target;
     const configuration = resolveConfiguration(heldBody, entries, target);
-    let choice = settleChoice(configuration, { filament: plate.filament, profile: plate.profile, filamentId: plate.filamentId, profileId: plate.profileId });
+    const byName = choiceOf !== null && choiceOf !== held.group;
+    choiceOf = held.group;
+    let choice = settleChoice(configuration, { filament: plate.filament, profile: plate.profile, filamentId: plate.filamentId, profileId: plate.profileId }, { byName });
     let unfit = null;
     if (!choice.gone && store.get().step !== 'send') {
       const filament = configuration.filaments.find((f) => f.name === choice.filament);
@@ -264,11 +327,19 @@ export async function openWizard({
         choice = { ...first, gone: null };
       }
     }
+    // the ids of the configuration before mean nothing in this one: put aside first, so that a
+    // filament and a profile of the same names are no move (settings.js keeps the changes to them)
+    if (byName) store.set({ plate: { filamentId: null, profileId: null } });
+    const replaced = byName && choice.gone
+      ? { name: targetLabel(store.get().plate.target, contextOf(store.get())), ...choice.gone, now: { filament: choice.filament, profile: choice.profile } } : null;
     store.set({
-      configuration, configName: heldBody.name, catalogEntries: entries, ...tablePatch(), configurationFor: target,
-      plate: { filament: choice.filament, filamentFull: choice.filament, profile: choice.profile, filamentId: choice.filamentId, profileId: choice.profileId },
+      configuration, configurationOf: held.group, configName: heldBody.name, catalogEntries: entries, ...tablePatch(), configurationFor: target,
+      plate: {
+        filament: choice.filament, filamentFull: choice.filament, profile: choice.profile, filamentId: choice.filamentId, profileId: choice.profileId,
+        ...(byName ? { replaced } : {}),
+      },
     });
-    if (choice.gone) {
+    if (choice.gone && !replaced) {
       const what = choice.gone.filament !== undefined && choice.gone.profile === undefined
         ? CONFIG_FILAMENT_GONE(choice.gone.filament)
         : CONFIG_PROFILE_GONE(choice.gone.profile, choice.gone.filament);
@@ -284,12 +355,13 @@ export async function openWizard({
   // layers, then the configuration worked out for it.
   async function retarget() {
     const target = targetNow();
-    if (!heldBody || sameTarget(target, resolvedFor)) return;
+    // another configuration is being read, or waits: it is worked out for the target when it is taken
+    if (!heldBody || held.group !== store.get().group || sameTarget(target, resolvedFor)) return;
     if (!entries || !entries.layers || !entries.layers[target.printer]) {
       const found = usable(await api.post(ENTRIES_PATH, { json: entriesRequest(heldBody.configuration, target) }), ENTRIES_PATH, entriesProblem);
       if (!found.ok) { tell(found.report, 'catalog-entries'); return; }
       // moved again while the entries were read: the newer move reads its own
-      if (!sameTarget(targetNow(), target)) { await retarget(); return; }
+      if (!sameTarget(targetNow(), target) || held.group !== store.get().group) { await retarget(); return; }
       entries = found.body;
     }
     take(target);
@@ -306,11 +378,17 @@ export async function openWizard({
     if (reading) return options && options.ownSave === true ? reading.then(() => reloadConfiguration()) : reading;
     lastReadAt = clock.now();
     const own = ownSaves > ownServed ? ownSaves : null;
+    if (options.downloads !== false) readDownloads({ own: own !== null });
     reading = (async () => {
       if (!(await readConfiguration(own))) return;
       const target = resolvedFor ?? targetNow();
       if (table && !catalogPrinter(table, target.printer, target.nozzle_flow)) await readTable();
-    })().finally(() => { reading = null; });
+    })().finally(() => {
+      reading = null;
+      if (!crossed) return null;
+      crossed = false;
+      return reloadConfiguration({ downloads: false });
+    });
     return reading;
   }
   // A menu opening reads the configuration at most once every menuGapMs.
@@ -326,10 +404,14 @@ export async function openWizard({
     await tableRead;
     return { opened: false };
   }
-  const { user, groups } = me.body;
-  const { plate, group, selfReload = false, lost = null } = await storage.begin({ user: user.id, groups, choose });
+  const { user, groups, last_printer: lastPrinter = null } = me.body;
+  const configurations = configurationsOf(me.body);
+  const { plate, group, selfReload = false } = await storage.begin({ user: user.id, configurations });
+  choiceOf = plate.group;
+  // until the front server has a last printer, the browser's own records of before are read, once
+  const lastPrinters = (lastPrinter ? [lastPrinter] : await Promise.all(configurations.map((c) => storage.lastPrinter(c.id)))).filter(Boolean);
   store.set({
-    user, groups, group, plateId: plate.plate_id, step: plate.step,
+    user, groups, configurations, lastPrinters, group, plateId: plate.plate_id, step: plate.step,
     // the stored instances are not checked yet: the Layout step waits for their check (layout.js)
     layoutChecking: plate.instances.length > 0,
     plate: {
@@ -338,6 +420,10 @@ export async function openWizard({
       filamentId: plate.settings.config_filament_id ?? null, profileId: plate.settings.config_profile_id ?? null,
     },
   });
+
+  // Whether the opening has come to the configuration in use (step 5): before it none is read.
+  let reads = false;
+  const targetKey = (target) => JSON.stringify(target ? target.printer ?? target.printer_type : null);
 
   // The stored plate follows the store from here on; a move between steps reads the configuration.
   store.subscribe((state, before) => {
@@ -352,9 +438,22 @@ export async function openWizard({
       };
     }
     if (Object.keys(patch).length) storage.update(patch);
-    if (state.step !== before.step) reloadConfiguration();
+    // what was chosen in the place of a missing filament or profile is said until the next choice
+    if (now.replaced && now.replaced === was.replaced && (now.filament !== was.filament || now.profile !== was.profile
+      || targetKey(now.target) !== targetKey(was.target) || (now.nozzlePreselected !== true && JSON.stringify(now.nozzle) !== JSON.stringify(was.nozzle)))) {
+      store.set({ plate: { replaced: null } });
+    }
+    if (reads && state.group !== before.group) {
+      // another configuration in use: nothing read for the one before is taken
+      waitingBody = null;
+      if (store.get().configurationWaiting) store.set({ configurationWaiting: null });
+      if (reading) { crossed = true; controller.abort(); } else reloadConfiguration();
+    } else if (reads && state.step !== before.step) reloadConfiguration();
     // a configuration waiting, taken when the rule says this change takes it (stage 3)
-    if (waitingBody && waiting.takesWaiting(state, before)) takeWaiting();
+    if (waiting.takesWaiting(state, before)) {
+      if (waitingBody) takeWaiting();
+      else if (downloadsWaiting) takeDownloads(downloadsWaiting);
+    }
     // a new printer type and nozzle for the plate, after any read in flight
     if (!sameTarget(state.plate.sliceFor, before.plate.sliceFor) && (state.plate.sliceFor || before.plate.sliceFor)) {
       retargeting = retargeting.catch(() => {}).then(() => reading).then(retarget);
@@ -370,13 +469,15 @@ export async function openWizard({
     doc.addEventListener('focusin', onMenu, true);
   }
 
-  // A group the user no longer belongs to (groups.js): after the page opened again in the first
-  // group, or found on opening that the group it was working in is gone, it says so.
-  const notice = groupChoice ? (groupChoice.takeNotice() ?? await groupChoice.lostOnOpening(lost, group)) : null;
-  if (notice) panel.notify({ kind: 'warn', what: notice.what, todo: notice.todo, key: 'group' });
-
-  await reloadConfiguration();
+  // the printers and the types for download of every configuration, then the table, from which the
+  // plate's target follows, and with it the configuration in use
+  await Promise.all([
+    printersList ? printersList.start() : null,
+    new Promise((resolve) => { readDownloads({ onSlow: resolve }).then(resolve); }),
+  ]);
   await tableRead;
+  reads = true;
+  await reloadConfiguration({ downloads: false });
   // the plate's own printer type and nozzle, known once the table is read, worked out before the
   // stored instances are taken up on that plate
   await retargeting;
@@ -389,7 +490,7 @@ export async function openWizard({
       seen = retargeting;
       await seen.catch(() => {});
       await reading;
-    } while (seen !== retargeting);
+    } while (seen !== retargeting || reading);
   }
   return { opened: true, selfReload, workedOut, takeWaiting };
 }

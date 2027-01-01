@@ -5,23 +5,16 @@
 //     shows Connect in place of the step, since a panel cannot leave for Onshape unseen; Connect
 //     opens the small window (the Onshape integration's open/connect-trip.js) and, once the trip
 //     ends signed in, every refused request is made again and the step comes back;
-//   - no Sign out link, no group details: the group follows the document (panel-group.js);
+//   - no Sign out link;
 //   - the loop guard on the user (panel-user-guard.js), checked after every trip by Connect and,
 //     on a load the Connect page sent here (`after` in the address), on the first refusal.
 import { CONNECT, WINDOW_BLOCKED } from '../../onshape/src/onshape-sentences.js';
 
 export const NOT_SIGNED_IN = 'front.not_signed_in';
 
-// panelHome({group, seenMe}): the home's pieces, as tabHome gives them. `seenMe()` is the user id
-// /api/me last named, for the group's memory.
-export function panelHome({ group, seenMe = () => null }) {
-  return {
-    name: 'onshape',
-    trip: null,
-    signOut: false,
-    offersGroups: false,
-    chooseGroup: (seen) => group.choose({ ...seen, user: seen.user ?? seenMe() }),
-  };
+// panelHome(): the home's pieces, as tabHome gives them.
+export function panelHome() {
+  return { name: 'onshape', trip: null, signOut: false };
 }
 
 // The question asked after a trip by Connect: GET /api/me without the panel's user, its refusal

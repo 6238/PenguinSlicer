@@ -4,6 +4,7 @@
 // only (printer-choice.js's `supported`, against the catalog's printers); a supported printer whose
 // nozzle is not known counts among them and is never free. Each printer's word, dot and sentence
 // are the built icon's (printer-model.js's stateIcon).
+import { byConfiguration, severalConfigurations } from './configurations.js';
 import { badgeOf } from './last-ending.js';
 import * as O from './outage-sentences.js';
 import { NEWS_WINDOW_MS } from './page-constants.js';
@@ -73,9 +74,11 @@ export function severalIconOf(printers, catalog, { now = 0, answeredAt = now, of
 
 // printerRowsOf(printers, catalog, options): the printer details' rows, one for each supported
 // printer by name, {id, name, key, word, line, badge}: its dot and word, one line (who sent the print
-// going and the time left, else its printer connector), and the kind of its last ending's badge.
-export function printerRowsOf(printers, catalog, { now = 0, answeredAt = now, offsetMin, newsWindowMs = NEWS_WINDOW_MS, seen = () => false } = {}) {
-  return supportedOf(printers, catalog).map((p) => {
+// going and the time left, else its printer connector), and the kind of its last ending's badge. With
+// several `configurations` a row {heading}, the configuration's name, stands over its printers.
+export function printerRowsOf(printers, catalog, { now = 0, answeredAt = now, offsetMin, newsWindowMs = NEWS_WINDOW_MS, seen = () => false, configurations = [] } = {}) {
+  const shown = supportedOf(printers, catalog);
+  const rowOf = (p) => {
     const { key, text } = wordOf(p, { now, answeredAt, offsetMin });
     const c = p.current;
     let line = p.printer_connector ? S.ROW_CONNECTOR(p.printer_connector.name) : null;
@@ -83,7 +86,9 @@ export function printerRowsOf(printers, catalog, { now = 0, answeredAt = now, of
     else if (c && c.sender) line = T.WHO(c.sender.name, c.sender.you);
     const badge = badgeOf(p, { now, answeredAt, offsetMin, newsWindowMs, unpairedAt: null, seen });
     return { id: p.id, name: p.name, key, word: text, line, badge: badge ? badge.kind : null };
-  });
+  };
+  if (!severalConfigurations(configurations)) return shown.map(rowOf);
+  return byConfiguration(configurations, shown).flatMap(({ name, items }) => [{ heading: name }, ...items.map(rowOf)]);
 }
 
 // printerSubOf(printer): the second line of one printer's details, "Bambu Lab H2S with a 0.6 mm High

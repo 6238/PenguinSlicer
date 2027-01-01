@@ -19,7 +19,7 @@ import * as T from '../src/slicing-sentences.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
 import { FakeClock, settle } from './fakes/clock.js';
-import { FakeFrontServer, VERSION, builtInDefaultAnswer, errorReport, events, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, VERSION, builtInDefaultAnswer, choosingExample, errorReport, events, steps } from './fakes/front_server.js';
 import { doneReport, feedStream, failedReport, openPage as openPreviewPage, progress } from './fakes/preview-page.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 
@@ -126,11 +126,11 @@ test('the line shows on a sliced plate only while a newer configuration waits, a
 
 // ---- the opening with the rules as built
 
-const ME = example('wizard-front/me.json');
+const ME = choosingExample('wizard-front/me.json');
 
 // The built-in default as answered, with `change(filaments)` applied, at revision `revision`.
 function answer(revision, change = (filaments) => filaments) {
-  const body = builtInDefaultAnswer(ME.groups[0].name);
+  const body = builtInDefaultAnswer(ME.configurations[0].name);
   body.configuration.filaments = change(structuredClone(body.configuration.filaments));
   return { ...body, revision };
 }

@@ -1,7 +1,7 @@
 // The panel as a whole (wizard/README-details.md, "The panel as a whole"), drawn into the
-// markup of index.html, which is the mockup's from #wizard down: the header (the name, the
-// configuration line with its gear, which the configuration area binds, the step tabs, the panel
-// line), the plate summary
+// markup of index.html, which is the mockup's from #wizard down: the header (the name,
+// the help icon, the gear, which the configuration area binds, and the printer-status icon; the step
+// tabs, the panel line), the plate summary
 // and its change details, the notifications, each step's body, and Back and Next. Every part is
 // drawn from the store, so the panel shows one state.
 import { createPanelLine } from './panel-line.js';
@@ -117,8 +117,6 @@ export function createPanel(root, { api, clock, store }) {
 
   // ---- drawing
   function drawHeader(state) {
-    $('#config-status').hidden = !state.configName;
-    $('#config-name').textContent = state.configName ?? '';
     const current = stepIndex(state.step);
     tabs.forEach((tab, i) => {
       tab.classList.toggle('active', i === current);
@@ -142,22 +140,20 @@ export function createPanel(root, { api, clock, store }) {
   function drawSummary(state) {
     const box = $('#wiz-summary');
     const ctx = contextOf(state);
-    const model = state.plate.filament && state.plate.profile ? summaryModel(state.step, state.plate, ctx)
-      : summaryModel(state.step, { ...state.plate, filament: '', profile: '' }, ctx);
+    const model = summaryModel(state.plate, ctx);
     box.replaceChildren();
-    box.hidden = model === null;
-    if (model === null) { if (changeDetails) changeDetails.close(); return; }
+    // the three lines keep their places from the moment the plate is taken up, so that nothing
+    // below them moves when the filament and the printer are known
+    box.hidden = !state.plateId;
     box.append(el('div', 'sum-line', model.first));
     const second = el('div', 'sum-line sum-set');
-    const text = el('span', 'sum-text', state.plate.filament ? model.second : '');
-    if (state.plate.filament) text.title = model.secondFull;
+    const text = el('span', 'sum-text', model.second ?? '');
+    if (model.second) text.title = model.secondFull;
     second.append(text);
     box.append(second);
-    if (model.third) {
-      const third = el('div', 'sum-line sum-target', model.third);
-      third.title = model.third;
-      box.append(third);
-    }
+    const third = el('div', 'sum-line sum-target', model.third ?? '');
+    if (model.third) third.title = model.third;
+    box.append(third);
     if (!model.pill) { if (changeDetails) changeDetails.close(); return; }
     const pill = el('button', 'chip adv chg-chip', model.pill.text);
     pill.type = 'button';

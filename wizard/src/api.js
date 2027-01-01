@@ -17,7 +17,7 @@ import { badAnswer } from './sentences.js';
 
 // The refusal that sends the page on the sign-in trip (signing-in.js).
 const NOT_SIGNED_IN = 'front.not_signed_in';
-// The refusal of the current group, which makes the page take the first of the user's groups (groups.js).
+// The refusal of a configuration, which makes the page read the user's again (groups.js).
 const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
 // The requests that act for no group (the contract's "Group: none"; the catalog's two
 // pass-throughs are "none" in its table of the requests of stage 1).
@@ -145,9 +145,9 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //   signIn (signing-in.js): told an answer front.not_signed_in, `refused(report)`, which is true
 //     when the page leaves on the sign-in trip (the request then never resolves), and every other
 //     answer of the front server, `answered()`. Not told on a report about the page (`once`).
-//   groupRefused (groups.js): told an answer front.group_not_allowed to a request that acts for
-//     the current group, `refused(report)`, which is true when the page takes the first of the
-//     user's groups (the request then never resolves).
+//   groupRefused (groups.js): asked at an answer front.group_not_allowed to a request made for the
+//     configuration in use, `refused(group)`, which resolves true once another is in use: the
+//     request is then made again for it, or, when it named its own configuration, given the refusal.
 //   request(method, path, options) resolves to {ok: true, status, body} or
 //     {ok: false, status, report}, the report an error report shown as it is. It retries every
 //     quiet failure until it is answered, never giving up: after RETRY_TOTAL_S it waits for Try
@@ -164,8 +164,8 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //     attempt, as a progress stream that has been silent too long does, so that the panel line
 //     follows from that moment), onAttempt (told before each attempt, so that a caller knows a
 //     request was sent again after an answer was lost: a pairing and a send, phase 5), group (a
-//     group's id sent as X-PenguinSlicer-Group in place of the current group, by a caller that
-//     reads a refusal of it itself; groupRefused is not told). A refusal
+//     configuration's id sent as X-PenguinSlicer-Group in place of the one in use, by a caller that
+//     drops or shows a refusal of it itself). A refusal
 //     whose answer has a Retry-After header carries its seconds as `retryAfterS`. With expect 'stream' (a progress stream) a success resolves
 //     once its headers arrive to {ok: true, status, stream}, stream.chunks(onChunk) reading its
 //     body piece by piece until it ends, and `signal` ending it.
@@ -226,9 +226,12 @@ export function createApi({ transport, clock, version, currentGroup = () => null
     const { json, bytes, upload = false, expect = 'json', onSlow = null, slowAfterS = ROW_SLOW_S, once = false, single = false, signal = null, failingSince = null, onAttempt = null, timeoutS = null, keepalive = false, trip = true } = options;
     // Whether the attempt just made could spend a call to Onshape (rule 5), from its own headers.
     let spends = false;
+    // The configuration the attempt just made acted for, or null.
+    let sentFor = null;
     const attempt = () => {
       if (onAttempt) onAttempt();
       const headers = headersFor(method, path, options);
+      sentFor = headers['X-PenguinSlicer-Group'] ?? null;
       spends = spendsOnshapeCall(method, path, headers);
       return attemptOnce({
         transport, clock, method, path, headers,
@@ -335,11 +338,19 @@ export function createApi({ transport, clock, version, currentGroup = () => null
             } else if (signIn) {
               signIn.answered();
             }
-            // the current group refused: the page takes the first of the user's groups and opens
-            // again in it (groups.js), so the request waits for nothing; not for a request that
-            // named its own group, which reads the refusal itself
-            if (groupRefused && refusal && refusal.code === GROUP_NOT_ALLOWED && options.group === undefined
-                && groupRefused.refused(refusal)) return new Promise(() => {});
+            // the configuration in use refused: when the user no longer has it, another comes into
+            // use (groups.js). A request that named none of its own is then made for that one, as
+            // one that had never failed; one that named it goes back to its caller, which drops it
+            if (groupRefused && refusal && refusal.code === GROUP_NOT_ALLOWED && sentFor) {
+              const moved = sentFor !== currentGroup() || await groupRefused.refused(sentFor);
+              if (signal && signal.aborted) return STOPPED;
+              if (moved && options.group === undefined && currentGroup() !== sentFor) {
+                entry = null;
+                index = 0;
+                attempts = [];
+                continue;
+              }
+            }
             return outcome.answer;
           }
           // A request that spends a call to Onshape fails at its ONSHAPE_TRIES-th attempt the

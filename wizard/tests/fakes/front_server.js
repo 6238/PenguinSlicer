@@ -300,10 +300,12 @@ export function catalogEntriesFor(request) {
   };
 }
 
-function stage1Step(method, path, body, headers, { before, configurationUnusable }) {
+function stage1Step(method, path, body, headers, { before, configurationUnusable, configurationBodies }) {
   if (before) return null;
   const [route, query] = [path.split('?')[0], new URLSearchParams(path.split('?')[1] ?? '')];
   if (method === 'GET' && route === '/api/configuration' && query.get('shape') === 'new') {
+    const own = configurationBodies[headers['x-penguinslicer-group']];
+    if (own) return steps.answer(200, own);
     if (configurationUnusable) return steps.answer(200, example('wizard-front/configuration-unusable.json'));
     const group = choosingExample('wizard-front/me.json').configurations.find((g) => g.id === headers['x-penguinslicer-group']);
     return steps.answer(200, builtInDefaultAnswer(group ? group.name : undefined));
@@ -525,6 +527,7 @@ export class FakeFrontServer {
     keepsConfiguration = false, profileProblems = null, filamentValuesFail = false, choosingBefore = false,
   } = {}) {
     this.choosingBefore = choosingBefore;
+    this.configurationBodies = {};    // the shape=new answer of a configuration, by its id; a test sets it
     this.kept = null;
     this.configurationRefusals = [];  // [{method, path, file or code}], each met once
     this.profileProblems = profileProblems;

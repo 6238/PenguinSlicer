@@ -179,31 +179,26 @@ const plate = (fields = {}) => ({
   parts: 1, instances: 1, filament: 'PETG', filamentFull: 'PETG (Bambu Basic)', profile: 'Structural', changes: [], ...fields,
 });
 
-test('none on the Parts step', () => {
-  assert.equal(summaryModel('parts', plate()), null);
-});
-
-test('from the Settings step on, two lines: parts and instances; filament and profile', () => {
-  for (const step of ['settings', 'layout', 'preview', 'send']) {
-    assert.deepEqual(summaryModel(step, plate()), {
-      first: '1 part · 1 instance', second: 'PETG · Structural', secondFull: 'PETG (Bambu Basic) · Structural', pill: null, third: null,
-    });
-  }
-  assert.equal(summaryModel('layout', plate({ parts: 3, instances: 16 })).first, '3 parts · 16 instances');
+test('two lines: parts and instances; filament and profile, once they are known', () => {
+  assert.deepEqual(summaryModel(plate()), {
+    first: '1 part · 1 instance', second: 'PETG · Structural', secondFull: 'PETG (Bambu Basic) · Structural', pill: null, third: null,
+  });
+  assert.equal(summaryModel(plate({ parts: 3, instances: 16 })).first, '3 parts · 16 instances');
+  assert.equal(summaryModel(plate({ filament: null, profile: null })).second, null);
 });
 
 test('a third line names the plate\'s target and the nozzle chosen, a printer type by its model (unit 2W3)', () => {
   const catalogPrinters = [{ name: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow', model: 'Bambu Lab H2S', nozzle_diameter_mm: 0.6 }];
   const printers = [{ id: 'p1', name: 'Shop H2S' }];
   const HF6 = { diameter_mm: 0.6, flow: 'high_flow' };
-  assert.equal(summaryModel('send', plate({ target: { printer: 'p1', name: 'Old name' }, nozzle: HF6 }), { printers, catalogPrinters }).third,
+  assert.equal(summaryModel(plate({ target: { printer: 'p1', name: 'Old name' }, nozzle: HF6 }), { printers, catalogPrinters }).third,
     'Shop H2S · 0.6 mm High Flow nozzle');
-  assert.equal(summaryModel('layout', plate({ target: { printer_type: { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' } }, nozzle: HF6 }), { printers, catalogPrinters }).third,
+  assert.equal(summaryModel(plate({ target: { printer_type: { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' } }, nozzle: HF6 }), { printers, catalogPrinters }).third,
     'Bambu Lab H2S · 0.6 mm High Flow nozzle');
-  assert.equal(summaryModel('settings', plate({ target: { printer: 'p1', name: 'Shop H2S' }, nozzle: null }), { printers, catalogPrinters }).third,
+  assert.equal(summaryModel(plate({ target: { printer: 'p1', name: 'Shop H2S' }, nozzle: null }), { printers, catalogPrinters }).third,
     'Shop H2S · Nozzle not known');
   // a change held at the Send step for a nozzle its printer type lacks names the printer chosen
-  assert.equal(summaryModel('send', plate({ target: { printer: 'p1', name: 'Shop H2S' }, heldTarget: { printer: 'p2', name: 'Garage A1' }, nozzle: HF6 }), { printers, catalogPrinters }).third,
+  assert.equal(summaryModel(plate({ target: { printer: 'p1', name: 'Shop H2S' }, heldTarget: { printer: 'p2', name: 'Garage A1' }, nozzle: HF6 }), { printers, catalogPrinters }).third,
     'Garage A1 · 0.6 mm High Flow nozzle');
 });
 
@@ -212,12 +207,12 @@ test('while there are changes, the pill counts them, and the change details hold
     { section: 'Quality', label: 'Resolution', value: '0.014 mm', profile: '0.012 mm' },
     { section: 'Others', label: 'Bed adhesion', value: 'Off', profile: 'Auto' },
   ];
-  const model = summaryModel('settings', plate({ changes }));
+  const model = summaryModel(plate({ changes }));
   assert.deepEqual(model.pill, {
     text: '+2 changes', tip: 'The settings changed from Structural',
     lines: ['Quality › Resolution: 0.014 mm (profile 0.012 mm)', 'Others › Bed adhesion: Off (profile Auto)'],
   });
-  assert.equal(summaryModel('settings', plate({ changes: changes.slice(0, 1) })).pill.text, '+1 change');
+  assert.equal(summaryModel(plate({ changes: changes.slice(0, 1) })).pill.text, '+1 change');
   assert.equal(changeLine(changes[1]), 'Others › Bed adhesion: Off (profile Auto)');
 });
 
