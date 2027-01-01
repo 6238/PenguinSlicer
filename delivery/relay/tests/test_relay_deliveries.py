@@ -740,6 +740,46 @@ class TestPrintOutcomes:
             'The printer stopped reporting this print without saying it finished.')
         assert "'idle'" in report['error']['detail']
 
+    @pytest.mark.parametrize('between', [
+        pytest.param([], id='at_once'),
+        pytest.param([dict(state='idle')], id='idle_between'),
+    ])
+    def test_a_finish_with_no_file_named_ends_a_print_seen_going(self, shop, between):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.reported(job_id, mc_percent=26))
+        for report in between:
+            shop.sync(shop.reported(**report))
+        shop.sync(shop.reported(state='finished', mc_percent=100))
+        assert shop.report(job_id)['state'] == 'done'
+
+    @pytest.mark.parametrize('reports', [
+        pytest.param([dict(state='finished', file='other', mc_percent=100)], id='another_file'),
+        pytest.param([dict(file='other', mc_percent=3), dict(state='finished', mc_percent=100)],
+                     id='another_print_between'),
+        pytest.param([dict(mc_percent=3), dict(state='finished', mc_percent=100)],
+                     id='a_print_with_no_name_between'),
+        pytest.param([dict(state='finished', mc_percent=26)], id='not_whole'),
+        pytest.param([dict(state='error', mc_percent=26)], id='failed'),
+    ])
+    def test_no_other_report_without_our_name_is_our_finish(self, shop, reports):
+        job_id = shop.through_to_printing()
+        shop.sync(shop.reported(job_id, mc_percent=26))
+        for report in reports:
+            shop.sync(shop.reported(**report))
+        assert shop.report(job_id)['state'] == 'running'
+        shop.clock.advance(dl.PRINT_VANISH_SECONDS)
+        shop.sync(shop.reported(**reports[-1]))
+        assert shop.report(job_id)['error']['code'] == 'delivery.print_vanished'
+
+    def test_a_finish_with_no_file_named_there_before_our_print_was_seen_is_not_ours(self, shop):
+        """The previous print's, left over: also in a report older than the acknowledgement."""
+        left_over = shop.reported(state='finished', mc_percent=100)
+        job_id = shop.to_the_start(left_over)
+        shop.sync(left_over)
+        assert shop.report(job_id)['state'] == 'running'
+        shop.sync(shop.reported(job_id, mc_percent=1))
+        assert shop.report(job_id)['state'] == 'running'
+
     def test_a_huge_detail_from_the_connector_is_cut_everywhere_it_travels(self, shop):
         """Nothing proportional to a sliced file's size reaches a report, the printer
         object or a log line, whatever the connector sends."""
@@ -1123,6 +1163,16 @@ class TestAfterARestart:
         assert shop.report(job_id)['state'] == 'running'
         shop.sync(dict(shop.printing(job_id, percent=100), state='finished'))
         assert shop.report(job_id)['state'] == 'done'
+
+    @pytest.mark.parametrize('acknowledged', [False, True])
+    def test_a_left_over_finish_with_no_file_named_does_not_end_a_print_not_yet_seen(
+            self, shop, acknowledged):
+        job_id = self.said_sent(shop)
+        if acknowledged:
+            shop.ack(job_id, True, printer_file=f'Gusset_Plate-{job_id}.gcode.3mf')
+        self.taken_up(shop, job_id)
+        shop.sync(shop.reported(state='finished', mc_percent=100))
+        assert shop.report(job_id)['state'] == 'running'
 
     def test_an_end_that_stays_the_printers_five_minutes_is_this_prints(self, shop):
         """The print ended while the relay was away and nothing in the record says it was

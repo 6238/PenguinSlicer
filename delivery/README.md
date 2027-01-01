@@ -535,8 +535,9 @@ may be asked for its whole report, where the two modes are on its screen, and wh
 table its codes are read from. Every fact carries a mark saying where it comes from: seen at
 a real printer, read in Orca's files, said by Bambu Lab's blog, said by a third-party guide, or
 claimed by a community library or report. **Every fact but the H2S's is believed**, except a few
-seen at a P1P on Thu 2026-12-31: it was connected to and logged in to, its reports were read and its
-files listed, and no file sent to a folder named for the card arrived. So on the P1 and A1 the file goes
+seen at a P1P. On Thu 2026-12-31 it was connected to and logged in to, its reports were read and its
+files listed, and no file sent to a folder named for the card arrived. On Fri 2027-01-01 a print sent to
+it finished, and its report then named no file. So on the P1 and A1 the file goes
 to the top of the storage card, as three other programs used with these printers do (believed).
 
 Each model has a **standing**, worked out from the model the printer reports, never from a
@@ -1089,7 +1090,8 @@ printer's figures ever shows a figure that is missing.
 **Only evidence ends a delivery job; silence never does.** A delivery job reaches its end
 on the printer's own status document saying that the print ended (finished, or
 failed, which is also how a stop is believed to show), on two minutes of status documents showing the
-print no longer under way without a finish, on the connector's word that it was never
+print no longer under way without a finish (a finish that names no file is the print's own, once it
+was seen going and no other print was seen since), on the connector's word that it was never
 started, or because the relay never gave permission to start before its deadline. A link
 or a printer that seems down and then recovers gives a stale progress report and a
 delivery job still in progress, which goes on from the first status document that comes

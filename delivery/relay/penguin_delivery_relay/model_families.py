@@ -95,7 +95,8 @@ MODEL_FAMILIES = {
         'models': {
             'P1P': Fact('believed', f'{_POST}; firmware 01.08.02.00 (guide); seen Thu '
                                     '2026-12-31: connected, logged in to, its reports read and its '
-                                    'file port\'s root listed; no print yet'),
+                                    'file port\'s root listed; seen Fri 2027-01-01: a print sent to '
+                                    'it finished, its report then naming no file'),
             'P1S': Fact('believed', f'{_POST}; firmware 01.08.02.00 (guide)'),
         },
         'reports': Fact('changes', 'claim; that its reports are read, seen Thu 2026-12-31 at a P1P'),

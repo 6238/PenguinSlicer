@@ -253,7 +253,9 @@ class TestAP1PrintOfChangesOnly(OtherModel):
         self.assertEqual(report['nozzle_diameter'], '0.4')
         self.assertEqual(report['ams']['ams'][0]['tray'][0]['tray_type'], 'PLA')
         snapshot = self.link.snapshot()
-        self.assertEqual(snapshot['state'], pr.FINISHED)
+        self.assertEqual((snapshot['state'], snapshot['percent']), (pr.FINISHED, 100))
+        # As a P1P's, Fri 2027-01-01: its report names no file after the finish.
+        self.assertEqual((snapshot['file'], snapshot['job_name']), ('', ''))
         self.assertEqual([n for n, _ in self.notes].count('believed_model_start'), 1)
 
     def test_a_file_for_the_folder_orca_names_does_not_arrive_and_is_not_found_to_remove(self):

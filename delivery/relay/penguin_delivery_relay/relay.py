@@ -1011,6 +1011,11 @@ class PrinterRelay:
                 if not (delivery.seen.stages or (marks or {}).get('printer_file')):
                     allowed_at = now if start_allowed_at is None else start_allowed_at
                     delivery.left_over_until = allowed_at + dl.RESTORED_VANISH_SECONDS
+                # Did the relay itself see it going? A stage says so; a Prusa reports none, and
+                # its figures, this print's once it is shown, say so beside the acknowledgement.
+                delivery.last_seen_going = bool(delivery.seen.stages) or (
+                    delivery.seen.figures_given
+                    and bool((marks or {}).get('printer_file')))
             delivery.sequence = int(sequence)
             # Its next progress line says it was taken up after a restart.
             delivery.progress_restored = True
