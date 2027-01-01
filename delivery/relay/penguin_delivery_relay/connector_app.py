@@ -199,19 +199,32 @@ def make_connector_app(relay):
         if identity is None:
             line(route, 401, code='token_invalid')
             return None, None, (jsonify({'error': 'repair'}), 401)
+        named = group
         try:
-            paired = relay.paired_connector(connector, group, paired_at)
-            removed = None if paired else relay.removed_pairing(connector, group, paired_at)
+            group, paired, removed = relay.moving.place(connector, named, paired_at)
         except StoreUnavailable as error:
             return connector, group, unavailable(route, error, connector=connector, group=group)
         if not paired:
             return connector, group, unpaired(route, connector, group, removed)
         relay.heard((group, connector), request.headers.get('User-Agent'), theirs(),
                     sync=route == 'sync')
-        # A token under the previous key, or one that names no pairing: the sync's answer
-        # hands the connector a new one.
-        g.new_token = relay.key_used(connector, group, which, route, paired_at)
+        # A token under the previous key, one that names no pairing, or one that names a
+        # configuration the connector was moved from: the sync's answer hands the connector a
+        # new one. Every route then acts in `group`, where the connector is now.
+        g.new_token = relay.key_used(connector, group, which, route, paired_at, named)
         return connector, group, None
+
+    def moved_meanwhile(connector, group):
+        """The configuration a connector is in as its sync is answered, held or not: another
+        than `group` when it was moved since the gate, then heard from there, and the answer
+        hands it a token that names it. Raises StoreUnavailable."""
+        _connector, named, which, paired_at = relay.read_token_and_key(bearer())
+        place, paired, _removed = relay.moving.place(connector, group, paired_at)
+        if not paired or place == group:
+            return group
+        relay.heard((place, connector), request.headers.get('User-Agent'), theirs(), sync=True)
+        g.new_token = relay.key_used(connector, place, which, 'sync', paired_at, named)
+        return place
 
     def routed_path():
         """The request's path as a line may hold it: a download address cut out
@@ -379,6 +392,13 @@ def make_connector_app(relay):
             heard = [(printer, snapshot, progress, jobs.get(printer))
                      for printer, snapshot, progress, _job in heard]
         try:
+            place = moved_meanwhile(connector, group)
+            if place != group:
+                # The answer is the other configuration's, where its printers now are; no
+                # delivery job went along.
+                group, own = place, (place, connector)
+                heard = [((place, printer[1]), snapshot, progress, None)
+                         for printer, snapshot, progress, _job in heard]
             # Each moment the sync brought (a collection, an end) is written before it is
             # answered; the connector repeats a 503, and a repeated sync hands out the same job.
             for printer, _snapshot, _progress, _job in heard:
@@ -646,9 +666,7 @@ def make_connector_app(relay):
             return jsonify({'error': 'repair'}), 401
         if named:
             try:
-                paired = relay.paired_connector(connector, group, identity[3])
-                removed = None if paired else relay.removed_pairing(connector, group,
-                                                                    identity[3])
+                group, paired, removed = relay.moving.place(connector, group, identity[3])
             except StoreUnavailable as error:
                 return unavailable('telemetry', error, connector=connector, group=group)
             if not paired:

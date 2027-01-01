@@ -253,6 +253,10 @@ CODES = {
     'delivery.printer_removed': Code(
         '[{remover} removed {name}|This printer was removed] before the print started.',
         'Choose another printer, then send again.', False),
+    'delivery.printer_moved': Code(
+        '[{remover} moved {name}|This printer was moved] to another configuration before the '
+        'print started.',
+        'Send it again.', False),
     'delivery.stop_after_removal': Code(
         '[{remover} removed {name}|This printer was removed] before the stop reached it.',
         'Stop the print on the printer\'s screen.', False),
@@ -438,6 +442,16 @@ VARIANTS = {
                      'Check the printer\'s screen to see whether it started.'),
         'printing': ('[{remover} removed {name}, and PenguinSlicer|This printer was removed, '
                      'and PenguinSlicer] no longer follows this print.',
+                     'Check the printer\'s screen to see how it ends.'),
+    },
+    'delivery.printer_moved': {
+        'not_started': (CODES['delivery.printer_moved'].message,
+                        CODES['delivery.printer_moved'].remedy),
+        'starting': ('[{remover} moved {name}|This printer was moved] to another configuration '
+                     'as the print was starting.',
+                     'Check the printer\'s screen to see whether it started.'),
+        'printing': ('[{remover} moved {name}|This printer was moved] to another configuration, '
+                     'and PenguinSlicer no longer follows this print.',
                      'Check the printer\'s screen to see how it ends.'),
     },
     # A delivery job's final report (`send`, the code's own), and the fetch of a printer's

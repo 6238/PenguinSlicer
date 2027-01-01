@@ -43,7 +43,7 @@ NOZZLE_DIAMETERS = (0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8)
 FLOWS = ('standard', 'high_flow')
 
 #: The states of each record.
-CONNECTOR_STATES = ('paired', 'removed')
+CONNECTOR_STATES = ('paired', 'removed', 'moved')
 PRINTER_STATES = ('adding', 'added', 'removing', 'ended')
 #: The results of an addition (the sync body's `results.add`, the record's `result`).
 ADDITION_RESULTS = ('applied', 'rejected', 'address_silent', 'address_other_serial',
@@ -181,10 +181,64 @@ def nozzles_refusal(nozzles):
 def ended(record):
     """The record as an ended record keeps it."""
     kept = {key: record.get(key) for key in ENDED_KEYS}
-    if record.get('kind') is not None:
-        kept['kind'] = record['kind']
+    for key in ('kind', 'moves', 'moved_from'):
+        if record.get(key) is not None:
+            kept[key] = record[key]
     kept['state'] = 'ended'
     return kept
+
+
+def moves(record):
+    """The count of the last move that wrote a record, 0 for none and for no record."""
+    return int((record or {}).get('moves') or 0)
+
+
+def waiting_code(record):
+    """The code hash a printer connector record has on offer: a `paired` record's alone."""
+    return record.get('code_hash') or None if record.get('state') == 'paired' else None
+
+
+def _gone_along(record, moved, group):
+    """A record moved out of `group`, as the configuration it goes to first holds it: every
+    field but what belongs to where it was."""
+    new = {key: value for key, value in record.items()
+           if key not in ('moved', 'history_due', 'history_waiting')}
+    left = [other for other in record.get('moved_from') or []
+            if other not in (group, moved['to'])]
+    new.update({'group': moved['to'], 'moved_from': left + [group], 'history_due': None})
+    return new
+
+
+def connector_arriving(record):
+    """The printer connector record in the configuration a `moved` record went to."""
+    moved, group = record['moved'], record['group']
+    new = _gone_along(record, moved, group)
+    new.update({'state': 'paired', 'name': moved['name']})
+    if isinstance(new.get('before_pairing'), dict):
+        new['before_pairing'] = dict(new['before_pairing'], group=new['group'],
+                                     moves=new['moves'], moved_from=new['moved_from'])
+    return new
+
+
+def printer_arriving(record, mover):
+    """A printer record not `ended` in the configuration its printer connector went to
+    (`mover`: the `moved` printer connector record). One being added is given up, so that the
+    printer connector is told to forget what it may have added."""
+    new = _gone_along(record, mover['moved'], mover['group'])
+    new['moves'] = mover['moves']
+    if new.get('state') == 'adding':
+        new.update(state='removing', why='not_added', result='not_added',
+                   result_at=mover['moved']['at'])
+    return new
+
+
+def printer_left(record, mover):
+    """The same printer record as the configuration left keeps it."""
+    left = dict(record, why='moved', moves=mover['moves'], removed_by=None,
+                removed_at=mover['moved']['at'])
+    if record.get('state') == 'adding':
+        left.update(result='not_added', result_at=mover['moved']['at'])
+    return ended(left)
 
 
 def user(asker):

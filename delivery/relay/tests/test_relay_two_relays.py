@@ -16,7 +16,8 @@ import pytest
 from penguin_delivery_relay import UnknownDelivery
 from penguin_delivery_relay.contract import RelaySettings
 
-from service_fakes import ALEX, CODE, GROUP, IDLE, Bench, running, sliced_file
+from service_fakes import (ALEX, CODE, CONNECTOR, GROUP, IDLE, OTHER_GROUP, Bench, running,
+                           sliced_file)
 
 #: The relay's default overlap after its start.
 OVERLAP_S = RelaySettings().overlap_s
@@ -386,3 +387,42 @@ def test_two_relays_write_one_ending(old):
     assert len(endings) == 2 and endings[-1]['rule'] == 'seen_at_printer'
     assert (old.relay.printer(ALEX).body['printer']['last_ending']
             == new.relay.printer(ALEX).body['printer']['last_ending'])
+
+
+# -- a printer connector moved during a deploy ---------------------------------------------------
+
+def moved(bench):
+    return bench.relay.move_connector(ALEX, CONNECTOR, OTHER_GROUP, from_name='6238',
+                                      to_name='FRC 1678')
+
+
+def test_a_move_through_one_relay_is_followed_at_the_other(old):
+    old.paired()
+    new = old.restarted()
+    new.sync()                                     # the new relay holds both as they were
+    moved(old)
+    given = new.sync().get_json()['token']
+    assert new.relay.read_token(given)[1] == OTHER_GROUP
+
+
+def test_a_moved_record_is_left_alone_by_a_relay_that_does_not_know_it(old):
+    """The relay of before: to it `moved` is a state that is not `paired`, and no work is due
+    for one (its `_printers_round`), which is how `old` is made here."""
+    written = []
+    old.relay.history = lambda *entry: written.append(entry) or True
+    old.paired()
+    written.clear()
+    old.relay.moving.due = lambda record: False
+    new = old.restarted()
+    new.relay.history = lambda *entry: False       # so that the two lines stay to be written
+    assert moved(new).status == 200
+    before = dict(old.store.records)
+    for _ in range(3):
+        old.clock.advance(SETTINGS.token_collection_s)
+        old.relay.tick()
+    assert old.relay.printers(ALEX).body['connectors'] == []
+    assert (old.store.records, written) == (before, [])
+    lines = []
+    new.relay.history = lambda group, user, entry, entries: lines.append(entries) or True
+    new.relay.tick()
+    assert [line['how'] for [line] in lines] == ['moved_out', 'moved_in']
