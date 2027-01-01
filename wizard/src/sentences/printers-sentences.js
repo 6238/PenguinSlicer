@@ -186,6 +186,9 @@ export const ADD_IT_AGAIN = 'Add it again to send to it.';
 // "Printer connectors of different ages", word for word)
 export const KIND_OF_PRINTER = 'Kind of printer';
 export const BAMBU_LAB = 'Bambu Lab';
+export const PRUSA = 'Prusa';
+export const MODEL_OF_PRUSA = 'Model';
+export const CHOOSE_A_MODEL = 'Choose a model';
 export const USERNAME_LABEL = 'Username';
 export const PASSWORD_LABEL = 'Password';
 export const NEW_USERNAME = 'New username';
@@ -218,6 +221,6 @@ export const STATED_MODEL = (model) => `The printer says that it is a ${model}.`
 export const ADD_PRUSA_REJECTED = ['PrusaLink rejected the username or the password.', 'Type the ones that open the PrusaLink page of the printer, then press Add printer again.'];
 export const ADD_PRUSA_SILENT = ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, and that the printer and its Raspberry Pi are on.'];
 export const ADD_NOT_PRUSALINK = ['What answered at that IP address is not PrusaLink.', 'Check the IP address on the printer\'s screen.'];
-export const ADD_OTHER_MODEL = ['The printer at that IP address is not a Prusa MK3S+.', 'Choose its model under Kind of printer.'];
+export const ADD_OTHER_MODEL = ['The printer at that IP address is not a Prusa MK3S+.', 'Choose the right one under Model.'];
 export const ADD_PRINTER_NOT_TOLD = ['PrusaLink answered, but it has not reached its printer.', 'Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again.'];
 export const ADD_PRUSALINK_TOO_OLD = ['This PrusaLink is too old for PenguinSlicer.', 'Update PrusaLink to version 0.7 or later, then press Add printer again.'];

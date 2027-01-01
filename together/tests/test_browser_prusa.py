@@ -40,7 +40,7 @@ def test_a_prusa_is_added_and_a_petg_plate_goes_from_the_h2s_to_it_printed_and_s
     model, name = f"Prusa {prusa.model}", f"Bench {prusa.model}"
     pair_and_add(w, wizard_front, wizard_connector, simulated_printer, name="Bench H2S")
     open_printers(w)
-    prusa_id = add_in_the_printers_section(w, wizard_front, "Shop", prusa, name, kind=model)
+    prusa_id = add_in_the_printers_section(w, wizard_front, "Shop", prusa, name, prusa=prusa.model)
     close_printers(w)
     w.add_parts([CLAMP_PLATE])
     w.next("settings")

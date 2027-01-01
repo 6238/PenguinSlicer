@@ -54,7 +54,8 @@ function setUp(list = LIST) {
 }
 function adding(context, { model = 'Prusa MK3S+' } = {}) {
   const task = createAddPrinterTask({ ...context, connectorId: SHOP.id });
-  task.setKind(model);
+  task.setKind('prusa');
+  task.setPrusa(model);
   return task;
 }
 function fill(task) {
@@ -92,9 +93,38 @@ test('an MK3S+ is sent without a model, as a front server of before takes it', a
 test('a printer connector that knows the MK3S+ alone: said of the model chosen, and the MK3S+ still added', () => {
   const task = adding(setUp(shopIs({ adds: { prusa: 'yes', prusa_models: 'restart' } })), { model: 'Prusa CORE One L' });
   assert.equal(task.model().lacks.text, 'Shop cannot add a Prusa CORE One L yet. Restart it on its computer: it then brings itself up to date.');
-  task.setKind('Prusa MK3S+');
+  task.setPrusa('Prusa MK3S+');
   assert.equal(task.model().lacks, null);
   assert.equal(adding(setUp(shopIs({ adds: { prusa: 'yes' } })), { model: 'Prusa XL' }).model().lacks.text.slice(0, 32), 'Shop cannot add a Prusa XL yet. ', 'a front server of before');
+});
+
+test('Prusa with no model chosen: the fields, and Add printer off until one is; both kept while the maker is changed', () => {
+  const task = adding(setUp(shopIs({})), { model: null });
+  fill(task);
+  task.set('name', 'Third');
+  const { prusa, keys, lacks, canAdd } = task.model();
+  assert.deepEqual([prusa, keys, lacks, canAdd], [null, ['name', 'address', 'username', 'password'], null, false]);
+  task.setPrusa('Prusa XL');
+  assert.equal(task.model().canAdd, true);
+  task.setKind('bambu');
+  assert.equal(task.model().canAdd, false, 'a Bambu Lab printer\'s other fields are empty');
+  task.setKind('prusa');
+  assert.deepEqual([task.model().prusa, task.model().fields.password, task.model().canAdd], ['Prusa XL', ADD.values.password, true]);
+  task.setPrusa('');
+  assert.deepEqual([task.model().prusa, task.model().canAdd], [null, false], 'back on Choose a model');
+});
+
+test('no model chosen: a printer connector that can add no Prusa is said at once, one that can add some when the model is', () => {
+  const lacks = (adds, house = {}) => {
+    const list = shopIs({ adds, connector_os: 'Windows' });
+    return adding(setUp({ ...list, connectors: list.connectors.map((c) => (c.id === HOUSE.id ? { ...c, adds: house } : c)) }), { model: null }).model().lacks;
+  };
+  const none = { prusa: 'restart', prusa_models: 'restart' };
+  assert.equal(lacks(none).text, 'Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date.');
+  assert.equal(lacks({ prusa: 'yes', prusa_models: 'restart' }), null);
+  // "can add it" is said of a printer connector that can add every model
+  assert.deepEqual(lacks(none, { prusa: 'yes', prusa_models: 'yes' }).others.map((c) => c.name), [HOUSE.name]);
+  assert.deepEqual(lacks(none, { prusa: 'yes', prusa_models: 'restart' }).others, []);
 });
 
 test('a front server of before names no kind: the field is not offered, and an addition carries none', async () => {
@@ -132,7 +162,7 @@ test('the ability comes while the form is open: the fields come by themselves, w
   assert.deepEqual([task.model().lacks, task.model().fields.name], [null, 'Third MK3S+']);
 });
 
-test('drawn: the kind first, the fields of the kind alone, and another printer connector that can add it', () => {
+test('drawn: the maker first, a Prusa\'s model under it, the fields of the kind alone, and another printer connector that can add it', () => {
   installDocument();
   const context = setUp(shopIs({}));
   const section = createPrintersSection({ ...context, offsetMin: PT });
@@ -145,21 +175,28 @@ test('drawn: the kind first, the fields of the kind alone, and another printer c
     for (const child of node.children ?? []) under(child, test, out);
     return out;
   };
-  const labels = () => under(host.element, (n) => n.tagName === 'LABEL').map((n) => n.textContent);
+  const labels = () => under(host.element, (n) => !n.hidden && n.children?.[0]?.tagName === 'LABEL').map((n) => n.children[0].textContent);
   const said = () => under(host.element, (n) => Boolean(n.textContent)).map((n) => n.textContent).join('\n');
   host.draw(section, 'add', { connector: HOUSE.id });
   assert.deepEqual(labels(), ['Kind of printer', 'Name', 'Serial number', 'IP address', 'Access code']);
-  const [kind] = under(host.element, (n) => n.tagName === 'SELECT');
-  assert.deepEqual(kind.children.map((o) => o.textContent), ['Bambu Lab', 'Prusa MK3S+', 'Prusa MK3.5', 'Prusa MK4', 'Prusa MK4S', 'Prusa MINI+', 'Prusa XL', 'Prusa CORE One', 'Prusa CORE One L']);
-  kind.value = 'Prusa MK3S+';
-  for (const listener of kind.listeners.get('change')) listener({});
-  assert.deepEqual(labels(), ['Kind of printer']);
+  const [kind, model] = under(host.element, (n) => n.tagName === 'SELECT');
+  const choose = (menu, value) => { menu.value = value; for (const listener of menu.listeners.get('change')) listener({}); };
+  assert.deepEqual(kind.children.map((o) => o.textContent), ['Bambu Lab', 'Prusa']);
+  assert.deepEqual(model.children.map((o) => o.textContent), ['Choose a model', 'MK3S+', 'MK3.5', 'MK4', 'MK4S', 'MINI+', 'XL', 'CORE One', 'CORE One L']);
+  assert.equal(model.children.find((o) => o.selected).textContent, 'Choose a model');
+  choose(kind, 'prusa');
+  assert.deepEqual(labels(), ['Kind of printer', 'Model']);
   assert.match(said(), /Alex's house cannot add a Prusa printer yet\. The printer connector for a Mac/);
   assert.match(said(), /Shop can add it\./);
   const [other] = under(host.element, (n) => n.tagName === 'BUTTON' && n.textContent === 'Add it to Shop');
   for (const listener of other.listeners.get('click')) listener({});
-  assert.deepEqual(labels(), ['Kind of printer', 'Name', 'IP address', 'Username', 'Password']);
+  assert.deepEqual(labels(), ['Kind of printer', 'Model', 'Name', 'IP address', 'Username', 'Password']);
   assert.equal(host.line, 'A new printer on Shop');
+  choose(model, 'Prusa CORE One L');
+  choose(kind, 'bambu');
+  assert.ok(!labels().includes('Model'));
+  choose(kind, 'prusa');
+  assert.equal(model.value, 'Prusa CORE One L');
   assert.doesNotMatch(said().replace('Bambu Lab', ''), BAMBU_WORDS);
 });
 
@@ -168,7 +205,7 @@ test('each result of an addition: the contract\'s two sentences, the fields kept
     rejected: ['PrusaLink rejected the username or the password.', 'Type the ones that open the PrusaLink page of the printer, then press Add printer again.'],
     address_silent: ['Nothing answered at that IP address within 15 seconds.', 'Check the IP address on the printer\'s screen, and that the printer and its Raspberry Pi are on.'],
     not_prusalink: ['What answered at that IP address is not PrusaLink.', 'Check the IP address on the printer\'s screen.'],
-    other_model: ['The printer at that IP address is not a Prusa MK3S+.', 'Choose its model under Kind of printer.'],
+    other_model: ['The printer at that IP address is not a Prusa MK3S+.', 'Choose the right one under Model.'],
     printer_not_told: ['PrusaLink answered, but it has not reached its printer.', 'Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again.'],
     prusalink_too_old: ['This PrusaLink is too old for PenguinSlicer.', 'Update PrusaLink to version 0.7 or later, then press Add printer again.'],
     already_added: ['The printer connector Shop already has this printer, as Bench MK3S+.'],

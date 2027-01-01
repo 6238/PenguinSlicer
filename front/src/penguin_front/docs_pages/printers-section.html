@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="772086831649144b30c3f22e1a892881939dfab5015e4daf19d025daea4c9139">
+<meta name="penguin-docs-inputs" content="f5e3183448923f66646148af45acb6ae1ec58ab24e171430cf997d7bb88ae87d">
 <title>Printers, printer connectors and nozzles in the configuration area · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -329,8 +329,9 @@ at its window for the pairing code it shows now.</li>
 <p><strong>Add a printer</strong> adds a printer to one printer connector. Each printer connector's row in the list
 has its own button for it, naming the printer connector, and the screen's line says, for example,
 &quot;A new printer on Shop&quot;.</p>
-<p>The first field, <strong>Kind of printer</strong>, is Bambu Lab or one of eight Prusa models. Bambu Lab is
-chosen when the screen opens. The other fields follow from it.</p>
+<p>The first field, <strong>Kind of printer</strong>, is Bambu Lab or Prusa. Bambu Lab is chosen when the screen
+opens. The other fields follow from it. What you typed, and the model you chose for a Prusa, stay
+when you change it and change it back.</p>
 <h3 id="a-bambu-lab-printers-fields">A Bambu Lab printer's fields</h3>
 <p>Before the fields, the screen says &quot;PenguinSlicer reaches a printer only when LAN Only Mode and
 Developer Mode are both on.&quot; These are two switches on the printer's touchscreen:
@@ -347,6 +348,9 @@ which open <a href="/docs/printer-models">Printer models and nozzles</a>.</p>
 </ul>
 <h3 id="a-prusas-fields">A Prusa's fields</h3>
 <ul>
+<li><strong>Model</strong>: MK3S+, MK3.5, MK4, MK4S, MINI+, XL, CORE One or CORE One L. PenguinSlicer chooses none for
+you, and <strong>Add printer</strong> stays off until you choose one, since files for another model are wrong for
+your printer.</li>
 <li><strong>Name</strong>: what people will know the printer by, 1 to 40 characters.</li>
 <li><strong>IP address</strong>: the one the printer's own screen shows. If you reach PrusaLink by a name, such as
 <code>prusalink.local</code>, you can type that name instead.</li>
@@ -358,9 +362,9 @@ Get the printer ready says where to find them, for <a href="/docs/set-up-a-print
 <p>There is no serial number to type: the printer connector reads it from PrusaLink.</p>
 <h3 id="when-the-printer-connector-cannot-add-a-prusa">When the printer connector cannot add a Prusa</h3>
 <p>If the printer connector was started before PenguinSlicer could send to a Prusa, choosing a Prusa
-shows a message in place of the fields. A printer connector that can add an MK3S+ and is too old for the
-other models shows it for those, with the model's name, as in &quot;Shop cannot add a Prusa MK4S yet.&quot; It says
-whether a restart helps:</p>
+shows a message in place of the fields under <strong>Model</strong>. When the printer connector can add an MK3S+ and is
+too old for the other models, the message comes once you choose one of those, with the model's name, as in
+&quot;Shop cannot add a Prusa MK4S yet.&quot; It says whether a restart helps:</p>
 <ul>
 <li>&quot;Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to
 date.&quot; See <a href="/docs/run-the-printer-connector#restart-it">Restart it</a>.</li>
@@ -435,8 +439,8 @@ address on the printer's screen, that the printer is on, and that PrusaLink is e
 Settings, Network, PrusaLink.&quot;</li>
 <li>&quot;What answered at that IP address is not PrusaLink.&quot; with &quot;Check the IP address on the printer's
 screen.&quot; Another device has that IP address.</li>
-<li>&quot;The printer at that IP address is not a Prusa MK3S+.&quot; with &quot;Choose its model under Kind of
-printer.&quot; The printer is not added.</li>
+<li>&quot;The printer at that IP address is not a Prusa MK3S+.&quot; with &quot;Choose the right one under
+Model.&quot; The printer is not added.</li>
 <li>&quot;PrusaLink answered, but it has not reached its printer.&quot; with &quot;Check that the printer is on and that
 its cable to the Raspberry Pi is in place, then press Add printer again.&quot; On every model but the MK3S+
 it says &quot;PrusaLink answered, but it did not say which printer it is.&quot; with &quot;Check that the printer has
