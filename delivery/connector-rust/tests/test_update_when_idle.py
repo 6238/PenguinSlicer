@@ -76,7 +76,7 @@ class UpdateWhenIdle(ProgramCase):
 
     def test_a_program_that_does_not_start_in_its_place_leaves_the_connector_running(self):
         bad = self.home / "bad"
-        bad.write_bytes(b"no program")
+        bad.write_bytes(self.installed[:4] + b"\0" * 5000)
         bad.chmod(0o755)
         self.more = {"STAND_IN": "spoils itself", "SPOILED_WITH": str(bad)}
         process = self.pair()

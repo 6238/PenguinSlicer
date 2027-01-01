@@ -16,11 +16,13 @@ fn main() -> ExitCode {
                 }
             }
             "spoils itself" => {
-                // It passes the trial, and what then takes the place is SPOILED_WITH.
+                // It passes the trial, and what then takes the place is SPOILED_WITH. Windows lets no
+                // program that runs be removed, so it goes beside that file.
                 let file = std::env::current_exe().unwrap();
+                let with = std::path::PathBuf::from(std::env::var_os("SPOILED_WITH").unwrap());
                 println!("{}", version::words());
-                std::fs::remove_file(&file).unwrap();
-                std::fs::copy(std::env::var_os("SPOILED_WITH").unwrap(), &file).unwrap();
+                std::fs::rename(&file, with.with_extension("was")).unwrap();
+                std::fs::copy(with, &file).unwrap();
             }
             "ends with an error" => return ExitCode::from(3),
             "is another" => println!("{}", version::mark("ffffffffffff")),
