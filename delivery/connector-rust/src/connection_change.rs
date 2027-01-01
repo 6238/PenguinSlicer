@@ -300,6 +300,11 @@ impl Changes {
         Some(Report { id: id.clone(), results: change.results.clone() })
     }
 
+    /// Whether a change has a value still to be tried, or a result PenguinSlicer has not heard.
+    pub fn in_hand(&self) -> bool {
+        self.state().current().is_some_and(|(_, change)| !change.answered)
+    }
+
     /// A sync that named `sent` was answered.
     pub fn synced(&self, sent: &Report) {
         if let Some((id, change)) = self.state().current()

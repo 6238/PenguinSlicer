@@ -1,5 +1,6 @@
-//! Bringing the program up to date, at the start of `run` and while the lock is held
-//! (the design's "Updating at each start").
+//! Bringing the program up to date, while the lock is held: at the start of `run` (the design's
+//! "Updating at each start"), and the same steps for a connector that runs, which
+//! `update_when_idle.rs` puts in their places.
 //!
 //! One start makes at most one update. Whatever fails, the program that runs goes on as it is
 //! and says why in one line. This module, reading the settings and taking the lock are what no
@@ -24,10 +25,11 @@ use crate::relay_client::{in_words, over_https};
 use crate::run_lock::RunLock;
 use crate::screen::say;
 use crate::swap::{self, NotSwapped};
+use crate::trial::{self, Shown};
 use crate::{interrupt, version};
 
 /// This system's name in the download addresses.
-const SYSTEM: &str = if cfg!(windows) {
+pub const SYSTEM: &str = if cfg!(windows) {
     "windows"
 } else if cfg!(target_os = "macos") {
     "mac"
@@ -47,6 +49,7 @@ const BEGINNINGS: &[&[u8]] = if cfg!(windows) {
 const MAX_ANSWER: u64 = 64 * 1024;
 const MAX_PROGRAM: u64 = 200 * 1024 * 1024;
 const PIECE: usize = 64 * 1024;
+const TRIAL_ASKS_S: f64 = 20.0;
 
 /// The waits, as settings the tests shorten.
 #[derive(Clone, Copy, Debug)]
@@ -89,49 +92,139 @@ struct Current {
     sha256: String,
 }
 
+/// Why a running connector has no new program to put in its place.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NoNew {
+    /// The one wanted is not served now, as while a deploy has two front servers answer.
+    Gone(Reason),
+    /// Another try may do better.
+    Failed(Reason),
+    /// The new program fails by itself, and would again.
+    Faulty(Reason),
+}
+
+impl From<Reason> for NoNew {
+    fn from(reason: Reason) -> Self {
+        if reason == NONE_TO_GIVE { Self::Gone(reason) } else { Self::Failed(reason) }
+    }
+}
+
+const NONE_TO_GIVE: &str = "PenguinSlicer has no printer connector to give";
+
+/// This program as it was started, which is how a new one is tried and started.
+#[derive(Clone)]
+pub struct Started {
+    pub program: PathBuf,
+    /// What was typed after its name.
+    pub given: Vec<OsString>,
+    /// The settings folder.
+    pub home: PathBuf,
+}
+
 /// A start that goes on with the program as it is.
 pub struct GoesOn {
     pub lock: RunLock,
     /// Whether PenguinSlicer said that this program is the one it serves, or why not. None when the
     /// program has no code id and asked nothing.
     pub fetched: Option<Result<(), String>>,
+    /// The code of a new program that failed by itself. This run does not try it again.
+    pub faulty: Option<String>,
 }
 
-/// Bring the program at `program` up to date from `address`. On success the new program runs
+/// Bring the program up to date from `address`. On success the new program runs
 /// and this never comes back. Otherwise it gives the lock back, or None when another start took
 /// it meanwhile.
-pub fn run(address: &str, program: &Path, given: &[OsString], waits: Waits, lock: RunLock) -> Option<GoesOn> {
-    let Some(own) = version::code_id() else { return Some(GoesOn { lock, fetched: None }) };
-    let new = match fetch_new(address, program, &own, waits) {
-        Ok(None) => return Some(GoesOn { lock, fetched: Some(Ok(())) }),
-        Ok(Some(new)) => new,
-        Err(reason) => return not_updated(reason, Some(lock)),
-    };
-    match change_over(program, &new, given, lock) {
-        Ok((lock, reason)) => {
-            let _ = std::fs::remove_file(&new);
-            not_updated(reason, lock)
+pub fn run(address: &str, started: &Started, waits: Waits, lock: RunLock) -> Option<GoesOn> {
+    let Some(own) = version::code_id() else { return Some(GoesOn { lock, fetched: None, faulty: None }) };
+    let mut code = None;
+    let another = |current: &Current| {
+        let wanted = current.code != own;
+        if wanted {
+            say("Updating the printer connector.");
+            code = Some(current.code.clone());
         }
-        Err(at) => {
-            say(&format!(
-                "The printer connector could not be updated, and its file is now named {}. \
-                 Rename it back before the next start, or download the printer connector again.",
-                at.display()
-            ));
-            crate::screen::keep_window();
-            std::process::exit(1);
+        wanted
+    };
+    let fetched = fetch_new(address, started, another, waits);
+    let new = match fetched {
+        Ok(None) => return Some(GoesOn { lock, fetched: Some(Ok(())), faulty: None }),
+        Ok(Some((new, _))) => new,
+        Err(NoNew::Faulty(reason)) => return not_updated(reason, Some(lock), code),
+        Err(NoNew::Gone(reason) | NoNew::Failed(reason)) => return not_updated(reason, Some(lock), None),
+    };
+    let in_place = match put_in_place(&started.program, &new.file) {
+        Ok(in_place) => in_place,
+        Err(NotInPlace::Kept(reason)) => {
+            let _ = std::fs::remove_file(&new.file);
+            return not_updated(reason, Some(lock), None);
+        }
+        Err(NotInPlace::Lost(at)) => ends_without_its_file(&at),
+    };
+    match in_place.start(&started.given, lock) {
+        NotStarted { lock, reason, lost: None } => not_updated(reason, lock, Some(new.code)),
+        NotStarted { lost: Some(at), .. } => ends_without_its_file(&at),
+    }
+}
+
+fn ends_without_its_file(at: &Path) -> ! {
+    say(&lost_words(at));
+    crate::screen::keep_window();
+    std::process::exit(1);
+}
+
+/// For a program that could be put neither in its place nor back.
+pub fn lost_words(at: &Path) -> String {
+    format!(
+        "The printer connector could not be updated, and its file is now named {}. \
+         Rename it back before the next start, or download the printer connector again.",
+        at.display()
+    )
+}
+
+/// The screen's line for an update that failed.
+pub fn not_updated_words(reason: &str) -> String {
+    format!("Could not update the printer connector ({reason}); running the one on this computer.")
+}
+
+fn not_updated(reason: Reason, lock: Option<RunLock>, faulty: Option<String>) -> Option<GoesOn> {
+    say(&not_updated_words(&reason));
+    lock.map(|lock| GoesOn { lock, fetched: Some(Err(reason)), faulty })
+}
+
+/// A program checked and tried, in its file beside the one that runs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct New {
+    pub file: PathBuf,
+    pub code: String,
+}
+
+/// For a connector that runs and was built at `built`: the program `code`, which PenguinSlicer named as a
+/// newer one. Whether it is newer, the program itself says: one that only the answer calls newer would be
+/// taken again and again.
+pub fn fetch_newer(
+    address: &str,
+    started: &Started,
+    (code, built): (&str, &str),
+    waits: Waits,
+) -> Result<New, NoNew> {
+    match fetch_new(address, started, |current| current.code == code, waits)? {
+        None => Err(NoNew::Gone("PenguinSlicer no longer has the newer one".to_owned())),
+        Some((new, Some(of_the_new))) if *of_the_new > *built => Ok(new),
+        Some((new, _)) => {
+            let _ = std::fs::remove_file(&new.file);
+            Err(NoNew::Faulty("the new one is not newer than this one".to_owned()))
         }
     }
 }
 
-fn not_updated(reason: Reason, lock: Option<RunLock>) -> Option<GoesOn> {
-    say(&format!("Could not update the printer connector ({reason}); running the one on this computer."));
-    lock.map(|lock| GoesOn { lock, fetched: Some(Err(reason)) })
-}
-
-/// The new program, downloaded beside `program`, checked and tried; None when PenguinSlicer
-/// serves the one that runs.
-fn fetch_new(address: &str, program: &Path, own: &str, waits: Waits) -> Result<Option<PathBuf>, Reason> {
+/// The program PenguinSlicer serves, downloaded beside this one, checked and tried, with the build time it
+/// gives itself; None when it is not `wanted`.
+fn fetch_new(
+    address: &str,
+    started: &Started,
+    mut wanted: impl FnMut(&Current) -> bool,
+    waits: Waits,
+) -> Result<Option<(New, Option<String>)>, NoNew> {
     let mut asked_again = false;
     let limits = Limits {
         silence: limit(waits.silence.as_secs_f64()),
@@ -139,76 +232,124 @@ fn fetch_new(address: &str, program: &Path, own: &str, waits: Waits) -> Result<O
     };
     loop {
         let current = ask_current(address, limits)?;
-        if current.code == own {
+        if !wanted(&current) {
             return Ok(None);
         }
-        let new = swap::new_name(program).map_err(|error| cannot_write(&error))?;
-        match download(address, &current, &new, limits).and_then(|matches| {
-            if matches {
-                try_new(&new, &current.code, limit(waits.first_start.as_secs_f64())).map(|()| true)
-            } else {
-                Ok(false)
-            }
-        }) {
-            Ok(true) => return Ok(Some(new)),
+        let new = swap::new_name(&started.program).map_err(|error| cannot_write(&error))?;
+        let tried = match download(address, &current, &new, limits) {
+            Ok(true) => trial::judged(
+                || try_new(&new, &current.code, started, limit(waits.first_start.as_secs_f64())),
+                || ask_current(address, limits).map(|_| ()),
+            )
+            .map(|built| Some((New { file: new.clone(), code: current.code }, built))),
             // A deploy between the question and the download: ask once more.
-            Ok(false) if !asked_again => asked_again = true,
+            Ok(false) if !asked_again => {
+                asked_again = true;
+                let _ = std::fs::remove_file(&new);
+                continue;
+            }
             Ok(false) => {
-                let _ = std::fs::remove_file(&new);
-                return Err("the file that arrived is not the one PenguinSlicer named".to_owned());
+                Err(NoNew::Gone("the file that arrived is not the one PenguinSlicer named".to_owned()))
             }
-            Err(reason) => {
-                let _ = std::fs::remove_file(&new);
-                return Err(reason);
-            }
+            Err(reason) => Err(reason.into()),
+        };
+        if tried.is_err() {
+            let _ = std::fs::remove_file(&new);
         }
-        let _ = std::fs::remove_file(&new);
+        return tried;
     }
 }
 
-/// Swap the two and start the new program. Comes back when that failed, with the old program in
-/// its place again and the lock when it could be taken again; `Err` names the old program's file
-/// when it could not be put back.
-fn change_over(
-    program: &Path,
-    new: &Path,
-    given: &[OsString],
-    lock: RunLock,
-) -> Result<(Option<RunLock>, Reason), PathBuf> {
-    let mut rename = |from: &Path, to: &Path| std::fs::rename(from, to);
-    let lost = |error: NotSwapped| match error {
-        NotSwapped::Kept(error) => Ok(cannot_write(&error)),
-        NotSwapped::Lost(at) => Err(at),
-    };
-    let aside = match swap::old_name(program) {
-        Ok(aside) => aside,
-        Err(error) => return Ok((Some(lock), cannot_write(&error))),
-    };
-    if let Err(error) = interrupt::held_off(|| swap::swap(program, new, &aside, &mut rename)) {
-        return Ok((Some(lock), lost(error)?));
+/// How the new program asks in its trial: it is to end before the old one's wait for it does.
+pub fn answers(address: &str) -> Result<(), Reason> {
+    let end = Instant::now() + limit(TRIAL_ASKS_S);
+    ask_current(address, Limits { silence: limit(TRIAL_ASKS_S / 2.0), end }).map(|_| ())
+}
+
+/// A new program in the place of this one, which lies aside and still runs.
+#[derive(Debug, PartialEq)]
+pub struct InPlace {
+    program: PathBuf,
+    /// Where the new one came from, and goes back to when it does not start.
+    new: PathBuf,
+    aside: PathBuf,
+}
+
+/// Why the new program is not in the place of this one.
+#[derive(Debug, PartialEq)]
+pub enum NotInPlace {
+    /// This one is where it was.
+    Kept(Reason),
+    /// This one's file has this name now, and nothing has its own.
+    Lost(PathBuf),
+}
+
+/// The new program did not start.
+pub struct NotStarted {
+    /// None when another start took it meanwhile.
+    pub lock: Option<RunLock>,
+    pub reason: Reason,
+    /// The old program's file, when it could not be put back.
+    pub lost: Option<PathBuf>,
+}
+
+fn renamed(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::rename(from, to)
+}
+
+/// Swap the two files. Nothing that runs is touched.
+pub fn put_in_place(program: &Path, new: &Path) -> Result<InPlace, NotInPlace> {
+    let aside = swap::old_name(program).map_err(|error| NotInPlace::Kept(cannot_write(&error)))?;
+    interrupt::held_off(|| swap::swap(program, new, &aside, &mut renamed)).map_err(|error| match error {
+        NotSwapped::Kept(error) => NotInPlace::Kept(cannot_write(&error)),
+        NotSwapped::Lost(at) => NotInPlace::Lost(at),
+    })?;
+    Ok(InPlace { program: program.to_owned(), new: new.to_owned(), aside })
+}
+
+impl InPlace {
+    #[cfg(test)]
+    pub fn for_tests(program: &Path) -> Self {
+        Self { program: program.into(), new: "new".into(), aside: "aside".into() }
     }
-    let home = lock.home().to_owned();
-    drop(lock);
-    let error = swap::start(program, given);
-    let reason = format!("the new one did not start: {}", one_line(error));
-    if let Err(error) = interrupt::held_off(|| swap::swap_back(program, new, &aside, &mut rename)) {
-        // `Kept` here is the new program in the old one's place, which the next start tries.
-        lost(error)?;
+
+    /// Start the new program. Comes back only when it did not start, with the old one in its place again.
+    pub fn start(self, given: &[OsString], lock: RunLock) -> NotStarted {
+        let InPlace { program, new, aside } = self;
+        let home = lock.home().to_owned();
+        drop(lock);
+        let error = swap::start(&program, given);
+        let reason = format!("the new one did not start: {}", one_line(error));
+        let back = interrupt::held_off(|| swap::swap_back(&program, &new, &aside, &mut renamed));
+        let lost = match back {
+            Ok(()) => {
+                let _ = std::fs::remove_file(&new);
+                None
+            }
+            // The new program stays in the old one's place, and the next start tries it.
+            Err(NotSwapped::Kept(_)) => None,
+            Err(NotSwapped::Lost(at)) => Some(at),
+        };
+        NotStarted { lock: RunLock::take(&home).ok(), reason, lost }
     }
-    Ok((RunLock::take(&home).ok(), reason))
 }
 
 fn cannot_write(error: &std::io::Error) -> Reason {
     format!("its folder cannot be written to: {}", one_line(error))
 }
 
-/// Start the new program for a moment: this computer lets it run, and it says it is the code
-/// PenguinSlicer named.
-fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
+/// Start the new program for its trial (`trial.rs`): this computer lets it run, and it says that it is the
+/// code PenguinSlicer named, and how it fared.
+fn try_new(new: &Path, code: &str, started: &Started, limit: Duration) -> Result<Shown, NoNew> {
     let refused =
         |error: std::io::Error| format!("this computer did not start the new one: {}", one_line(error));
+    let typed = match started.given.split_first() {
+        Some((command, options)) if command == "run" => options,
+        _ => &started.given,
+    };
     let mut command = Command::new(new);
-    command.arg("version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+    command.args(["version", trial::OPTION]).args(typed);
+    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(unix)]
     swap::never_by_a_shell(&mut command).map_err(refused)?;
     let mut child = command.spawn().map_err(refused)?;
@@ -238,14 +379,11 @@ fn try_new(new: &Path, code: &str, limit: Duration) -> Result<(), Reason> {
     };
     match (said, ended) {
         (Ok(said), Some(status)) if status.success() => {
-            if String::from_utf8_lossy(&said).lines().next() == Some(version::mark(code).as_str()) {
-                Ok(())
-            } else {
-                Err("the new one is not the one PenguinSlicer named".to_owned())
-            }
+            let said = String::from_utf8_lossy(&said);
+            trial::read(&said, code, &started.home, version::build_time().as_deref())
         }
-        (Ok(_), Some(status)) => Err(format!("the new one stopped with an error: {status}")),
-        _ => Err("the new one did not say what it is in time".to_owned()),
+        (Ok(_), Some(status)) => Err(NoNew::Faulty(format!("the new one stopped with an error: {status}"))),
+        _ => Err(NoNew::Failed("the new one did not say what it is in time".to_owned())),
     }
 }
 
@@ -283,7 +421,6 @@ fn read_current(body: &[u8]) -> Option<Current> {
 
 /// Download the program to `new`; whether its size, its SHA-256 and its beginning are right.
 fn download(address: &str, current: &Current, new: &Path, limits: Limits) -> Result<bool, Reason> {
-    say("Updating the printer connector.");
     let mut matches = false;
     twice(|| {
         let _ = std::fs::remove_file(new);
@@ -378,7 +515,7 @@ fn listen(
             Err(RecvTimeoutError::Timeout) if left < limits.silence => return too_long(),
             Ok(Heard::Status(200)) => {}
             Ok(Heard::Status(404)) => {
-                return Err(NotFetched::Final("PenguinSlicer has no printer connector to give".to_owned()));
+                return Err(NotFetched::Final(NONE_TO_GIVE.to_owned()));
             }
             Ok(Heard::Status(status)) => {
                 let reason = format!("PenguinSlicer answered {status}");

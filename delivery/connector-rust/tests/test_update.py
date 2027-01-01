@@ -43,6 +43,35 @@ class Update(ProgramCase):
         process.stdin.flush()
         self.assertEqual(process.wait(), 7)
 
+    def test_a_trial_shows_nothing_of_the_settings_and_writes_nothing(self):
+        self.settings(f'backend_url = "{self.server.address}"\ntoken = "made-up-token"\n\n[[printers]]\n'
+                      'id = "p1"\nname = "Shop"\naddress = "127.0.0.1"\nserial = "made-up-serial"\n'
+                      'access_code = "made-up-code"\n')
+        self.server.serve(OWN, self.installed)
+
+        def folder():
+            return {path: path.is_file() and path.read_bytes() for path in self.folder.rglob("*")}
+
+        before = folder()
+        process = self.start("version", "--trial")
+        said = process.communicate()[0]
+        self.assertEqual(said.splitlines()[2:], ["settings read", "PenguinSlicer answered"])
+        self.assertNotIn("made-up", said)
+        self.assertEqual((folder(), self.server.asked), (before, [CURRENT]))
+
+    def test_an_earlier_release_of_before_the_trial_is_taken(self):
+        earlier = "2026-12-22T16:00:00Z"
+        self.serve(OTHER, stand_in(OTHER, earlier), earlier)
+        process = self.start(STAND_IN="knows no trial")
+        process.stdout.readline()
+        self.assertIn(f"stand-in {OTHER} runs", process.stdout.readline())
+        process.communicate("\n")
+
+    def test_a_later_program_that_knows_no_trial_is_not_taken(self):
+        self.serve(OTHER, stand_in())
+        _, said = self.run_it(STAND_IN="knows no trial")
+        self.assert_kept(said, "did not show that it works")
+
     def test_a_server_that_always_names_another_costs_one_swap_and_then_it_runs(self):
         # Each question is answered with a code id that is not the asker's.
         codes = iter([OTHER, THIRD, OTHER, THIRD])
@@ -54,7 +83,7 @@ class Update(ProgramCase):
         self.server.answers[CURRENT] = current
         status, said = self.run_it()
         self.assertEqual(status, 0)
-        self.assertEqual(self.server.asked, [CURRENT, FILE])
+        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT])
         self.assertEqual(said.count(RUNS), 1)
 
     def test_a_deploy_between_the_question_and_the_download_is_asked_about_once_more(self):
@@ -68,7 +97,7 @@ class Update(ProgramCase):
 
         self.server.answers[CURRENT] = current
         _, said = self.run_it()
-        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT, FILE])
+        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT, FILE, CURRENT])
         self.assertNotIn(NOT_UPDATED, said)
         self.assertEqual(self.program.read_bytes(), self.server.program)
 
@@ -131,7 +160,7 @@ class Update(ProgramCase):
 
         self.server.answers[FILE] = cut
         _, said = self.run_it()
-        self.assertEqual(self.server.asked, [CURRENT, FILE, FILE])
+        self.assertEqual(self.server.asked, [CURRENT, FILE, FILE, CURRENT])
         self.assertNotIn(NOT_UPDATED, said)
         self.assertEqual(self.program.read_bytes(), whole)
 
@@ -262,7 +291,7 @@ class Update(ProgramCase):
         go_on.set()
         first.stdout.readline()
         self.assertIn("from an update: true", first.stdout.readline())
-        self.assertEqual(self.server.asked, [CURRENT, FILE])
+        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT])
 
     def test_leftovers_go_at_the_next_start_and_nothing_else_does(self):
         self.server.serve(OWN, self.installed)

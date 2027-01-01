@@ -2388,7 +2388,8 @@ of an earlier code, behaved as above, both when it was of that earlier code and 
 | `/connector/names.json` | (not named) | `application/json` |
 
 Every executable ever downloaded asks `/connector/current` at each start and then downloads its own
-system's file, so these addresses, the three fields and their meaning are never removed or
+system's file (one of since Fri 2027-01-01 also
+[while it runs](connector-relay.md#the-update-of-a-connector-that-runs)), so these addresses, the three fields and their meaning are never removed or
 changed; a new field may be added. None of these answers is ever a redirect, which the
 executable does not follow.
 

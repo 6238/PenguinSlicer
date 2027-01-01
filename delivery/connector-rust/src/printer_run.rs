@@ -125,6 +125,8 @@ pub(crate) struct State {
     pub hold: Option<StartHold>,
     /// The main loop's last picture, and the printer's state at the last sync.
     pub picture: Option<Picture>,
+    /// Whether the printer's last word, whatever came since, leaves room for a print that goes on.
+    may_print: bool,
     pub last_state: Option<PrinterState>,
     /// PenguinSlicer said to forget this printer: no job of it goes on, and no start goes to it, a yes
     /// from the gate in hand or not.
@@ -264,6 +266,7 @@ impl PrinterRun {
                 start_note,
                 hold: None,
                 picture: None,
+                may_print: false,
                 last_state: None,
                 forgotten: false,
                 running: None,
@@ -381,6 +384,9 @@ impl PrinterRun {
         self.sighting.sees(&picture, fresh);
         let mut state = self.state();
         let changed = state.last_state != Some(picture.state);
+        if picture.state != PrinterState::Unreachable {
+            state.may_print = !file_removal::is_free(picture.state);
+        }
         state.picture = Some(picture);
         changed
     }
@@ -505,6 +511,29 @@ impl PrinterRun {
 
     pub(crate) fn is_idle(&self) -> bool {
         self.state().running.is_none() && !self.sighting.watching_ours()
+    }
+
+    /// Why this printer needs the connector to go on as it is, in a word. None also while the printer is
+    /// away, unless a print went on when it was last heard. The main loop removes a file itself, so none
+    /// is under way while it asks this.
+    pub(crate) fn busy(&self) -> Option<&'static str> {
+        let (delivery, start, answer, print) = {
+            let state = self.state();
+            let delivery = state.running.is_some() || state.cancelling.is_some() || !state.offered.is_empty();
+            // A Prusa's ending is told once.
+            let print = state.may_print || state.picture.as_ref().is_some_and(|own| own.ending.is_some());
+            (delivery, state.hold.is_some(), state.answer_waits.is_some(), print)
+        };
+        let looks = self.looks.as_ref().is_some_and(|looks| !looks.is_idle());
+        [
+            ("delivery", delivery),
+            ("start", start),
+            ("warning_answer", answer || self.answer_unsynced()),
+            ("printing", print || self.sighting.sight().watch.is_some()),
+            ("connection", looks),
+        ]
+        .into_iter()
+        .find_map(|(why, holds)| holds.then_some(why))
     }
 
     /// PenguinSlicer said to forget this printer, or its pairing was removed. Only a start already sent

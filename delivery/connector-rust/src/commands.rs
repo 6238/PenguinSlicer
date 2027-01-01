@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::joined::Ended;
 use crate::ports::{Clock, Stop};
 use crate::run_lock::{NotTaken, RunLock};
 use crate::screen::{say, show};
@@ -13,8 +14,9 @@ use crate::settings::{self, NotRead, Settings};
 use crate::system::{SystemChance, SystemClock};
 use crate::timing::Timing;
 use crate::typed::Typed;
-use crate::update::{self, GoesOn, Waits};
-use crate::{interrupt, joined, limits, pair, pairing, settings_writer, status, swap, version};
+use crate::update::{self, GoesOn, InPlace, NotStarted, Started, Waits};
+use crate::update_when_idle::Served;
+use crate::{interrupt, joined, limits, pair, pairing, settings_writer, status, swap, trial, version};
 
 /// The settings folder, beside the program, as either connector keeps it.
 const SETTINGS_FOLDER: &str = "printer-connector";
@@ -50,13 +52,18 @@ struct Asked {
 /// Run what was typed; the program's status.
 pub fn main(given: &[OsString]) -> u8 {
     let words: Vec<String> = given.iter().map(|word| word.to_string_lossy().into_owned()).collect();
-    let (command, options) = match words.split_first() {
+    let (command, mut options) = match words.split_first() {
         Some((first, options)) if !first.starts_with("--") || first == "--version" || first == "--help" => {
             (&**first, options)
         }
         _ => ("run", &words[..]),
     };
     let command: fn(Asked, &[OsString], PathBuf) -> u8 = match command {
+        // All else after `version` is ignored, by every program ever released.
+        "version" if options.first().is_some_and(|option| option == trial::OPTION) => {
+            options = &options[1..];
+            show_the_trial
+        }
         "version" | "--version" => {
             println!("{}", version::words());
             return 0;
@@ -167,6 +174,24 @@ fn for_another(settings: &Settings, asked: &Asked, home: &Path) -> Option<String
     })
 }
 
+/// PenguinSlicer's address for a start: the settings', else the one typed, else the built-in one.
+fn address_of(asked: &Asked, read: &Result<Settings, NotRead>) -> String {
+    let in_settings = read.as_ref().ok().map(|settings| &*settings.backend_url);
+    in_settings
+        .filter(|url| settings::is_address(url))
+        .or(asked.backend.as_deref())
+        .unwrap_or(settings::BUILT_IN_ADDRESS)
+        .to_owned()
+}
+
+/// The trial of this program by the one it is to replace.
+fn show_the_trial(asked: Asked, _: &[OsString], program: PathBuf) -> u8 {
+    let home = home_of(&asked, &program);
+    let answer = update::answers(&address_of(&asked, &settings::read(&home)));
+    println!("{}\n{}", version::words(), trial::words(&home, answer));
+    0
+}
+
 fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
     interrupt::listen();
     let home = home_of(&asked, &program);
@@ -180,39 +205,61 @@ fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
         Err(status) => return status,
     };
     swap::remove_leftovers(&program);
-    let in_settings = read.as_ref().ok().map(|settings| &*settings.backend_url);
-    let address = in_settings
-        .filter(|url| settings::is_address(url))
-        .or(asked.backend.as_deref())
-        .unwrap_or(settings::BUILT_IN_ADDRESS)
-        .to_owned();
-    let went_on = if std::env::var_os(swap::FROM_UPDATE).is_some() {
+    let address = address_of(&asked, &read);
+    let started = Started { program, given: given.to_vec(), home };
+    let from_update = std::env::var_os(swap::FROM_UPDATE).is_some();
+    let went_on = if from_update {
         say("The printer connector is up to date.");
-        Some(GoesOn { lock, fetched: Some(Ok(())) })
+        Some(GoesOn { lock, fetched: Some(Ok(())), faulty: None })
     } else {
-        update::run(&address, &program, given, asked.waits, lock)
+        update::run(&address, &started, asked.waits, lock)
     };
-    let Some(GoesOn { lock, fetched }) = went_on else {
+    let Some(mut goes_on) = went_on else {
         say(RUN_TWICE);
         return FAILED;
     };
+    let mut after_update = from_update;
+    loop {
+        let (code, in_place, lock) = match run_once(&asked, &started, &address, goes_on, after_update) {
+            Ok(replaced) => replaced,
+            Err(status) => return status,
+        };
+        interrupt::ends();
+        if interrupt::asked() {
+            return 0;
+        }
+        say("The printer connector is updating itself to a new version. It starts again at once.");
+        let NotStarted { lock, reason, lost } = in_place.start(given, lock);
+        say(&match &lost {
+            Some(at) => update::lost_words(at),
+            None => update::not_updated_words(&reason),
+        });
+        let Some(lock) = lock else {
+            say(RUN_TWICE);
+            return FAILED;
+        };
+        goes_on = GoesOn { lock, fetched: Some(Err(reason)), faulty: Some(code) };
+        after_update = true;
+    }
+}
 
+/// Run until the connector stops, its status then the error, or until a newer program is in the place of
+/// this one: its code, and the lock still held.
+fn run_once(
+    asked: &Asked,
+    started: &Started,
+    address: &str,
+    GoesOn { lock, fetched, faulty }: GoesOn,
+    after_update: bool,
+) -> Result<(String, InPlace, RunLock), u8> {
+    let (home, program) = (&*started.home, &*started.program);
     let stop = Stop::default();
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::new(stop.clone()));
-    let typed = Typed::of(&program);
+    let typed = Typed::of(program);
     interrupt::asks(&stop);
-    let (settings, lock) = match settings_to_run(
-        &home,
-        &address,
-        &typed,
-        asked.timing.settings_look_seconds,
-        &*clock,
-        &stop,
-        lock,
-    ) {
-        Ok(Some(found)) => found,
-        Ok(None) => return 0,
-        Err(status) => return status,
+    let look_s = asked.timing.settings_look_seconds;
+    let Some((settings, lock)) = settings_to_run(home, address, &typed, look_s, &*clock, &stop, lock)? else {
+        return Err(0);
     };
     if !settings::is_address(&settings.backend_url) {
         say(&format!(
@@ -221,20 +268,35 @@ fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
             home.join(settings::FILE).display(),
             typed.say("pair")
         ));
-        return REFUSED;
+        return Err(REFUSED);
     }
-    if let Some(why) = for_another(&settings, &asked, &home) {
+    if let Some(why) = for_another(&settings, asked, home) {
         say(&why);
-        return REFUSED;
+        return Err(REFUSED);
     }
-    let started = joined::Start { home, settings, timing: asked.timing, typed, fetched, clock, stop };
-    let ended = joined::run(started);
-    drop(lock);
-    match ended {
-        Ok(()) => 0,
+    let update = Served::own().map(|own| joined::Updating {
+        own,
+        started: started.clone(),
+        waits: asked.waits,
+        faulty,
+    });
+    let (home, timing) = (home.to_owned(), asked.timing.clone());
+    match joined::run(joined::Start {
+        home,
+        settings,
+        timing,
+        typed,
+        fetched,
+        clock,
+        stop,
+        update,
+        after_update,
+    }) {
+        Ok(Ended::Replaced(code, in_place)) => Ok((code, in_place, lock)),
+        Ok(Ended::Stopped) => Err(0),
         Err(why) => {
             say(&format!("error: {why}"));
-            FAILED
+            Err(FAILED)
         }
     }
 }

@@ -302,6 +302,12 @@ impl Additions {
 
     // -- the checks ----------------------------------------------------------------------------------
 
+    /// Nothing waits, is checked, or is still to be told.
+    pub fn is_idle(&self) -> bool {
+        let state = self.state();
+        state.waiting.is_empty() && !state.busy && state.results.is_empty()
+    }
+
     /// Begin the next check when none runs.
     pub fn work(self: &Arc<Self>) {
         let addition = {

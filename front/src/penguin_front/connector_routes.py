@@ -10,7 +10,9 @@ server's bound on any request's body, refused from 7,864,321 bytes by
 65,536). Its answer is
 sent back unchanged but for the two headers every answer of the front server carries,
 `X-PenguinSlicer-Version` and `Cache-Control: no-store`, which replace any of the relay's of
-those names.
+those names, and a third, `X-PenguinSlicer-Connector`, while the front server serves the
+printer connector as one executable: the program it serves for each system, by which a
+connector that runs learns that a newer one is there.
 
 The path must begin `/printer/` as sent (the request's target, still percent-encoded, as the
 rules for every request read it), so that a target such as `//printer/x` (whose leading
@@ -46,7 +48,18 @@ PREFIX = "/printer/"
 DOWNLOAD_PREFIX = "/printer/download/"
 #: The headers the front server puts on every answer, the relay's own of these names
 #: replaced.
-OWN_HEADERS = ("X-PenguinSlicer-Version", "Cache-Control")
+OWN_HEADERS = ("X-PenguinSlicer-Version", "Cache-Control", "X-PenguinSlicer-Connector")
+
+
+def own_headers(version, connector):
+    """Those headers for the front server's `version`; `connector` is the connector version it
+    serves, or None."""
+    headers = [("X-PenguinSlicer-Version", version), ("Cache-Control", "no-store")]
+    if connector is not None:
+        served = ", ".join(f"{system}={program.code} {program.built}"
+                           for system, program in sorted(connector.programs.items()))
+        headers.append(("X-PenguinSlicer-Connector", served))
+    return headers
 
 
 def is_connector_request(environ):
@@ -103,13 +116,13 @@ def routing(front_app, ctx):
         relay = ctx["relay"]
         if relay is None or not is_connector_request(environ):
             return front_app(environ, start_response)
-        return _to_relay(relay, environ, start_response, ctx["version"], ctx["log"],
-                         ctx["settings"])
+        own = own_headers(ctx["version"], ctx["connector_files"].version)
+        return _to_relay(relay, environ, start_response, own, ctx["log"], ctx["settings"])
 
     return application
 
 
-def _to_relay(relay, environ, start_response, version, log, settings):
+def _to_relay(relay, environ, start_response, own, log, settings):
     address, scheme = client_of(environ, settings)
     environ = dict(environ, REMOTE_ADDR=address)
     environ["wsgi.url_scheme"] = scheme
@@ -119,7 +132,7 @@ def _to_relay(relay, environ, start_response, version, log, settings):
         began.append(True)
         kept = [(name, value) for name, value in headers
                 if name.lower() not in {h.lower() for h in OWN_HEADERS}]
-        kept += [("X-PenguinSlicer-Version", version), ("Cache-Control", "no-store")]
+        kept += own
         if exc_info is not None:
             return start_response(status, kept, exc_info)
         return start_response(status, kept)
@@ -138,6 +151,5 @@ def _to_relay(relay, environ, start_response, version, log, settings):
                                 "the server log")).encode()
         start_response("500 Internal Server Error",
                        [("Content-Type", "application/json"),
-                        ("Content-Length", str(len(body))),
-                        ("X-PenguinSlicer-Version", version), ("Cache-Control", "no-store")])
+                        ("Content-Length", str(len(body))), *own])
         return [body]
