@@ -46,6 +46,13 @@ test('config_history_downloaded carries exactly its example\'s fields: the entry
   assert.deepEqual(sent(server), [line]);
 });
 
+test('slicer_presets_read carries exactly its example\'s fields', async () => {
+  const { server, reports } = setUp();
+  const line = JSON.parse(readFileSync(join(EXAMPLES, 'wizard-front', 'report-failure-slicer-presets-read.json'), 'utf8'));
+  assert.equal(await reports.pageLine('slicer_presets_read', { ...fieldsOf(line), name: 'Workshop PETG' }), true);
+  assert.deepEqual(sent(server), [line]);
+});
+
 test('a front server that refuses config_history_downloaded ends that line alone', async () => {
   const { server, reports } = setUp();
   server.script('POST', '/api/reports/failure', steps.report(errorReport('front.bad_request')));

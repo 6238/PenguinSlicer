@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { withForDownload, ADD_DOWNLOAD_SCREEN } from '../src/config/for-download.js';
 import { createPrintersSection, PRINTERS_SCREENS } from '../src/config/printers/section.js';
 import {
-  ADD_FILAMENT_SCREENS, FILAMENT_SCREENS, HISTORY_SCREENS, STAGE_3_SECTIONS, createSectionRegistry, filamentSectionId,
+  ADD_FILAMENT_SCREENS, FILAMENT_SCREENS, HISTORY_SCREENS, SLICER_IMPORT_SCREENS, STAGE_3_SECTIONS, createSectionRegistry, filamentSectionId,
 } from '../src/config/sections.js';
 import { registerStage3Sections } from '../src/config/stage-3.js';
 import { SCREEN_HELP_TEXTS } from '../src/help/screen-help-texts.js';
@@ -80,7 +80,7 @@ test('the key: the configuration area first, then advanced settings, then the st
   assert.equal(screenKeyOf(state({ step: 'send', configOpen: false, configScreen: { section: 'printers', screen: 'pair' } })), 'step:send');
 });
 
-// Every one of the eighteen screens to the help id it shows: a swap of two help texts' `screens`
+// Every one of the screens to the help id it shows: a swap of two help texts' `screens`
 // lines (each still holding exactly one screen, so every coverage test above passes) fails here.
 const area = (section, screen) => state({ configOpen: true, configScreen: { section, screen } });
 const PAIRING = [
@@ -101,10 +101,11 @@ const PAIRING = [
   [area(filamentSectionId('dpetg'), FILAMENT_SCREENS.addProfile), 'config-add-profile'],
   [area(filamentSectionId('dpetg'), FILAMENT_SCREENS.profileAdvanced), 'config-profile-advanced'],
   [area(STAGE_3_SECTIONS.addFilament, ADD_FILAMENT_SCREENS.search), 'config-add-filament'],
+  [area(STAGE_3_SECTIONS.slicerImport, SLICER_IMPORT_SCREENS.presets), 'config-slicer-import'],
   [area(STAGE_3_SECTIONS.history, HISTORY_SCREENS.entries), 'config-history'],
 ];
 
-test('each of the eighteen screens shows its own help text', () => {
+test('each of the screens shows its own help text', () => {
   assert.equal(PAIRING.length, Object.keys(SCREEN_HELP_TEXTS).length, 'one row for every help text');
   assert.equal(new Set(PAIRING.map(([, id]) => id)).size, PAIRING.length, 'no help text twice');
   for (const [at, id] of PAIRING) assert.equal(screenHelpFor(at, SCREEN_HELP_TEXTS)?.id, id, `${screenKeyOf(at)} shows ${id}`);

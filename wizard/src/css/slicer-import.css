@@ -1,0 +1,14 @@
+/* The import from Bambu Studio or Orca Slicer (src/config/slicer-import/). Its rows are Add a
+   filament's (filaments.css); only what they hold besides is here: a name and a filament under each
+   row's text, in line with it. */
+/* its name, which names both programs, whole in the list and the menu of sections */
+#wizard .cfg-rail-it[data-section=slicer_import], #wizard .cfg-mn-it[data-section=slicer_import] { white-space: normal; }
+#wizard .cfg-import-top { margin-bottom: 12px; }
+#wizard .cfg-import > .cfg-grp:first-child { margin-top: 0; }
+#wizard .cfg-import-own { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 0 12px 0 40px; }
+#wizard .cfg-import-own[hidden] { display: none; }
+#wizard .cfg-import-own > .cfg-fld { flex: 1 1 180px; }
+/* the label of a field here holds its field, so it is no row's label */
+#wizard .cfg-import-own .cfg-fld > label { display: block; padding: 0; cursor: default; }
+#wizard .cfg-import-own .cfg-in { margin: 4px 0 0; }
+#wizard .cfg-import-refused { padding: 8px 12px; }

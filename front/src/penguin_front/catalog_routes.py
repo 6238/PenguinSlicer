@@ -10,9 +10,8 @@ refusal of the slice service's passed byte for byte with its status; `503
 front.slice_unreachable` when it does not answer.
 
 - `POST /api/catalog/entries` acts for no Onshape group. The page's body is passed on as it
-  came, but for `process_names`, which is the front server's own (its conversion of a format 1
-  configuration asks the slice service by it; the plan's decision 6): a body holding it is
-  passed on without it. A body over `MAX_ENTRIES_REQUEST_BYTES`, or that is not a JSON object,
+  came, `process_names` among it (the page's import of presets asks a print setting's values by
+  it). A body over `MAX_ENTRIES_REQUEST_BYTES`, or that is not a JSON object,
   is `400 front.bad_request` before the slice service is asked.
 - `GET /api/catalog/offered` acts for no Onshape group.
 - `GET /api/filament-values` checks the Onshape group, then passes on `alias`, `printer` and
@@ -23,8 +22,6 @@ front.slice_unreachable` when it does not answer.
 (`kept_routes`), so that nothing else changes `app.py`.
 """
 
-import json
-
 from flask import request
 
 from . import kept_routes
@@ -34,11 +31,9 @@ from .identity import acts_for_group, current_group, signed_in
 from .settings_table import pass_through
 
 #: The most bytes of a page's `POST /api/catalog/entries` (*proposed*): far above the slice
-#: service's own bounds for the route (58 printer types and nozzles, 100 aliases of at most 120
-#: characters, about 16 kB), so that only a request no page makes meets it.
+#: service's own bounds for the route (107 printer types and nozzles, 100 aliases and 100 names of
+#: Orca print settings of at most 120 characters, about 35 kB), so that only a request no page makes meets it.
 MAX_ENTRIES_REQUEST_BYTES = 65_536
-#: The field of the entries request that is the front server's own, never the page's.
-FRONT_SERVERS_OWN = "process_names"
 #: The query fields of `GET /filament-values`, passed on as the page sent them.
 VALUES_FIELDS = ("alias", "printer", "nozzle_flow")
 
@@ -70,9 +65,6 @@ def catalog_entries():
     if not isinstance(body, dict):
         raise FrontError("front.bad_request", "catalog entries asked in a body that is not "
                                               "a JSON object")
-    if FRONT_SERVERS_OWN in body:
-        del body[FRONT_SERVERS_OWN]
-        raw = json.dumps(body).encode()
     return pass_through("POST", "/catalog/entries", content=raw,
                         headers={"Content-Type": "application/json"})
 

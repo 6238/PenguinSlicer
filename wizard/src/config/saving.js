@@ -85,11 +85,13 @@ export function conflictOf({ before, after, item, itemName, onItem, nowMs, offse
 // createConfigSaving({api, clock, newSaveId, offsetMin}):
 //   read(group)   resolves to {ok: true, read} (the answer of the shape=new read: configuration,
 //                 differences, default_version, name, revision, unusable) or {ok: false, report}
-//   save({group, read, apply, line, item, itemName, onItem})
+//   save({group, read, apply, line, item, itemName, onItem, refused})
 //                 one press of Save: `apply(differences, read)` gives the differences with the
 //                 user's one change, made on a copy of read.differences (read: the answer it
 //                 applies to, whose merged configuration an edit by id reads); `line` the history's line of that
-//                 change, or a function of the read it applies to giving it; `item`, `itemName` and `onItem` for a 409's message (conflictOf).
+//                 change, or a function of the read it applies to giving it; `item`, `itemName` and `onItem` for a 409's message (conflictOf);
+//                 `refused(report)` a screen's own words, {what, todo}, for a refusal of what was
+//                 added (front.configuration_invalid), or null for the service's.
 export function createConfigSaving({ api, clock, newSaveId = makeSaveId, offsetMin }) {
   async function read(group) {
     const answer = await api.get(CONFIGURATION_PATH, { group });
@@ -101,7 +103,7 @@ export function createConfigSaving({ api, clock, newSaveId = makeSaveId, offsetM
     return { ok: true, read: answer.body };
   }
 
-  async function save({ group, read: from, apply, line, item = null, itemName = null, onItem = true }) {
+  async function save({ group, read: from, apply, line, item = null, itemName = null, onItem = true, refused = null }) {
     const base = from.differences ? structuredClone(from.differences) : { format: 2 };
     // (the read it applies to, second: an edit by id needs the merged configuration it changes,
     // the newer one at Save again; src/config/differences.js)
@@ -124,7 +126,9 @@ export function createConfigSaving({ api, clock, newSaveId = makeSaveId, offsetM
     }
     if (report.code === 'front.configuration_invalid') {
       // every refusal a screen can cause is prevented on the screen, so one that still arrives is a
-      // failure of PenguinSlicer's own
+      // failure of PenguinSlicer's own; the import, whose values come from a file, names the preset
+      const own = refused && refused(report);
+      if (own) return { kind: 'failed', what: own.what, todo: own.todo, details: report.detail || null };
       return { kind: 'failed', what: SERVICE_WORDS.message, todo: SERVICE_WORDS.remedy, details: report.detail || null };
     }
     return failed(report);
