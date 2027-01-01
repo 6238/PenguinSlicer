@@ -95,6 +95,12 @@ def example(name):
     return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
 
 
+def choosing_example(name):
+    """An example of choosing a printer, as the Node fake's `choosingExample` reads it: the one still
+    to be built while it is there, then the one built, at the same path."""
+    return example(f"to-be-built/{name}" if (EXAMPLES / "to-be-built" / name).exists() else name)
+
+
 class stream:
     """A progress stream's answer: `chunks` (texts of server-sent events) written at once; then the
     stream is closed, or with `hold` left open until `release()` or the server's stop."""
@@ -327,7 +333,7 @@ def stage1_answer(method, path, configuration_unusable=False, body=b"", group=No
             return 200, configuration_new
         if configuration_unusable:
             return 200, example("wizard-front/configuration-unusable.json")
-        named = [g["name"] for g in example("wizard-front/me.json")["groups"] if g["id"] == group]
+        named = [c["name"] for c in choosing_example("wizard-front/me.json")["configurations"] if c["id"] == group]
         return 200, built_in_default_answer(named[0] if named else None)
     if method == "GET" and route == "/api/settings-table" and query.get("format") == ["2"]:
         return 200, settings_table_2()
@@ -457,12 +463,21 @@ def camera_picture(**more):
     return {**printers_example("printer-picture.json"), "data": data, **more}
 
 
-def stage2_answer(method, path):
+def stage2_answer(method, path, body=b""):
     """The default answers of stage 2 of the plan before other Onshape groups (the contract's "To
     be built: several printers and other Bambu Lab models"), as the Node fake gives them (its
     tests/fakes/front_server.js says why), or None for any other request."""
     route = path.split("?")[0]
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    # choosing a printer, as the Node fake answers it: the list over every configuration, and a
+    # printer connector moved to the configuration the body names
+    if method == "GET" and route == "/api/printers" and query.get("configurations") == ["all"]:
+        return 200, choosing_example("wizard-front/printers-every-configuration.json")
+    if method == "PATCH" and _CONNECTOR_PATH.fullmatch(route) and body:
+        asked = json.loads(body)
+        if "configuration" in asked:
+            return 200, {**choosing_example("wizard-front/printer-connector-moved.json"),
+                         "connector": route.rsplit("/", 1)[1], **asked}
     if method == "GET" and route == "/api/printers":
         return 200, printers_example("printers-for-plate.json" if query.get("slice") else "printers.json")
     if method == "POST" and route == "/api/printer/connectors":
@@ -482,10 +497,33 @@ def stage2_answer(method, path):
     return None
 
 
+def choosing_answer(server, method, path):
+    """Who the user is and their configurations, choosing a printer: each configuration with the
+    printer types for download the fake's own configuration holds, so that the two reads agree. A
+    front server of before (`before` or `printers_before`) knows no configuration but the group's:
+    `GET /api/me` without them, `GET /api/configurations` refused. None for any other request."""
+    if method != "GET":
+        return None
+    route = path.split("?")[0]
+    of_before = server.before or server.printers_before
+    if route == "/api/me" and of_before:
+        me = choosing_example("wizard-front/me.json")
+        return 200, {"user": me["user"], "groups": me["groups"]}
+    if route == "/api/configurations":
+        if of_before:
+            return 404, error_report("front.no_such_request")
+        listed = choosing_example("wizard-front/configurations.json")["configurations"]
+        first = example("wizard-front/me.json")["groups"][0]["id"]
+        served = server.kept.answer() if server.kept else server.configuration_new
+        downloads = served["configuration"]["download_printers"] if served else []
+        return 200, {"configurations": [{**c, "download_printers": downloads if c["id"] == first else []} for c in listed]}
+    return None
+
+
 def default_answer(method, path, body=b""):
     route = path.split("?")[0]
     if method == "GET" and route == "/api/me":
-        return 200, example("wizard-front/me.json")
+        return 200, choosing_example("wizard-front/me.json")
     if method == "GET" and route == "/api/configuration":
         return 200, {"configuration": example("configuration-default.json"), "source": "default",
                      "name": "PenguinSlicer default", "revision": None}
@@ -753,7 +791,7 @@ class FakeFrontServer:
                         elif not self.headers.get("X-PenguinSlicer-Group"):
                             self.json(403, error_report("front.group_not_allowed"))
                         else:
-                            self.json(*stage2_answer(method, self.path))
+                            self.json(*stage2_answer(method, self.path, body))
                         return
                 if scripted is None and server.printer and route.startswith("/api/printer"):
                     gate = None
@@ -804,6 +842,8 @@ class FakeFrontServer:
                 if scripted is None and not server.before:
                     scripted = stage1_answer(method, self.path, server.configuration_unusable, body,
                                              self.headers.get("X-PenguinSlicer-Group"), server.configuration_new)
+                if scripted is None:
+                    scripted = choosing_answer(server, method, self.path)
                 answer = scripted if scripted is not None else default_answer(method, self.path, body)
                 status, content, *rest = answer
                 if isinstance(content, bytes):

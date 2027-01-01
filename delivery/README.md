@@ -435,8 +435,40 @@ new pairing code. A printer connector that PenguinSlicer merely fails to recogni
 record, or a deploy in progress) keeps its printers and its token and keeps trying; it
 forgets nothing unless PenguinSlicer says plainly that its pairing was removed.
 
-Each pairing, rename, addition and removal, and each nozzle added or removed, is a line in
-the Onshape group's configuration history, written once whatever restarts in between.
+### Moving a printer connector
+
+A **configuration** is a set of filaments, profiles, printers and a History. A user has one of
+their own, named Only me, and one for each of their Onshape groups. What this document says of an
+Onshape group's printers and printer connectors is true of Only me too.
+
+A user moves a printer connector, with all its printers, to another of their configurations
+from the page. Nothing is done at its computer: the program goes on running, keeps its
+printers and their access codes, and prints what is sent to them in the other configuration.
+One that was off during the move finds its way when it is next started, however late.
+
+The move is one decision, written once in the record of the configuration it leaves, and
+what follows from it is completed from that record by whichever front server reads it next,
+as for a removal:
+
+- The printer connector and its printers are in the other configuration, under the same
+  identifiers, with their nozzles and their last prints' endings. A printer that was being added
+  is given up, and one that was being removed is still removed.
+- A print sent from the configuration left and not finished is ended as a removal ends it:
+  one not yet started is not printed, and one going at the printer goes on printing, no
+  longer followed. Its sender reads who moved the printer.
+- The move is a line in the history of both configurations, each naming the other.
+
+The move is refused when the other configuration has a printer connector of that name, or a
+printer of the same name as one that would come along, or twenty printer connectors already, or
+this same printer connector paired with it separately. The same request sent twice is one move.
+
+Until the first of this is written, a request of the printer connector is answered that the
+service is not available for a moment, never that its pairing is not known. A record of the move
+stays in the configuration left for good: it is how a printer connector that was off for months
+is found.
+
+Each pairing, rename, addition, removal and move, and each nozzle added or removed, is a line in
+the configuration's history, written once whatever restarts in between.
 
 **Restarts and two front servers.** During a deploy two front servers share the state
 bucket for a couple of minutes. Every decision about a printer or a printer connector is
@@ -1558,7 +1590,8 @@ token the connector is known to use (there are two, the current one and the prev
 new token is counted as using it only once it has sent a request with it), the time of the
 connector's last sync, written once when the connector goes offline, and, from the moment a
 user types the pairing code until the connector collects its token, a hash of that code. It
-says "removed" once a user removes the printer connector, and is kept so.
+says "removed" once a user removes the printer connector, and is kept so; and "moved", with the
+configuration it went to, once a user moves it, and is kept so too.
 
 **The printer's record**, one for each printer, holds its name, its printer connector, its
 state (being added, added, being removed, removed), its model, the last four characters of
@@ -1679,7 +1712,8 @@ name can never be mistaken for one that already carries such an id.
 
 The connector removes a file from the printer when the upload failed or the print was not
 started, and also once a printed file's print has ended. The relay chooses which files: the
-files of this printer's delivery jobs that have ended, as the connector named each when it
+files of this printer's delivery jobs that have ended, those from before its printer connector
+was moved to another configuration among them, as the connector named each when it
 uploaded it, at most 20 at a time, oldest first, and never the file of a job still going, of
 another pairing, or of a job that ended before its upload. The connector removes one only
 when the name is one it writes itself, what it knows of the printer is whole and fresh, the
@@ -1965,11 +1999,8 @@ group, whoever sent it, and a print started at the printer's screen too. Two con
 
 That is accepted for the small groups PenguinSlicer is meant for, where everyone who can
 send is trusted with the printer. Permissions inside a group, or a confirmation at the
-printer, would be added if a group needs them. One more consequence belongs to the
-front server's sign-in: a user removed from an Onshape company keeps its printer for as
-long as their sign-in lasts. Outside Onshape a sign-in lasts thirty days from its last
-use, so a user who keeps using PenguinSlicer keeps the printer until the Onshape app is
-public and groups are read again daily
+printer, would be added if a group needs them. Who belongs to a group comes from the front
+server's sign-in, which reads a user's groups again after 30 days
 ([the front server's guide](../front/README.md)).
 
 Other risks accepted:

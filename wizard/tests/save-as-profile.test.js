@@ -138,6 +138,13 @@ test('a new profile is saved: the plate uses it with no changes, the configurati
   assert.deepEqual(profileOf(kept.configuration, 'dpetg', 'n3wprof1').filament_overrides, { nozzle_temperature: { high_flow: '250' } });
 });
 
+test('a new profile of Only me is saved with no word of everyone', async () => {
+  const p = page();
+  p.store.set({ user: ME.user, group: ME.user.id });
+  const outcome = await p.saver.save({ choice: 'new', name: 'Low fan', purpose: 'less fan' });
+  assert.deepEqual(outcome, { kind: 'saved', what: 'Saved Low fan for PETG.' });
+});
+
 test('Replace is saved: the plate keeps the profile with no changes, and the panel names it', async () => {
   const p = page();
   const outcome = await p.saver.save({ choice: 'replace' });
@@ -168,7 +175,7 @@ test('another user saved first: their save is named, Save again adds the profile
   const first = await p.saver.save({ choice: 'new', name: 'Low fan', purpose: 'less fan' });
   assert.equal(first.kind, 'conflict');
   assert.match(first.what, /^Sam Rivera saved a change at .+, after you opened this screen\.$/);
-  assert.equal(first.todo, 'Save again to add your change to theirs, or leave without saving.');
+  assert.equal(first.todo, 'Save again to add your change to it, or leave without saving.');
   assert.equal(first.again, true);
   const second = await p.saver.again();
   assert.equal(second.kind, 'saved');
@@ -180,7 +187,7 @@ test('Save again with the name now taken by the other user\'s save shows the tak
   await openedThenSaved(p, { format: 2, filaments: { changed: [{ id: 'dpetg', profiles: { added: [{ id: 'abcdefgh', name: 'Low fan', purpose: 'theirs', layers: 'medium' }] } }] } });
   const first = await p.saver.save({ choice: 'new', name: 'Low fan', purpose: 'mine' });
   assert.equal(first.kind, 'conflict');
-  assert.equal(first.todo, 'Save again to replace their change with yours, or leave without saving.', 'their change was to PETG itself');
+  assert.equal(first.todo, 'Save again to replace that change with yours, or leave without saving.', 'their change was to PETG itself');
   assert.deepEqual(await p.saver.again(), { kind: 'taken', what: 'PETG already has a profile named Low fan. Choose another name.' });
 });
 

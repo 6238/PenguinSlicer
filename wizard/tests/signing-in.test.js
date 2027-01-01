@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { OPEN_OVER_THE_PANEL, SIGN_IN_TRIP, createSignInTrip, quietMoments } from '../src/signing-in.js';
-import { chooseByUser, fullPageTrip, signInAddress, tabHome } from '../src/home.js';
+import { fullPageTrip, signInAddress, tabHome } from '../src/home.js';
 import { goTo, pageAddress } from '../src/seams/location.js';
 
 test('the address to come back to is the page\'s path with its query, and the trip goes there', () => {
@@ -58,7 +58,7 @@ test('a box open over the panel is no quiet moment; the click or key that closes
   const whenQuiet = quietMoments(win, doc);
   const ran = [];
   whenQuiet(() => ran.push('left'));
-  assert.deepEqual(ran, [], 'the group details, the printer details or a confirmation open');
+  assert.deepEqual(ran, [], 'the printer details or a confirmation open');
   open = [{ getClientRects: () => [] }];
   fire('keyup');
   await Promise.resolve();
@@ -72,7 +72,7 @@ test('a box open over the panel is no quiet moment; the click or key that closes
 });
 
 test('the selector of what is open names every joined box, the confirmation and the Send menu', () => {
-  for (const name of ['.confirm-pop', '#do-menu', '#pstat-pop', '#chg-pop', '#group-pop', '#pv-key', '#preview-help']) {
+  for (const name of ['.confirm-pop', '#do-menu', '#pstat-pop', '#chg-pop', '#pv-key', '#preview-help']) {
     assert.ok(OPEN_OVER_THE_PANEL.includes(name), name);
   }
 });
@@ -113,18 +113,7 @@ test('the home\'s trip in a tab: the whole tab goes to /signin, coming back to t
   const went = [];
   tabHome({ go: (a) => went.push(a) }).trip('/');
   assert.deepEqual(went, ['/signin?return=%2F']);
-  const home = tabHome({ go: () => {} });
-  assert.equal(home.signOut, true);
-  assert.equal(home.offersGroups, true);
-});
-
-test('the current group a tab opens in: its own plate\'s while listed, else the stored choice while listed, else the first', () => {
-  const groups = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
-  assert.equal(chooseByUser({ own: 'c', stored: 'b', groups }), 'c');
-  assert.equal(chooseByUser({ own: 'gone', stored: 'b', groups }), 'b');
-  assert.equal(chooseByUser({ own: null, stored: 'gone', groups }), 'a');
-  assert.equal(chooseByUser({ own: null, stored: null, groups }), 'a');
-  assert.equal(chooseByUser({ own: 3, stored: {}, groups }), 'a', 'what the storage holds is not trusted');
+  assert.equal(tabHome({ go: () => {} }).signOut, true);
 });
 
 test('the first refusal notes the trip and goes to sign in, coming back to the same address', () => {

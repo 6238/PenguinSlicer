@@ -51,9 +51,11 @@ sends proof that it knows the password, never the password itself.
 
 ### One or several printers
 
-One printer connector can serve up to 10 printers on its network, Bambu Lab and Prusa together. An
-[Onshape group](glossary.md#onshape-group) can pair up to 20 printer connectors, for example one per room or per site. Each
-printer belongs to exactly one printer connector.
+One printer connector can serve up to 10 printers on its network, Bambu Lab and Prusa together. A
+[configuration](glossary.md#configuration) can hold up to 20 printer connectors, for example one per room or per site. Each
+printer belongs to exactly one printer connector, and is in the same configuration as it. To let other
+people use its printers,
+[move the printer connector to another configuration](printers-section.md#moving-a-printer-connector-to-another-configuration).
 
 ### When it is not running
 
@@ -348,7 +350,7 @@ the same folder, and says so.
 
 - One printer connector serves at most 10 printers. Adding an eleventh is refused with "The printer
   connector Shop already serves 10 printers."
-- An Onshape group pairs at most 20 printer connectors: "This Onshape group already has 20 printer
+- A configuration holds at most 20 printer connectors: "The configuration already has 20 printer
   connectors."
 - A printer belongs to one printer connector. To move a printer to another printer connector, remove
   it and add it again there.

@@ -9,7 +9,7 @@ import { createApi } from '../src/api.js';
 import { RETRY_FIRST_WAIT_S, RETRY_MAX_WAIT_S, RETRY_RATIO } from '../src/page-constants.js';
 import { retryFirstWaitOf, retryWaitS, isQuietRetry, setRetryFirstWaitS, spendsOnshapeCall, windowOpensAt } from '../src/retry.js';
 import { FakeClock } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, choosingExample, errorReport, example, steps } from './fakes/front_server.js';
 
 const S = 1000;
 
@@ -506,7 +506,7 @@ test('a body cut off partway, as by a restart, is a quiet retry and not the wiza
   server.script('GET', '/api/me', steps.cutBody(), steps.cutBody(500));
   const result = api.get('/api/me');
   await clock.advanceTo(3 * S);
-  assert.deepEqual(await result, { ok: true, status: 200, body: example('wizard-front/me.json') });
+  assert.deepEqual(await result, { ok: true, status: 200, body: choosingExample('wizard-front/me.json') });
   assert.deepEqual(moments(server, clock, 'GET', '/api/me'), [0, 1, 2.414]);
 });
 
@@ -764,15 +764,13 @@ for (const retryAfter of [1, undefined]) {
 
 // ---- Rule 5: a request that spends a call to Onshape is tried at most three times
 
-test('which requests spend a call to Onshape: a pick, and /api/me from the panel or naming a company', () => {
+test('which requests spend a call to Onshape: a pick, and /api/me from the panel', () => {
   assert.equal(spendsOnshapeCall('POST', '/api/onshape/parts', {}), true);
-  assert.equal(spendsOnshapeCall('GET', '/api/me', { 'X-PenguinSlicer-Onshape-Company': 'c1' }), true);
   // the panel's /api/me may have the front server renew the tokens at Onshape's token address
   assert.equal(spendsOnshapeCall('GET', '/api/me', { 'X-PenguinSlicer-In': 'onshape' }), true);
   assert.equal(spendsOnshapeCall('GET', '/api/me?x=1', { 'X-PenguinSlicer-In': 'onshape' }), true);
   assert.equal(spendsOnshapeCall('GET', '/api/configuration', { 'X-PenguinSlicer-In': 'onshape' }), false);
   assert.equal(spendsOnshapeCall('GET', '/api/me', {}), false);
-  assert.equal(spendsOnshapeCall('GET', '/api/configuration', { 'X-PenguinSlicer-Onshape-Company': 'c1' }), false);
   assert.equal(spendsOnshapeCall('POST', '/api/onshape/lines', {}), false);
 });
 
@@ -811,20 +809,43 @@ test('a pick\'s attempts with no answer do not count toward its three tries', as
   assert.equal(server.made('POST', '/api/onshape/parts').length, 5);
 });
 
-test('/api/me naming a company is tried three times for Onshape not answering; without a company it goes on', async () => {
-  const company = setUp({ extraHeaders: () => ({ 'X-PenguinSlicer-Onshape-Company': 'c1' }) });
-  company.server.script('GET', '/api/me', ...Array.from({ length: 10 }, () => steps.report(errorReport('front.onshape_unreachable'))));
-  const named = company.api.get('/api/me');
-  await company.clock.advance(60 * S);
-  assert.equal((await named).triesSpent, true);
-  assert.equal(company.server.made('GET', '/api/me').length, 3);
-
+test('a tab\'s /api/me answered front.onshape_unreachable goes on past three tries', async () => {
   const plain = setUp();
   plain.server.script('GET', '/api/me', ...Array.from({ length: 10 }, () => steps.report(errorReport('front.onshape_unreachable'))));
   const unnamed = plain.api.get('/api/me');
   await plain.clock.advance(120 * S);
   assert.equal((await unnamed).ok, true);
   assert.equal(plain.server.made('GET', '/api/me').length, 11);
+});
+
+// A deploy's overlap of choosing a printer: a front server of before refuses a configuration its
+// cookie does not hold, a printer connector moved and a send for a printer of another
+// configuration than the sliced file's. Each waits for the page's own front server.
+test('an older server\'s refusals', async () => {
+  for (const [method, path, code, older] of [
+    ['GET', '/api/printers?configurations=all', 'front.group_not_allowed', true],
+    ['POST', '/api/parts', 'front.group_not_allowed', true],
+    ['PATCH', '/api/printer/connectors/c1', 'front.bad_request', true],
+    ['POST', '/api/printer/deliveries', 'front.slice_unknown', true],
+    ['PATCH', '/api/printer/printers/p1', 'front.bad_request', false],
+    ['DELETE', '/api/printer/connectors/c1', 'front.bad_request', false],
+    ['GET', '/api/slices/s1', 'front.slice_unknown', false],
+  ]) {
+    for (const before of [true, false]) {
+      const clock = new FakeClock();
+      const server = new FakeFrontServer({ before });
+      const api = createApi({ transport: server.transport, clock, version: '20991231T000000Z-1', currentGroup: () => 'g', random: () => 0.5 });
+      // the answer's version is the page's own once the front server of before is gone
+      if (!before) server.version = '20991231T000000Z-1';
+      server.script(method, path.split('?')[0], steps.report(errorReport(code)), steps.answer(200, { done: true }));
+      const sent = api.request(method, path, method === 'GET' ? {} : { json: {} });
+      await clock.advance(1000);
+      const answer = await sent;
+      const label = `${method} ${path} ${code}, from ${before ? 'a front server of before' : 'the page\'s own'}`;
+      if (older && before) assert.deepEqual(answer, { ok: true, status: 200, body: { done: true } }, label);
+      else assert.equal(answer.report.code, code, label);
+    }
+  }
 });
 
 // Every answered failure of a request that spends a call counts toward its three tries, since

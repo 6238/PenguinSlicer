@@ -23,12 +23,12 @@ export const HISTORY_SAVED_FILE = (name) => `Saved ${name} to this computer.`;
 
 // ---- Put back, asked in place under the entry
 // (`when` null for an entry whose time the page cannot read)
-export const HISTORY_PUT_BACK_QUESTION = (who, when) => `Put back this Onshape group's changes as they were after ${who}'s save${when === null ? '' : ` of ${when}`}? Put back undoes later changes. The History keeps them.`;
+export const HISTORY_PUT_BACK_QUESTION = (who, when) => `Put back this configuration's changes as they were after ${who}'s save${when === null ? '' : ` of ${when}`}? Put back undoes later changes. The History keeps them.`;
 // added to the question when the built-in default moved since that save (the details' proposed name)
 export const PUT_BACK_DEFAULT_MOVED = 'PenguinSlicer\'s own changes since then stay.';
 // above the question again, when another user saved before Put back or Replace was pressed
 export const HISTORY_SAVED_AFTER_OPENED = (who, when) => `${who} saved a change at ${when}, after you opened the History.`;
-export const HISTORY_SAVED_AFTER_OPENED_UNKNOWN = (name) => `Another user of ${name} saved a change after you opened the History.`;
+export const HISTORY_SAVED_AFTER_OPENED_UNKNOWN = 'Another change was saved after you opened the History.';
 
 // ---- Put back from a file: what the file holds, then one of the two questions (the details'
 // proposed FILE_PUT_BACK_QUESTION and FILE_REPLACE_QUESTION)
@@ -37,7 +37,7 @@ export function HISTORY_FILE_HOLDS(fileName, groupName, by, when, filaments, pro
   const count = Number(profiles);
   return `${fileName} holds the configuration of ${groupName} after ${by}'s change of ${when}: the filament${names.length === 1 ? '' : 's'} ${listed(names)}, with ${profiles} profile${count === 1 ? '' : 's'}.`;
 }
-export const FILE_PUT_BACK_QUESTION = 'Put back this Onshape group\'s changes as they were in this file? Put back undoes later changes. The History keeps them.';
+export const FILE_PUT_BACK_QUESTION = 'Put back this configuration\'s changes as they were in this file? Put back undoes later changes. The History keeps them.';
 export const FILE_REPLACE_QUESTION = (current) => `Replace the filaments and profiles of ${current} with those in this file? Printers stay as they are. The History keeps what is replaced.`;
 
 // ---- a file refused: by the page (not JSON, another kind or format, over 300 kB) or by the front

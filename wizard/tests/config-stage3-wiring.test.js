@@ -15,7 +15,9 @@ import { createSectionRegistry } from '../src/config/sections.js';
 import { STAGE_3_FACTORIES, registerStage3Sections } from '../src/config/stage-3.js';
 import { createFilamentSections } from '../src/config/filaments/filament-sections.js';
 
-const MAIN = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'main.js'), 'utf8');
+const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const MAIN = readFileSync(join(SRC, 'main.js'), 'utf8');
+const WIRING = readFileSync(join(SRC, 'config', 'wiring.js'), 'utf8');
 const printers = { id: 'printers', label: 'Printers', first: 'list', screens: { list: () => {} } };
 const DEPS = Object.freeze({
   api: {}, store: {}, clock: {}, storage: {}, panel: {}, printersList: {}, doc: {}, saveFile() {}, pageLine() {}, reloadConfiguration() {},
@@ -59,21 +61,21 @@ test('the real factories: what each gives is registered after Printers in the li
   assert.deepEqual(Object.keys(STAGE_3_FACTORIES), ['profileScreens', 'filamentSections', 'addFilament', 'history']);
 });
 
-// The text of one call in main.js, from its opening to its closing parenthesis.
-function callOf(name) {
-  const start = MAIN.indexOf(`${name}(`);
-  assert.ok(start >= 0, `main.js calls ${name}`);
+// The text of one call in a file's text, from its opening to its closing parenthesis.
+function callOf(name, text = MAIN) {
+  const start = text.indexOf(`${name}(`);
+  assert.ok(start >= 0, `${name} is called`);
   let depth = 0;
-  for (let i = start + name.length; i < MAIN.length; i += 1) {
-    if (MAIN[i] === '(') depth += 1;
-    if (MAIN[i] === ')') { depth -= 1; if (depth === 0) return MAIN.slice(start, i + 1); }
+  for (let i = start + name.length; i < text.length; i += 1) {
+    if (text[i] === '(') depth += 1;
+    if (text[i] === ')') { depth -= 1; if (depth === 0) return text.slice(start, i + 1); }
   }
   throw new Error(`${name}'s call is not closed`);
 }
 
 test('main.js gives each module of stage 3 every argument its unit takes', () => {
   const wanted = {
-    registerStage3Sections: ['registry: configSections', 'api', 'store', 'clock: realClock', 'storage', 'panel', 'printersList', 'doc: document', 'saveFile: saveLink', 'pageLine:', 'reports.pageLine(what, fields)', 'reloadConfiguration: (options) => panel.reloadConfiguration(options)'],
+    createConfiguration: ['root:', 'api', 'store', 'clock: realClock', 'storage', 'panel', 'printersList', 'doc: document', 'saveFile: saveLink', 'pageLine:', 'reports.pageLine(what, fields)'],
     createSettingsStep: ['api', 'report:', 'clock: realClock', 'storage', 'reloadConfiguration: (options) => panel.reloadConfiguration(options)'],
     createResult: ['takeWaiting'],
   };
@@ -84,5 +86,10 @@ test('main.js gives each module of stage 3 every argument its unit takes', () =>
   // the Send step reads the line and its Slice again from result.changed(), one model of it
   assert.ok(!callOf('createSendStep').includes('takeWaiting'), 'the Send step is not given takeWaiting');
   assert.match(MAIN, /const takeWaiting = \(\) => opened\.then\(\(outcome\) => \(outcome\.opened && outcome\.takeWaiting \? outcome\.takeWaiting\(\) : false\)\);/);
-  assert.ok(MAIN.indexOf('registerStage3Sections(') > MAIN.indexOf('configSections.register(createPrintersSection('), 'after Printers');
+});
+
+test('config/wiring.js registers Printers first and gives stage 3 every module main.js gave it', () => {
+  const call = callOf('registerStage3Sections', WIRING);
+  for (const key of Object.keys(DEPS)) assert.ok(call.includes(key), `stage 3 is given ${key}`);
+  assert.ok(WIRING.indexOf('registerStage3Sections({') > WIRING.indexOf('sections.register(createPrintersSection('), 'after Printers');
 });

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FakeFrontServer, VERSION, example, printersExample } from './fakes/front_server.js';
+import { FakeFrontServer, VERSION, choosingExample, example, printersExample } from './fakes/front_server.js';
 
 const GROUP = { 'X-PenguinSlicer-Group': example('wizard-front/me.json').groups[0].id };
 const MARKED = { ...GROUP, 'X-PenguinSlicer-Wizard': '1' };
@@ -40,6 +40,16 @@ for (const [method, path, status, file] of DEFAULTS) {
     assert.deepEqual(printersExample(file), example(`wizard-front/${file}`));
   });
 }
+
+test('choosing a printer: the list over every configuration, the configurations, and a printer connector moved where the body says', async () => {
+  const server = new FakeFrontServer();
+  const all = await ask(server, 'GET', '/api/printers?configurations=all&slice=5e2b8c19');
+  assert.deepEqual(all.body, choosingExample('wizard-front/printers-every-configuration.json'));
+  assert.deepEqual((await ask(server, 'GET', '/api/configurations')).body, choosingExample('wizard-front/configurations.json'));
+  const body = JSON.stringify(choosingExample('wizard-front/printer-connector-move-request.json'));
+  const moved = await ask(server, 'PATCH', '/api/printer/connectors/d3f8a61c09b27e450', body);
+  assert.deepEqual([moved.status, moved.body], [200, choosingExample('wizard-front/printer-connector-moved.json')]);
+});
 
 test('a front server of before answers GET /api/printers and every new route 404 front.no_such_request', async () => {
   for (const server of [new FakeFrontServer({ before: true }), new FakeFrontServer({ printersBefore: true })]) {

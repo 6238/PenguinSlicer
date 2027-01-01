@@ -6,7 +6,8 @@ development identity", "The cookie", "Groups and the current group").
   else, or refuses `401` `front.not_signed_in`. An answer to a request whose cookie was last
   used more than `COOKIE_EXTEND_AFTER_S` ago carries a new cookie moving the thirty days on.
 - `current_group(identity)` gives the current group's id from `X-PenguinSlicer-Group` or, on
-  a `GET`, the query parameter `group`, accepted only when the cookie lists it; otherwise
+  a `GET`, the query parameter `group`, accepted only when the cookie lists it or it is the
+  user's own id, their configuration Only me; otherwise
   `403` `front.group_not_allowed` and a `refused` line. A request that acts for a group is
   marked by `acts_for_group`, so the tests find every one of them by themselves.
 """
@@ -20,8 +21,9 @@ from .context import context
 from .cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_LIFETIME_S, COOKIE_SIZE_LINE_BYTES,
                      Identity, cookie_name, cookie_size)
 from .errors import FrontError
-from .panel_rules import (COMPANY_HEADER, IN_HEADER, IN_ONSHAPE, USER_HEADER, is_onshape_id,
-                          request_page_id, shape)
+from .last_printer import last_printer
+from .panel_rules import (IN_HEADER, IN_ONSHAPE, USER_HEADER, is_onshape_id, request_page_id,
+                          shape)
 
 #: The one `/api/` request a different user at the browser does not refuse.
 LINES_PATH = "/api/onshape/lines"
@@ -94,29 +96,30 @@ def safe_return(value):
 
 
 def me():
-    """`GET /api/me`: the signed-in user and their groups, from the cookie alone; from
-    phase 4, inside Onshape's panel, with the tokens renewed first when they are expiring
-    (`token_renewal.opening`), and naming a company the cookie does not list, from the
-    groups read again from Onshape (`groups_read_again`)."""
+    """`GET /api/me`: the signed-in user, their groups and configurations, from the cookie,
+    and the printer they last sent to; from phase 4, inside Onshape's panel, with the tokens
+    renewed first when they are expiring (`token_renewal.opening`); and 30 days after the
+    groups were last read, from the groups read again from Onshape (`groups_read_again`)."""
+    from .groups_again import groups_due, groups_read_again
+
     identity = signed_in()
-    company = request.headers.get(COMPANY_HEADER)
     ctx = context()
-    in_panel = request.headers.get(IN_HEADER) == IN_ONSHAPE and identity.tokens is not None \
-        and ctx["onshape"] is not None
-    if in_panel:
+    if request.headers.get(IN_HEADER) == IN_ONSHAPE and identity.tokens is not None \
+            and ctx["onshape"] is not None:
         # The sign-in checked when the panel opens (token_renewal.opening).
         from .token_renewal import opening
         identity = opening(ctx, identity, request_page_id(request.headers))
-    if in_panel and is_onshape_id(company) \
-            and not any(gid.lower() == company.lower() for gid, _name in identity.groups):
-        from .groups_again import groups_read_again
-        return groups_read_again(ctx, identity, company)
+    if groups_due(ctx, identity):
+        return groups_read_again(ctx, identity)
     return me_answer(identity)
 
 
 def me_answer(identity):
     return {"user": {"id": identity.user_id, "name": identity.user_name},
-            "groups": [{"id": gid, "name": name} for gid, name in identity.groups]}
+            "groups": [{"id": gid, "name": name} for gid, name in identity.groups],
+            "configurations": [{"id": cid, "name": name}
+                               for cid, name in identity.configurations],
+            "last_printer": last_printer(context(), identity.user_id)}
 
 
 def identity_or_none():
@@ -173,7 +176,7 @@ def acts_for_group(view):
 
 
 def current_group(identity):
-    """The current group's id, accepted only when the cookie lists it."""
+    """The current group's id, accepted only when it is a configuration of the user's."""
     header = request.headers.get(GROUP_HEADER)
     queries = request.args.getlist(GROUP_PARAMETER) if request.method in ("GET", "HEAD") \
         else []
@@ -189,14 +192,18 @@ def current_group(identity):
     elif identity.group_name(named) is None:
         why = "a group the cookie does not list"
     if why is not None:
-        shown = {"header": _cut(header), "query": _cut(query)}
-        path = target_path()
-        context()["log"].write("refused", reason="group_not_allowed", why=why,
-                               user_key=identity.user_id, method=request.method,
-                               path=path, **shown)
-        raise FrontError("front.group_not_allowed", f"{request.method} {path}: {why}")
+        raise group_not_allowed(identity, why, header=_cut(header), query=_cut(query))
     g.penguin_group = named
     return named
+
+
+def group_not_allowed(identity, why, **shown):
+    """The refusal `403` `front.group_not_allowed`, its line `refused` written with `shown`, what
+    the request named."""
+    path = target_path()
+    context()["log"].write("refused", reason="group_not_allowed", why=why,
+                           user_key=identity.user_id, method=request.method, path=path, **shown)
+    return FrontError("front.group_not_allowed", f"{request.method} {path}: {why}")
 
 
 def _cut(value):

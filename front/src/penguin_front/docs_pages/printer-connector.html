@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="3bd88c9ca048a63b9f19264b43b73321b0603cd384ba3c4cf7d8487fa72df9bd">
+<meta name="penguin-docs-inputs" content="53164024618079638906c32921ba796b26a5fd759c561b71e69b3c92d6f84c8c">
 <title>The printer connector · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -113,9 +113,11 @@ PenguinSlicer only by asking the printer connector, and only while it is online.
 to the printer connector, which alone keeps them. When the printer connector signs in to PrusaLink, it
 sends proof that it knows the password, never the password itself.</p>
 <h3 id="one-or-several-printers">One or several printers</h3>
-<p>One printer connector can serve up to 10 printers on its network, Bambu Lab and Prusa together. An
-<a href="/docs/glossary#onshape-group">Onshape group</a> can pair up to 20 printer connectors, for example one per room or per site. Each
-printer belongs to exactly one printer connector.</p>
+<p>One printer connector can serve up to 10 printers on its network, Bambu Lab and Prusa together. A
+<a href="/docs/glossary#configuration">configuration</a> can hold up to 20 printer connectors, for example one per room or per site. Each
+printer belongs to exactly one printer connector, and is in the same configuration as it. To let other
+people use its printers,
+<a href="/docs/printers-section#moving-a-printer-connector-to-another-configuration">move the printer connector to another configuration</a>.</p>
 <h3 id="when-it-is-not-running">When it is not running</h3>
 <p>PenguinSlicer cannot see its printers or send to them. The
 printer-status icon says Not connected, and the printer details say the printer connector is
@@ -484,7 +486,7 @@ the same folder, and says so.</p>
 <ul>
 <li>One printer connector serves at most 10 printers. Adding an eleventh is refused with &quot;The printer
 connector Shop already serves 10 printers.&quot;</li>
-<li>An Onshape group pairs at most 20 printer connectors: &quot;This Onshape group already has 20 printer
+<li>A configuration holds at most 20 printer connectors: &quot;The configuration already has 20 printer
 connectors.&quot;</li>
 <li>A printer belongs to one printer connector. To move a printer to another printer connector, remove
 it and add it again there.</li>

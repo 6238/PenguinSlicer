@@ -7,7 +7,7 @@ a change to the configuration that went wrong. You need nothing new: everything 
 
 ## A filament or a profile
 
-The configuration your Onshape group shares holds filaments, and each filament holds profiles:
+A [configuration](glossary.md#configuration) holds filaments, and each filament holds profiles:
 
 - A filament is a material. Each one is made from a filament in PenguinSlicer's catalog, which
   comes from the filament profiles Orca Slicer ships for Bambu Lab and Prusa printers, such as
@@ -30,27 +30,29 @@ So add a filament when you print a material that is not on the Filament menu. Ad
 you print the same material in a new way often enough to want it saved, such as stronger
 brackets or faster drafts.
 
-Every Onshape group starts with the configuration PenguinSlicer ships, the
+Every configuration starts as the one PenguinSlicer ships, the
 [built-in default](glossary.md#built-in-default): PETG with the profiles Structural, Pulley,
 Mount and Draft, PLA with one profile, and G-Flex PETG. The reasons behind each setting of the
 PETG profiles are in
 [The built-in profiles, and why each setting is what it is](built-in-profiles.md).
 
-Whatever you add here, everyone in the Onshape group sees it the next time their panel reads the
+What you add goes into the configuration named in the bar at the top of the configuration area. In an
+Onshape group's configuration, everyone in the Onshape group sees it the next time their panel reads the
 configuration. Look closely at the first print with a new profile.
 
 ## Add a filament
 
 Sam wants to print some parts in PLA from a brand Quillmont Makers does not have yet.
 
-1. At the top of the panel, press the gear after the configuration's name.
+1. At the top of the panel, press the gear. The configuration area opens on the configuration of the
+   printer your parts are for. Choose another in the bar at the top if the filament is for that one.
 2. In the list of sections, under the filaments, choose **Add a filament**.
 3. In the search box, type a name, brand or material. Sam types PLA. The list narrows as you
    type, and a line counts the filaments that fit your printers.
 4. If you want, narrow the list further with the **Brand**, **Material** and **Printer** menus.
    **Printer** starts on Your printers, so the list holds only filaments that fit the
-   Onshape group's printers.
-5. Tick the box of each filament you want. A filament the Onshape group already has says so on
+   configuration's printers.
+5. Tick the box of each filament you want. A filament the configuration already has says so on
    its row.
 6. Press **Add**.
 
@@ -59,7 +61,7 @@ Sam wants to print some parts in PLA from a brand Quillmont Makers does not have
 Each filament has a section of its own in the configuration area, listed under its name. The
 section of the first new filament then opens, with a green line naming every filament
 added. Each new filament has one profile, Standard, which prints it as Orca Slicer ships
-it, with Medium layers. If you add a catalog filament the Onshape group already has, the new one
+it, with Medium layers. If you add a catalog filament the configuration already has, the new one
 takes the next free number, such as Generic PETG 2, because two filaments cannot share a name.
 Rename it under **This filament**, then press **Save**.
 
@@ -105,7 +107,7 @@ that carry more load than Structural is meant for.
 1. In the configuration area, choose the filament, here PETG.
 2. In its section, press **Add a profile**.
 3. Under **Name**, type a short name. Sam types Strong.
-4. Under **What it is for**, describe the parts it suits, in a few words. Other users read this
+4. Under **What it is for**, describe the parts it suits, in a few words. It shows
    as the profile's tooltip on the Settings step.
 5. Under **Start from**, choose the profile to copy. Sam keeps Structural.
 6. Press **Add profile**.
@@ -121,7 +123,7 @@ The new profile's screen then opens. It holds:
 ![A profile's screen](picture:profile-screen)
 
 Change what you need and press **Save**. A profile's changes apply to every printer and nozzle,
-so one profile serves the whole Onshape group.
+so one profile serves everyone who uses the configuration.
 [Filaments and profiles in the configuration area](filaments-section.md) describes every field.
 
 ## Advanced settings in a profile
@@ -175,7 +177,7 @@ The dialog then says "Saved Heavy for PETG. Everyone in Quillmont Makers can now
 
 ## What other users see
 
-A save changes the configuration for everyone in the Onshape group. Other users' panels read it
+A save in an Onshape group's configuration changes it for everyone in the Onshape group. Other users' panels read it
 again when they move between steps, open a menu, or come back to the tab. What they see depends
 on where they are:
 
@@ -187,7 +189,7 @@ on where they are:
   now use instead, such as "The parts now use PETG · Structural."
 - If they were editing the same screen, their save is refused and the screen says, in amber,
   who saved first and when, with **Save again** and **Revert**: "Save again to add your change to
-  theirs, or Revert to see theirs."
+  it, or Revert to see it."
 
 ## Put back an earlier save
 
@@ -201,7 +203,7 @@ Every save is kept in the History, so a change that went wrong can be undone, by
 
 ![The History with four entries](picture:history-entries)
 
-A green line then says what was put back, such as "Put back this Onshape group's
+A green line then says what was put back, such as "Put back this configuration's
 changes as they were on Tue Dec 15, 4:32 pm." Put back is itself a save, so it can be undone the
 same way. The History keeps the newest 100 saves.
 

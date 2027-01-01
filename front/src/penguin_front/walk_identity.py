@@ -54,12 +54,13 @@ TOKEN_LIFETIME_S = 3_600
 
 
 def identity(now):
-    """The test identity's `Identity`, last used at `now`, with made-up tokens."""
+    """The test identity's `Identity`, last used at `now`, with made-up tokens, and its groups
+    read at `now`, so that the walk never asks Onshape for them."""
     now = int(now)
     return Identity(USER_ID, USER_NAME, ((GROUP_ID, GROUP_NAME),),
                     {"access": f"{TOKEN_MARK}-access-made-up-by-the-deploy-walk",
                      "refresh": f"{TOKEN_MARK}-refresh-made-up-by-the-deploy-walk",
-                     "expires_at": now + TOKEN_LIFETIME_S}, now)
+                     "expires_at": now + TOKEN_LIFETIME_S}, now, now)
 
 
 def is_test_identity(user_key=None, group=None):

@@ -1,9 +1,10 @@
 # Signing in, signing out and your Onshape group
 
 PenguinSlicer has no accounts or passwords of its own. You sign in with your Onshape account, and
-PenguinSlicer reads who you are and which Onshape companies you belong to. Each of those is an
-[Onshape group](glossary.md#onshape-group), and everyone in it shares one configuration: the same
-filaments, profiles and printers.
+PenguinSlicer reads who you are and which Onshape companies and classrooms you belong to. Each of those is an
+[Onshape group](glossary.md#onshape-group), and everyone in it shares one
+[configuration](glossary.md#configuration): the same filaments, profiles and printers. You also have
+a configuration of your own, called [Only me](glossary.md#only-me).
 
 ## Signing in with Onshape in a tab
 
@@ -149,69 +150,46 @@ For each browser tab, the browser keeps:
 - the step you are on;
 - which printer the parts are for, and the nozzle chosen.
 
-It also keeps a few choices of yours: how STL files are read (inches or millimetres), the Onshape
-group you chose in a tab, and the printer you last sent to in each Onshape group.
+It also keeps how you chose to have STL files read, in inches or millimetres. The printer you last
+sent to is kept on PenguinSlicer's server instead, so new parts start on it on every computer you
+use.
 
 - A refresh keeps your work. It has to: the page reloads itself after each new version of
   PenguinSlicer, and a reload that dropped your work would lose it several times a day.
 - Each tab has its own work. A part added in one tab never appears in another. A new tab, or
-  Onshape's right panel opened again, takes up your most recent work in its Onshape group, if you used that work in
+  Onshape's right panel opened again, takes up your most recent work, if you used that work in
   the last 12 hours and no other open tab holds it. Otherwise it starts empty.
 - Work does not follow you to another computer or browser. Onshape's right panel and a Chrome tab on the
   same computer also keep their storage apart.
 - Work left unused for 12 hours is dropped, unless an open tab is showing it. Remove all parts on the
-  Parts step, or a change of Onshape group, also drops it.
+  Parts step also drops it.
 - A different person signing in on that browser clears everything stored there.
 
 If the browser refuses to store a part, because its storage for the site is full, the part is still
 added and can be sliced, with an amber line on its row: "This part could not be saved in this
 browser, so a refresh will lose it." [A part's row](parts-step.md#a-parts-row) describes the row.
 
-## Several Onshape groups
+## Your configurations and their printers
 
-Nearly everyone belongs to one Onshape group and has nothing to choose. The header's second line
-names the configuration in use by the Onshape company's name, or by your own name if you belong to no
-company.
+PenguinSlicer shows every printer you can use, in every document and in a Chrome tab alike: those of
+each Onshape group you belong to, and those of Only me. Where the document is stored changes nothing.
+You choose a printer, and the [filaments](glossary.md#filament) and
+[profiles](glossary.md#profile) on offer are those of the configuration that printer belongs to. In
+the menus, the name of each configuration is a heading over what belongs to it
+([The Settings step](settings-step.md#printer)).
 
-![The Onshape group menu open in a browser tab, with two Onshape groups and the current one ticked](picture:group-details)
+If you belong to no Onshape group, Only me is your one configuration, and no menu names it.
 
-### In a browser tab
+### When you join an Onshape group
 
-If you belong to more than one Onshape group, the name on the header's second line is a button. Its
-tooltip says "Choose which configuration and printer to use". Press it to open the Onshape group
-menu: your Onshape groups, one to a row, with the current one ticked. Choose another to switch to it.
-Press elsewhere, press Escape or press the name again to close the menu.
-
-Changing the Onshape group clears your parts, layout, settings and slice, since all of them were made
-for the other Onshape group's configuration and printers. When there is work to lose, PenguinSlicer
-asks first: "Change to Quillmont Makers? Your parts, layout and settings are cleared." with
-**Change** and **Cancel**. A print already sent keeps printing on its printer.
-
-Your choice is kept in the browser, and a new tab starts in that Onshape group. Tabs that are already
-open keep their own Onshape group and their own work.
-
-If PenguinSlicer finds that you are no longer in the Onshape group a tab was using, it switches to the
-first of your Onshape groups with empty work. A notification first says that you are no longer in
-that Onshape group, then "PenguinSlicer now uses Quillmont Makers's configuration and printer."
-
-### In Onshape's panel
-
-In Onshape's right panel there is nothing to choose: the Onshape group follows the document. When you
-open PenguinSlicer in a document that belongs to a company you are in, that company is the current Onshape
-group.
-
-When the document belongs to a company you are not in, or to none (a public document, or one shared
-from another company), the panel uses the Onshape group a tab would use: the one your most recent work
-was in, else your last choice in a tab, else the first of your Onshape groups.
-
-If you were just added to a company, you do not need to do anything: PenguinSlicer reads your list of
-Onshape groups again when a document names a company it has not seen for you. If you turn out not to
-be in that company, the browser remembers it and does not ask about that company again for 24 hours,
-since each such question costs PenguinSlicer one of a limited number of requests to Onshape.
+PenguinSlicer reads your Onshape groups from Onshape when you sign in, and again when 30 days have
+passed since the last time. So the printers of an Onshape group you just joined show up by themselves
+within 30 days. To see them at once, open PenguinSlicer in a Chrome tab, press **Sign out**, then
+**Sign in with Onshape**.
 
 ## When the configuration changes
 
-PenguinSlicer reads your Onshape group's configuration again whenever you move between steps, come
+PenguinSlicer reads the configuration of the printer you chose again whenever you move between steps, come
 back to the page from another tab or window, or open the Filament or Profile menu. So a change another
 user makes reaches you without a reload.
 

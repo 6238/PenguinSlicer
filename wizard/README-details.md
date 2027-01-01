@@ -9,7 +9,7 @@ the inputs of [the trials](#how-the-trials-and-measurements-are-run), both trial
 geometry the second tried ([The geometry, in a worker](#the-geometry-in-a-worker));
 [The panel as a whole](#the-panel-as-a-whole);
 [Every request: headers, answers and retrying](#every-request-headers-answers-and-retrying);
-who the user is and the configuration, as phase 2 has them ([The current group](#the-current-group),
+who the user is and the configuration, as phase 2 has them ([The configuration in use](#the-configuration-in-use),
 [The configuration and the table of settings](#the-configuration-and-the-table-of-settings));
 [What the browser keeps](#what-the-browser-keeps), `signInTrip` with it; the trip itself
 in its phase 2 form ([Signing in and signing out](#signing-in-and-signing-out)); the
@@ -45,15 +45,13 @@ ending, item 23 is built against the fake front servers, in
 [Phase 5, the real printer](#phase-5-the-real-printer).
 Of phase 3, everything its item in [By phase](#by-phase) lists is built against the fake front
 servers, each as its "As built, phase 3" paragraph says: the page's home, a trip that failed and the
-quiet moment ([Signing in and signing out](#signing-in-and-signing-out)), [Sign-out](#sign-out), and the
-group details with changing the group and a group the user no longer belongs to
-([A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape)); with the
+quiet moment ([Signing in and signing out](#signing-in-and-signing-out)), and [Sign-out](#sign-out); with the
 command that measures progress through the hosts
 ([How the trials and measurements are run](#how-the-trials-and-measurements-are-run)).
 Of phase 4, everything its item in [By phase](#by-phase) lists is built against the fake front
 servers and the fake Onshape's page, as "As built, phase 4" under
 [Inside Onshape's panel](#inside-onshapes-panel-phase-4) says, with the panel's rows of
-[The current group](#the-current-group) and [The Parts step](#the-parts-step) and the third
+[The configuration in use](#the-configuration-in-use) and [The Parts step](#the-parts-step) and the third
 source of the build in [The project and its tools](#the-project-and-its-tools); the joined run
 with the real front server is unit JOIN's. It met real Onshape on Sun 2026-12-06; what that use
 changed is built against the fakes, as the end of [Phase 4, inside Onshape](#phase-4-inside-onshape)
@@ -63,8 +61,8 @@ the configuration read is built (Thu 2026-12-17) against the fake front servers 
 the real front server and slice service, as item 24 under
 [Before other Onshape groups, stage 1](#before-other-onshape-groups-stage-1) lists it:
 [The configuration and the table of settings](#the-configuration-and-the-table-of-settings) and
-[The profile's value of a setting](#the-profiles-value-of-a-setting), the header's name and the
-choice kept by id in [The current group](#the-current-group), the Filament menu with no colour in
+[The profile's value of a setting](#the-profiles-value-of-a-setting), the
+choice kept by id in [The configuration in use](#the-configuration-in-use), the Filament menu with no colour in
 [The Settings step](#the-settings-step), the configuration's ids and the filament changes in
 [Submitting a plate](#submitting-a-plate) and [What the browser keeps](#what-the-browser-keeps).
 Of stage 2, several printers and the configuration area are built (Thu 2026-12-17) against the
@@ -96,6 +94,9 @@ a file joined with the real front server, as item 26 under
 [A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes)
 with `filament_overrides_flows` in
 [The configuration and the table of settings](#the-configuration-and-the-table-of-settings).
+Of the printer choice, the configuration in use, the Printer menu, the last printer and the header are
+built against the fake front servers, as
+[The printer choice's build](#the-printer-choices-build) lists.
 Of the user documentation, the help icon and the help overlay are built (Mon 2026-12-21, not yet
 shipped) against the rendered help texts and joined with the real front server for the help
 link, as the item under [The user documentation](#the-user-documentation) lists it:
@@ -168,7 +169,7 @@ sign-in; phase 4, inside Onshape's panel; phase 5, the real printer.
 - [Every request: headers, answers and retrying](#every-request-headers-answers-and-retrying)
 - [Progress streams](#progress-streams)
 - [Signing in and signing out](#signing-in-and-signing-out)
-- [The current group](#the-current-group)
+- [The configuration in use](#the-configuration-in-use)
 - [The configuration and the table of settings](#the-configuration-and-the-table-of-settings)
 - [The configuration area](#the-configuration-area)
 - [The printers list and which printer a plate is for](#the-printers-list-and-which-printer-a-plate-is-for)
@@ -351,8 +352,9 @@ another site.
 | `GET /assets/<file>` | The page's code, styles and fonts, all fetched at load | [Reloading](#reloading-for-a-new-version) | 2 |
 | `GET /signin?return=…` | The trip to Onshape; in phase 2 it signs in the development identity at once | [Signing in](#signing-in-and-signing-out) | 2, 3 |
 | `POST /api/signout`, then `GET /signed-out` | Sign out, outside Onshape | [Sign-out](#sign-out) | 3 |
-| `GET /api/me` | The user and their groups | [The current group](#the-current-group) | 2 |
-| `GET /api/configuration?shape=new` | The current group's merged configuration (format 2), with `name`, `revision` and `default_version`; without `shape=new`, the format 1 document a page of before reads | [The configuration](#the-configuration-and-the-table-of-settings) | 2; `shape=new` from stage 1 |
+| `GET /api/me` | The user, their `configurations` and `last_printer` | [The configuration in use](#the-configuration-in-use) | 2 |
+| `GET /api/configurations` | The printer types for download of every configuration of the user's | [The order of the opening](#the-order-of-the-opening) | The printer choice |
+| `GET /api/configuration?shape=new` | The merged configuration of the one the request names (format 2), with `name`, `revision` and `default_version`; without `shape=new`, the format 1 document a page of before reads | [The configuration](#the-configuration-and-the-table-of-settings) | 2; `shape=new` from stage 1 |
 | `GET /api/settings-table?format=2` | The table of settings and the catalog's printer types and nozzles, each with its usable area; without `format=2`, format 1 with the process values | [The configuration](#the-configuration-and-the-table-of-settings) | 2; `format=2` from stage 1 |
 | `POST /api/catalog/entries` | The catalog's entries for the configuration's catalog filaments on one printer type and nozzle: each filament profile and where it fits, the row of the table of layers, and the Orca print settings' values; acts for no group | [The configuration](#the-configuration-and-the-table-of-settings) | stage 1 |
 | `POST /api/parts?units=…` | One part, checked and kept; answers its record | [Uploading a part](#uploading-a-part) | 2 |
@@ -424,8 +426,7 @@ and `#final-action`; and `#advanced`, with the Settings step). The printer-statu
 in `.brand-row`, and `#pstat-pop` after `#step-why`) is phase 5's, built
 ([The printer-status icon](#the-printer-status-icon)), and each step's body comes with its step;
 `tests/page.test.js` checks every id of the page is one of the mockup's, in the mockup's order,
-apart from the configuration line's ids (`#config-status`, `#config-name`), which the mockup's
-script made without ids, phase 3's and the owner's own, and the gear `#config-open` with the
+apart from phase 3's and the owner's own, and the gear `#config-open` with the
 configuration area's ids (`#config`, `#cfg-band`, `#cfg-line`, `#cfg-close`, `#cfg-menu`,
 `#cfg-nav`, `#cfg-head`, `#cfg-body`), which come from the mockup of the plan before other
 Onshape groups (`docs/mockups/before-other-groups/`). `wizard/src/css/panel.css` is
@@ -437,7 +438,7 @@ Send step's one button with both corners rounded, and the confirmation. `wizard/
 holds the configuration area's rules, the menu of rows, the grey lines under the Settings step's
 fields, the Send step's nozzle lines and the printer details' list, each taken from that later
 mockup's `css/config.css`. The panel is drawn by
-`wizard/src/panel/panel.js` from one store, `wizard/src/state.js` (the step, the current group,
+`wizard/src/panel/panel.js` from one store, `wizard/src/state.js` (the step, the configuration in use,
 the configuration's `name`, the plate summary's figures, the Layout step's first problem and
 whether the plate is sliced), so every part shows the same state; the later items fill the
 store. Its parts are `panel/steps.js` (the five steps and the rule for a held click),
@@ -505,7 +506,7 @@ for capital labels. The same role always takes the same token, on every screen:
 | A capital label over a group: the configuration band's caption, FILAMENTS in the list and the menu, a setting group in advanced settings, a group in a menu of rows, the help overlay's kind | micro, strong, uppercase, `--caps-spacing` |
 | Body text: sentences, a message's and a notification's text, the line under a screen's title, list rows, menu items, tabs, a popover's text, the tooltip, field values, buttons (all regular, the primary one too), a link alone on its line | body, regular |
 | Emphasis inside body text: a part's or a printer's name, a message's first sentence, the current menu item, a figure's value, the header's "PenguinSlicer" | body, strong |
-| Secondary text: field labels, hints and notes under a field, a refusal under a field, a row's second line, a figure's label, the plate summary, the header's configuration line, the step pills, the printer-status icon, the panel line, the Sign out line, a small button, a message's Details, advanced settings' units and "Profile 6 Reset" | small, regular |
+| Secondary text: field labels, hints and notes under a field, a refusal under a field, a row's second line, a figure's label, the plate summary, the step pills, the printer-status icon, the panel line, the Sign out line, a small button, a message's Details, advanced settings' units and "Profile 6 Reset" | small, regular |
 | A link inside a line | the line's own |
 | A count badge, the compact stepper's number, the print card's stage track, the labels over the 3D views | micro |
 
@@ -537,12 +538,10 @@ order, colours and wording, and is never edited.
 ### The header
 
 The same on every step ([decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel)):
-line one, "PenguinSlicer" and, at its right from phase 5, the printer-status icon; line
-two, "Config: " and the configuration's `name` from `GET /api/configuration?shape=new`, which
-is always the group's ("Config: 6238 (Popcorn Penguins)"), with the gear after it, which opens
-the configuration area ([The configuration area](#the-configuration-area)); then the step tabs. For a user in one group the name is plain text;
-for a user in several groups outside Onshape it is a button that opens the group details
-([The current group](#the-current-group)).
+the top line `.brand-row` with "PenguinSlicer" and, at its right, the help icon, the gear, which
+opens the configuration area ([The configuration area](#the-configuration-area)), and the
+printer-status icon; then the step tabs. No configuration is named here
+([The configuration in use](#the-configuration-in-use)).
 
 **The step tabs** ([decision 3](../docs/mockups/print-wizard/DECISIONS.md#whole-panel)).
 From 480 px: number, name, and a check mark after a finished step's name; no tooltip.
@@ -570,7 +569,7 @@ its link and button, so the press that ends the passing use reaches the view und
 at 320 and 680 px).
 
 **The plate summary** ([decision 4](../docs/mockups/print-wizard/DECISIONS.md#whole-panel)).
-None on the Parts step. From the Settings step on, two lines (three from stage 2, below), updated at once: "1 part · 1
+On every step, the Parts step included, three lines (the third below), updated at once: "1 part · 1
 instance"; then "PETG · Structural" and, while there are changes, the pill "+2 changes". A
 filament or profile name too long is cut with an ellipsis, never wrapped, its full name its
 tooltip; the pill is never cut; the second line is as tall as the pill without it. No plate
@@ -593,13 +592,11 @@ defines it.
 step saying why; a part still arriving never holds Next; Back off on the Parts step
 ([decision 5](../docs/mockups/print-wizard/DECISIONS.md#whole-panel)).
 
-As built: the configuration line is hidden until the store has the configuration's `name`;
-the name is plain text in the line's own colour, filled when the page opens; the gear
-`#config-open` follows it ([The configuration area](#the-configuration-area)), and the panel's
+As built: the gear is `#config-open` ([The configuration area](#the-configuration-area)), and the panel's
 `reloadConfiguration()` runs the opening's read of the configuration, given to the panel through
-`panel.onReloadConfiguration` ([The current group](#the-current-group));
-from phase 3, for a user in several groups, the name is the button `#group-name` that opens the
-group details ([A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape)). The reasons a step gives for a
+`panel.onReloadConfiguration` ([The configuration in use](#the-configuration-in-use)). The top line
+and the summary are held on every step by
+`tests_browser/test_panel.py::test_the_top_line_and_the_summary_on_every_step`. The reasons a step gives for a
 held click are, until each step brings its own rules, the mockup's: the Parts step "add a
 part." with no part, arrived or arriving, and "up to 150 instances can be printed together."
 (`INSTANCES_HELD`) over the limit, the parts still arriving counted; the Layout step
@@ -763,9 +760,9 @@ focused, so Enter never drops work by accident; its look is that of the panel's 
 | Notification | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row. It belongs to its step and goes when the user leaves the step or as soon as it stops being true | [decision 7](../docs/mockups/print-wizard/DECISIONS.md#whole-panel) |
 | Message | A block in a step's body: one sentence of what happened, one of what to do, its buttons. Red when it holds the user on the step, amber for a caution, grey when it only informs, green when something was done | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made | [decision 32](../docs/mockups/print-wizard/DECISIONS.md#preview-step) |
 | Card | A white bordered box that holds a state for as long as it lasts | The slicing card, the print card | [decision 30](../docs/mockups/print-wizard/DECISIONS.md#preview-step), [decision 41](../docs/mockups/print-wizard/DECISIONS.md#send-step) |
-| Joined box | A small box joined to the header element or icon it belongs to | The printer details, the change details, the colour key, and the group details | [decision 4](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) |
+| Joined box | A small box joined to the header element or icon it belongs to | The printer details, the change details, the colour key | [decision 4](../docs/mockups/print-wizard/DECISIONS.md#whole-panel), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) |
 | Line | One short sentence in a fixed place | A consequence the user cannot see; the panel line | [decision 59](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) |
-| Confirmation | A small box joined to the pressed control: the question in one or two sentences, a button that goes ahead and one that keeps things; Escape or a click elsewhere keeps things | Remove all parts and changing the current group when there is work to lose, Reset all, Stop following, Unpair | None: designed in the guide |
+| Confirmation | A small box joined to the pressed control: the question in one or two sentences, a button that goes ahead and one that keeps things; Escape or a click elsewhere keeps things | Remove all parts, Reset all, Stop following, Unpair | None: designed in the guide |
 
 "Details", with a capital, is only the folded part of a message, opened by the word
 "Details" ([decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6)).
@@ -952,14 +949,15 @@ stage 2 of the plan before other Onshape groups: the option `single` makes one a
 its answer, a success or a refusal, as it is, and `{ok: false, dropped: true}` when none came; only
 the fetch of a printer's serial number, IP address and access code uses it, with
 `timeoutS: VALUES_ATTEMPT_S`, and is never retried but by the user's Try again
-([The Printers section](#the-printers-section)). The option `group` sends another group's id in
-place of the current group's, for the configuration area, whose Onshape group may not be the
-current one ([The configuration area](#the-configuration-area)).
+([The Printers section](#the-printers-section)). The option `group` sends another configuration's id in
+place of that of the configuration in use, for a request about a printer or a print, which names its
+own, and for the configuration area ([The configuration area](#the-configuration-area));
+`api.forConfiguration(id)` is the same module with every request made so.
 
 | Header | Sent | Meaning |
 |---|---|---|
 | `X-PenguinSlicer-Page` | On every request | The page's own version, from the `<meta name="penguinslicer-version">` of the page it loaded |
-| `X-PenguinSlicer-Group` | On every request that acts for a group: as built, every request once the current group is known, except `GET /api/me`, `GET /api/settings-table` and `POST /api/signout` | The current group's `id`, exactly as `GET /api/me` gives it. For a plain download link, the query parameter `group` instead (`api.link`) |
+| `X-PenguinSlicer-Group` | On every request that acts for a group: as built, every request once the configuration in use is known, except `GET /api/me`, `GET /api/settings-table` and `POST /api/signout` | The `id` of the configuration in use or of the one the request names, exactly as `GET /api/me` gives it. For a plain download link, the query parameter `group` instead (`api.link`) |
 | `X-PenguinSlicer-Wizard: 1` | On every `POST`, `PUT`, `PATCH` and `DELETE`, from phase 2 (`PATCH` from stage 2, for a printer's form and a printer connector's rename; without it the front server refuses `front.not_from_wizard`) | The wizard's mark. The front server checks it, and the origin, from phase 3 |
 | `X-PenguinSlicer-In: onshape`, `X-PenguinSlicer-Onshape-Document`, `X-PenguinSlicer-Onshape-User` | From the page in Onshape's panel, phase 4 | See [Inside Onshape's panel](#inside-onshapes-panel-phase-4) |
 
@@ -1045,7 +1043,7 @@ its rule numbers are cited below.
   again faster than the waits.
 - **Three tries for a request that spends a call to Onshape** (rule 5): an attempt whose own
   headers make it `spendsOnshapeCall` (`POST /api/onshape/parts`, and `GET /api/me` carrying
-  `X-PenguinSlicer-In: onshape` or `X-PenguinSlicer-Onshape-Company`, since the panel's
+  `X-PenguinSlicer-In: onshape`, since the panel's
   `/api/me` may have the front server renew the tokens) counts one try whenever the front
   server received it: every answered failure that the page retries, whatever its code
   (`front.unexpected` included, since the call may have been spent before it), and an
@@ -1317,18 +1315,15 @@ A sign-in outside Onshape lasts thirty days from its last use, moved on by the f
 **As built, phase 3** (against the fake front servers; the joined run with the real front server's
 sign-in waits for the orchestrator, [the lane's record](../docs/orchestration/phase-3/records/wizard.md)).
 
-- **The page's home** (`src/home.js`) holds the three things about signing in and the group that
+- **The page's home** (`src/home.js`) holds the two things about signing in that
   differ between a tab and Onshape's panel, each one replaceable piece: `trip(returnPath)`, how the
   trip is made (`fullPageTrip`: the whole tab goes to `signInAddress(returnPath)`, which is
-  `/signin?return=<encoded>`); `signOut`, whether there is a Sign out link; `offersGroups` and
-  `chooseGroup({own, stored, groups})`, whether the user chooses the current group and how the
-  group a page opens in is found (`chooseByUser`: the tab's own plate's group while listed, else the
-  stored `currentGroup` while listed, else the first). `src/main.js` uses `tabHome`. Phase 4 adds a
-  home for the panel: a `trip` that shows Connect and opens the small window, no Sign out, no group
-  details, and a `chooseGroup` that follows the document; nothing else changes for it.
+  `/signin?return=<encoded>`); and `signOut`, whether there is a Sign out link. `src/main.js` uses `tabHome`. Phase 4 adds a
+  home for the panel: a `trip` that shows Connect and opens the small window, and no Sign out;
+  nothing else changes for it.
 - **A quiet moment** (`quietMoments` in `src/signing-in.js`) is now also one with nothing open over
   the panel: no element of `OPEN_OVER_THE_PANEL` (a confirmation, the Send button's menu, the
-  printer details, the change details, the group details, the colour key, the layer preview's "?")
+  printer details, the change details, the colour key, the layer preview's "?")
   shown. A waiting trip is tried again at each pointer lifted, focus leaving a field, click and key
   released. The menu of a `<select>` is the browser's own and cannot be seen from the page; the
   trip does not wait for it.
@@ -1346,7 +1341,7 @@ sign-in waits for the orchestrator, [the lane's record](../docs/orchestration/ph
   `owner`, built in phase 2.
 
 Tests: `tests/signing-in.test.js` (the quiet moment with something open, the failed trip told once
-and made again only by the button, the home's trip and group choice), and in Chromium
+and made again only by the button, the home's trip), and in Chromium
 `tests_browser/test_signing_in.py`'s
 `test_a_trip_that_comes_back_still_not_signed_in_shows_its_message_in_place_of_the_step_and_does_not_leave_again`,
 which shows what Node cannot: a real navigation keeping the tab's note, and the style sheet hiding
@@ -1431,7 +1426,7 @@ browser half that talks to Onshape's page is the Onshape integration's
   step's content (`panel.showInPlace`), since a panel cannot leave for Onshape unseen.
 - Every request from the panel carries the headers of
   [a page in Onshape's panel](../contracts/onshape-front-server.md#the-headers-of-a-page-in-onshapes-panel);
-  the company travels only on `GET /api/me` ([The current group](#the-current-group)). A
+  the document's company travels on none ([The configuration in use](#the-configuration-in-use)). A
   different person signed in to Onshape is answered `front.not_signed_in`; after Connect,
   `/api/me` names the new user and the page clears the previous user's stored work.
 - The sign-in lasts as long as the user is signed in to Onshape; there is no Sign out link.
@@ -1440,8 +1435,7 @@ browser half that talks to Onshape's page is the Onshape integration's
 run with the real front server is unit JOIN's).
 
 - **The home** is chosen in `src/main.js` from the page's query: with `in=onshape`,
-  `panelHome` (`src/panel-home.js`): no `trip` of the tab's, `signOut` false, `offersGroups`
-  false, `chooseGroup` the panel's group (`src/panel-group.js`). Without it the tab's home and
+  `panelHome` (`src/panel-home.js`): no `trip` of the tab's, `signOut` false. Without it the tab's home and
   `createSignInTrip` exactly as before.
 - **The panel context** is `readPanelContext` of the Onshape integration, given
   `location.search`, `location.ancestorOrigins` and the tag `penguinslicer-onshape-extra-origin`;
@@ -1466,7 +1460,7 @@ run with the real front server is unit JOIN's).
   refusal while the user is sent asks who is signed in first, and goes on without Connect when
   the guard fires.
 - **The headers** are `panelHeaders` (`src/panel-headers.js`), given to `createApi` as
-  `extraHeaders`. `/api/onshape/lines` names the current group too, once there is one: the
+  `extraHeaders`. `/api/onshape/lines` names the configuration in use too, once there is one: the
   front server keeps the page's lines by it.
 - **Quiet retries** gain `front.sign_in_renewing`, `onshape.unreachable` and
   `onshape.asked_too_often` (`src/retry.js`); a `Retry-After` holds the next attempt, that of
@@ -1477,7 +1471,7 @@ run with the real front server is unit JOIN's).
 - **The page's lines**: `createLines` of the Onshape integration over the page's api (`once`,
   `keepalive`), every `PANEL_LINES_S` or the tag `penguinslicer-panel-lines-s`; `opened`
   (`home` `wizard`), `script_fault` (`browser_half`, every uncaught error and unhandled
-  rejection, beside the report `page_failed`), `width` (`createWidthLine`), `group_chosen`,
+  rejection, beside the report `page_failed`), `width` (`createWidthLine`),
   `user_guard`, `signin_window` and `signin_check` of a trip by Connect, and the exchange's
   own lines; sent at once when the page is hidden or left (`pagehide` also ends each pick in
   flight as `stopped`).
@@ -1513,7 +1507,7 @@ front servers and the fake Onshape's page):
 - The join of the picks to the Parts step is `joinPicks` (`src/panel-picks.js`), which
   `main.js` and `tests/panel-parts-step.test.js` share.
 
-Tests: `tests/panel-headers.test.js`, `tests/panel-group.test.js`,
+Tests: `tests/panel-headers.test.js`,
 `tests/panel-user-guard.test.js`, `tests/panel-sign-in.test.js`, `tests/panel-parts-step.test.js`
 and the phase 4 tests at the end of `tests/retry.test.js` and `tests/user-words.test.js`; in
 Chromium, beside what follows, the sign-in checked at opening with Connect's place at 320 and
@@ -1534,31 +1528,40 @@ different `user.id` clears every stored plate before anything is drawn; Sign out
 mark and goes to `/signed-out`; inside the panel a refused request shows Connect, and a
 message from another origin is ignored.
 
-## The current group
+<a id="the-current-group"></a><a id="a-user-in-several-groups-outside-onshape"></a>
 
-`GET /api/me` gives the user and their groups, at least one, in a fixed order; the first is
-"the first of the user's groups". The current group is sent as `X-PenguinSlicer-Group` on
-every request that acts for a group
-([The current group](../contracts/wizard-front-server.md#the-current-group)).
+## The configuration in use
 
-- **A user in one group**, which is nearly every user, has nothing to manage: the header's
-  second line names the configuration in use as plain text, with no group details, no list,
-  no "Signed in as" and nothing to choose.
-- **Inside Onshape** (phase 4) the current group follows the document where the user belongs
-  to it ([the contract](../contracts/wizard-front-server.md#inside-onshapes-panel)). The
-  opening's `GET /api/me` carries `X-PenguinSlicer-Onshape-Company`, the panel context's
-  company, unless there is none or the browser remembers, from the last `NOT_IN_COMPANY_H`
-  (24) hours, that this user is not in it (`browserKeep`, key
-  `penguinslicer.onshape_not_in_company`, by company, with the user's id and the time). The
-  company among the answer's groups is the current group; otherwise the group a tab would
-  open in (`chooseByUser`), and, when the company was named, the memory is written.
-  `createPanelGroup` (`src/panel-group.js`) is the home's `chooseGroup`, called by the storage
-  module before the stored plate is taken up, so a stored plate of another group is not
-  shown; its first call of a load writes the line `group_chosen` (`company`, `not_in_company`,
-  `remembered`, `no_company`). Every request then carries `X-PenguinSlicer-Group` as in a tab.
-  No choice is offered, even to a user in several groups.
-- **The configuration is always usable.** The header names `GET /api/configuration?shape=new`'s
-  `name`, which is always the group's, whatever the configuration holds. Stored
+`GET /api/me` gives the user's `configurations`, `{id, name}`, at least one, in the order the page
+shows them, **Only me** among them, and `last_printer`. The store's `group` is the id of the
+**configuration in use**: that of the plate's target. It is sent as `X-PenguinSlicer-Group` on
+every request that acts for a configuration
+([The current group](../contracts/wizard-front-server.md#the-current-group)), unless the request
+names another with the call option `group` (`api.forConfiguration(id)`).
+
+- **The module** `src/configurations.js`: `configurationsOf(me)` (a front server of before names
+  only `groups`, which are then the configurations), `configurationName`, `severalConfigurations`,
+  `configurationOf(item, asked)` (an item's own `configuration`, else the one asked for, as a front
+  server of before answers), `printersOf`, `byConfiguration` (the headings' order) and
+  `configurationComing(state)`.
+- **The user chooses a printer, never a configuration,** in a tab and in Onshape's panel alike:
+  choosing a row of the Printer menu writes the plate's target and the store's `group` in one
+  change. The open document and its company choose nothing.
+- **Another configuration in use.** The page holds one configuration, one set of catalog entries and
+  one table worked out at a time. When `group` changes, those of the new one are read as at the
+  opening, `configurationOf` naming the one still held; an answer for a configuration no longer in
+  use is dropped by the id it was asked for. The filament and the profile are then found by **name**,
+  since ids mean something within one configuration only. A filament not there gives way to the
+  filament and profile a new plate starts on; a profile not there to that filament's first profile
+  that the printer type and nozzle can use, and the changes go with it. What was replaced is
+  `plate.replaced`, the Settings step's line until the next choice (`NO_SUCH_FILAMENT_SET_UP`,
+  `NO_SUCH_PROFILE_SET_UP`, `ARE_CHOSEN`, `IS_CHOSEN`).
+- **While it is coming** (`configurationComing`), Filament and Profile show the names chosen and open
+  no menu, and leaving the Settings step is held (`CONFIGURATION_COMING_HELD`). Beside sliced parts,
+  on the Preview and Send steps, it waits as a newer configuration does
+  ([A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes)),
+  with no line of its own; `configurationWaiting.missing` says what it lacks.
+- **The configuration is always usable.** Stored
   differences that break a rule are answered with `unusable` and the built-in default alone in
   their place; the steps show nothing of `unusable`, and the configuration area says it at the
   top of each section's first screen ([The configuration area](#the-configuration-area)). The
@@ -1571,25 +1574,26 @@ every request that acts for a group
   gone from it (found by the configuration's id first, then by name, exactly), the start of a new
   plate or the filament's first profile takes its place and a notification says which.
 
-### A user in several groups, outside Onshape
+### The order of the opening
 
-| Screen or state | What the page does and shows |
-|---|---|
-| The header's name | A button that opens the **group details**, a joined box: the user's groups from `/api/me`, one to a row, the current one checked. A click on another makes it the current group; a click elsewhere, Escape or the name again closes the box |
-| The choice | Kept in the browser's storage (*proposed* record `currentGroup`), and the group a newly opened tab starts in. The change is made in one tab; another open tab goes on with its own group and its own plate |
-| Changing the current group with work to lose (parts on the plate, or a slice job) | A confirmation: "Change to FRC 1678? Your parts, layout and settings are cleared." Going ahead clears everything: the parts, the layout, the settings and the slice, and starts a new plate with a new `plate_id` ([What the browser keeps](#what-the-browser-keeps)). With nothing to lose, no confirmation. A plate already sent goes on printing at its own printer; the printer-status icon now shows the new group's printer |
-| A group the user no longer belongs to: a request answered `403` `front.group_not_allowed` | The page takes the first of the user's groups from `GET /api/me`, with an empty plate as after any change of group, and says so in a notification: the front server's sentence ("You are no longer in 6238 (Popcorn Penguins).") then the wizard's own, "PenguinSlicer now uses FRC 1678's configuration and printer." |
+`wizard/src/opening.js` opens the page, after which the document is marked `data-opened`:
 
-**As built, for phase 2, with stage 1's reads.** `wizard/src/opening.js` opens the page:
-`GET /api/settings-table?format=2` and `GET /api/me` at once (neither acts for a group), then the
-tab's plate from the browser's storage for `user.id` ([What the browser keeps](#what-the-browser-keeps)),
-then `GET /api/configuration?shape=new` with `X-PenguinSlicer-Group` and `POST /api/catalog/entries`
-for it ([The configuration and the table of settings](#the-configuration-and-the-table-of-settings)),
-after which the document is marked `data-opened`. The current group
-is the tab's own plate's group while `/api/me` still lists it (a refreshed tab goes on in its
-group), otherwise the stored `currentGroup` when listed, otherwise the first of the user's groups:
-the page's home's `chooseGroup` (`chooseByUser`, `src/home.js`), given to `storage.begin`. From
-phase 3 the name is a button for a user in several groups ("As built, phase 3" below). The store (`wizard/src/state.js`) holds `user`, `groups`,
+1. `GET /api/settings-table?format=2` and `GET /api/me` at once; neither acts for a configuration.
+2. The plate from the browser's storage for `user.id`, of whichever configuration
+   ([What the browser keeps](#what-the-browser-keeps)).
+3. `GET /api/printers?configurations=all` and `GET /api/configurations` (the printer types for
+   download of each, the store's `downloadPrinters`) at once. Until they have answered `group` is the
+   plate's while the user has it, else the first of `configurations`, and nothing of that
+   configuration is read.
+4. The plate's target, its own or the rule's
+   ([Which printer a plate is for](#which-printer-a-plate-is-for)), and with it `group`.
+5. `GET /api/configuration?shape=new` for that `group`, then `POST /api/catalog/entries`
+   ([The configuration and the table of settings](#the-configuration-and-the-table-of-settings)).
+
+A list refused, or still failing `ROW_SLOW_S` after its first failure (the call option `onSlow`),
+is not waited for: the page goes on with step 5 for the `group` of step 3. A list that comes later
+with the target in another configuration is taken as another printer chosen. The store (`wizard/src/state.js`) holds `user`, `groups`,
+`configurations`, `configurationOf`, `lastPrinters`, `downloadPrinters`,
 `group`, `plateId`, `configuration` (the merged configuration worked out for the plate's printer
 type and nozzle, `resolveConfiguration`), `configurationFor` (the printer type and nozzle it is
 worked out for), `catalogEntries`, `configName`, `settingsTable` (`tableView`) and `printer` (the
@@ -1607,62 +1611,23 @@ Structural." (`CONFIG_FILAMENT_GONE`, `CONFIG_PROFILE_GONE`, `CONFIG_NOW_USES` i
 gone from the configuration since. A shown failure of any of the four reads (a report that is not a quiet
 retry, or an answer of a shape the page cannot use, which is `wizard.bad_answer` with the fault in
 its `detail`) is a notification in red with the report's sentences; when it is `/api/me`'s, the page
-asks nothing for a group and stores nothing. Tests: `tests/opening.test.js`,
+asks nothing for a configuration and stores nothing. Tests: `tests/opening.test.js`,
+`tests/opening-configuration-in-use.test.js` (another printer's configuration by name, what is missing,
+Go back on the Send step, answers that cross), `tests/configurations.test.js`,
 `tests/config-read.test.js` and `tests/configuration.test.js` on Node,
 `tests_browser/test_storage.py` in Chromium.
 
-**As built, phase 3** (`src/groups.js`, `src/panel/group-details.js`; against the fake front servers).
+### A configuration the user no longer has
 
-- **The name and the group details.** `#config-name` (plain text) and `#group-name` (a button, in
-  the mockup's own look for the name: the accent colour, underlined on hover) sit on the
-  configuration line; `#group-name` shows when `groups.offered()`, the home's `offersGroups` and two
-  or more groups in `/api/me`. A click opens `#group-pop`, a joined box (`joinedBox`, 300 px, inside
-  `#wiz-header`, in the printer details' look) of one full-width row a group (`.gp-row`,
-  `role="menuitemradio"`, a ✓ column, the current one semi-bold and focused on opening); the name
-  again, Escape or a click elsewhere closes it. A click on the current row closes it.
-- **Changing.** A click on another row closes the box; when `groups.hasWork()` (parts on the plate
-  or still arriving, or a stored slice job) or the configuration area holds a form not saved
-  (`configArea.notSaved()`, whose sentence comes first) the confirmation `CHANGE_GROUP_QUESTION` ("Change to FRC
-  1678? Your parts, layout and settings are cleared.") with Cancel and Change, Cancel handing the
-  focus back to the name. `groups.change(id)` then stops the plate's work in this page
-  (`parts.newPlate`), drops the plate and begins an empty one in the new group
-  (`storage.newPlate({group})`), stores `currentGroup`, waits for the storage and **reloads the
-  page**, which opens in the tab's new plate and so in the new group, reading its configuration and
-  printer as any opening does. The reload loses nothing: the plate was just emptied. Nothing is said
-  after it.
-- **A group the user no longer belongs to.** The module that makes every request tells
-  `groups.refused(report)` a `front.group_not_allowed` to any request that acts for the current
-  group (not to one that names its own group with the `group` option), and that request waits for
-  nothing. Once per page, the page reads `/api/me` afresh, notes in the tab (`GROUP_NOTICE`,
-  `penguinslicer.group_notice`) the front server's `message` and the wizard's `NOW_USES(name)`
-  ("PenguinSlicer now uses FRC 1678's configuration and printer."), and changes to the first group
-  as above. The next load shows the note as an amber notification and clears it. If the first group
-  is the one refused, the page does not reload (it would be refused again) and shows the refusal as
-  a red notification.
-- **Found on opening.** `storage.begin` returns `lost`, a group the tab's own plate or the stored
-  choice named that `/api/me` no longer lists; the tab's plate in it is dropped unless another tab
-  holds it. The opening then asks `GET /api/configuration` naming that group
-  (`groups.lostOnOpening`); answered `front.group_not_allowed`, it shows the same two sentences, with
-  the group the page opened in. The stored choice is written afresh either way, so the next tab does
-  not ask again.
-
-Tests: `tests/groups.test.js` (offered, a change with a reload into the new group and a new tab
-starting in it, no change to the current or an unknown group, the work to lose, a refusal with the
-fresh `/api/me` and the notice after the reload said once, the first group refused, a request naming
-its own group, a lost group found on opening, a lost stored choice that the front server answers, and
-a home that chooses another group), `tests/signing-in.test.js` (`chooseByUser`), and in Chromium
-`test_the_group_details_open_from_the_name_close_three_ways_and_a_change_with_work_asks_then_opens_in_the_new_group`
-(the joined box's focus and its three ways of closing, the confirmation and the reload, which Node
-cannot show).
-
-Tests: a user with one group sees plain text and no button; a user with two sees the button,
-and the group details by each of their ways; changing group with parts shows the
-confirmation and, confirmed, clears parts, layout, settings and slice and makes a new
-`plate_id`, while Escape keeps everything; with an empty plate no confirmation; a second tab
-keeps its own group; `front.group_not_allowed` falls back to the first group with the two
-sentences and an empty plate; a read of the configuration with a removed profile picks the first and
-says so; the header shows the answer's `name`, the group's, whatever the configuration
-holds.
+`src/groups.js`. The module that makes every request tells `groups.refused(group)` a
+`front.group_not_allowed` to a request made for the configuration in use. The page then reads
+`/api/me` and the printers list again, once for refusals that come together. When `/api/me` no
+longer lists that configuration, its printers are gone from the list, the plate keeps its parts, its target
+goes by the rule for a printer that is gone, with that rule's line, and `group` follows the new
+target. The refused request is made again under the new `group`, where it named none of its own. When
+`/api/me` still lists the configuration, or cannot be read, nothing moves and the refusal is shown
+as it is, once. A stored plate whose `group` the user no longer has is treated in the same way at the
+opening. No page is loaded again and nothing is cleared. Tests: `tests/groups.test.js`.
 
 ## The configuration and the table of settings
 
@@ -1758,7 +1723,7 @@ every save, so the page takes a saved configuration at once. Every read is coale
 `revision` and `default_version` equal the held ones changes nothing: no entries are asked and
 the store is not touched but for a new `name`. Any other read asks the entries again and puts
 the newly worked-out configuration in the store, settling the plate's choice (`settleChoice`:
-by id, then by name; [The current group](#the-current-group)). The menus' reads come from the
+by id, then by name; [The configuration in use](#the-configuration-in-use)). The menus' reads come from the
 document's listeners in `opening.js`, since the menus are drawn by `panel/settings-step.js` and
 wired in `main.js`; a hook from the Settings step's menus may replace them.
 
@@ -1885,10 +1850,24 @@ for each filament, Add a filament and the History.
 
 ### The gear, the band and the sections
 
-- **The gear** `#config-open` (`src/index.html`) stands after the name on the header's
-  configuration line. Its tooltip is "Configuration" (`GEAR_TIP`); its accessible name is
-  "Configuration of <name>" (`GEAR_NAME`), kept in step with the store's `configName`. At 320 px a
-  long name is cut with "…" before the gear (`src/css/config.css`).
+- **The gear** `#config-open` (`src/index.html`) stands on the header's top line, between the help
+  icon and the printer-status icon. It opens the area and, pressed again, closes it. Its
+  tooltip and its accessible name are "Configuration" (`GEAR_TIP`), and it has the class `on`
+  while the area is open.
+- **The configuration shown** (of
+  [choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md)) is known to the area alone.
+  `area.open(section, screen, {configuration})` names it; left out, an area already open stays on
+  its own, and one that opens takes the configuration in use (the store's `group`), or Only me (the
+  configuration whose id is the user's own) for a user with no printer in any. Each opening has its
+  own view (`src/config/view.js`, `createConfigurationView`): `store`, in which `group`,
+  `configName`, `printers` and `catalogEntries` are the configuration shown's, and `api`, whose
+  requests name it. Sections read both from `host.context`, so an answer that comes after another
+  one is shown still belongs to the one it was asked for. While the configuration shown is not the
+  one in use, its catalog entries are asked with `POST /api/catalog/entries`, and until they
+  come no filament reads as lost.
+- **The menu of configurations** (`#cfg-conf-btn` in `.cfg-cap`, `#cfg-conf-menu`) is there when
+  the store's `configurations` has several. Choosing one goes through the guard, then opens the
+  same section in it, or Printers where it has none. Escape and a click elsewhere close it.
 - **The area** (`src/config/area.js`, the markup `#config`, the style `src/css/config.css` taken
   from the later mockup's `config.css`) is a view over the panel, as advanced settings is: what it
   covers (`#wiz-header`, `#wiz-body`, `#wiz-nav`) is inert. Opening puts the focus on the band's
@@ -1897,8 +1876,9 @@ for each filament, Add a filament and the History.
   on the first section, Printers. A section the user chooses before the configuration is read stays
   when the answer comes, and so does the menu of sections if it is open. A read that fails is said
   in place of every section's screen, with Try again where the report is `retryable`.
-- **The six rules of the navigation.** (1) One band, "Configuration · <name>" (`AREA_CAPTION`),
-  cut with "…" and whole as its tooltip, with Close at its right end. (2) The registry's sections
+- **The six rules of the navigation.** (1) One band with Close at its right end: the menu of
+  configurations, or for a user with one "Configuration · <name>" (`AREA_CAPTION`), cut with "…" and
+  whole as its tooltip. (2) The registry's sections
   (`src/config/sections.js`) as one list from 480 px and as the band's menu below it (container
   queries), each scrolling within its place; the menu closes on a choice, a click elsewhere or
   Escape, and Escape closes nothing else; it keeps the current section in view. (3) On an item or
@@ -1909,8 +1889,8 @@ for each filament, Add a filament and the History.
   column, the names `host.title(text, line, {names})` is given (what the item belongs to: the
   filament of a profile, the Onshape group, the printer connector) set apart in a `b` in the
   darker colour, as the mockup's `kindLine` (`kindParts`; the stage 3 review's N7). (5) One form with one foot. (6) A confirmation in place of the foot.
-- **One guard on every way off a form:** the back button, a section, Close, a change of the
-  current Onshape group and a screen's own `host.open`. It asks at the top of the form.
+- **One guard on every way off a form:** the back button, a section, Close, another
+  configuration and a screen's own `host.open`. It asks at the top of the form.
 - **A screen left while its save is being answered** is kept with what was typed in it, and the
   user stays where they went. Once saved, its green message waits in the section the save belongs
   to, and the screen shown, unless the user has clicked or typed in it, is drawn from the new
@@ -1925,11 +1905,9 @@ for each filament, Add a filament and the History.
   notification says what was refused ("PETG: …", the refusal's own sentences; for a conflict
   `CONFLICT_NOT_SAVED` in place of the sentence that names the form's buttons), with "Back to PETG",
   which opens the area on the screen as it was left. Opening the area by the gear shows that screen
-  too, with no new read, so that another user's save since then is met as a conflict. With the
-  current Onshape group another one by then, the notification names the group the save was made for
-  and has no button; the screen comes back when the area is opened for its own group. Changing the
-  group in the group details opens the page again and so would lose such a form: `notSaved()` names
-  it in that confirmation. `configDirty` stays true while a form is kept so.
+  too, with no new read, so that another user's save since then is met as a conflict. When the
+  save was made for another configuration than the one in use, the notification names it, and its
+  button shows that configuration again. `configDirty` stays true while a form is kept so.
 - **A screen's own requests** (every one of the Printers section's: a printer's name and nozzles, its
   access code and IP address, its removal, a printer connector's name and removal, a pairing, an
   addition; and the History's saves) follow the same rules through `host.refused({what, todo, gone})`,
@@ -1941,14 +1919,14 @@ for each filament, Add a filament and the History.
 - **A saved configuration that cannot be used** (a read answered with `unusable`): "The saved
   configuration of <name> cannot be used." and "PenguinSlicer uses its default until a change is
   saved here." at the top of each section's first screen, its `why` under Details.
-- **Whose area it is.** The area belongs to the Onshape group it was opened for: it reads that
-  group's configuration itself (`GET /api/configuration?shape=new` with the request option
-  `group`) when it opens, after each save and after a `409`, and every save carries that group.
-  A change of the current Onshape group closes it, asking first. The store holds only the
-  worked-out configuration, with no `differences` or `revision`, so the area keeps its own read.
-  Its state lives in the page's memory only; in the store it sets `configOpen` and `configDirty`,
-  each only when it changes. Closing the area, and every save, runs `panel.reloadConfiguration()`,
-  so the page takes the new configuration at once.
+- **The area's own read.** The area reads the configuration shown itself
+  (`GET /api/configuration?shape=new` with the request option `group`) when it opens, when another
+  one is shown, after each save and after a `409`, and every save names it. When the
+  configuration in use becomes another one, the area stays on what it shows. The store holds only
+  the worked-out configuration in use, with no `differences` or `revision`, so the area keeps its
+  own read. Its state lives in the page's memory only; in the store it sets `configOpen` and
+  `configDirty`, each only when it changes. Closing the area, and every save of the configuration
+  in use, runs `panel.reloadConfiguration()`, so the page takes the new configuration at once.
 - **The section host** that 2A's interface names (`HOST_METHODS`: `body`, `title`, `back`,
   `form`, `changed`, `confirm`, `open`, `tell`, `refused`, `during`, `groups`, `context`). `context.configuration` gives
   `current()` and `save({apply, line, item, itemName, onItem, then})`, which saves, reads again,
@@ -1983,12 +1961,12 @@ for each filament, Add a filament and the History.
 - **When another user saved first** (`409 front.configuration_changed`): the area reads again and
   `conflictOf` composes one of three amber messages from the newer read's `saved` and from
   comparing the item, by its picker, in the two merged configurations: "<who> saved a change at
-  <when>, after you opened this screen." with "Save again to add your change to theirs, or Revert to
-  see theirs."; "<who> changed <item> at <when>, …" with "Save again to replace their change with
+  <when>, after you opened this screen." with "Save again to add your change to it, or Revert to
+  see it."; "<who> changed <item> at <when>, …" with "Save again to replace that change with
   yours, …"; "<who> removed <item> at <when>, …" with "Your change is not saved. The button at the
   top goes back." on an item or a task, or "… Choose another section." on a section's own form, and
-  no buttons. A document with no `saved` gives "Another user of <name> saved a change after you
-  opened this screen.". `savedWhen` writes "4:32 pm" on the same day and "Tue Dec 15, 4:32 pm"
+  no buttons. A document with no `saved` gives "Another change was saved after you opened
+  this screen.". `savedWhen` writes "4:32 pm" on the same day and "Tue Dec 15, 4:32 pm"
   on another, in the browser's time zone. Save again is a new press on the newer read; Revert
   draws the screen again from it. On a screen with a form, Save again and Revert replace the
   foot's buttons; on one with none (For download's row) they stand inside the message.
@@ -1996,7 +1974,7 @@ for each filament, Add a filament and the History.
   filaments after another user's save) has the outcome `held` (`area.js`): no Save again, and
   the form keeps its own foot (`form.js`), its button off with the form's `buttonOff()` as the
   button's title, beside the conflict's sentence with no remedy, since "Save again to add your
-  change to theirs" would be untrue (unit 3J, choice 3). At every conflict the list of sections is
+  change to it" would be untrue (unit 3J, choice 3). At every conflict the list of sections is
   drawn again from the newer read at once, and a save's `line` may be a function of the read it
   applies to, so the green line after Save again names the item as the newer read has it (a
   filament's rename and a profile's save do; the stage 3 review's N10).
@@ -2100,9 +2078,14 @@ name in quotation marks.
   then additions), named with the name the server answered. Remove this printer is one `DELETE`.
 - **A printer connector's screen** (`connector-form.js`): rename (`PATCH`, last write wins, the
   green line), its refusals, the guide link "Moving this printer connector to another computer",
-  and Remove with `?pairing=<paired.at>`.
+  and Remove with `?pairing=<paired.at>`. For a user with several configurations the select
+  "Configuration" stands after Name. Once another is chosen, a line says who can send to its
+  printers there and whose filaments and profiles they use (`MOVE_TO_GROUP`, `MOVE_TO_ONLY_ME`);
+  with no printer there is none. Save sends one `PATCH` with what changed of `name` and
+  `configuration`, and after a move the Printers list of the configuration shown says what was
+  done. A refusal shows on the form, with what was chosen kept.
 - **The removal questions.** A printer: "Remove <name>? Nobody in <Onshape group> can send to it
-  until it is added again."; a printer with a print going: "Remove <name>?" and "<sender>'s print on
+  until it is added again.", in Only me "Remove <name>? You cannot send to it until it is added again."; a printer with a print going: "Remove <name>?" and "<sender>'s print on
   it keeps printing, but PenguinSlicer stops following it." (or "The print on it keeps printing, …"
   when no sender is known). A printer connector: "Remove the
   printer connector <name> and its <n> printers? If it will not run again, delete it from that
@@ -2426,10 +2409,14 @@ of the eight screens at 320 px); the look list `look_configuration_3W4.py`; the 
 
 ### The printers list
 
-`createPrintersList` in `src/printer.js`, from stage 2. `GET /api/printers` is asked once the page
-has opened and every `PRINTER_POLL_S` after each answer, with `?slice=` while the Send step shows a
+`createPrintersList` in `src/printer.js`. `GET /api/printers?configurations=all`, the printers of
+every configuration of the user's, is asked as the page
+opens and every `PRINTER_POLL_S` after each answer, with `&slice=` while the Send step shows a
 sliced plate and at once when that slice changes; `refresh()`, `quickly(until)`, `dropped(id)` and
-`stop()`. A change of Onshape group forgets the list and asks at once. The store's `printers` is
+`stop()`. A change of the configuration in use leaves the list as it is. Every item kept names its
+`configuration`. An answer whose items name none, from a front server that knows no
+`configurations`, speaks for the configuration the request named alone: the others' items stay as they were
+shown, and another configuration in use is asked for at once. The store's `printers` is
 `{printers, connectors, additions, removed, answeredAt, slice, before}` (`EMPTY_PRINTERS`).
 `keepPrinters` (pure): a printer an answer lacks is kept until two answers in a row lack it; one
 listed under `removed`, or dropped after `delivery.printer_was_removed`, goes at once and is not
@@ -2458,10 +2445,17 @@ A plate's **target** is a printer (`{printer: <id>, name, model}`) or a printer 
 
 - **The rule** (`targetFor` in `src/printer-choice.js`), every printer that is not supported
   skipped (`supported`: `model_standing` `seen` or `believed`, and a model the catalog offers a
-  nozzle for): the user's last printer in this Onshape group (`lastPrinter/<group>`) while listed;
-  the first connected printer by name; the first printer by name; the first printer type for
-  download the catalog offers, in the configuration's order; the built-in default's H2S with its
-  0.6 mm High Flow nozzle (`BUILT_IN_TARGET`).
+  nozzle for): the last printer (the store's `lastPrinters`, below) while listed;
+  the first connected printer, in the order of `configurations` and then by name; the first printer
+  in the same order; the first printer type for
+  download the catalog offers, in the order of `configurations` and then the configuration's own; the
+  built-in default's H2S with its
+  0.6 mm High Flow nozzle (`BUILT_IN_TARGET`) in Only me, the first of `configurations`. It answers the
+  target and its configuration.
+- **The last printer** is `last_printer` of `GET /api/me`, which the front server writes at each
+  accepted send, and the printer of this page's own accepted send. While the front server names
+  none, the browser's records `lastPrinter/<group>` of a page of before stand in, in the order of
+  `configurations`.
 - **The nozzle chosen by default** (`defaultNozzle`): a printer's fitted nozzle when the catalog
   holds it (a missing flow read as standard), else the first of its nozzles the catalog holds, else
   the catalog's first for its printer type; a printer type's own; 0.6 mm High Flow for the built-in
@@ -2489,23 +2483,24 @@ A plate's **target** is a printer (`{printer: <id>, name, model}`) or a printer 
 - **Kept in step** (`createPlateTarget` in `src/plate-target.js`): the store's `plate.target`,
   `plate.nozzle`, `plate.sliceFor` (the printer type and nozzle sliced for, `sliceForOf`) and
   `plate.targetGone` follow the stored plate's `target` and `nozzle` and the rule. A plate with no
-  target takes the rule's only once the printers list is known and `lastPrinter` is read; before
+  target takes the rule's only once the printers list is known; before
   that it shows the rule's target over no printers, written nowhere, and set aside once the list
   is known, so a printer type shown early never stays a plate's own. A target that no longer
   holds falls back at each store change of the printers list, the configuration or the table.
 - **When a target holds** (`targetHolds`): a printer while listed and supported; a printer type
-  while the catalog offers it and either it is under For download or the Onshape group has no
-  supported printer. So a type chosen under Printer type moves to the first printer once one is
+  while the catalog offers it and either it is a printer type for download of the configuration in
+  use or the user has no supported printer. So a type chosen under Printer type moves to the first printer once one is
   paired, saying nothing. A stored nozzle chosen the new target lacks is replaced by its nozzle
   chosen by default (`settleTarget`).
 - **A target that went** (`targetGone`, `{name, by}`): for a printer that went and a printer type
   no longer offered. The remover comes from `removed[].by`, "You" when `by.you` is true. Before a
   slice, under the Layout view in grey: "<remover> removed <name>. The parts are now laid out for
-  <next>." or "<name> is no longer among this Onshape group's printers. The parts are now laid out
+  <next>." or "<name> is no longer among your printers. The parts are now laid out
   for <next>." A removed printer type for download with no remover known reads the second; no
   sentence of the spec fits a printer type there.
 - A step that changes the target writes `{target, nozzle, targetGone: null}` into the store's
-  plate, and `createPlateTarget` stores it.
+  plate and, in the same change, the target's configuration as the store's `group`; `createPlateTarget`
+  stores them.
 
 Tests: `tests/plate-target.test.js`, `tests/plate-target-reads.test.js`.
 
@@ -2841,13 +2836,31 @@ holds before the Parts step's as the mockup does. The page's entry point takes u
 changes (`settings.resume`) once the opening has read who the user is, before the parts; the
 running wizard exports both (`wizard.settings`, `wizard.settingsStep`).
 
+### The Printer menu
+
+`src/printer-rows.js`, the rows of the Printer menu on the Settings and Send steps.
+
+- **The entries** (`choiceEntries`): the supported printers of every configuration by name, then the
+  printer types for download the catalog offers, each with its `configuration`. `entryKey` is
+  `p:<printer id>` or `d:<configuration>|<printer>|<nozzle_flow>`, so that one printer type under two
+  headings is two rows; the row chosen is found by the plate's target and `group` together (`entryOf`).
+- **The rows** (`printerMenuRows`, `rowOf`): a printer's name over its state and the nozzle it reports,
+  "Free · 0.6 mm High Flow nozzle" (`PRINTER_ROW_STATE_AND_NOZZLE`), "Nozzle not known" while it has reported
+  none. No printer is greyed for the filament chosen.
+- **The headings.** With several configurations, each one's name over its printers and then its printer
+  types for download, each with the line "For download". With one, no heading but "For download" over
+  the printer types.
+
+Tests: `tests/settings-choice.test.js`, `tests/sending-several.test.js`; in Chromium
+`tests_browser/test_settings_printer.py` and `tests_browser/test_send_choice.py`.
+
 ### Filament, Printer and Nozzle
 
 **As built, stage 2** of the plan before other Onshape groups (Thu 2026-12-17), from
 [Which printer a plate starts on (the wizard)](../docs/specs/2026-12-15-several-printers-design-details.md#which-printer-a-plate-starts-on-the-wizard)
 and the wider profile catalog's and the profiles design's details.
 
-- **The order and the menus.** Filament, Printer, Nozzle, Profile. Filament, Printer and Nozzle
+- **The order and the menus.** Printer, Nozzle, Filament, Profile. Printer, Nozzle and Filament
   are the wizard's own menu of rows (`src/panel/pick-menu.js`, the mockup's `pick*` class names;
   rows from `src/settings-choice.js`); Printer type is a menu of rows too, though the mockup drew a
   `<select>`, so all three printer fields behave alike. Profile stays the browser's `<select>`, as
@@ -2856,16 +2869,16 @@ and the wider profile catalog's and the profiles design's details.
   element style is left in `pick-menu.js` or `settings-step.js` but the texts'
   `pointer-events: none`. A menu drawn again while it is open keeps its focus only when nothing in
   it changed.
-- **Printer** (`printerField`): the Onshape group's supported printers by name, each with its state
-  ("Free", "Printing 61%, Sam Rivera", "Not connected", "Nozzle not known", …) and "Has a 0.6 mm High
-  Flow nozzle.", then under "For download" each printer type by its model. With one printer and
+- **Printer** (`printerField`): the rows of [the Printer menu](#the-printer-menu). With one printer and
   no type for download, Printer is a plain line. With no supported printer the field is "Printer
-  type", listing every printer type PenguinSlicer slices for, with the line "For a download. This
-  Onshape group has no printer yet." or "For a download. PenguinSlicer cannot send to this Onshape
-  group's printers yet.". A printer row the plate's filament does not fit is greyed, "Not for
-  PETG", the catalog's sentence as its line. Choosing a row writes `{target, nozzle, targetGone:
-  null}` (`chooseTarget`): the new target's nozzle chosen by default, or, on Printer type, the
+  type", listing every printer type PenguinSlicer slices for, with the line "For a download. You have
+  no printer yet." (`FOR_DOWNLOAD_NO_PRINTER`) or "For a download. PenguinSlicer cannot send to your
+  printers yet." (`FOR_DOWNLOAD_NONE_SUPPORTED`). Choosing a row writes `{target, nozzle, targetGone:
+  null}` and its configuration as `group` (`chooseTarget`): the new target's nozzle chosen by default, or, on Printer type, the
   nozzle chosen kept when the printer type offers it, else its first.
+- **What was replaced** (`replacedLine`), when another printer's configuration lacks the filament or the
+  profile chosen: "<printer> has no <filament> set up. <filament> and <profile> are chosen." or "<printer>
+  has no <profile> profile for <filament>. <profile> is chosen.", until the next choice.
 - **Nozzle** (`nozzleField`): for a printer, its nozzles in list order and the fitted one at the end
   when not among them, each the catalog holds for its printer type; the fitted one marked "on Shop
   H2S now" (green) or "last reported by Shop H2S" (grey, not connected); "Shop H2S has not reported
@@ -2874,9 +2887,10 @@ and the wider profile catalog's and the profiles design's details.
 - **Filament** (`filamentField`): a lost catalog filament greyed, "Can no longer be sliced"; one that
   does not fit the printer type and nozzle sliced for greyed, "Not for this printer", its tooltip
   naming the catalog filament ("PETG-CF cannot be printed on a Bambu Lab A1."). With none that
-  fits: "None of this Onshape group's filaments fits <printer>. Add one with Add a filament in the
-  configuration.", which holds Next. Since a printer row the filament does not fit is greyed, that
-  sentence is reached by the rule's fallback or by Printer type, which greys nothing.
+  fits: "None of the filaments in this configuration fits <printer>. Add one with Add a filament in the
+  configuration." (`NO_FILAMENT_FITS`), which holds Next. With several configurations the open menu is
+  headed by the name of the configuration in use (`menuHeading`), as the Profile menu is, by an
+  `optgroup`.
 - **The quiet line** under Profile (`quietLine`): "Print settings: Orca's <Orca print settings>, with
   <profile>'s changes.", from the table of layers' row for the printer type and nozzle, and, where
   the row gives that word as Medium's, "Orca has nothing thinner for a 0.2 mm nozzle. Thin prints
@@ -4788,15 +4802,14 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
 - **The user's own other plate** (*proposed*, settled by the batch printer-fixes-wizard): a
   `current` with `sender.you` is another plate's, sent from another tab or browser, by
   `printing.elsewhere(delivery)`, `sendView`'s option `elsewhere`, which makes it `busy`. It is
-  never so for a delivery job this page has followed in the current group (also once it has
+  never so for a delivery job this page has followed (also once it has
   ended, until the status says so), nor while a `202` of this page's whose `delivery` it could
   not read awaits `GET /api/printer/mine` (`awaiting`). A delivery job that `live` of
   `GET /api/printer/mine` named is another plate's when its `slice` is not the sliced plate's
-  (`liveSlices`). Any other is another plate's once `GET /api/printer/mine` has answered in the
-  current group (`opened`): at the opening after the coming back has run (`printing.start()`,
-  which follows any live print of this page's plate), and after a change of the current group
-  when the new group's answer arrives. While it has not answered (before the opening has run,
-  after a refusal, or just after a change of group), the print stays `mine`, since it may be
+  (`liveSlices`). Any other is another plate's once `GET /api/printer/mine` has answered
+  (`opened`): at the opening after the coming back has run (`printing.start()`,
+  which follows any live print of this page's plate). While it has not answered (before the opening has run
+  or after a refusal), the print stays `mine`, since it may be
   this page's own. Once the opening has run, each status that names a print of the user's that
   the page cannot place (not followed here, with `opened` false or a `202` awaiting) asks
   `GET /api/printer/mine` again, one ask in flight at a time (`settle`, `unplaced`): so a change
@@ -4858,12 +4871,12 @@ the step is exactly phase 2's above, and Download is phase 2's in every state.
   `409` of a `delivery.*` code (the table's nine and any the page does not know) is the refusal,
   a warn message in printer delivery's sentences at the top of `#send-printer`, above what the
   printer's status shows; it goes when the user presses Send again, when the plate is no longer
-  this sliced plate, when the current group changes, and once a status answer shows the printer
+  this sliced plate, when the configuration in use changes, and once a status answer shows the printer
   able to take a plate (`ready`) after one that showed it unable, so that it never vanishes under
   the busy printer's card it explains. `429` `delivery.rate_limited` is a red message in `#send-errors`, Send
   off for its `Retry-After` (`retryAfterS`, or `PAIRING_RATE_LIMIT_FALLBACK_S`), then both gone;
   the limit is the user's, so the red message stays with Send's wait across a new sliced plate and
-  a change of the current group, and never goes before it.
+  a change of the configuration in use, and never goes before it.
   `front.sliced_file_not_ready` and any other code are a red message in `#send-errors`, the button
   kept. After every refusal the status is asked at once; nothing is sent again by itself.
 - The printer's part of the step is drawn afresh only when what it says changes, so that no button
@@ -5040,21 +5053,25 @@ or the focus outlives each answer) or plain text, with the nozzle's lines under 
   store's plate; the printer's status follows the printers list for it
   ([The printers list](#the-printers-list)), so the print card, the last ending, the outage's
   cases and Print from describe the chosen printer with no change of their own. The rows
-  (`choiceEntries`, `rowOf`) are the supported printers by name, then the printer types for
-  download the catalog offers, in the Settings step's words, with "Has a 0.4 mm standard nozzle,
-  not the 0.6 mm High Flow chosen." under a printer whose fitted nozzle is not the one chosen. A
+  are those of [the Printer menu](#the-printer-menu), the Settings step's. A
   fitted nozzle with no flow matches by size alone and reads as its size ("0.4 mm").
 - **The lines under the menu** (`nozzleLinesOf`): "Nozzle chosen: 0.6 mm High Flow", then for a
   connected printer "On Shop H2S now: …" (amber when it differs) or "On Shop H2S now: not reported
   yet", and for one not connected "Last reported by Shop H2S: …".
 - **A change of printer** (`choosePrinter(key)`) writes `{target, nozzle, targetGone: null}` into
-  the store's plate, keeping the target before for Go back. A change to another printer type has
+  the store's plate and the printer's configuration as `group`, keeping the target, the nozzle and the
+  configuration before for Go back. A change to another printer type has
   its outcome worked out once for each target, nozzle and sliced file (`changeOutcome`), the check
   first (`checkBody` and `checkLine` through `POST /api/profiles/check`, with the plate's changes
   from `main.js`), then `fitCheck(type)` (`layout.fitOn`):
   - the same printer type and nozzle: the sliced file is sent, or downloaded for a printer type;
     Go back is cleared after `printer_chosen` is told;
   - a check that refuses: the Settings step's amber line, with **Change settings**;
+  - a configuration that lacks the filament or the profile chosen (`missing`, from
+    `configurationWaiting.missing` once it is read): "<printer> has no <filament> set up. Choose a
+    filament on the Settings step." or "<printer> has no <profile> profile for <filament>. Choose a
+    profile on the Settings step." (`CHOOSE_A_FILAMENT`, `CHOOSE_A_PROFILE`), with **Change settings** and
+    Go back;
   - some instances outside the other plate: "1 of 1 instances do not fit on Bambu Lab X1 Carbon (256
     × 256 mm) as they are laid out." with **Lay out for <name>**, which opens the Layout step with
     `laidOutFor` ([The Layout step](#what-is-on-the-step));
@@ -5080,7 +5097,7 @@ or the focus outlives each answer) or plain text, with the nozzle's lines under 
 - **A printer that is printing**, chosen: "Shop H2S can take a new print once this one ends.
   PenguinSlicer does not queue prints." in place of phase 5's line of a busy printer.
 - **The free-printer line** (`freeLineOf`): when the chosen printer is not free and another
-  supported printer is free and takes the plate as it is, the first by name: "Bench H2S is free and
+  supported printer of any configuration is free and takes the plate as it is, the first by name: "Bench H2S is free and
   can print these parts as they are laid out." with **Choose Bench H2S**.
 - **The order of the lines** (`LINE_ORDER`): the nozzle's line, a refusal (the relay's verdict on
   the plate), the chosen printer's state line, the change line, the free-printer line, the
@@ -5090,15 +5107,16 @@ or the focus outlives each answer) or plain text, with the nozzle's lines under 
   signed-commands warning (`signedWarningOf`, from `printer_warnings`) is amber with **How to
   check**, linking the documentation page `printer-models` at the section for the model's family
   (`guideOf`, from `FAMILY_LINKS`, else `DOCS_LINKS.models`), and Send stays on.
-- **No supported printer:** the built heading carries "This Onshape group has no printer yet." and
-  "To add one, press No printer at the top of the panel.", or "PenguinSlicer cannot send to this
-  Onshape group's printers yet." and "Each printer's line in the configuration says why.", with no
+- **No supported printer:** the built heading carries "You have no printer yet." and
+  "To add one, press No printer at the top of the panel.", or "PenguinSlicer cannot send to your
+  printers yet." and "Each printer's line in the configuration says why.", with no
   link; Download stays.
 - **A target that went** with a slice: "<remover> removed <name>. <next> is chosen in its place."
-  or "<name> is no longer among this Onshape group's printers. <next> is chosen in its place."
+  or "<name> is no longer among your printers. <next> is chosen in its place."
   (`targetGoneLine`, over `plate.targetGone`).
-- **The send** names `printer`; an accepted one is kept as the user's last printer
-  (`storage.setLastPrinter`); `delivery.printer_was_removed` drops the printer from the list.
+- **The send** names `printer` and goes out for that printer's configuration (the call option
+  `group`); the front server finds the sliced file among the user's own. An accepted one is the
+  last printer from then on (the store's `lastPrinters`; the front server keeps it); `delivery.printer_was_removed` drops the printer from the list.
   `printer_chosen` is told once for each change, through `reports.pageLine`, with its outcome
   (`same_slice`, `slice_again`, `lay_out`, `change_settings`, `download_only`, `slice_instead`).
 - **A print followed on one printer holds Send on that printer only** (`liveOn` in `sending.js`):
@@ -5111,7 +5129,7 @@ or the focus outlives each answer) or plain text, with the nozzle's lines under 
 `tests/send-choice.test.js`, `tests/sending-several.test.js`; in Chromium
 `tests_browser/test_send_choice.py` and `tests_browser/test_page_wiring.py` (a change to another
 printer type checked with the plate's changes, an instance that does not fit, `printer_chosen` with
-`lay_out`, an accepted send keeping the last printer). The browser tests of one printer
+`lay_out`, an accepted send as the start of new parts). The browser tests of one printer
 (`test_keyboard.py`, `test_pairing.py`, `test_printer_icon.py`, `test_send_printer.py`,
 `test_print_card.py`) run against a front server of stage 1 (`printers_before=True`), which is
 the page's one-printer path.
@@ -5125,9 +5143,6 @@ Open:
   for open the Preview step. Deferring the centre move to Lay out for changes the configuration's
   working-out per plate; left for a later unit or stage 3's work on a plate open when the
   configuration changes.
-- **A print card names no printer of several.** `printing.js` and `print-card.js` are unchanged:
-  the user's own print is followed on the printer chosen when it was sent, and the card does not
-  say which printer.
 
 ### After Send
 
@@ -5196,7 +5211,11 @@ printed. Settled while building (each *proposed*):
   `firstIsCurrent` on `GET /api/printer/deliveries/<delivery>/events` (asking every `POLL_S` on
   `front.too_many_streams`). The live card stays whatever the plate becomes meanwhile (it is the
   user's print); a failed card stays while the plate is still the sliced plate it printed, until the
-  plate is sent again or the group changes. A change of the current group ends the following. A
+  plate is sent again. A print belongs to the configuration it was sent in, which its delivery job
+  names (`configuration`): `GET /api/printer/mine?configurations=all` finds the user's own in any, and every
+  request about a print (its stream, a cancel, a stop, a stop-following) is made for that
+  configuration (`api.forConfiguration`), so choosing another printer or configuration never ends the
+  following. The card names the print's own printer (`printerOf`). A
   report is taken only when its `job` is the delivery job's id, from its stream, an asked report, a
   cancel's or a stop-following's answer and `GET /api/printer/mine` alike; one naming another job is
   dropped, never shown on the card.
@@ -5529,7 +5548,7 @@ its latest report by the contract's rules (a stream sends the `version` and the 
 once, then each report fed, and ends after a final one); an unknown one is
 `printer-delivery-unknown.json`. A test may offer more pairing codes (`offerCode`) and give a
 delivery job the `sliced_file_kept` its final report names (`setDelivery(id, report, {slice,
-kept})`). A request without the current group is `403`
+kept})`). A request that names no configuration is `403`
 `front.group_not_allowed`. `refuse(kind, code)` makes the next request of a kind any code of the
 table, with its example file where the contract gives one (`wizard/tests/fakes/printer-codes.json`,
 which both fakes read, holds each code's status, `retryable` and file). `restart` cuts every
@@ -5548,15 +5567,15 @@ once on `refresh()` (after a pairing, an unpairing, a send and a refusal of a se
 a followed delivery job's end), never two at a time; `refresh()` resolves with `printerStatus`
 once the answer asked for is shown (one asked after any ask under way), so that a pairing whose
 answer was lost decides from it, and `show(printer)` puts the printer of a pairing's or an
-unpairing's answer on the icon at once; a change of the current group
+unpairing's answer on the icon at once; a change of the configuration in use
 forgets the printer shown and asks at once. `quickly()`, which `pairing.js` calls after a `201`
 with the printer and after each lost-answer recovery that finds the group paired (the `201` whose
 printer the page cannot read, and the wrong-code answer to a resend), asks every `PAIRED_POLL_S`
 instead, bringing a regular ask that is waiting forward, until an answer's `state` is other than
-`not_heard_from`, the current group changes, or `PAIRED_POLL_FOR_S` have passed; an answer with no
+`not_heard_from`, the configuration in use changes, or `PAIRED_POLL_FOR_S` have passed; an answer with no
 printer the page can show does not end it, and a `429` is waited out as any other, shown nowhere.
 An unpairing and a refused code never call it (`tests/pairing.test.js`). It keeps `printerStatus` in the store:
-`{offered, printer, answeredAt}`, with `unpairedAt` once the page has seen the current group with
+`{offered, printer, answeredAt}`, with `unpairedAt` once the page has seen the configuration in use with
 no printer paired ([The user's last print](#the-users-last-print), "Unpairing"). `404` `front.no_such_request` (a front server of phase 2) is
 `offered` false: the icon is hidden and the page does not ask again, since the front server's next
 version reloads the page. Any other refusal, and a `200` whose `printer` is not an object with one
@@ -5679,9 +5698,9 @@ into the icon's class, word and sentence and the details' rows; `wizard/src/pane
   or with an `ended_at` that is not a time, a figure of `current` or `silent_for_s` that is not a
   number, a `current.sent_percent` outside 0 to 100, `current` or `connector` not an object), so that
   nothing throws or shows "NaN" or "Sending 150%".
-- **A change of the current group while an ask is under way** stops that ask and asks for the new
-  group at once; an answer that arrives for the group asked about after the group has changed is
-  never shown.
+- **A change of the configuration in use while an ask is under way,** against a front server of
+  before, whose printer's status is one configuration's, stops that ask and asks for the new
+  configuration at once; an answer for the one before is never shown.
 
 The pairing form and Unpair this printer (item 4) are built, as
 [Pairing a printer](#pairing-a-printer) says, and so is Stop following (item 7), as
@@ -5720,8 +5739,10 @@ in grey where it would read Free.
   the Printers section's.
 - **No supported printer:** "How to pair a printer" opens the task Add a printer connector of the
   configuration area (`openConfig('printers', 'pair')`, which `main.js` gives as
-  `configArea.open`), under "PenguinSlicer cannot send to this Onshape group's printers yet." when
-  the Onshape group's printers are not supported.
+  `configArea.open`), under "PenguinSlicer cannot send to your printers yet." when
+  the user's printers are not supported.
+- **Several configurations:** the icon counts the supported printers of all of them, and the details'
+  rows stand under a heading for each (`byConfiguration`).
 - **In the configuration area's band.** While `configOpen` is true the icon and its details sit in
   the area's brand row (`#config .adv-brand`), as they do over advanced settings.
 
@@ -6072,7 +6093,7 @@ and opens nothing in the panel ([When Send is not offered](#when-send-is-not-off
 |---|---|
 | `201` with the printer, `state` `not_heard_from` | The form goes; a notification: "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it."; the icon shows the grey dot and "…" until the connector first reports, within a few seconds; meanwhile this tab asks `GET /api/printer` every `PAIRED_POLL_S`, for `PAIRED_POLL_FOR_S` at most ([The printer, from phase 5](#the-printer-from-phase-5), "As built, the printer's status") |
 | `404` `delivery.pairing_code_unknown`, printer delivery's one report for every wrong code | At once, in red under the field, its sentence: "No printer connector is showing that code right now. Check the code and try again in a moment." |
-| `409` `delivery.already_paired` | In red under the field, its sentence: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code."; the page asks `GET /api/printer`, which shows the printer paired by the other page |
+| `409` `delivery.already_paired` | In red under the field, its sentence: "The configuration already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code."; the page asks `GET /api/printer`, which shows the printer paired by the other page |
 | `429` `delivery.rate_limited`, with `Retry-After` | The field and the button off for the `Retry-After` seconds, with printer delivery's sentence: "Too many wrong codes. Wait a minute, then try again." |
 | A wrong-code answer to a pairing the page had sent before | The page asks `GET /api/printer`; if the group now has a printer paired, it shows the success |
 
@@ -6140,11 +6161,11 @@ building (each *proposed*):
   any other) is its line under the link, in red, the link off, until the details close; a rate
   limit's stays, and the link off, until its `Retry-After` (or `PAIRING_RATE_LIMIT_FALLBACK_S`)
   has passed, the details closed or not.
-- A change of the current group takes away the form's line and an unpairing's refusal; a rate
+- A change of the configuration in use takes away the form's line and an unpairing's refusal; a rate
   limit's wait, the user's own, stays, on the form and on Unpair. An answer to a pairing or an
-  unpairing that arrives after the current group changed is about the other group's printer: the
-  page takes nothing of it (no notification, nothing put on the icon, no line) and asks the current
-  group's status; a rate limit's answer is the exception, its wait kept as the user's.
+  unpairing that arrives after the configuration in use changed is about the other configuration's printer: the
+  page takes nothing of it (no notification, nothing put on the icon, no line) and asks the status of the
+  configuration in use; a rate limit's answer is the exception, its wait kept as the user's.
 
 Tests: `tests/pairing.test.js` (each answer, the code as typed, the busy form, the recovery after a
 lost answer both ways and a resend answered `201`, the rate limit's wait on the fake clock with and
@@ -6466,11 +6487,11 @@ added in one tab never appears in another, and one tab never writes over another
 
 | Record | What it holds | Kept until |
 |---|---|---|
-| `plates/<plate_id>` | `format` (1); the user's `user.id` and the `group` id the plate was made in; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, every change in `changes`, and in `raft_sets`, while there are any, the names of the changes [Raft](#bed-adhesion) gives their value); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
-| `lastPrinter/<group>` | From stage 2, the printer id of the user's last accepted send in that Onshape group, for the rule of [Which printer a plate is for](#which-printer-a-plate-is-for) (`lastPrinter`, `setLastPrinter`) | Cleared with the user's work |
+| `plates/<plate_id>` | `format` (1); the user's `user.id` and `group`, the configuration the plate's target is of; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, every change in `changes`, and in `raft_sets`, while there are any, the names of the changes [Raft](#bed-adhesion) gives their value); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
+| `lastPrinter/<group>` | The printer id of the user's last accepted send in that configuration, written by a page of before and only read (`lastPrinter`), while the front server names no last printer ([Which printer a plate is for](#which-printer-a-plate-is-for)) | Cleared with the user's work |
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |
-| `currentGroup` | For a user in several groups outside Onshape, the current group | The same |
+| `currentGroup` | Written by a page of before; never read | The same |
 | `seen_endings` | `{format: 1, entries}`: for each last ending of the printer's whose badge this browser drew or which the user saw, `{id, group, printer, badge_ms, seen_ms}` ([The last print's ending](#the-last-prints-ending)) | The news window after its newest moment, pruned at each write; cleared with the user's work |
 | `owner` | The `user.id` the stored work belongs to, written at the first opening | A different user signs in |
 | `signInTrip` (`penguinslicer.sign_in_trip` in the tab's `sessionStorage`) | That a sign-in trip is the page's own, and its moment | The front server's next answer to a signed-in request, or the tab's closing |
@@ -6502,8 +6523,8 @@ from the page's sign-in trip to the front server's next answer
 
 ### Which plate a tab shows
 
-A newly opened tab, or a panel opened again, takes up the user's most recently used stored plate of
-its current group, if it was used less than `PLATE_UNUSED_H` (12 hours) ago and no other open tab
+A newly opened tab, or a panel opened again, takes up the user's most recently used stored plate, of
+whichever configuration, if it was used less than `PLATE_UNUSED_H` (12 hours) ago and no other open tab
 holds it; otherwise it starts an empty plate with a new `plate_id`. So a user who closes the panel
 and opens it again finds their plate, and a second tab beside the first gets a new plate. The tabs
 know which plates are held through a lock the browser releases when a tab closes or crashes (the Web
@@ -6524,7 +6545,7 @@ a name nor null; its `step` not one of the five steps; its `last_used_ms` missin
 number; its `plate_id` not its key's) is never taken up and is dropped, unless a tab holds it, with
 one `page_failed` report for the opening; a plate of a format the page does not know, which a later
 release's page wrote, is left alone. A plate
-is also dropped when the user confirms Remove all parts in its tab or changes the current group (its records
+is also dropped when the user confirms Remove all parts in its tab (its records
 deleted while the tab still holds its lock, which is let go only then, so no tab opening meanwhile
 takes up a plate half deleted), and every
 stored plate, with `uploadUnits`, `currentGroup` and `seen_endings`, is cleared when `/api/me` names a different user
@@ -6601,7 +6622,7 @@ the same page in Onshape's right panel, from phase 4, told apart by `in=onshape`
 | A part's units | The switch beside the upload area | The units of the Part Studio or Assembly |
 | Where to mend a broken part | "your CAD program" | "Onshape" |
 | Sign-in | Thirty days from its last use; the page's own trip to Onshape when it is missing; a Sign out link | Connect the first time in a browser, with a small window that closes itself; after that as long as the user is signed in to Onshape; no Sign out link |
-| The group | The user's one group; a user in several chooses | The company of the document the user has open, when the user is in it; otherwise the group a tab would open in; never chosen |
+| The configuration in use | That of the printer chosen | The same: the document the user has open chooses nothing |
 | The browser's storage | Shared by every tab at the same address, each with its own plate in it | Kept apart by Chrome from the tabs', although the address is the same; each Onshape tab with its own plate in it |
 | Width | Whatever the window gives | Whatever the user drags the panel to, from 320 px |
 
@@ -6890,7 +6911,7 @@ the other components, by phase or as known future work:
 |---|---|---|
 | Signing in with Onshape outside Onshape; Connect and the sign-in that follows Onshape's inside the panel | The front server, phases 3 and 4 | [Signing in and signing out](#signing-in-and-signing-out) |
 | `POST /api/signout` and `GET /signed-out`: signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
-| The groups read again from Onshape: at every sign-in with Onshape, and inside the panel for a request whose current group the cookie does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
+| The groups read again from Onshape: at every sign-in with Onshape, and again after 30 days | The front server | [The configuration in use](#the-configuration-in-use) |
 | Sentences that say "your CAD program" or "in CAD" and never a role word or "the print server" (the slice service's do since phase 2) | Printer delivery, as known work, by phase 5 | [Who writes the sentences of a failure](#who-writes-the-sentences-of-a-failure) |
 | The printer's name sent by the connector; Stop following, a cancel and a print stop accepted from any user of the group; who sent a print, its description, the last print and its layer; the user's own live and last delivery job; the time a connector went silent across a restart; a print started at the printer reported with no sender | Printer delivery, phase 5 | The printer-status icon, the printer details, the print card of a print the user did not send, coming back |
 | An ending of a print no longer followed told apart from a fault at the printer: `last_print.ended` `stopped_following` or `given_up`, and `state` never `failed` for it (built on the recommendation, the owner may rule otherwise) | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
@@ -6935,7 +6956,7 @@ the other components are: `wizard/` is a `uv` project of its own, with its own
 
 | Folder | What it holds |
 |---|---|
-| `wizard/src/` | The page: `index.html`, its modules, the workers' modules, the style sheets taken over from the mockup's `css/panel.css`, fonts and pictures. As built, `index.html` (the panel's markup), `favicon.svg`, `css/panel.css` and `css/wizard.css`, `main.js` (reads the version from the page's `<meta>`, joins the seams to `api.js`, the storage module, the worker and the panel, exports the running wizard, marks the document started, opens the wizard and marks it opened), `api.js`, `retry.js`, `sentences.js`, `state.js`, `page-constants.js`, `opening.js` and `configuration.js` ([The current group](#the-current-group)), `storage.js` ([What the browser keeps](#what-the-browser-keeps)), `reports.js` and `environment.js` ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)), `geometry-client.js`, `part-picture.js` and `hold-meter.js`, `parts.js` ([The Parts step](#the-parts-step)), `layout.js` and `layout-sentences.js` ([The Layout step](#the-layout-step)), `orbit.js`, shared by the two 3D views ([The orbit centre](#the-orbit-centre)), `following.js` ([Progress streams](#progress-streams)), `plate-configuration.js`, `slicing.js` and `slicing-sentences.js` ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built)), `result.js` and `result-sentences.js` ([The result](#the-result), [The Send step](#the-send-step)), the printer's of phase 5, `printer.js`, `printer-model.js`, `printer-sentences.js`, `pairing.js`, `sending.js` and `printing.js` ([The printer, from phase 5](#the-printer-from-phase-5), [After Send](#after-send)), the seams in `seams/` (the download seam `seams/download.js` among them), the panel in `panel/` ([The panel as a whole](#the-panel-as-a-whole), with each step's drawing, the layer preview's view `panel/layer-preview.js` among them), the worker `geometry.worker.js` with the geometry in `geometry/` ([The geometry, in a worker](#the-geometry-in-a-worker)), and the layer preview's worker `preview.worker.js` with its reading and drawing in `preview/` ([The layer preview](#the-layer-preview)). The build puts every file flat in `assets/`, so no two files may share a name and an extension |
+| `wizard/src/` | The page: `index.html`, its modules, the workers' modules, the style sheets taken over from the mockup's `css/panel.css`, fonts and pictures. As built, `index.html` (the panel's markup), `favicon.svg`, `css/panel.css` and `css/wizard.css`, `main.js` (reads the version from the page's `<meta>`, joins the seams to `api.js`, the storage module, the worker and the panel, exports the running wizard, marks the document started, opens the wizard and marks it opened), `api.js`, `retry.js`, `sentences.js`, `state.js`, `page-constants.js`, `opening.js` and `configuration.js` ([The configuration in use](#the-configuration-in-use)), `storage.js` ([What the browser keeps](#what-the-browser-keeps)), `reports.js` and `environment.js` ([What the wizard reports about itself](#what-the-wizard-reports-about-itself)), `geometry-client.js`, `part-picture.js` and `hold-meter.js`, `parts.js` ([The Parts step](#the-parts-step)), `layout.js` and `layout-sentences.js` ([The Layout step](#the-layout-step)), `orbit.js`, shared by the two 3D views ([The orbit centre](#the-orbit-centre)), `following.js` ([Progress streams](#progress-streams)), `plate-configuration.js`, `slicing.js` and `slicing-sentences.js` ([Submitting, following and failing, as built](#submitting-following-and-failing-as-built)), `result.js` and `result-sentences.js` ([The result](#the-result), [The Send step](#the-send-step)), the printer's of phase 5, `printer.js`, `printer-model.js`, `printer-sentences.js`, `pairing.js`, `sending.js` and `printing.js` ([The printer, from phase 5](#the-printer-from-phase-5), [After Send](#after-send)), the seams in `seams/` (the download seam `seams/download.js` among them), the panel in `panel/` ([The panel as a whole](#the-panel-as-a-whole), with each step's drawing, the layer preview's view `panel/layer-preview.js` among them), the worker `geometry.worker.js` with the geometry in `geometry/` ([The geometry, in a worker](#the-geometry-in-a-worker)), and the layer preview's worker `preview.worker.js` with its reading and drawing in `preview/` ([The layer preview](#the-layer-preview)). The build puts every file flat in `assets/`, so no two files may share a name and an extension |
 | `wizard/src/seams/` | The seams: the only modules that may read the time or reach the network, or touch what a test replaces with a fake. `clock.js` (`now`, `after`, `cancel`), `transport.js` (`send`), `browser-storage.js` (IndexedDB's records and the tab's `sessionStorage`), `locks.js` (the Web Locks), `worker.js` (the worker's port), `preview-worker.js` (a layer preview worker of its own for each sliced file) and `frames.js` (animation frames, for the 3D views) |
 | `wizard/vendor/` | Third-party code kept as files, each with its release, licence and SHA-256 in [wizard/vendor/README.md](vendor/README.md) |
 | `wizard/tests/` | The tests without a browser window on Node's runner (`*.test.js`), with their fakes in `wizard/tests/fakes/`: `clock.js`, the fake clock (`advance(ms)` fires each timer at its moment and lets the page's promises settle between); `front_server.js`, the fake front server (each request answered, held, dropped or answered without the version, in the order the test sets; its default answers the contract's examples, whole, which `tests/fake_front_server.test.js` checks); `storage.js`, the fakes of the browser's storage, a tab's `sessionStorage` and the browser's locks; and `worker.js`, the worker run in the test's own thread |
@@ -7306,7 +7327,7 @@ The page opened directly in a browser, with the development identity and no sign
 4. **The panel as a whole.** Built ([The panel as a whole](#the-panel-as-a-whole)); advanced
    settings' sections across 480 px were built with advanced settings in item 9
    ([Advanced settings](#advanced-settings)).
-5. **Who the user is and the configuration.** Built ([The current group](#the-current-group),
+5. **Who the user is and the configuration.** Built ([The configuration in use](#the-configuration-in-use),
    [The configuration and the table of settings](#the-configuration-and-the-table-of-settings)).
 6. **The browser's storage.** Built ([What the browser keeps](#what-the-browser-keeps)), with a
    refused part's amber line on its row.
@@ -7379,19 +7400,16 @@ The page opened directly in a browser, with the development identity and no sign
 ### Phase 3, hosted
 
 Signing in with Onshape by the page's own trip, and a trip that fails; Sign out and the signed-out
-page; the group details for a user in several groups,
-changing the current group, and a group the user no longer belongs to; the front server's check of the
+page; the front server's check of the
 mark, which the page has sent since phase 2; the measurement of progress through the hosts
-([Signing in](#signing-in-and-signing-out), [The current group](#the-current-group);
+([Signing in](#signing-in-and-signing-out), [The configuration in use](#the-configuration-in-use);
 [Signing in and signing out](../contracts/wizard-front-server.md#signing-in-and-signing-out)).
 
 Built on Sat 2026-12-05, against the fake front servers, each as its "As built, phase 3" paragraph
-says: the page's home with its trip, Sign out and group choice as replaceable pieces; the quiet
+says: the page's home with its trip and Sign out as replaceable pieces; the quiet
 moment counting what is open over the panel; the failed trip's message in place of the step
 ([Signing in and signing out](#signing-in-and-signing-out)); Sign out
-([Sign-out](#sign-out)); the group details, changing the group, and a group the user no longer
-belongs to, on a request and on opening
-([A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape)). The mark:
+([Sign-out](#sign-out)). The mark:
 checked against the contract (every `POST`, `PUT` and `DELETE` carries `X-PenguinSlicer-Wizard: 1`,
 no `GET` does), and both fake front servers now refuse a changing request without it with
 `front.not_from_wizard`, so every test through them shows the page sends it. The measurement of
@@ -7403,15 +7421,13 @@ orchestrator's, once the front server's phase 3 is merged.
 ### Phase 4, inside Onshape
 
 The page in Onshape's panel: parts picked in Onshape as part sets, with their units; its storage kept
-apart from a tab's; Connect with its small window and the sign-in that follows Onshape's; the group
-that follows the document; the panel's headers
+apart from a tab's; Connect with its small window and the sign-in that follows Onshape's; the panel's headers
 ([Inside Onshape's panel](#inside-onshapes-panel-phase-4);
 [Inside Onshape's panel](../contracts/wizard-front-server.md#inside-onshapes-panel)).
 
 Built Sun 2026-12-06, against the fake front servers and the fake Onshape's page, as "As built,
 phase 4" under [Inside Onshape's panel](#inside-onshapes-panel-phase-4) says: the home beside the
-tab's, the trip by Connect with the blocked window, no Sign out, the group with its 24-hour
-memory, the loop guard, the panel's headers, the page id as the reports' `page`, the three new
+tab's, the trip by Connect with the blocked window, no Sign out, the loop guard, the panel's headers, the page id as the reports' `page`, the three new
 quiet retries, the Parts step's prompt with no upload area, the arriving row in memory only and
 counted as arriving, merging with a flash, a failed pick's notification, a page opened without a
 document, the page's lines, and the build taking `onshape/src/`. The tab's page is unchanged; its
@@ -7597,13 +7613,12 @@ unreachable from the page. Its build records are
     the reads at a step move, on the page becoming visible, at a menu's opening (at most once a
     second) and from the reload glyph, coalesced, an equal read changing nothing; an answer in
     format 1, or older than one heard, retried quietly or ignored; filaments sorted by name after
-    case folding, with no colour; a new plate still starting on PETG · Structural, by id; the
-    header's name always the group's; the configuration's ids in the stored plate and
+    case folding, with no colour; a new plate still starting on PETG · Structural, by id; the configuration's ids in the stored plate and
     the submit, the choice settled by id then by name; `nozzle_flow` and `filament_overrides` in
     the plate configuration; "The parts now use <filament> · <profile>."
     ([The configuration and the table of settings](#the-configuration-and-the-table-of-settings),
     [The profile's value of a setting](#the-profiles-value-of-a-setting),
-    [The current group](#the-current-group), [The Settings step](#the-settings-step),
+    [The configuration in use](#the-configuration-in-use), [The Settings step](#the-settings-step),
     [Submitting a plate](#submitting-a-plate), [What the browser keeps](#what-the-browser-keeps)).
     The page still slices only for the H2S with its 0.6 mm High Flow nozzle (the plan's decision
     3). Joined and seen: the real servers agree on the new routes, and G-Flex PETG · Standard,
@@ -7726,6 +7741,21 @@ the configuration changes. It changes no front server route; its one new shape i
     fakes are made. A date alone in a file's `at` through the real servers is unshown, since a new
     Onshape group's history holds no entry of PenguinSlicer's own to download.
 
+### The printer choice's build
+
+Of [the plan of the printer choice](../docs/plans/2027-01-01-printer-choice-plan.md), its unit
+`wizard-steps` is built against the fake front servers and not yet joined with the real one: the
+configuration in use and the order of the opening
+([The configuration in use](#the-configuration-in-use)), the printers of every configuration
+([The printers list](#the-printers-list)), the rule for new parts and the last printer
+([Which printer a plate is for](#which-printer-a-plate-is-for)), one menu on two steps
+([The Printer menu](#the-printer-menu)), the lines of a printer whose configuration lacks the filament
+or the profile ([Filament, Printer and Nozzle](#filament-printer-and-nozzle),
+[The printer choice](#the-printer-choice)), followed prints that name their configuration
+([After Send](#after-send)), and the gear and the summary in [The header](#the-header). Against a front
+server of before, which knows no `configurations`, the page reads `groups` as the configurations and
+each list as that of the configuration it asked for.
+
 ### The user documentation
 
 [The user documentation's build plan](../docs/plans/2026-12-21-documentation-plan.md) (its design
@@ -7773,7 +7803,7 @@ M23, M25, M26 and the 11 px pointer line as the mockup has them. M18 is a depart
 | [The Terms](../docs/mockups/print-wizard/DECISIONS.md#terms), "administrator"; [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step) | An administrator pairs the printer, once, from the computer beside it | Any signed-in user of the group types the pairing code, from any computer ([Pairing a printer](#pairing-a-printer)) |
 | [decision 58](../docs/mockups/print-wizard/DECISIONS.md#words-on-the-panel-version-6) | Where a permission matters, the word is "administrator" | No sentence sends the user to an administrator; no user of a group has rights another lacks ([The words it uses](#the-words-it-uses)) |
 | [decision 42](../docs/mockups/print-wizard/DECISIONS.md#send-step), [decision 44](../docs/mockups/print-wizard/DECISIONS.md#the-printer-status-icon) | With no printer paired, a message and the "How to pair a printer" link | The pairing form in the printer details only, with that link; the Send step's message is the owner's shorter one, linking to the documentation page on setting up a printer, and has no form ([Pairing a printer](#pairing-a-printer), [When Send is not offered](#when-send-is-not-offered)) |
-| [decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel); fake 25 | The header names the configuration; its name links nowhere and the reload glyph reloads nothing | The header names the configuration in use by the group's name, always; plain text for a user in one group, a button opening the group details for a user in several outside Onshape; the gear after it opens the configuration area, whose closing and saves read it again ([The current group](#the-current-group), [The configuration area](#the-configuration-area)) |
+| [decision 2](../docs/mockups/print-wizard/DECISIONS.md#whole-panel); fake 25 | The header names the configuration; its name links nowhere and the reload glyph reloads nothing | The header names no configuration: the printer chosen says which is in use, and the gear on the top line opens the configuration area, whose closing and saves read it again ([The configuration in use](#the-configuration-in-use), [The configuration area](#the-configuration-area)) |
 | [decision 12](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2); `QUICK` in the mockup's `js/settings.js` | Each quick change's menu starts with "Default (40 %)", the profile's value, then the other listed values | The menu is the list of values, the profile's among them and chosen when there is no change, with no "Default" entry; a value off the list is one more entry at its top ([The Settings step](#the-settings-step)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), an on-and-off setting | A box to tick | A menu of "Off" and "On", as the table of settings gives its choices ([Advanced settings](#advanced-settings)) |
 | [decision 13](../docs/mockups/print-wizard/DECISIONS.md#settings-step-step-2), Reset all | The button arms itself ("Reset all 2?") and a second press resets | A confirmation joined to the button, Keep my changes first ([Advanced settings](#advanced-settings)) |
@@ -7874,8 +7904,7 @@ specified here where the last column says, and each gets the tests of its sectio
 | Screen or state | The guide | This file |
 |---|---|---|
 | A sign-in that could not be made, the page after Sign out, and Connect inside Onshape's panel | [Signing in](README.md#signing-in) | [Signing in and signing out](#signing-in-and-signing-out) |
-| The header naming the group's configuration, and a filament or profile gone when the configuration is read again | [The current group](README.md#the-current-group) | [The current group](#the-current-group) |
-| The group details, changing the current group, and a group the user no longer belongs to | [A user in several groups](README.md#a-user-in-several-groups-outside-onshape) | [A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape) |
+| A filament or profile gone when the configuration is read again, and a configuration the user no longer has | [The configuration in use](README.md#the-configuration-in-use) | [The configuration in use](#the-configuration-in-use) |
 | The switch that says how STL files are read, and Remove all parts | [The Parts step](README.md#the-parts-step) | [The Parts step](#the-parts-step) |
 | A printer that cannot be connected to: the case's text, the two fields of a change, the troubleshooting details, the followed notice and the Send step's four lines | [A printer that cannot be connected to](README.md#a-printer-that-cannot-be-connected-to) | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) |
 | The slicing card without a Cancel button | [Slicing](README.md#slicing) | [The slicing card](#the-slicing-card) |
@@ -7895,7 +7924,7 @@ specified here where the last column says, and each gets the tests of its sectio
 | A part the browser refuses to store | [What the browser keeps](README.md#what-the-browser-keeps-and-why-it-is-the-record) | [What the browser keeps](#what-the-browser-keeps) |
 | The Send step in one column with one style of message, the card of the last print, and the estimate of a print's time left | [The Send step](README.md#the-send-step), [After Send](README.md#after-send) | [The Send step](#the-send-step), [After Send](#after-send), [The user's last print](#the-users-last-print) |
 | The last ending's badge, its lines in the printer details, the plate-clear line led by it, and a message on the printer's screen | [The last print's ending](README.md#the-last-prints-ending) | [The last print's ending](#the-last-prints-ending) |
-| The line "The configuration changed after these parts were sliced." with Slice again (stage 3) | [The current group](README.md#the-current-group) | [A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes) |
+| The line "The configuration changed after these parts were sliced." with Slice again (stage 3) | [The configuration in use](README.md#the-configuration-in-use) | [A plate that is open when the configuration changes](#a-plate-that-is-open-when-the-configuration-changes) |
 | Advanced settings' Filament tab, Save as profile and a profile with a lost setting refused before the slice (stage 3) | [Advanced settings](README.md#advanced-settings) | [Advanced settings](#advanced-settings) |
 | Still open: the icon and the printer details after a print is no longer followed | [After a print is no longer followed](README.md#after-a-print-is-no-longer-followed) | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 
@@ -7955,8 +7984,6 @@ above. Build what each line says is safe; do not build past it.
 - **Choosing a printer type of another plate size at the Send step**, stage 2
   ([its item](README.md#choosing-a-printer-type-of-another-plate-size-at-the-send-step)). Built
   meanwhile: the centre move at once ([The printer choice](#the-printer-choice)).
-- **Which printer a print card names**, stage 2
-  ([its item](README.md#which-printer-a-print-card-names)). Built meanwhile: no printer named.
 - **Unused and unaligned, stage 2**: `FIGURES` in `src/layout-sentences.js` is unused since the
   figures line gives the sizes only; the comment of `storage.js` gives a stored printer target as
   `{printer, name}` though it carries `model` too. Each can go or be corrected with any later change

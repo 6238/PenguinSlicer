@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createApi } from '../src/api.js';
 import { fetchTransport, readBody } from '../src/seams/transport.js';
 import { FakeClock } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, errorReportProblems, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, choosingExample, errorReport,errorReportProblems, example, steps } from './fakes/front_server.js';
 
 const PAGE = '20261126T101010Z-abcdef0';
 const GROUP = '61a9c0d2e4b7f80012345678';
@@ -74,6 +74,21 @@ test('a plain download link names the group in its query', () => {
   assert.equal(api.link('/api/slices/3f9a1c2b/file?x=1'), `/api/slices/3f9a1c2b/file?x=1&group=${GROUP}`);
 });
 
+test('forConfiguration names another configuration on every request and link, read at each call, and none where a request acts for none', async () => {
+  const { server, api } = setUp();
+  let shown = '5f0c2a9e1b7d4c3a8e6f1234';
+  const other = api.forConfiguration(() => shown);
+  await other.get('/api/configuration');
+  await other.put('/api/configuration', { json: {} });
+  await other.get('/api/catalog/offered');
+  assert.equal(other.link('/api/x'), '/api/x?group=5f0c2a9e1b7d4c3a8e6f1234');
+  shown = '6202bb11c0ffee0098765432';
+  await other.get('/api/configuration');
+  await api.get('/api/configuration');
+  assert.deepEqual(server.requests.map((r) => r.headers['x-penguinslicer-group']),
+    ['5f0c2a9e1b7d4c3a8e6f1234', '5f0c2a9e1b7d4c3a8e6f1234', undefined, '6202bb11c0ffee0098765432', GROUP]);
+});
+
 test('a JSON body is sent as JSON, and bytes as they are', async () => {
   const { server, api } = setUp();
   const bytes = new Uint8Array([1, 2, 3]);
@@ -96,7 +111,7 @@ test('the page never names the user or a cookie', async () => {
 
 test('a successful answer gives its status and its JSON body', async () => {
   const { api } = setUp();
-  assert.deepEqual(await api.get('/api/me'), { ok: true, status: 200, body: example('wizard-front/me.json') });
+  assert.deepEqual(await api.get('/api/me'), { ok: true, status: 200, body: choosingExample('wizard-front/me.json') });
   assert.deepEqual(await api.post('/api/reports/failure', { json: {}, once: true }), { ok: true, status: 204, body: null });
 });
 

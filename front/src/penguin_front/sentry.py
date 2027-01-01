@@ -722,7 +722,8 @@ ROUTES = {
         "configuration_converted_left_out": ERROR,
         # A request to a route kept for pages of before (kept_routes.py), counted in the log.
         "kept_route_request": NONE,
-        "sliced_sha256_unwritten": ERROR,
+        "sliced_sha256_unwritten": ERROR, "last_printer_unread": ERROR,
+        "last_printer_unwritten": ERROR,
         "slice_unknown": NONE,
         "slice_job_lost": Row(_slice_lost, "slice job lost"),
         "slice_log_process_changed": CONTAINER,
@@ -817,6 +818,8 @@ ROUTES = {
             # `connection_change` are, and the records' steps the log keeps (an addition's
             # result, a removal settled, an ended record deleted, a printer not listed at
             # a new pairing's first sync)
+            # a printer connector moved to another configuration, and the move finished
+            "move_connector", "connector_moved",
             "printers", "pair_connector", "rename_connector", "remove_connector",
             "add_printer", "update_printer", "remove_printer", "printer_addition",
             "printer_settled", "prusa_stated", "printer_record_removed", "printer_not_on_connector")},

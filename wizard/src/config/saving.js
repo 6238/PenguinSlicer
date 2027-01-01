@@ -72,14 +72,14 @@ export function conflictOf({ before, after, item, itemName, onItem, nowMs, offse
   const known = who !== null && when !== null;
   if (kind === 'removed') {
     return {
-      kind, what: known ? CONFLICT_REMOVED(who, itemName, when) : CONFLICT_UNKNOWN(after.name),
+      kind, what: known ? CONFLICT_REMOVED(who, itemName, when) : CONFLICT_UNKNOWN,
       todo: onItem ? CONFLICT_REMOVED_ITEM_TODO : CONFLICT_REMOVED_SECTION_TODO, again: false,
     };
   }
   if (kind === 'same') {
-    return { kind, what: known ? CONFLICT_SAME(who, itemName, when) : CONFLICT_UNKNOWN(after.name), todo: CONFLICT_SAME_TODO, again: true };
+    return { kind, what: known ? CONFLICT_SAME(who, itemName, when) : CONFLICT_UNKNOWN, todo: CONFLICT_SAME_TODO, again: true };
   }
-  return { kind, what: known ? CONFLICT_OTHER(who, when) : CONFLICT_UNKNOWN(after.name), todo: CONFLICT_OTHER_TODO, again: true };
+  return { kind, what: known ? CONFLICT_OTHER(who, when) : CONFLICT_UNKNOWN, todo: CONFLICT_OTHER_TODO, again: true };
 }
 
 // createConfigSaving({api, clock, newSaveId, offsetMin}):

@@ -11,12 +11,13 @@ import urllib.request
 import pytest
 
 from tests_browser.fake_front_server import (
-    BEFORE_VERSION, VERSION, FakeFrontServer, built_in_default_answer, catalog_entries_for, example, settings_table_2,
+    BEFORE_VERSION, VERSION, FakeFrontServer, built_in_default_answer, catalog_entries_for, choosing_example, example,
+    settings_table_2,
 )
 
 VERSION_META = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
 MARK = {"X-PenguinSlicer-Wizard": "1"}
-ME = example("wizard-front/me.json")
+ME = choosing_example("wizard-front/me.json")
 TODAYS_CONFIGURATION = {"configuration": example("configuration-default.json"), "source": "default",
                         "name": "PenguinSlicer default", "revision": None}
 UNUSABLE = example("wizard-front/configuration-unusable.json")
@@ -97,10 +98,11 @@ def test_a_front_server_of_before_ignores_the_new_reads_and_knows_no_catalog_rou
     with FakeFrontServer(dist, before=True) as server:
         assert ask(server, "GET", "/api/configuration?shape=new") == (200, BEFORE_VERSION, TODAYS_CONFIGURATION)
         assert ask(server, "GET", "/api/settings-table?format=2")[2] == example("settings-table.json")
-        for method, path in (("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered")):
+        for method, path in (("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered"), ("GET", "/api/configurations")):
             status, version, body = ask(server, method, path)
             assert (status, version, body["code"]) == (404, BEFORE_VERSION, "front.no_such_request")
-        assert ask(server, "GET", "/api/me")[2] == ME
+        # and it names no configurations and no last printer
+        assert ask(server, "GET", "/api/me")[2] == {"user": ME["user"], "groups": ME["groups"]}
         server.serve_as_before(False)
         assert ask(server, "GET", "/api/configuration?shape=new") == (200, VERSION, built_in_default_answer())
         server.serve_as_before()

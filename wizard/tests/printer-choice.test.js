@@ -109,9 +109,9 @@ const TARGET_ROWS = [
   }, { printer_type: H2S_HF6 }],
 ];
 
-for (const [name, input, expected] of TARGET_ROWS) {
+for (const [name, { lastPrinter, ...input }, expected] of TARGET_ROWS) {
   test(`the plate's target: ${name}`, () => {
-    assert.deepEqual(targetFor({ catalogPrinters: CATALOG, downloadPrinters: [], lastPrinter: null, ...input }), expected);
+    assert.deepEqual(targetFor({ catalogPrinters: CATALOG, downloadPrinters: [], lastPrinters: lastPrinter ? [lastPrinter] : [], ...input }).target, expected);
   });
 }
 

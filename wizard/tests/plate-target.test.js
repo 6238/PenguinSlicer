@@ -70,7 +70,7 @@ test('a target holds while its printer is listed and supported, or its printer t
 test('a stored target that holds keeps its nozzle chosen while the target offers it, and takes the name it shows now', () => {
   const printers = [printer('p1', 'Shop H2S renamed')];
   const kept = settleTarget({ stored: { target: { printer: 'p1', name: 'Shop H2S' }, nozzle: HF6 }, printers, catalogPrinters: CATALOG });
-  assert.deepEqual(kept, { target: { printer: 'p1', name: 'Shop H2S renamed', model: 'Bambu Lab H2S' }, nozzle: HF6, preselected: false, gone: null });
+  assert.deepEqual(kept, { target: { printer: 'p1', name: 'Shop H2S renamed', model: 'Bambu Lab H2S' }, nozzle: HF6, preselected: false, group: null, gone: null });
   const reset = settleTarget({ stored: { target: X1C, nozzle: { diameter_mm: 0.8, flow: 'standard' } }, printers: [], catalogPrinters: CATALOG });
   assert.deepEqual(reset.nozzle, STD4);
 });
@@ -100,7 +100,7 @@ test('a preselected nozzle is the target printer\'s fitted one as the list stand
 test('a plate with no target takes the rule\'s, and a target that went falls back by the rule naming who removed it', () => {
   const printers = [printer('p1', 'Shop H2S', { nozzle: HF6 })];
   assert.deepEqual(settleTarget({ stored: {}, printers, catalogPrinters: CATALOG }),
-    { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, preselected: true, gone: null });
+    { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, preselected: true, group: null, gone: null });
   const removed = [{ printer: 'p9', name: 'Garage H2S', by: { name: 'Sam Rivera', you: false } }];
   const fell = settleTarget({ stored: { target: { printer: 'p9', name: 'Garage' }, nozzle: STD4 }, printers, catalogPrinters: CATALOG, removed });
   assert.deepEqual(fell.gone, { name: 'Garage H2S', by: 'Sam Rivera' });
@@ -108,7 +108,46 @@ test('a plate with no target takes the rule\'s, and a target that went falls bac
   const mine = settleTarget({ stored: { target: { printer: 'p9', name: 'Garage' } }, printers, catalogPrinters: CATALOG, removed: [{ printer: 'p9', name: 'Garage H2S', by: { name: 'Jordan Lee', you: true } }] });
   assert.equal(mine.gone.by, 'You');
   const aged = settleTarget({ stored: { target: { printer: 'p9', name: 'Garage H2S' } }, printers, catalogPrinters: CATALOG });
-  assert.equal(goneSentence(aged.gone, 'Shop H2S'), "Garage H2S is no longer among this Onshape group's printers. The parts are now laid out for Shop H2S.");
+  assert.equal(goneSentence(aged.gone, 'Shop H2S'), "Garage H2S is no longer among your printers. The parts are now laid out for Shop H2S.");
+});
+
+const TWO = [{ id: 'me', name: 'Only me' }, { id: 'a', name: 'Team A' }, { id: 'b', name: 'Team B' }];
+
+test('where new parts start', () => {
+  const of = (configuration, ...rest) => printer(...rest.slice(0, 2), { configuration, ...(rest[2] ?? {}) });
+  const offline = { state: 'offline' };
+  const type = (configuration) => ({ ...X1C.printer_type, configuration });
+  const rows = [
+    // [why, what is there, the target's printer or printer type, its configuration]
+    ['the last printer, of whichever configuration', { printers: [of('me', 'p1', 'Bench'), of('b', 'p2', 'Shop')], lastPrinters: ['p2'] }, 'p2', 'b'],
+    ['a browser\'s records of before: the first of them still there', { printers: [of('a', 'p1', 'Bench'), of('b', 'p2', 'Shop')], lastPrinters: ['p9', 'p2', 'p1'] }, 'p2', 'b'],
+    ['the first connected, in the configurations\' order and then by name',
+      { printers: [of('b', 'p1', 'Attic'), of('a', 'p2', 'Shop'), of('a', 'p3', 'Garage'), of('me', 'p4', 'Home', offline)] }, 'p3', 'a'],
+    ['none connected: the first, in the same order', { printers: [of('b', 'p1', 'Attic', offline), of('a', 'p2', 'Shop', offline)] }, 'p2', 'a'],
+    ['no printer anywhere: the first type for download, in the configurations\' order', { downloadPrinters: [type('b'), type('a')] }, X1C.printer_type, 'a'],
+    ['nothing at all: the built-in default\'s, in Only me', {}, BUILT_IN_TARGET.printer_type, 'me'],
+  ];
+  for (const [why, there, target, group] of rows) {
+    const settled = settleTarget({ configurations: TWO, group: 'b', catalogPrinters: CATALOG, ...there });
+    assert.deepEqual([settled.target.printer ?? settled.target.printer_type, settled.group, settled.gone], [target, group, null], why);
+  }
+});
+
+test('a plate\'s printer type is of its own configuration: for download in another alone it does not hold, and it goes with a configuration the user no longer has', () => {
+  const at = { configurations: TWO, catalogPrinters: CATALOG, printers: [printer('p1', 'Bench', { configuration: 'me' })], group: 'a', stored: { target: X1C } };
+  const own = settleTarget({ ...at, downloadPrinters: [{ ...X1C.printer_type, configuration: 'a' }] });
+  assert.deepEqual([own.target, own.group], [X1C, 'a']);
+  const another = settleTarget({ ...at, downloadPrinters: [{ ...X1C.printer_type, configuration: 'b' }] });
+  assert.deepEqual([another.target.printer, another.group], ['p1', 'me']);
+  const lost = settleTarget({ ...at, lost: true });
+  assert.deepEqual([lost.target.printer, lost.group, lost.gone], ['p1', 'me', { name: 'Bambu Lab X1 Carbon', by: null }]);
+});
+
+test('with no printer anywhere, a printer type goes with a configuration the user no longer has', () => {
+  const a1 = { printer: 'Bambu Lab A1 0.4 nozzle', nozzle_flow: 'standard' };
+  const at = { configurations: TWO, catalogPrinters: CATALOG, downloadPrinters: [{ ...a1, configuration: 'b' }], group: 'c', stored: { target: X1C } };
+  const lost = settleTarget({ ...at, lost: true });
+  assert.deepEqual([lost.target, lost.group, lost.gone], [{ printer_type: a1 }, 'b', { name: 'Bambu Lab X1 Carbon', by: null }]);
 });
 
 test('a printer type moved off because the Onshape group now has a printer is no gone target; one no longer offered is', () => {
@@ -133,30 +172,24 @@ test("a filament fits a printer type and nozzle when the entries answer lists on
 
 // ---- the controller ---------------------------------------------------------------------------
 
-function fakeStorage({ target = null, nozzle = null, preselected, last = null } = {}) {
+function fakeStorage({ target = null, nozzle = null, preselected, group = 'g1' } = {}) {
   const writes = [];
-  let resolveLast;
-  const lastRead = new Promise((resolve) => { resolveLast = resolve; });
   return {
     writes,
-    plate: { target, nozzle, ...(preselected === undefined ? {} : { nozzle_preselected: preselected }) },
-    plateTarget() { return { target: this.plate.target, nozzle: this.plate.nozzle, nozzle_preselected: this.plate.nozzle_preselected === true, slices: {} }; },
+    plate: { group, target, nozzle, ...(preselected === undefined ? {} : { nozzle_preselected: preselected }) },
+    plateTarget() { return { group: this.plate.group, target: this.plate.target, nozzle: this.plate.nozzle, nozzle_preselected: this.plate.nozzle_preselected === true, slices: {} }; },
     setPlateTarget(patch) { writes.push(structuredClone(patch)); this.plate = { ...this.plate, ...patch }; return Promise.resolve(true); },
-    lastPrinter: () => lastRead,
-    answerLast: () => resolveLast(last),
   };
 }
 
 const TABLE = { settings: [], catalog: { printers: CATALOG } };
 const listOf = (printers, more = {}) => ({ printers, connectors: [], additions: [], removed: [], answeredAt: 0, ...more });
 
-test('before the printers list a new plate shows the rule\'s target over no printers and writes nothing', async () => {
+test('before the printers list a new plate shows the rule\'s target over no printers and writes nothing', () => {
   const store = createStore();
   const storage = fakeStorage();
   createPlateTarget({ store, storage });
   store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, configuration: { filaments: [], download_printers: [] } });
-  storage.answerLast();
-  await Promise.resolve();
   const { plate } = store.get();
   assert.deepEqual(plate.target, BUILT_IN_TARGET);
   assert.deepEqual(plate.nozzle, HF6);
@@ -164,40 +197,49 @@ test('before the printers list a new plate shows the rule\'s target over no prin
   assert.deepEqual(storage.writes, []);
 });
 
-test('a printer type for download shown before the printers list is not kept as the plate\'s target once a printer is listed', async () => {
+test('a printer type for download shown before the printers list is not kept as the plate\'s target once a printer is listed', () => {
   const store = createStore();
   const storage = fakeStorage();
   createPlateTarget({ store, storage });
   store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, configuration: { filaments: [], download_printers: [X1C.printer_type] } });
-  storage.answerLast();
-  await new Promise((resolve) => { setImmediate(resolve); });
   assert.deepEqual(store.get().plate.target, X1C, 'the rule over no printers, written nowhere');
   assert.deepEqual(storage.writes, []);
   store.set({ printers: listOf([printer('p1', 'Shop H2S')]) });
   assert.deepEqual(store.get().plate.target, { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' });
-  assert.deepEqual(storage.writes, [{ target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: STD4, nozzle_preselected: true }]);
+  assert.deepEqual(storage.writes, [{ target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: STD4, nozzle_preselected: true, group: 'g1' }]);
 });
 
-test('once the printers list and the last printer are read, the rule\'s target is written, the last printer first', async () => {
+test('once the printers list is read, the rule\'s target and its configuration are written and in use, in one change', () => {
   const store = createStore();
-  const storage = fakeStorage({ last: 'p2' });
+  const storage = fakeStorage({ group: 'a' });
   createPlateTarget({ store, storage });
-  store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, printers: listOf([printer('p1', 'A H2S'), printer('p2', 'B A1', { model: 'Bambu Lab A1', nozzles: [STD4] })]) });
-  assert.deepEqual(storage.writes, [], 'the last printer is not read yet');
-  storage.answerLast();
-  await new Promise((resolve) => { setImmediate(resolve); });
-  assert.deepEqual(storage.writes, [{ target: { printer: 'p2', name: 'B A1', model: 'Bambu Lab A1' }, nozzle: STD4, nozzle_preselected: true }]);
+  store.set({ plateId: 'plate-1', group: 'a', configurations: TWO, lastPrinters: ['p2'], settingsTable: TABLE });
+  const changes = [];
+  store.subscribe((state, before) => { if (state.group !== before.group || state.plate.target !== before.plate.target) changes.push([state.group, state.plate.target?.printer]); });
+  store.set({ printers: listOf([printer('p1', 'A H2S', { configuration: 'a' }), printer('p2', 'B A1', { model: 'Bambu Lab A1', nozzles: [STD4], configuration: 'b' })]) });
+  assert.deepEqual(storage.writes, [{ target: { printer: 'p2', name: 'B A1', model: 'Bambu Lab A1' }, nozzle: STD4, nozzle_preselected: true, group: 'b' }]);
+  assert.ok(changes.length > 0 && changes.every(([group, id]) => group === 'b' && id === 'p2'), JSON.stringify(changes));
   assert.deepEqual(store.get().plate.sliceFor, { printer: 'Bambu Lab A1 0.4 nozzle', nozzle_flow: 'standard' });
 });
 
-test('a stored target is taken up with the plate, and a target that goes falls back with targetGone, written once', async () => {
+test('a printer of a configuration the user no longer has is gone, whatever the list still says', () => {
+  const store = createStore();
+  const storage = fakeStorage({ group: 'b', target: { printer: 'p2', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: STD4 });
+  createPlateTarget({ store, storage });
+  const printers = listOf([printer('p1', 'Bench', { configuration: 'me' }), printer('p2', 'Shop H2S', { configuration: 'b' })]);
+  store.set({ plateId: 'plate-1', group: 'b', configurations: TWO, settingsTable: TABLE, printers });
+  assert.equal(store.get().plate.target.printer, 'p2');
+  store.set({ configurations: TWO.slice(0, 2) });
+  assert.deepEqual([store.get().plate.target.printer, store.get().group, store.get().plate.targetGone], ['p1', 'me', { name: 'Shop H2S', by: null }]);
+  assert.equal(storage.writes.at(-1).group, 'me');
+});
+
+test('a stored target is taken up with the plate, and a target that goes falls back with targetGone, written once', () => {
   const store = createStore();
   const storage = fakeStorage({ target: { printer: 'p9', name: 'Garage H2S', model: 'Bambu Lab H2S' }, nozzle: STD4 });
   createPlateTarget({ store, storage });
   store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE });
   assert.deepEqual(store.get().plate.sliceFor, { printer: 'Bambu Lab H2S 0.4 nozzle', nozzle_flow: 'standard' }, 'from the stored model, before the list');
-  storage.answerLast();
-  await new Promise((resolve) => { setImmediate(resolve); });
   store.set({ printers: listOf([printer('p1', 'Shop H2S', { nozzle: HF6 })], { removed: [{ printer: 'p9', name: 'Garage H2S', by: { name: 'Sam Rivera', you: false } }] }) });
   const { plate } = store.get();
   assert.deepEqual(plate.target, { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' });
@@ -206,17 +248,15 @@ test('a stored target is taken up with the plate, and a target that goes falls b
   assert.equal(storage.writes.length, 1);
 });
 
-test('a target and nozzle chosen on the Settings step are written to the stored plate, and a new plate takes its own', async () => {
+test('a target and nozzle chosen on the Settings step are written to the stored plate, and a new plate takes its own', () => {
   const store = createStore();
-  const storage = fakeStorage({ last: null });
+  const storage = fakeStorage();
   createPlateTarget({ store, storage });
   store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, printers: listOf([printer('p1', 'Shop H2S')]) });
-  storage.answerLast();
-  await new Promise((resolve) => { setImmediate(resolve); });
   store.set({ plate: { nozzle: HF6, nozzlePreselected: false } });
-  assert.deepEqual(storage.writes.at(-1), { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, nozzle_preselected: false });
+  assert.deepEqual(storage.writes.at(-1), { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, nozzle_preselected: false, group: 'g1' });
   assert.deepEqual(store.get().plate.sliceFor, { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' });
-  storage.plate = { target: null, nozzle: null };
+  storage.plate = { group: 'g1', target: null, nozzle: null };
   store.set({ plateId: 'plate-2' });
   assert.deepEqual(store.get().plate.nozzle, STD4, 'the new plate starts on the fitted nozzle');
 });
@@ -226,13 +266,11 @@ test('a target and nozzle chosen on the Settings step are written to the stored 
 const unreported = (id, name, more = {}) => printer(id, name, { nozzle: null, nozzles: [], ...more });
 const STD2 = { diameter_mm: 0.2, flow: 'standard' };
 
-async function plateOn(printers, stored = {}) {
+function plateOn(printers, stored = {}) {
   const store = createStore();
-  const storage = fakeStorage({ last: null, ...stored });
+  const storage = fakeStorage(stored);
   createPlateTarget({ store, storage });
   store.set({ plateId: 'plate-1', group: 'g1', settingsTable: TABLE, printers: listOf(printers) });
-  storage.answerLast();
-  await new Promise((resolve) => { setImmediate(resolve); });
   return { store, storage };
 }
 
@@ -243,7 +281,7 @@ test('a plate set up before its printer reports a nozzle takes the nozzle the pr
   const { plate } = store.get();
   assert.deepEqual(plate.nozzle, HF6);
   assert.deepEqual(plate.sliceFor, { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' });
-  assert.deepEqual(storage.writes.at(-1), { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, nozzle_preselected: true });
+  assert.deepEqual(storage.writes.at(-1), { target: { printer: 'p1', name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: HF6, nozzle_preselected: true, group: 'g1' });
 });
 
 test('a nozzle the user picked before the printer reports one is kept when the report comes', async () => {
@@ -259,7 +297,7 @@ test('a reloaded plate whose nozzle was preselected takes the nozzle reported si
   const reported = [printer('p1', 'Shop H2S', { nozzle: HF6, nozzles: [HF6] })];
   const preselected = await plateOn(reported, { target: shop, nozzle: STD2, preselected: true });
   assert.deepEqual(preselected.store.get().plate.nozzle, HF6);
-  assert.deepEqual(preselected.storage.writes, [{ target: shop, nozzle: HF6, nozzle_preselected: true }]);
+  assert.deepEqual(preselected.storage.writes, [{ target: shop, nozzle: HF6, nozzle_preselected: true, group: 'g1' }]);
   const before = await plateOn(reported, { target: shop, nozzle: STD2 });
   assert.deepEqual([before.store.get().plate.nozzle, before.store.get().plate.nozzlePreselected], [STD2, false]);
   assert.deepEqual(before.storage.writes, []);

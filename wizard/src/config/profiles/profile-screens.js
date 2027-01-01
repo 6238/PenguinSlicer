@@ -87,8 +87,8 @@ function typedIn(input) {
 }
 
 export function createProfileScreens(deps = {}) {
-  const { api = null, store = null } = deps;
-  const drafts = new Map();          // `${filament}/${profile}`: the form's draft, across its two screens
+  const { api = null } = deps;
+  const drafts = new Map();          // keyOf: the form's draft, across its two screens
   let crossing = false;              // a move between a profile's screen and its advanced settings
   const examples = new Map();        // Orca's printer profile: the row of the table of layers, or 'asking' / 'failed'
 
@@ -104,9 +104,14 @@ export function createProfileScreens(deps = {}) {
     listen(fn) { onValues = fn; return () => { if (onValues === fn) onValues = () => {}; }; },
   } : null;
 
-  const state = () => (store ? store.get() : {});
-  const table = () => state().settingsTable ?? null;
-  const keyOf = (fid, pid) => `${fid}/${pid}`;
+  // the state as the configuration a screen is of sees it (../view.js), and its table of settings
+  function seenBy(host) {
+    const { store = deps.store ?? null } = host.context;
+    const state = () => (store ? store.get() : {});
+    return { store, state, table: () => state().settingsTable ?? null };
+  }
+  // (two configurations hold the built-in default's filaments and profiles under the same ids)
+  const keyOf = (host, fid, pid) => `${seenBy(host).state().group}/${fid}/${pid}`;
   function cross(host, move) {
     crossing = true;
     try { move(); } finally { crossing = false; }
@@ -121,16 +126,15 @@ export function createProfileScreens(deps = {}) {
     return profile ? { read, filament, profile } : null;
   }
 
-  function draftFor(fid, profile) {
-    const key = keyOf(fid, profile.id);
+  function draftFor(key, profile) {
     if (!drafts.has(key)) drafts.set(key, draftOf(profile));
     return drafts.get(key);
   }
 
   // The row of the table of layers for a printer type and nozzle: from the catalog entries the page
   // holds, else asked once for the page's life (one attempt, quiet: no example line on a failure).
-  function layersRow(target, alias, onAnswer) {
-    const held = state().catalogEntries?.layers?.[target.printer];
+  function layersRow(entries, target, alias, onAnswer) {
+    const held = entries?.layers?.[target.printer];
     if (held) return held;
     const kept = examples.get(target.printer);
     if (kept && typeof kept === 'object') return kept;
@@ -148,6 +152,7 @@ export function createProfileScreens(deps = {}) {
   // The form of a profile's screen and of its advanced settings: one draft, one Save.
   function formOf(host, { filament, profile }, draft, { remove, redraw }) {
     const configuration = host.context.configuration;
+    const { table } = seenBy(host);
     const fid = filament.id;
     const pid = profile.id;
     const sectionId = filamentSectionId(fid);
@@ -195,8 +200,9 @@ export function createProfileScreens(deps = {}) {
     const { filament, profile } = at;
     const fid = filament.id;
     const sectionId = filamentSectionId(fid);
-    const key = keyOf(fid, profile.id);
-    const draft = draftFor(fid, profile);
+    const { store, state, table } = seenBy(host);
+    const key = keyOf(host, fid, profile.id);
+    const draft = draftFor(key, profile);
     const body = host.body();
     body.classList.add('cfg-profile');
     host.title(profile.name, PROFILES_OF(filament.name), { names: [filament.name] });
@@ -255,7 +261,7 @@ export function createProfileScreens(deps = {}) {
     function drawExample() {
       const ctx = contextOf(state());
       const target = exampleTarget({ printers: ctx.printers, catalogPrinters: ctx.catalogPrinters });
-      const row = layersRow(target, filament.catalog_filament, () => { if (drafts.get(key) === draft) drawExample(); });
+      const row = layersRow(state().catalogEntries, target, filament.catalog_filament, () => { if (drafts.get(key) === draft) drawExample(); });
       const text = exampleLine(target, draft.name.trim() || profile.name, row ? row[draft.layers] ?? null : null);
       example.textContent = text ?? '';
       example.hidden = !text;
@@ -290,8 +296,9 @@ export function createProfileScreens(deps = {}) {
     if (!at) return null;
     const { filament, profile } = at;
     const fid = filament.id;
-    const key = keyOf(fid, profile.id);
-    const draft = draftFor(fid, profile);
+    const { state, table } = seenBy(host);
+    const key = keyOf(host, fid, profile.id);
+    const draft = draftFor(key, profile);
     const toProfile = { filament: fid, profile: profile.id };
     host.back(profile.name, (how) => {
       // asked first and left without saving: the draft goes, as the question said

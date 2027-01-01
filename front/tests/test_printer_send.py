@@ -241,29 +241,77 @@ def refused(client, relay, job=JOB):
     return answer.status_code, answer.get_json()
 
 
-def test_another_users_slice_another_groups_and_one_not_known_are_alike(
-        client, relay, bucket, log):
+def test_another_users_slice_and_one_not_known_are_alike(client, relay, bucket):
     write_stored(bucket, user="another-user")
-    write_stored(bucket, "s-other-group")
-    record = sliced.read(bucket, USER, "s-other-group", log)
-    write_record(bucket, sliced.record_name(USER, "s-other-group"), sliced.KIND,
-                 dict(record, group="another-group-of-the-user"))
-    answers = [refused(client, relay, job) for job in (JOB, "s-other-group", "s-never")]
+    answers = [refused(client, relay, job) for job in (JOB, "s-never")]
     for status, body in answers:
         assert status == 404 and body["code"] == "front.slice_unknown"
-    details = {body["detail"].replace(job, "<slice>")
-               for (_s, body), job in zip(answers, (JOB, "s-other-group", "s-never"))}
-    assert len(details) == 1
-    whys = [line["why"] for line in log.events("refused")
-            if line.get("path") == "/api/printer/deliveries"]
-    assert any("another group" in why for why in whys)
+    assert len({body["detail"].replace(job, "<slice>")
+                for (_s, body), job in zip(answers, (JOB, "s-never"))}) == 1
 
 
-def test_a_slice_job_followed_under_another_group_with_no_record_is_refused(app, client,
-                                                                           relay, standin):
-    standin.add_job("j-followed", USER, "plate", "sub", queued("j-followed"))
-    app.extensions["penguin_front"]["follower"].follow(USER, "j-followed", "another-group")
-    assert refused(client, relay, "j-followed")[0] == 404
+# A sliced file submitted in one configuration and sent in another.
+
+ELSEWHERE = "another-configuration-of-the-user"
+
+
+def record_of(bucket):
+    return sliced.read(bucket, USER, JOB, Lines())
+
+
+def test_a_sliced_file_of_another_configuration_is_sent(client, relay, bucket):
+    with_fields(bucket, group=ELSEWHERE)
+    in_the_record = []
+    real_send = relay.send
+    relay.send = lambda *a, **k: in_the_record.append(record_of(bucket).get("sent_under")) \
+        or real_send(*a, **k)
+    assert send(client).status_code == 202
+    assert send(client).status_code == 202
+    first = calls(relay, "send")[0]
+    assert (first["asker"].group, first["sliced_file"].slice) == (GROUP, JOB)
+    # Written before the relay is asked, once.
+    assert in_the_record == [[GROUP], [GROUP]]
+    assert record_of(bucket)["group"] == ELSEWHERE
+
+
+def test_a_send_where_it_was_submitted_keeps_no_other_configuration(client, bucket):
+    with_fields(bucket)
+    assert send(client).status_code == 202
+    assert "sent_under" not in record_of(bucket)
+
+
+def test_a_record_that_changes_meanwhile_keeps_both_changes(client, bucket):
+    with_fields(bucket, group=ELSEWHERE, sha256="ab" * 32)
+    real_put, raced = bucket.put, []
+
+    def put(name, data, **condition):
+        if name == sliced.record_name(USER, JOB) and not raced:
+            raced.append(name)
+            write_record(bucket, name, sliced.KIND,
+                         dict(record_of(bucket), sent_under=["a-third-configuration"]))
+        return real_put(name, data, **condition)
+
+    bucket.put = put
+    assert send(client).status_code == 202
+    assert record_of(bucket)["sent_under"] == ["a-third-configuration", GROUP]
+
+
+def test_a_send_whose_configuration_is_not_written_never_reaches_the_relay(client, relay,
+                                                                          bucket):
+    with_fields(bucket, group=ELSEWHERE, sha256="ab" * 32)
+    bucket.refuse_writes = True
+    status, body = refused(client, relay)
+    assert (status, body["code"]) == (503, "front.state_bucket_unreachable")
+
+
+def test_a_send_refused_after_the_write_does_not_keep_the_file(client, relay, bucket, clock):
+    with_fields(bucket, group=ELSEWHERE)
+    relay.answer("send", "printer-send-storage-card-missing.json")
+    assert send(client).status_code == 409
+    assert record_of(bucket)["sent_under"] == [GROUP]
+    # No delivery job is there: the two hours from the slice's end hold.
+    at(clock, ENDED + 2 * HOUR)
+    assert send(client).get_json()["code"] == "front.sliced_file_expired"
 
 
 def test_another_users_slice_job_still_followed_with_no_record_is_unknown_like_any_other(

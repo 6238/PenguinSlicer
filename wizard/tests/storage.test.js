@@ -30,12 +30,12 @@ function browser() {
 
 // One tab of that browser, opened (or refreshed, given the same `tab`): its storage module begun
 // for `user`.
-async function openTab(b, name, { tab = new FakeTab(), user = USER, groups = GROUPS, locks = b.locks.forTab(name) } = {}) {
+async function openTab(b, name, { tab = new FakeTab(), user = USER, configurations = GROUPS, locks = b.locks.forTab(name) } = {}) {
   const storage = createStorage({
     openRecords: () => b.records.open(), locks, tab, clock: b.clock, newId: b.newId,
     report: (what, fields = {}) => b.reports.push({ tab: name, what, ...fields }),
   });
-  const begun = await storage.begin({ user, groups });
+  const begun = await storage.begin({ user, configurations });
   return { name, tab, storage, ...begun };
 }
 
@@ -163,7 +163,7 @@ test('a different user\'s sign-in clears every stored plate, the upload units an
   await a.storage.setChoice('uploadUnits', 'mm');
   await a.storage.setChoice('currentGroup', GROUPS[1].id);
   b.locks.closeTab('A');
-  const c = await openTab(b, 'C', { user: OTHER_USER, groups: [{ id: OTHER_USER, name: 'Sam Lee' }] });
+  const c = await openTab(b, 'C', { user: OTHER_USER, configurations: [{ id: OTHER_USER, name: 'Only me' }] });
   assert.equal(b.records.value('owner'), OTHER_USER);
   assert.deepEqual(b.records.keys(), ['owner', `plates/${c.plate.plate_id}`]);
   assert.equal(c.plate.parts.length, 0);
@@ -176,7 +176,7 @@ test('a different user\'s sign-in clears the plate an open tab of the first user
   const b = browser();
   const a = await openTab(b, 'A');
   await a.storage.addPart({ sha256: 'aa', units: 'mm', name: 'Bracket' }, bytes(84, 1));
-  const c = await openTab(b, 'C', { user: OTHER_USER, groups: [{ id: OTHER_USER, name: 'Sam Lee' }] });
+  const c = await openTab(b, 'C', { user: OTHER_USER, configurations: [{ id: OTHER_USER, name: 'Only me' }] });
   assert.deepEqual(b.records.keys(), ['owner', `plates/${c.plate.plate_id}`]);
   assert.deepEqual(b.locks.heldBy('A'), [plateLock(a.plate.plate_id)]);
 });
@@ -191,30 +191,23 @@ test('the same user opening again clears nothing', async () => {
   assert.equal(c.plate.plate_id, a.plate.plate_id);
 });
 
-test('a refreshed tab goes on in its own plate\'s group when the user still has it; a new tab takes up only a plate of its current group', async () => {
+test('a plate is taken up whatever configuration it is of, and one the user no longer has keeps its parts', async () => {
   const b = browser();
   const a = await openTab(b, 'A');
+  await a.storage.addPart({ sha256: 'aa', units: 'mm', name: 'Bracket' }, bytes(84, 1));
   await a.storage.update({ group: GROUPS[1].id });
   const again = await refresh(b, a);
   assert.equal(again.group, GROUPS[1].id);
   assert.equal(again.plate.plate_id, a.plate.plate_id);
   b.locks.closeTab('A');
-  const c = await openTab(b, 'C');                           // its current group is the first
-  assert.equal(c.group, GROUPS[0].id);
-  assert.notEqual(c.plate.plate_id, a.plate.plate_id);
-  const d = await openTab(b, 'D', { tab: again.tab, groups: [GROUPS[0]] });   // the group is gone
-  assert.equal(d.group, GROUPS[0].id);
-});
-
-test('the stored current group is the group a newly opened tab starts in, when the user has it', async () => {
-  const b = browser();
-  const a = await openTab(b, 'A');
-  await a.storage.setChoice('currentGroup', GROUPS[1].id);
-  const c = await openTab(b, 'C');
+  const c = await openTab(b, 'C');                           // a new tab, which names no plate
   assert.equal(c.group, GROUPS[1].id);
-  await a.storage.setChoice('currentGroup', 'not-a-group-of-the-user');
-  const d = await openTab(b, 'D');
+  assert.equal(c.plate.plate_id, a.plate.plate_id);
+  b.locks.closeTab('C');
+  const d = await openTab(b, 'D', { tab: again.tab, configurations: [GROUPS[0]] });
   assert.equal(d.group, GROUPS[0].id);
+  assert.equal(d.plate.parts.length, 1);
+  assert.equal(d.plate.group, GROUPS[1].id, 'the plate names it until its target is settled');
 });
 
 test('25 parts are stored with their bytes exactly and come back after a refresh', async () => {
@@ -435,9 +428,9 @@ test('Remove all parts drops the plate, bytes and all, and begins another with a
   assert.deepEqual(b.records.keys(), ['owner', `plates/${next.plate_id}`]);
   assert.deepEqual(b.locks.heldBy('A'), [plateLock(next.plate_id)]);
   assert.equal(a.tab.get('penguinslicer.plate_id'), next.plate_id);
-  const cleared = await a.storage.newPlate({ group: GROUPS[1].id });
+  const cleared = await a.storage.newPlate();
   assert.deepEqual(cleared.settings, { filament: null, profile: null, changes: {} });
-  assert.equal(cleared.group, GROUPS[1].id);
+  assert.equal(cleared.group, a.plate.group);
 });
 
 test('a write after another waits its turn, so the last change is the one kept', async () => {

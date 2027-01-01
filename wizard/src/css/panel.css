@@ -69,10 +69,6 @@
 
 /* config line, as PenguinCAM's */
 .config-info { margin-top: 4px; }
-.config-status { margin: 0; font-size: var(--text-small); line-height: var(--lh-small); color: var(--muted); }
-.config-status a { color: var(--accent); text-decoration: none; }
-.config-status a:hover { text-decoration: underline; }
-.config-status a.config-refresh { color: var(--muted); opacity: 0.35; margin-left: 4px; }
 
 /* ---- the printer-status icon in the header, and its details ---- */
 .pstat { display: inline-flex; align-items: center; gap: 4px; flex: none; font: inherit; font-size: var(--text-small); line-height: var(--lh-small); color: var(--muted);

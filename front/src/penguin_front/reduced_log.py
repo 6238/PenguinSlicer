@@ -29,7 +29,6 @@ from datetime import datetime
 
 from flask import g, has_app_context, has_request_context, request
 
-from .panel_rules import COMPANY_HEADER
 
 #: The slice service's mark of a line of a request the front server made for a group kept in
 #: full (contracts/slice-http-interface.md, "The record of a group").
@@ -349,9 +348,22 @@ class Record:
             # The whole line names every group of the user's: whole only when each is kept so.
             groups = line.get("groups") or []
             return bool(groups) and all(self.in_full(one.get("id")) for one in groups if isinstance(one, dict))
+        if line.get("event") == "onshape_answer" and line.get("step") == "groups":
+            # Onshape's list of the user's groups, by the same rule; an answer that cannot be read
+            # as one (cut, or a failure's) is reduced.
+            return self._lists_groups_in_full(line.get("body"))
         if line.get("group") is not None:
             return self.in_full(line["group"])
         return line.get("component") not in ("slice", "connector") and self.in_full(group_in_use())
+
+    def _lists_groups_in_full(self, body):
+        try:
+            answer = json.loads(body)
+        except (TypeError, ValueError, RecursionError):
+            return False
+        items = answer.get("items") if isinstance(answer, dict) else None
+        return isinstance(items, list) and bool(items) and all(
+            isinstance(one, dict) and self.in_full(one.get("id")) for one in items)
 
     # Reducing.
 
@@ -543,10 +555,10 @@ def group_in_use():
         return None
     groups = [gid for gid, _name in identity.groups]
     if has_request_context():
-        named = request.headers.get(GROUP_HEADER) or request.args.get(GROUP_PARAMETER) \
-            or request.headers.get(COMPANY_HEADER)
+        named = request.headers.get(GROUP_HEADER) or request.args.get(GROUP_PARAMETER)
         if named:
-            return next((gid for gid in groups if gid.lower() == named.lower()), None)
+            return next((gid for gid, _name in identity.configurations
+                         if gid.lower() == named.lower()), None)
     return groups[0] if len(groups) == 1 else None
 
 

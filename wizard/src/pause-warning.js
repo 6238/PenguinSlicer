@@ -68,12 +68,11 @@ export function warningParts(current, state) {
 }
 
 // createPauseWarning({api, clock, printerStatus, printer, tell}): `printer()` the
-// status's printer object or null, `tell()` says that what the card shows may have changed.
+// printer object of the card shown or null, whose configuration the answer names, `tell()` says that what the card shows may have changed.
 //   state             what warningParts reads
 //   answer(kind, about)  POST /api/printer/warning-answer for the warning shown; the 202's printer
 //                     shown at once. `about` is {warning}, the id the user's press was about:
 //                     when the card has moved on to another since, nothing is sent
-//   clear()           forgets all of it (a change of group)
 export function createPauseWarning({ api, clock, printerStatus, printer, tell }) {
   const state = { busy: null, limited: false, refusal: null };
   let timer = null;
@@ -99,7 +98,6 @@ export function createPauseWarning({ api, clock, printerStatus, printer, tell })
 
   return {
     state,
-    clear() { quiet(); state.busy = null; },
     async answer(kind, about) {
       const at = warning();
       if (at && about.warning !== at.w.id) return { ok: false };
@@ -108,7 +106,7 @@ export function createPauseWarning({ api, clock, printerStatus, printer, tell })
       quiet();
       state.busy = at.w.id;
       tell();
-      const answer = await api.post(WARNING_ANSWER, { json: body });
+      const answer = await api.post(WARNING_ANSWER, { json: body, group: at.p.configuration });
       if (state.busy === at.w.id) state.busy = null;
       if (answer.ok) {
         if (answer.body && isPrinter(answer.body.printer)) printerStatus.show(answer.body.printer);

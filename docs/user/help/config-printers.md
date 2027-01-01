@@ -3,7 +3,7 @@ screens: config:printers/list
 ---
 # Printers
 
-Here you see your Onshape group's printer connectors, each with its printers under it. A printer connector is the small program that links PenguinSlicer to the printers on its network.
+Here you see the printer connectors of the configuration named in the bar, each with its printers under it. A printer connector is the small program that links PenguinSlicer to the printers on its network.
 
 - Press a printer connector or a printer to open its screen in PenguinSlicer.
 - Press **Add a printer connector** to pair a new one, then add its printers under it.

@@ -56,6 +56,7 @@ This file refers to the data contracts by file and does not restate them:
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [The user documentation](#the-user-documentation)
 - [Prusa printers](#prusa-printers)
+- [Choosing a printer](#choosing-a-printer)
 
 ## The requests at a glance
 
@@ -73,7 +74,8 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/signin/callback` | Onshape's return from the trip | 3 |
 | `POST` | `/api/signout` | End the sign-in, outside Onshape | 3 |
 | `GET` | `/signed-out` | The plain page after signing out | 3 |
-| `GET` | `/api/me` | The signed-in user and their groups | 2 |
+| `GET` | `/api/me` | The signed-in user, their groups, their configurations and the printer they last sent to | 2 |
+| `GET` | `/api/configurations` | Every configuration of the user, each with its printer types for download ([Choosing a printer](#choosing-a-printer)) | choosing a printer |
 | `GET` | `/api/configuration` | The current group's configuration; with `?shape=new` (stage 1), the merged configuration and its differences | 2 |
 | `PUT` | `/api/configuration` | Save the current group's configuration: from stage 1, its differences in format 2 | 2 |
 | `GET` | `/api/configuration/history` | The history's entries, newest first | stage 1 |
@@ -234,15 +236,16 @@ can download a sliced file; when both are present they must be equal. Each reque
 whether it acts for a group.
 
 The front server accepts the current group only when the cookie lists it among the user's
-groups. The cookie lists as many of them as keep it under 3,800 bytes, in Onshape's order,
+groups, or when it is the user's own id
+([Choosing a printer](#choosing-a-printer)). The cookie lists as many of them as keep it under 3,800 bytes, in Onshape's order,
 and always the first ([`GET /api/me`](#who-the-user-is)). A request that acts for a group and names none, or names one the cookie does not list,
 is answered `403` with `front.group_not_allowed`, and the refusal is logged. On that answer the
-page takes the first group of `/api/me` and says so
-([A user in several groups](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
-Inside Onshape's panel, from phase 4, the current group is chosen and sent in the same way,
-and the same refusal holds; one request only, `GET /api/me` naming the document's company,
-makes the front server read the user's groups again
-([Inside Onshape's panel](#inside-onshapes-panel)).
+page reads the user's configurations and printers again and keeps the parts
+([A configuration the user no longer has](../wizard/README.md#a-configuration-the-user-no-longer-has)).
+Inside Onshape's panel the current group is chosen and sent in the same way,
+and the same refusal holds. One request only, `GET /api/me`, makes the front server read the
+user's groups again, once 30 days have passed since the last reading
+([Reading a user's Onshape groups](#choosing-a-printer)).
 
 A request that acts for no group is never refused for an `X-PenguinSlicer-Group` header sent
 with it: the header is ignored, but by the page's reports about itself, which write a group the
@@ -342,7 +345,7 @@ with Try again, which starts the 300 seconds afresh. Nothing of the user's work 
 - **Three tries for a call to Onshape.** A request that spends a call to Onshape,
   [`POST /api/onshape/parts`](onshape-front-server.md#post-apionshapeparts--a-pick-into-a-part)
   and `GET /api/me` from Onshape's panel (`X-PenguinSlicer-In: onshape`, for which the front
-  server may renew the tokens) or naming a company (`X-PenguinSlicer-Onshape-Company`), is
+  server may renew the tokens), is
   tried at most three times, and then fails with the last answer it was given. Every attempt
   the front server received counts: any failure the page retries (`front.unexpected`
   included, since the call may have been spent first) and an attempt whose time ran out after
@@ -646,31 +649,19 @@ names the same user sends no such header while the finding is kept; when `/api/m
 names another user than the finding's, the finding is dropped and the header is sent
 again. Each of the three is a line of the page's (`user_guard`).
 
-**The group follows the document, where the user belongs to it.** The page chooses the
-current group when it opens, from the `GET /api/me` it already makes:
+**The document's company chooses nothing at the front server.** A page of before sends the panel
+context's company with `GET /api/me` in `X-PenguinSlicer-Onshape-Company`. The field is
+retired: the front server ignores it and answers from the cookie
+([Choosing a printer](#choosing-a-printer)).
 
-1. It sends that request with `X-PenguinSlicer-Onshape-Company`, the panel context's
-   company, unless the panel context has none or the browser remembers, from the last 24
-   hours, that this user is not in that company.
-2. With that header and `X-PenguinSlicer-In: onshape`, when the cookie does not list the
-   company, the front server reads the user's groups again from Onshape with the tokens in
-   the cookie (one call), and writes the fresh list into the cookie in the same answer,
-   the company placed straight after the first group when Onshape lists it, so that the
-   cut to 3,800 bytes keeps it. The answer is `/api/me`'s, from the fresh list.
-3. The company is among the answer's groups: it is the current group. Otherwise the
-   current group is the one a tab would open in (the group of the page's own stored plate
-   while the user has it, else the stored choice, else the first of the list), and the
-   page remembers for 24 hours that this user is not in that company.
-
-Every request then carries the current group in `X-PenguinSlicer-Group`, as in a tab, and a
-group the cookie does not list is answered `front.group_not_allowed`, as in a tab. What
-the browser says is never proof: it can cause one fresh read, and only Onshape's answer
-adds a group. No other request, in Onshape's panel or outside it, causes a fresh read.
+Every request carries the current group in `X-PenguinSlicer-Group`, as in a tab, and a
+group that is none of the user's is answered `front.group_not_allowed`, as in a tab. Only
+Onshape's answer adds a group.
 
 ### Renewing Onshape's tokens
 
 From phase 4 two requests call Onshape for a signed-in user: `POST /api/onshape/parts` and
-`GET /api/me` naming a company. Onshape's access token lasts an hour, and a renewal spends
+a `GET /api/me` that reads the user's Onshape groups again. Onshape's access token lasts an hour, and a renewal spends
 the renewal token it used. So:
 
 - Every `GET /api/me` from the panel (`X-PenguinSlicer-In: onshape`), the page's opening
@@ -688,14 +679,15 @@ the renewal token it used. So:
 - An answer that moves the cookie's thirty days on ([Signed in](#signed-in)) carries the
   newest pair this front server holds for the user, never an older one its request arrived
   with.
-- When Onshape refuses the renewal token on a pick or on a `GET /api/me` outside the
-  opening check, the answer is `503` `front.sign_in_renewing`, a
+- When Onshape refuses the renewal token on a pick, the answer is `503` `front.sign_in_renewing`, a
   quiet retry: the retry carries the browser's cookie as it then stands, which another
   answer may have renewed. A renewal token this front server has already seen refused
   (remembered for 600 seconds) is answered `401` `front.not_signed_in` instead, and the
   page shows Connect.
-- Onshape not answering a renewal is `front.onshape_unreachable` on `/api/me` and
+- Onshape not answering a renewal is `front.onshape_unreachable` at the panel's opening and
   `onshape.unreachable` on a pick; asking PenguinSlicer to wait, `onshape.asked_too_often` on both.
+- A `GET /api/me` that reads the user's Onshape groups again answers `200` from the cookie as it is
+  when its renewal is refused or not answered ([Choosing a printer](#choosing-a-printer)).
 
 Each case writes the line `onshape_renewal`
 ([the log lines](onshape-front-server.md#the-log-lines)). The development identity has no
@@ -771,28 +763,17 @@ click until this request has answered `200`. Onshape not answering it: `503`
 ([the log lines](onshape-front-server.md#the-log-lines)). Outside the panel, or far from the
 expiry time, `GET /api/me` asks nothing of Onshape for the sign-in.
 
-**Naming a company, inside Onshape's panel (phase 4).** The request may carry
-`X-PenguinSlicer-Onshape-Company`, a company's id of 24 hexadecimal characters, with
-`X-PenguinSlicer-In: onshape`. When the cookie does not list that company, the front
-server reads the user's groups again from Onshape, once, before it answers
-([Inside Onshape's panel](#inside-onshapes-panel)); the answer has the same shape, from
-the fresh list, and sets the cookie. It is the one request that calls Onshape for the
-groups after a sign-in. A header in any other form, or without
-`X-PenguinSlicer-In: onshape`, is ignored. Then the answer may also be `503`
-`front.onshape_unreachable` (Onshape did not answer; a quiet retry), `429`
-`onshape.asked_too_often` ([Onshape asking to wait](onshape-front-server.md#onshape-asking-to-wait))
-or `503` `front.sign_in_renewing` ([Renewing Onshape's tokens](#renewing-onshapes-tokens)). Any
-other refusal of Onshape's to that call leaves the answer as the cookie has it, with the
-line `groups_read_again` saying so. The front server bounds these reads itself, whatever
-the page remembers: a company Onshape did not list for the user is not read again for a
-day, and a user's groups are read again at most 4 times in any hour; past either, the
-answer is as the cookie has it, with no call.
+**The groups read again.** Once 30 days have passed since the last reading, this request reads
+the user's Onshape groups again before it answers, and a reading that fails leaves the answer as
+the cookie has it. Two more fields, `configurations` and `last_printer`, are described with it
+([Choosing a printer](#choosing-a-printer)).
 
 See [examples/wizard-front/me.json](examples/wizard-front/me.json).
 
-**Signed in:** yes. **Group:** none. **Repeat:** safe; a repeat whose cookie now lists the
-company makes no call, and one whose tokens were just renewed renews nothing. **Phase:** 2;
-the company 4; the sign-in checked at opening Sun 2026-12-06.
+**Signed in:** yes. **Group:** none. **Repeat:** safe; a repeat whose cookie holds the fresh
+reading makes no call, and one whose tokens were just renewed renews nothing. **Phase:** 2;
+the sign-in checked at opening Sun 2026-12-06; the groups read after 30 days with choosing a
+printer.
 
 ## The configuration
 
@@ -2451,8 +2432,7 @@ Each item is owned by a guide and not settled here. The requests above are writt
 either answer fits.
 
 - **What Onshape tells a panel** (phase 4): whether it gives the user and the company is
-  believed, not seen. The page sends each when it has it; without the company the current
-  group is the one a tab would open in; without the user nothing triggers a new sign-in
+  believed, not seen. Without the user nothing triggers a new sign-in
   for a different person. The first use of Onshape's panel shows which, in the line
   `panel_page` ([What Onshape tells a panel](../front/README.md#what-onshape-tells-a-panel)).
 - **Whether the trip can be made unseen inside the panel, and whether Chrome sends the cookie
@@ -3188,7 +3168,8 @@ id is `d` and sixteen lowercase hexadecimal digits, a printer id `p` and sixteen
 is `paired` or `removed` follows rule 9 of the spec and is never refused for it.
 
 **`PATCH /api/printer/connectors/<id>`** ([printer-connector-rename-request.json](examples/wizard-front/printer-connector-rename-request.json)):
-`{"name"}`. `200 {"connector", "name", "revision"}`
+`{"name"}`, or with `configuration` a move ([Choosing a printer](#choosing-a-printer)).
+`200 {"connector", "name", "revision", "configuration"}`
 ([printer-connector-renamed.json](examples/wizard-front/printer-connector-renamed.json)),
 the name the server kept (last write wins); `404 delivery.connector_unknown`;
 `409 delivery.connector_name_taken`; `422 delivery.name_invalid`; `429`.
@@ -3306,7 +3287,7 @@ profile catalog's details called the last `printer_profile_none` in Sentry's row
 | `delivery.too_many_connectors` | `409` | Pair, past 20 in the Onshape group | false | Shown | `printer-too-many-connectors.json` |
 | `delivery.printer_not_named` | `409` | A send without `printer` with several printers | false | Shown | `printer-send-printer-not-named.json` |
 | `delivery.connector_needs_restart` | (a delivery job's final report) | A job not started when its connector synced without `several_printers` | false | The print card | `printer-delivery-connector-needs-restart.json` |
-| `delivery.printer_unknown` | `404` | "This printer is no longer in this Onshape group." / "Choose another printer."; also on the send and the rename | false | Shown | — |
+| `delivery.printer_unknown` | `404` | "This printer is no longer in the configuration." / "Choose another printer."; also on the send and the rename | false | Shown | — |
 | `delivery.model_cannot_be_sent_to` | `409` | A send or `for_plate` for a standing that refuses; `detail` names it | false | Send off, the line | `printer-send-model-cannot-be-sent-to.json` |
 | `delivery.plate_for_another_model` | `409` | The plate's `printer_model` and the printer's model differ | false | Send off, the line | `printer-send-plate-for-another-model.json` |
 | `delivery.storage_card_missing` | `409` | A model that needs a storage card reports none | false | Send off, the line | `printer-send-storage-card-missing.json` |
@@ -3534,3 +3515,35 @@ with Bambu Lab printers as it did.
 | `delivery.connector_lacks_kind` | (a delivery job's final report) | A job not started when its connector synced without the abilities the printer's model needs | false | [printer-delivery-connector-lacks-kind.json](examples/wizard-front/printer-delivery-connector-lacks-kind.json) |
 | `delivery.username_invalid` | `422` | An addition, a value change: fewer than 3 or more than 256 characters, a `:` or a quotation mark in it | false | [printer-username-invalid.json](examples/wizard-front/printer-username-invalid.json) |
 | `delivery.password_invalid` | `422` | An addition, a value change: empty, or more than 256 characters | false | [printer-password-invalid.json](examples/wizard-front/printer-password-invalid.json) |
+
+## Choosing a printer
+
+Fixed by [the design of choosing a printer](../docs/specs/2027-01-01-printer-choice-design.md) and
+[its plan](../docs/plans/2027-01-01-printer-choice-plan.md). A
+**configuration** is a set of printers, filaments and profiles that the same people use. Each Onshape group
+has one, whose id is the Onshape group's, and each user has one of their own, **Only me**, whose id is
+the user's own id, as it is now for a user in no Onshape group. What a user can use are the
+configurations of the Onshape groups the cookie lists, and Only me.
+
+**The header.** `X-PenguinSlicer-Group` (and the query `group`) names the configuration a request acts
+for. The front server accepts the ids of the cookie's groups and the user's own id, for every user; any
+other is `403` `front.group_not_allowed`, as now. A request about a printer, a printer connector or a
+delivery job names the configuration that one is in; a page may name another configuration on each
+request.
+
+| Shape | What it is |
+|---|---|
+| `GET /api/me` | Two more fields ([me.json](examples/wizard-front/me.json); a user in no Onshape group, [me-only-me.json](examples/wizard-front/me-only-me.json)). `configurations`: each `{"id", "name"}`, Only me first, then the Onshape groups in the order of `groups`; the order every menu keeps. `last_printer`: the id of the printer the user last sent to, from any page, or `null` when there is none or the state bucket did not answer, which never fails the request. A printer's id is the same wherever its printer connector is moved. `groups` stays as it is, for pages of before. Left out (a front server of before): `configurations` is read as `groups`, `last_printer` as `null` |
+| `GET /api/configurations` | New; acts for no group. `{"configurations": [{"id", "name", "download_printers"}]}` ([configurations.json](examples/wizard-front/configurations.json)), each with its printer types for download as the merged configuration has them, in the order of `/api/me`. `503` with the code of a state bucket that does not answer. A front server of before answers `404` `front.no_such_request`: the page shows the configuration in use's own |
+| `GET /api/printers?configurations=all`, with or without `slice` | The four lists over every configuration of the user, the configurations in the order of `/api/me` and each one's items in the order they have now ([printers-every-configuration.json](examples/wizard-front/printers-every-configuration.json)). Each item of each list has one more field, `configuration`, its configuration's id. The header is checked as for every request and chooses nothing. It counts once in the limit of `GET /api/printers`. Without the query: as now, with no `configuration`. A front server of before ignores the query: an item without `configuration` is of the configuration the header named |
+| `GET /api/printer/mine?configurations=all` | `live`, `lives` and `last_print` over every configuration of the user, each delivery job with `configuration`, the one it was sent in ([printer-mine-every-configuration.json](examples/wizard-front/printer-mine-every-configuration.json)). The same reading of an answer without it |
+| `POST /api/printer/deliveries` | The header names the printer's configuration. The sliced file may have been submitted in another of the user's configurations: it is looked for among the user's own sliced files alone. A front server of before answers such a send `404` `front.slice_unknown`, which a page newer than it repeats and does not read as a slice that is gone. `503` `front.state_bucket_unreachable` when the sliced file's record does not take the configuration it is sent in. An accepted send makes its printer the `last_printer` of `/api/me`; a send refused does not. `GET /api/printer?slice=` and `GET /api/printers?slice=` read a sliced file the same way |
+| `PATCH /api/printer/connectors/<id>` | The body holds `name`, `configuration` or both, and at least one ([printer-connector-move-request.json](examples/wizard-front/printer-connector-move-request.json)); the header names the configuration the printer connector is in. `configuration`, another of the user's, moves the printer connector and all its printers there, with their ids, names and nozzles. `200` `{"connector", "name", "revision", "configuration"}` ([printer-connector-moved.json](examples/wizard-front/printer-connector-moved.json)), `configuration` always the one it is in now. A `configuration` that is the header's own is no move: the body's `name` is a rename, and without one the request is `400` `front.bad_request`. The name and the move are one change: both are made or neither. A repeat of a move that was made answers `200` as the first. Refusals, which change nothing: `403` `front.group_not_allowed` when `configuration` is none of the user's; `404` `delivery.connector_unknown`; `409` `delivery.connector_name_taken` and `delivery.printer_name_taken` when the configuration it would go to has one of that name (the first also when it already has this same printer connector, paired there by itself); `409` `delivery.too_many_connectors` when that one is full |
+| The history | Two more values of `how` for `what` `printer_connector`, each with `name` and `configuration`, the **name** of the other configuration: `moved_out` in the History of the one it left and `moved_in` in that of the one it went to. Its printers have no lines of their own. A page of before shows "Changed <name>." |
+| Reading a user's Onshape groups | At sign-in, and again at a `GET /api/me` once 30 days have passed since the last reading, with one request to Onshape, before which the tokens are renewed when they are expiring. Any failure of this reading (Onshape does not answer, answers a failure, or refuses to renew the tokens) leaves `/api/me` answering `200` from the cookie as it is, in a tab and in Onshape's panel alike: a reading signs nobody out and is no `503`. Tokens that were renewed are in the answer's cookie whatever the reading gave. A later `GET /api/me` asks again, within the limit of 4 readings an hour for a user. What the panel's opening does with the sign-in before the reading stays as it is. `X-PenguinSlicer-Onshape-Company`, which pages of before send, is ignored |
+
+**The codes:**
+
+| Code | Status | On | `retryable` | Example |
+|---|---|---|---|---|
+| `delivery.printer_moved` | (a delivery job's final report) | Its printer's connector was moved to another configuration; `detail` `not_started`, `starting` or `printing`, as for `delivery.printer_removed`. The print itself goes on | false | [printer-delivery-printer-moved.json](examples/wizard-front/printer-delivery-printer-moved.json) |

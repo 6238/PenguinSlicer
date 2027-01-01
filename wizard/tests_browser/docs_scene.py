@@ -3,8 +3,8 @@ one made-up world that answers every request a pictured screen makes, and refuse
 
 Everything a picture can show of people, Onshape groups, printers, printer connectors, serial
 numbers, addresses and times is this module's own: the user Sam Rivera and the other user Alex Chen
-of the Onshape group Quillmont Makers (and a second Onshape group, Fernwick Print Lab, for the menu
-of a user in two), the printer connector Shop with the printers Shop H2S and Lab P1S, IP addresses
+of the Onshape group Quillmont Makers (and a second Onshape group, Fernwick Print Lab, for the configuration area's menu
+of configurations), the printer connector Shop with the printers Shop H2S and Lab P1S, IP addresses
 in 192.0.2.0/24, serial numbers and access codes of letters that spell nothing, the parts bracket
 and pulley, and a clock fixed at Tue 2026-12-15 10:30 in America/Los_Angeles. No contract example
 and no fake default reaches a picture (but the words of a paused printer's warning, `waits_on_a_warning`): the fake front server's own answers are never asked
@@ -411,6 +411,10 @@ class Scene:
 
     # ---- the answers
 
+    def configurations(self):
+        """The user's configurations: their own, then each Onshape group's."""
+        return [{"id": USER["id"], "name": "Only me"}, *copy.deepcopy(self.groups)]
+
     def names(self):
         """Every name the scene holds (a person's, an Onshape group's, a printer's, a printer
         connector's), as the picture check reads them."""
@@ -436,7 +440,19 @@ class Scene:
         if method == "POST" and route in ("/api/reports/failure", "/api/reports/drawing"):
             return 204, None
         if method == "GET" and route == "/api/me":
-            return 200, {"user": dict(USER), "groups": copy.deepcopy(self.groups)}
+            return 200, {"user": dict(USER), "groups": copy.deepcopy(self.groups),
+                         "configurations": self.configurations(), "last_printer": None}
+        if method == "GET" and route == "/api/configurations":
+            # the scene keeps one configuration's contents, the Onshape group's
+            with self.lock:
+                downloads = self.kept.answer()["configuration"]["download_printers"]
+            return 200, {"configurations": [{**c, "download_printers": downloads if c["id"] == GROUP["id"] else []}
+                                            for c in self.configurations()]}
+        if method == "GET" and route == "/api/configuration" and query.get("shape") == ["new"]:
+            asked = headers.get("x-penguinslicer-group")
+            name = next((c["name"] for c in self.configurations() if c["id"] == asked), GROUP["name"])
+            with self.lock:
+                return 200, {**self.kept.answer(), "name": name}
         if route.startswith("/api/configuration") or route in (
                 "/api/settings-table", "/api/catalog/entries", "/api/catalog/offered", "/api/profiles/check",
                 "/api/filament-values"):
@@ -450,9 +466,6 @@ class Scene:
         return None
 
     def _configuration(self, method, route, query, body):
-        if method == "GET" and route == "/api/configuration" and query.get("shape") == ["new"]:
-            with self.lock:
-                return 200, self.kept.answer()
         if method == "PUT" and route == "/api/configuration":
             with self.lock:
                 status, answer = self.kept.save(parsed(body))
@@ -498,8 +511,14 @@ class Scene:
                                           "remedy": f"Slice them again for {p['name']}, then send.", "retryable": False,
                                           "detail": "the sliced file's printer model differs"},
                                       "warnings": []}
-            return 200, {"printers": printers, "connectors": copy.deepcopy(self.connectors),
-                         "additions": copy.deepcopy(self.additions), "removed": []}
+            found = {"printers": printers, "connectors": copy.deepcopy(self.connectors),
+                     "additions": copy.deepcopy(self.additions), "removed": []}
+            if query.get("configurations") == ["all"]:
+                # every printer, printer connector and addition of the scene is the Onshape group's
+                for listed in found.values():
+                    for item in listed:
+                        item["configuration"] = GROUP["id"]
+            return 200, found
         if method == "GET" and route == "/api/printer":
             if not self.printers:
                 return 200, {"printer": None}
@@ -507,7 +526,12 @@ class Scene:
                      if k not in ("id", "printer_connector", "model", "nozzles", "revision")}
             return 200, {"printer": first}
         if method == "GET" and route == "/api/printer/mine":
-            return 200, copy.deepcopy(self.mine)
+            found = copy.deepcopy(self.mine)
+            if query.get("configurations") == ["all"]:
+                for job in (found["live"], found["last_print"]):
+                    if job:
+                        job["configuration"] = GROUP["id"]
+            return 200, found
         found = _VALUES_PATH.fullmatch(route)
         if method == "GET" and found:
             [p] = [p for p in PRINTERS if p["id"] == found.group(1)] or [None]

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  chooseNozzle, chooseTarget, filamentField, lostLine, nozzleField, nozzleKey, printerField, typeNoneLines,
+  chooseNozzle, chooseTarget, filamentField, lostLine, nozzleField, nozzleKey, printerField, replacedLine, typeNoneLines,
 } from '../src/settings-choice.js';
 import { BUILT_IN_TARGET } from '../src/printer-choice.js';
 
@@ -45,6 +45,7 @@ const ALEX = printer('p2', "Alex's A1", { model: 'Bambu Lab A1', state: 'offline
 
 function state({ printers = [SHOP], target = { printer: 'p1', name: 'Shop H2S' }, nozzle = HF6, downloads = [], filament = 'PETG', sliceFor = null, removed = [] } = {}) {
   return {
+    group: 'g1',
     plate: { filament, profile: 'Structural', target, nozzle, sliceFor },
     configuration: { ...CONFIGURATION, download_printers: downloads },
     catalogEntries: ENTRIES,
@@ -65,51 +66,41 @@ test('with no supported printer, Printer type lists every printer type PenguinSl
   assert.equal(none.label, 'Printer type');
   assert.deepEqual(none.rows.map((r) => [r.key, r.label]), [['Bambu Lab A1', 'Bambu Lab A1'], ['Bambu Lab H2S', 'Bambu Lab H2S'], ['Bambu Lab X1 Carbon', 'Bambu Lab X1 Carbon']]);
   assert.equal(none.chosen, 'Bambu Lab H2S');
-  assert.equal(none.line, 'For a download. This Onshape group has no printer yet.');
+  assert.equal(none.line, 'For a download. You have no printer yet.');
   const odd = printerField(state({ printers: [printer('p9', 'Odd', { model_standing: 'two_nozzles' })], target: BUILT_IN_TARGET }));
-  assert.equal(odd.line, "For a download. PenguinSlicer cannot send to this Onshape group's printers yet.");
+  assert.equal(odd.line, 'For a download. PenguinSlicer cannot send to your printers yet.');
 });
 
 test('one supported printer and nothing for download is a plain line naming it', () => {
   assert.deepEqual(printerField(state()), { kind: 'plain', label: 'Printer', text: 'Shop H2S' });
 });
 
-test('several: the printers by name with their states and fitted nozzles, then For download by model, a printer the filament does not fit greyed', () => {
-  const downloads = [{ printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }];
-  const printing = printer('p3', 'Garage H2S', { state: 'printing', current: { percent: 61.4, from_penguinslicer: true, sender: { name: 'Alex Chen', you: false } } });
-  const field = printerField(state({ printers: [SHOP, ALEX, printing], downloads }));
+test('the Printer menu: no printer greyed, whatever filament is chosen, and the closed menu the name alone', () => {
+  const field = printerField(state({ printers: [SHOP, ALEX] }));
   assert.equal(field.kind, 'menu');
   assert.equal(field.chosen, 'p:p1');
+  // (Generic PETG does not fit the A1; the words of each row are held in send-choice.test.js)
   assert.deepEqual(field.rows, [
-    { key: 'p:p2', label: "Alex's A1", state: 'Not for PETG', stateCls: 'muted', disabled: true, line: 'Generic PETG cannot be printed on a Bambu Lab A1.' },
-    { key: 'p:p3', label: 'Garage H2S', state: 'Printing 61%, Alex Chen', stateCls: 'blue', line: 'Has a 0.6 mm High Flow nozzle.' },
-    { key: 'p:p1', label: 'Shop H2S', state: 'Free', stateCls: 'green', line: 'Has a 0.6 mm High Flow nozzle.' },
-    { heading: 'For download' },
-    { key: 'd:Bambu Lab X1 Carbon 0.4 nozzle|standard', label: 'Bambu Lab X1 Carbon' },
+    { key: 'p:p2', label: "Alex's A1", line: 'Not connected' },
+    { key: 'p:p1', label: 'Shop H2S', line: 'Free · 0.6 mm High Flow nozzle' },
   ]);
 });
 
-test('a printer row says its state: not connected (no nozzle line), nozzle not known, waiting for a person, sending, your own print', () => {
-  const rows = (p) => printerField(state({ printers: [SHOP, p] })).rows.find((r) => r.key === `p:${p.id}`);
-  assert.deepEqual(rows(printer('p4', 'B', { state: 'offline' })), { key: 'p:p4', label: 'B', state: 'Not connected', stateCls: 'muted' });
-  assert.deepEqual(rows(printer('p4', 'B', { nozzle: null })), { key: 'p:p4', label: 'B', state: 'Nozzle not known', stateCls: 'muted' });
-  assert.equal(rows(printer('p4', 'B', { state: 'waiting_for_person' })).state, 'Waiting for a person');
-  assert.equal(rows(printer('p4', 'B', { state: 'waiting_for_person' })).stateCls, 'amber');
-  assert.equal(rows(printer('p4', 'B', { state: 'sending', current: { sent_percent: 12.7 } })).state, 'Sending 12%');
-  assert.equal(rows(printer('p4', 'B', { state: 'printing', current: { percent: 5, from_penguinslicer: true, sender: { name: 'Jordan Lee', you: true } } })).state, 'Printing 5%, you');
-  assert.equal(rows(printer('p4', 'B', { state: 'printing', current: { percent: 5, from_penguinslicer: false } })).state, 'Printing 5%');
-});
-
-test('choosing a printer sets its fitted nozzle; a printer type for download its entry\'s nozzle; a printer type with no printer keeps an offered nozzle', () => {
-  const s = state({ printers: [SHOP, printer('p5', 'Spare H2S', { nozzle: STD6, nozzles: [STD4, STD6] })], downloads: [{ printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }] });
-  assert.deepEqual(chooseTarget(s, 'p:p5'), { target: { printer: 'p5', name: 'Spare H2S', model: 'Bambu Lab H2S' }, nozzle: STD6, nozzlePreselected: true, targetGone: null });
-  assert.deepEqual(chooseTarget(s, 'd:Bambu Lab X1 Carbon 0.4 nozzle|standard'),
-    { target: { printer_type: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } }, nozzle: STD4, nozzlePreselected: true, targetGone: null });
+test('choosing a printer sets its fitted nozzle and its configuration; a printer type for download its entry\'s nozzle; a printer type with no printer keeps an offered nozzle', () => {
+  const s = state({
+    printers: [SHOP, printer('p5', 'Spare H2S', { nozzle: STD6, nozzles: [STD4, STD6], configuration: 'g2' })],
+    downloads: [{ printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' }],
+  });
+  s.configurations = [{ id: 'g1', name: 'Only me' }, { id: 'g2', name: 'FRC 1678' }];
+  assert.deepEqual(chooseTarget(s, 'p:p5'), { group: 'g2', plate: { target: { printer: 'p5', name: 'Spare H2S', model: 'Bambu Lab H2S' }, nozzle: STD6, nozzlePreselected: true, targetGone: null } });
+  assert.deepEqual(chooseTarget(s, 'd:g1|Bambu Lab X1 Carbon 0.4 nozzle|standard'), {
+    group: 'g1', plate: { target: { printer_type: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } }, nozzle: STD4, nozzlePreselected: true, targetGone: null },
+  });
   const none = state({ printers: [], target: BUILT_IN_TARGET, nozzle: STD4 });
   assert.deepEqual(chooseTarget(none, 'Bambu Lab X1 Carbon'),
-    { target: { printer_type: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } }, nozzle: STD4, targetGone: null });
+    { group: 'g1', plate: { target: { printer_type: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } }, nozzle: STD4, targetGone: null } });
   const hf = state({ printers: [], target: BUILT_IN_TARGET, nozzle: HF6 });
-  assert.deepEqual(chooseTarget(hf, 'Bambu Lab A1').nozzle, STD4, 'the A1 offers no 0.6 mm High Flow nozzle: its first');
+  assert.deepEqual(chooseTarget(hf, 'Bambu Lab A1').plate.nozzle, STD4, 'the A1 offers no 0.6 mm High Flow nozzle: its first');
   assert.equal(chooseTarget(s, 'p:nobody'), null);
 });
 
@@ -156,7 +147,7 @@ test('a printer type, or a printer with no nozzles listed, offers the catalog\'s
 });
 
 test('choosing a nozzle sets the nozzle chosen alone, as the user\'s pick', () => {
-  assert.deepEqual(chooseNozzle(state(), '0.4|standard'), { nozzle: STD4, nozzlePreselected: false });
+  assert.deepEqual(chooseNozzle(state(), '0.4|standard'), { plate: { nozzle: STD4, nozzlePreselected: false } });
   assert.equal(chooseNozzle(state(), '0.8|standard'), null);
 });
 
@@ -171,13 +162,29 @@ test('a filament that does not fit is greyed with its line and the catalog filam
     { key: 'PETG', label: 'PETG', disabled: true, line: 'Not for this printer', title: 'Generic PETG cannot be printed on a Bambu Lab A1.' },
   ]);
   assert.equal(field.chosen, 'PETG');
-  assert.equal(field.noneFits, "None of this Onshape group's filaments fits Alex's A1. Add one with Add a filament in the configuration.");
+  assert.equal(field.noneFits, "None of the filaments in this configuration fits Alex's A1. Add one with Add a filament in the configuration.");
 });
 
 test('on a printer type and nozzle a filament fits, it is a plain row and nothing says none fits', () => {
   const field = filamentField(state({ sliceFor: { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' } }));
   assert.deepEqual(field.rows.find((r) => r.key === 'PETG'), { key: 'PETG', label: 'PETG' });
   assert.equal(field.noneFits, null);
+});
+
+test('with several configurations the name of the one in use stands over the filaments; until it has come, the chosen filament alone', () => {
+  const two = { ...state(), configurations: [{ id: 'g1', name: 'Only me' }, { id: 'g2', name: 'FRC 1678' }], configurationOf: 'g1' };
+  assert.deepEqual(filamentField(two).rows[0], { heading: 'Only me' });
+  assert.equal(filamentField({ ...two, configurations: two.configurations.slice(0, 1) }).rows[0].heading, undefined);
+  assert.deepEqual(filamentField({ ...two, group: 'g2' }), { rows: [{ key: 'PETG', label: 'PETG' }], chosen: 'PETG', noneFits: null, waits: true });
+});
+
+test('a filament or a profile the other printer\'s configuration does not have: what it lacks and what is chosen', () => {
+  const line = (replaced) => replacedLine({ plate: { replaced } });
+  assert.equal(line({ name: 'Home P1P', profile: 'Structural', filament: 'PETG', now: { filament: 'PETG', profile: 'Standard' } }),
+    'Home P1P has no Structural profile for PETG. Standard is chosen.');
+  assert.equal(line({ name: 'Home P1P', filament: 'PLA', now: { filament: 'PETG', profile: 'Structural' } }),
+    'Home P1P has no PLA set up. PETG and Structural are chosen.');
+  assert.equal(line(null), null);
 });
 
 // ---- the page's lines

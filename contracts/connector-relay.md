@@ -24,6 +24,7 @@ is a contract like any other, and a change to it follows the rules of
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [A camera picture](#a-camera-picture)
 - [Prusa printers](#prusa-printers)
+- [A token of a printer connector that was moved](#a-token-of-a-printer-connector-that-was-moved)
 
 ## Every request
 
@@ -1016,3 +1017,25 @@ Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/syn
 | The answer for a printer's values | `values` holds `address`, `username` and `password`, 1,024 bytes as today |
 | `warning_answers`, `pictures_asked` | Never given for a Prusa |
 | A connector version's `version.json` | `abilities`, written by `pack.py` from the source the programs were built from. Left out: the version is read as lacking `prusa_link`. A system in `earlier` counts as lacking it too |
+
+## A token of a printer connector that was moved
+
+A user can move a printer connector to another of their configurations
+([Moving a printer connector](relay-caller.md#moving-a-printer-connector)). No shape on the wire is
+new for it, and no printer connector changes.
+
+A token names its printer connector, its configuration (`group`) and its pairing (`paired`). When the
+printer connector was moved, the record the token names is `moved` and says where the printer connector went; the
+relay follows it, through several moves when there were several and never the same record twice, to the first record that is not
+`moved`. Only that record is compared with the token's pairing: when it is `paired` with that pairing, the request is
+served in its configuration. The same reading holds on every route of the connector, and for the earlier
+`pairing` an offer names. A token that names no pairing is followed in the same way, and the new one it is given names
+one. The sync's answer then carries `token`, one that names the configuration the
+printer connector is in, as it does for a token signed with the previous key; the printer connector saves
+it and uses it from its next request. A sync held while the move is made is ended for it. A printer connector that was off at the move is served in the same way
+when it comes back. One removed after the move is answered
+`403` `{"error": "unpaired", "removed": true, "pairing"}` whichever of its tokens it holds, since the pairing is the same.
+
+A request that meets a move not yet made whole is served once the relay has made its first steps; when the relay's
+store does not take them it is answered `503` `{"error": "store unavailable"}`, which the printer connector repeats
+after its wait, and never a bare `403`.

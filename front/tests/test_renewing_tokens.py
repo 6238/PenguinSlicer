@@ -2,8 +2,10 @@
 contracts/wizard-front-server.md, "Renewing Onshape's tokens"), against the fake Onshape's
 interface, whose renewal spends the renewal token it used, on the fake clock.
 
-The request that calls Onshape here is `GET /api/me` naming a company the cookie does not
-list; a pick renews by the same code (`token_renewal.UserCalls`)."""
+The request that calls Onshape here is `GET /api/me` from a cookie that does not say when its
+groups were read, which reads them again; a pick renews by the same code (`token_renewal.UserCalls`)."""
+
+from dataclasses import replace
 
 import pytest
 
@@ -14,9 +16,7 @@ from penguin_front.cookie import Identity
 from penguin_front.errors import FrontError
 from penguin_front.token_renewal import RENEW_BEFORE_S, SPENT_KEPT_S, Renewals
 
-NEW = "61a9c0d2e4b7f80012345678"
-HEADERS = {"X-PenguinSlicer-In": "onshape", "X-PenguinSlicer-Onshape-Company": NEW,
-           "X-PenguinSlicer-Page-Id": OTHER_PAGE_ID}
+HEADERS = {"X-PenguinSlicer-In": "onshape", "X-PenguinSlicer-Page-Id": OTHER_PAGE_ID}
 
 
 @pytest.fixture
@@ -39,12 +39,15 @@ def app(tmp_path, clock, log, onshape):
 
 @pytest.fixture
 def client(app, onshape):
-    signed = signed_in(app, onshape)
-    # After the sign-in Onshape lists the company named, so that no read leaves it
-    # remembered as one the user is not in, which would answer the next request from the
-    # cookie with no call.
-    onshape.companies = onshape.companies + [{"id": NEW, "name": "Another Robotics"}]
-    return signed
+    return signed_in(app, onshape)
+
+
+def groups_unread(app, client, clock):
+    """The client's cookie as one that does not say when its groups were read: the next
+    `GET /api/me` calls Onshape."""
+    key = app.extensions["penguin_front"]["cookie_key"]
+    held = key.open(client.get_cookie("penguinslicer").value, clock.now())
+    client.set_cookie("penguinslicer", key.seal(replace(held, groups_read_at=None)))
 
 
 def tokens_in(app, client, clock):
@@ -90,6 +93,7 @@ def test_tokens_far_from_their_expiry_are_not_renewed(client, clock, log):
 
 def test_an_unauthorised_answer_renews_once_and_the_call_is_made_again(app, client, clock,
                                                                        log, onshape):
+    groups_unread(app, client, clock)
     onshape.expire_tokens()
     answer = client.get("/api/me", headers=HEADERS)
     assert answer.status_code == 200
@@ -100,12 +104,11 @@ def test_an_unauthorised_answer_renews_once_and_the_call_is_made_again(app, clie
 
 
 def test_a_second_unauthorised_answer_is_not_signed_in(client, log, onshape):
-    onshape.plan("groups", 401, {"message": "Unauthorized"}, times=2)
-    answer = client.get("/api/me", headers=HEADERS)
+    onshape.plan("parts", 401, {"message": "Unauthorized"}, times=2)
+    answer = pick(client)
     assert answer.status_code == 401
     assert answer.get_json()["code"] == "front.not_signed_in"
     assert renewal_lines(log) == [("unauthorised", "renewed")]
-    assert log.events("groups_read_again")[0]["failed"] == "front.not_signed_in"
 
 
 def test_two_requests_with_one_spent_token_make_one_renewal(app, client, clock, log, onshape):

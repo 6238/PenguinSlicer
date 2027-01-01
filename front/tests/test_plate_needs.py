@@ -165,7 +165,13 @@ def write_submitted(bucket, clock, standin):
     sliced.note_submitted(bucket, USER, JOB, GROUP, clock.now())
 
 
-@pytest.mark.parametrize("case", ["not known", "another user's", "another group's",
+def test_a_slice_submitted_in_another_configuration_of_the_user_is_read(client, relay, bucket):
+    write_of_another_group(bucket)
+    assert status(client, f"?slice={JOB}").status_code == 200
+    assert calls(relay, "printer")[0]["plate"] is not None
+
+
+@pytest.mark.parametrize("case", ["not known", "another user's",
                                   "not finished", "past its keeping", "an id of another form",
                                   "empty"])
 def test_a_slice_that_cannot_be_used_answers_as_without_it(client, relay, bucket, clock,
@@ -173,8 +179,6 @@ def test_a_slice_that_cannot_be_used_answers_as_without_it(client, relay, bucket
     query = f"?slice={JOB}"
     if case == "another user's":
         write_stored(bucket, user="another-user")
-    elif case == "another group's":
-        write_of_another_group(bucket)
     elif case == "not finished":
         write_submitted(bucket, clock, standin)
     elif case == "past its keeping":

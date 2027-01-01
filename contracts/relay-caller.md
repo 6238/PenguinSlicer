@@ -43,6 +43,7 @@ file says only what the front server must know to route them
 - [The last print's ending](#the-last-prints-ending)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [Camera pictures](#camera-pictures)
+- [Choosing a printer](#choosing-a-printer)
 
 ## Terms
 
@@ -1015,17 +1016,18 @@ Every call takes the asker as the calls above do and answers an error report for
 
 | Call | For | Answers |
 |---|---|---|
-| `printers(asker, plate=None)` | `GET /api/printers` | `200 {"printers", "connectors", "additions", "removed"}` (the shapes are [the wizard and the front server's](wizard-front-server.md)); each printer's `for_plate` given when `plate` is; `429` |
+| `printers(asker, plate=None, configurations=None)` | `GET /api/printers` | `200 {"printers", "connectors", "additions", "removed"}` (the shapes are [the wizard and the front server's](wizard-front-server.md)); each printer's `for_plate` given when `plate` is; `429` |
 | `printer(asker, plate=None)` | `GET /api/printer` (pages of before) | As in [the calls above](#the-calls-for-a-pages-requests), for the Onshape group's first printer by name whose `model_standing` is `seen` or `believed` (by standing alone: the catalog's selection lives in the page), or `no_printer` |
 | `pair_connector(asker, code, name)` | `POST /api/printer/connectors` | `201 {"connector"}`; `404 delivery.pairing_code_unknown`; `409 delivery.connector_name_taken`, `delivery.too_many_connectors`; `422 delivery.name_invalid`; `429`. Pairing an id whose record is `paired` or `removed` follows rule 9 of the details (`kept`, `earlier_removed`); it is never refused for it |
-| `rename_connector(asker, connector, name)` | `PATCH /api/printer/connectors/<id>` | `200 {"connector", "name", "revision"}`, last write wins; `404 delivery.connector_unknown`; `409 delivery.connector_name_taken`; `422 delivery.name_invalid`; `429` |
+| `rename_connector(asker, connector, name)` | `PATCH /api/printer/connectors/<id>` | `200 {"connector", "name", "revision", "configuration"}`, last write wins; `404 delivery.connector_unknown`; `409 delivery.connector_name_taken`; `422 delivery.name_invalid`; `429` |
+| `move_connector(asker, connector, to, name=None, from_name, to_name)` | `PATCH /api/printer/connectors/<id>` naming another `configuration` | The same body, `configuration` being `to` ([Choosing a printer](#choosing-a-printer)) |
 | `remove_connector(asker, connector, pairing)` | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `200 {"removed": true}` when this call made the removal; `200 {"removed": false}` for an unknown or already removed connector, or a `pairing` that is not the record's current one, changing nothing; whatever the connector's printers are doing; `429` |
 | `add_printer(asker, connector, name, values, addition, kind, model)` | `POST /api/printer/printers` | `202 {"addition", "printer"}`, with `"result"` once the record holds one; a repeat of one addition id answers with the same ids from the record alone; `404 delivery.connector_unknown`, `delivery.printer_was_removed`; `409 delivery.printer_name_taken`, `delivery.too_many_printers`, `delivery.connector_offline`; `422 delivery.name_invalid`, `delivery.serial_invalid`, `delivery.access_code_invalid`, `delivery.address_invalid`; `429`. An address may be the simulated printer's form `host:mqtt,ftps`, each port 1 to 65535, from any front server ([an addition's address](connector-relay.md#several-printers-and-other-bambu-lab-models)) |
 | `update_printer(asker, printer, save, name=None, nozzles_added=None, nozzles_removed=None)` | `PATCH /api/printer/printers/<id>` | `200 {"printer", "name", "revision", "nozzles"}`; `404 delivery.printer_unknown`, `delivery.printer_was_removed`; `409 delivery.printer_name_taken`; `422 delivery.name_invalid`, `delivery.nozzles_invalid`; `429`. A repeated `save` answers as the first and writes nothing; one history entry with a line for each change |
 | `printer_values(asker, printer)` | `GET /api/printer/printers/<id>/values` | `200 {"serial", "address", "access_code"}`; `404 delivery.printer_unknown` (unknown or removed); `409 delivery.connector_offline`; `409 delivery.connector_needs_restart` (its variant `values`) at once for a connector without `printer_values`, which cannot be asked; `504 delivery.values_no_answer` after `RelaySettings.values_wait_s` (15 s); `429`. Writes `printer_values_asked` with its `outcome`, never a value. Never retried by the relay or the front server. A connector's answer `missing`, or one not of the contract's form, ends the request at once `504 delivery.values_no_answer` |
 | `remove_printer(asker, printer)` | `DELETE /api/printer/printers/<id>` | `200 {"removed": true}` or `{"removed": false}` (unknown or already removed), whatever the printer is doing; `429` |
 | `send(asker, sliced_file, print_from=None, printer=None)` | `POST /api/printer/deliveries` | As in [the calls above](#the-calls-for-a-pages-requests), plus `404 delivery.printer_was_removed` and `delivery.printer_unknown`, `409 delivery.printer_not_named` before `delivery.not_paired`, and the refusals of `model_families.send_refusal` (`delivery.model_cannot_be_sent_to`, `delivery.plate_for_another_model`, `delivery.storage_card_missing`, `delivery.storage_card_problem`) before `plate_fit.nozzle_refusal`. Left out, `printer` is the Onshape group's printer when it has exactly one |
-| `mine(asker)` | `GET /api/printer/mine` | `lives`, every live delivery job of the user, beside `live`, the latest sent |
+| `mine(asker, configurations=None)` | `GET /api/printer/mine` | `lives`, every live delivery job of the user, beside `live`, the latest sent |
 | `connection_change(asker, printer, ...)` | `POST /api/printer/connection-change` | As in [the call for a connection change](#the-call-for-a-connection-change), naming a printer id; the relay's memory of changes is keyed by `(group, printer)` |
 | `pair`, `unpair` | `POST`, `DELETE /api/printer/pairing` | Retired with their routes, which the front server answers `404 front.no_such_request`; `delivery.already_paired` and `delivery.unpair_while_printing` retire with them |
 
@@ -1217,3 +1219,75 @@ Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-
   | `prusalink_storage` | The printer's storage, asked after a refused upload | `storage`: of each its `type`, `available`, `read_only`, `free_space` and `total_space` where told; no `method`, `path` or `prusalink_status` |
 
   A record kept in full has the messages themselves.
+
+## Choosing a printer
+
+Fixed by [the plan of choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md);
+the words are [the wizard and the front server's](wizard-front-server.md#choosing-a-printer).
+The relay goes on knowing each configuration by its id alone, the `group` of every call and record, and
+trusts the front server for which ones a user can use.
+
+| Call | What is new |
+|---|---|
+| `printers(asker, plate=None, configurations=None)` | `configurations`: the ids of every configuration of the user, in the front server's order. The four lists then hold each one's items in that order, each item with `configuration`. One count in the limit. Left out: as now, for `asker.group`, with no `configuration` |
+| `mine(asker, configurations=None)` | The same for `live`, `lives` and `last_print` |
+| `move_connector(asker, connector, to, name=None, from_name, to_name)` | `to`: the id of the configuration the printer connector goes to, which the front server has checked; `from_name` and `to_name`: the two configurations' names, for the histories. `200` `{"connector", "name", "revision", "configuration"}`. Refusals: `404` `delivery.connector_unknown`; `409` `delivery.connector_name_taken`, `delivery.printer_name_taken`, `delivery.too_many_connectors`; `422` `delivery.name_invalid`; `429`, counted with the user's changes a minute. `delivery.connector_name_taken` also when the configuration it would go to already has this same printer connector `paired`, by a pairing of its own. A repeat is answered from the record |
+| `send`, and the sliced file it is given | The sliced file may have been submitted under another configuration than `asker.group`. The delivery job is filed under `asker.group`, the printer's configuration. The front server keeps in the sliced file's record every configuration it was sent in (`sent_under`, a list, left out meaning none), written before the relay is asked: when that write fails the relay is not asked and the send is `503` `front.state_bucket_unreachable`; when the relay then refuses, the entry stays and keeps nothing, since no delivery job is there. The front server asks `slice_use` for the record's `group` and for each of `sent_under`: `live` when any is, `last_ended_at` the latest |
+| `history(group, user, entry, lines)` | A line of `what` `printer_connector` may have `how` `moved_in` or `moved_out` with `configuration`, a name |
+
+### Moving a printer connector
+
+**Two fields more,** on the printer connector record and on the printer record, kept in every state of
+both, `removed` and `ended` included:
+
+- `moves`, an integer, left out meaning 0: the count of the last move that wrote the record. A move's own
+  count is one more than the higher of the `moves` of the two printer connector records, the one it leaves and the
+  one that the other configuration holds under that id.
+- `moved_from`, left out meaning none: the ids of the other configurations it was moved from, each once, the
+  latest last.
+
+**The move.** One conditional write makes the printer connector record of the configuration it leaves
+`state` `moved`, with every field it had, `moves` the move's count, and `moved`
+([connector-record-moved.json](examples/relay-caller/connector-record-moved.json)): `to`, `name`
+(the name it has there), `from_name`, `to_name`, `by`, `at`, `entry_out` and `entry_in` (the history entries' ids
+in the configuration it leaves and in the one it goes to) and `finished`. That write is the move. What it leaves due is
+completed by the same call, by a repeat and by every tick of any relay, each step safe to repeat, in this order:
+
+1. The printer connector record of the configuration it goes to, `paired`: every field of the record left but
+   `group`, `name` (it is `moved.name`), `moved`, `moved_from` (the configuration left added) and the history
+   entries due, of which it has none. So `paired_by`, `connector_os`, `silent_since`, `upgraded_printer` and
+   `kept_check` go with it, and, for a pairing whose token is not collected yet, `code_hash` and
+   `before_pairing`, which carries the same `group`, `moves` and `moved_from` as the record that holds it. It is
+   written where there is no record of that id, or one `moved` or `removed` whose `moves` is lower than the move's.
+2. Each printer record not `ended`, with the same id and fields, its `group` the new one, `moves` the
+   move's count, the configuration left added to its `moved_from`, and no history entry due. One `added` stays `added`
+   and one `removing` stays `removing`. One `adding` becomes `removing` with `why` and `result` `not_added`. So
+   the printer connector is told to `forget` there what it was to forget, or may have added. A printer record is written
+   while the printer connector record there is `paired` with the move's count, and where there is no record of the
+   printer, or one `ended` with `why` `moved` whose `moves` is lower than the move's.
+3. Each printer record left behind, once its history entries due are written, `ended` with `why` `moved` and
+   `moves` the move's count: listed neither in `removed` nor in `additions`, and deleted after 24 hours like
+   every `ended` record. One that was `adding` keeps the result `not_added`, for a repeat of its request.
+4. Each live delivery job on those printers, ended `failed` with `delivery.printer_moved`.
+5. The `moved_out` line, under `entry_out` with the name it had, and the `moved_in` line, under `entry_in` with
+   `moved.name`, both by `moved.by`. They are made from `moved` and never stand in `history_due`, which a relay of
+   before would hand to a history that does not take them.
+6. `finished` set to `true`, `code_hash` and `before_pairing` emptied.
+
+Once step 3 is made, a sync of the printer connector that is being held is woken, as after a removal, and its
+answer carries the new token.
+
+**What happens before the last step.** A move, and the pairing of an id whose record is `moved`, first finish any
+unfinished move of that printer connector: that of the record they would replace, and that of the configuration last in
+`moved_from`. When the store does not take it, they are refused as for any store that fails, and nothing is changed. A
+printer connector's request whose token leads to an unfinished move makes steps 1 to 3 first; when the store does
+not take them it is answered `503` `{"error": "store unavailable"}`. Only a `paired` record's `code_hash` is on offer.
+
+**A `moved` record** is listed nowhere, counts in no limit and is kept: it is how a printer connector that was
+off at the move finds its configuration ([the connector and the relay](connector-relay.md#a-token-of-a-printer-connector-that-was-moved)).
+A new pairing of that id in its configuration replaces it as it replaces a `removed` one, `moves` kept.
+A relay of before reads `moved` as a printer connector that is not paired.
+
+**The files of a printer that was moved.** The relay names the files to remove (`remove` of the sync's answer)
+from the delivery jobs of the printer's own configuration and from those of every configuration in its
+`moved_from`, and marks `file_removed_at` in the delivery job's record where that is.

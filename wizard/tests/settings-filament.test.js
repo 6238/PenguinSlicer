@@ -41,7 +41,7 @@ async function openPage({ stored = null } = {}) {
   let n = 0;
   const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab: new FakeTab(), clock: new FakeClock(), newId: () => `plate-${(n += 1)}`, report: () => {} });
   const settings = createSettings({ store, storage });
-  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
+  const { plate, group } = await storage.begin({ user: ME.user.id, configurations: ME.groups });
   if (stored) storage.update({ settings: { ...plate.settings, changes: stored } });
   store.set({ user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: 'settings' });
   store.set({ configuration: CONFIGURATION, settingsTable: TABLE, plate: { filament: 'PETG', filamentFull: 'PETG', profile: 'Structural', filamentId: 'dpetg', profileId: 'dpetgstruct', sliceFor: H2S } });

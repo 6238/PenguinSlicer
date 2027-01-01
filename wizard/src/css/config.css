@@ -5,32 +5,45 @@
    the built style sheets use: one band row and the list of sections from 480 px; two band rows and
    the menu of sections below. Nothing scrolls sideways at 320 px. */
 
-/* ---- the header's configuration line: the Onshape group's name, cut before the gear, never the gear ---- */
-#wizard .config-status { display: flex; align-items: center; min-width: 0; }
-#wizard .config-status .cfg-label { flex: none; white-space: pre; }
-#wizard .config-status .cfg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#wizard .config-status .group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#wizard .gear-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: -2px 0 -2px 4px; padding: 0;
-                    background: none; border: 1px solid transparent; border-radius: 4px; color: var(--muted); cursor: pointer; opacity: 0.7; }
-#wizard .gear-btn svg { width: 13px; height: 13px; }
-#wizard .gear-btn:hover { opacity: 1; color: var(--ink); background: var(--panel-2); border-color: var(--line); }
-#wizard .gear-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+/* ---- the gear in the top line, on while the configuration area is open (the mockup of choosing a
+   printer, docs/plans/2027-01-01-printer-choice-plan.md) ---- */
+#wizard .gear-btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin: -3px 0; padding: 0;
+                    background: none; border: 0; border-radius: 6px; color: var(--muted); cursor: pointer; }
+#wizard .gear-btn svg { width: 18px; height: 18px; }
+#wizard .gear-btn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); }
+#wizard .gear-btn:hover { background: var(--hover); }
+#wizard .gear-btn.on { background: #dbe8fd; color: #1d63d8; }
+#wizard .gear-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---- the area: one dark band directly under the title, the same on every screen ---- */
 #wizard .config-area .adv-brand { border-bottom: 0; }
 #wizard .config-area { font-size: var(--text-body); line-height: var(--lh-body); }
 #wizard .cfg-band { flex: none; position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cap cap" "line close";
                     column-gap: 8px; align-items: center; padding: 8px 16px; background: #0b3a66; color: #fff; }
-#wizard .cfg-cap { grid-area: cap; font-size: var(--text-micro); line-height: var(--lh-micro); font-weight: var(--weight-strong); letter-spacing: var(--caps-spacing); text-transform: uppercase; color: #b9d6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-cap { grid-area: cap; font-size: var(--text-micro); line-height: var(--lh-micro); font-weight: var(--weight-strong); text-transform: uppercase; color: #b9d6f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-cap > span { letter-spacing: var(--caps-spacing); }
+/* a user with several configurations: the caption, then the menu of them, its name cut before the caret */
+#wizard .cfg-cap.several { display: flex; align-items: center; gap: 8px; height: 32px; overflow: visible; }
+#wizard .cfg-conf-label { flex: none; }
+#wizard .cfg-conf-btn { display: flex; align-items: center; min-width: 0; font: inherit; font-size: var(--text-body); line-height: var(--lh-body); font-weight: var(--weight-strong); text-transform: none;
+                    color: #fff; background: #ffffff1f; border: 1px solid #ffffff59; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+#wizard .cfg-conf-btn:hover { background: #ffffff33; }
+#wizard .cfg-conf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-conf-menu { position: absolute; z-index: 1; min-width: 160px; background: #fff; color: #333; border: 1px solid #c4c9d0; border-radius: 8px;
+                    box-shadow: 0 6px 20px rgba(0, 0, 0, .25); padding: 4px; max-height: 420px; overflow-y: auto; }
+#wizard .cfg-conf-menu[hidden] { display: none; }
+#wizard .cfg-conf-menu .cfg-mn-it.on { background: none; }
+#wizard .cfg-conf-menu .cfg-mn-it.on:hover { background: #eef0f3; }
 #wizard .cfg-line { grid-area: line; display: flex; align-items: center; gap: 8px; height: 32px; min-width: 0; white-space: nowrap; }
 #wizard .cfg-line-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--weight-strong); font-size: var(--text-title); line-height: var(--lh-title); }
 #wizard .cfg-close { grid-area: close; font: inherit; color: #0b2a4a; background: #fff; border: 0; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
 #wizard .cfg-close:hover { background: #e7f0fe; }
-#wizard .cfg-b.cfg-menu-btn { font-weight: var(--weight-strong); color: #0b2a4a; background: #fff; border: 0; border-radius: 6px; padding: 4px 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-b.cfg-menu-btn { font-size: var(--text-title); line-height: var(--lh-title); font-weight: var(--weight-strong); color: #fff; background: none; border: 0; border-radius: 6px; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-b.cfg-menu-btn:hover:not(:disabled) { background: #ffffff33; }
 #wizard .cfg-b.cfg-back { color: #1d63d8; background: #fff; border: 1px solid #9cc8ea; border-radius: 6px; padding: 4px 12px; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
 #wizard .cfg-b.cfg-back:hover { background: #f1f7ff; }
-#wizard .cfg-caret { display: inline-block; width: 16px; height: 10px; margin-left: 8px; vertical-align: 0;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%230b2a4a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 16px 10px; }
+#wizard .cfg-caret { flex: none; display: inline-block; width: 16px; height: 10px; margin-left: 8px; vertical-align: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 16px 10px; }
 @container wiz (min-width: 480px) {
   #wizard .cfg-band { grid-template-areas: "cap close"; padding: 8px 16px; }
   #wizard .cfg-line, #wizard .cfg-menu { display: none !important; }
@@ -68,11 +81,14 @@
 #wizard .cfg-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 16px 16px; }
 #wizard .cfg-col { max-width: 520px; }
 #wizard .cfg-col .msg { margin-top: 0; margin-bottom: 12px; }
+/* who can send once another configuration is chosen for a printer connector, under its field */
+#wizard .cfg-move .msg { margin-top: 12px; }
+#wizard .cfg-move .msg .what { font-weight: var(--weight-regular); }
 
 /* the line under an item's title: what it is and what it belongs to */
 #wizard .cfg-kind { color: #57606a; font-size: var(--text-body); line-height: var(--lh-body); margin-bottom: 12px; overflow-wrap: anywhere; }
 #wizard .cfg-kind[hidden] { display: none; }
-#wizard .cfg-kind b { color: #1f2328; font-weight: var(--weight-regular); }
+#wizard .cfg-kind b { color: #1f2328; font-weight: var(--weight-strong); }
 #wizard .cfg-grp { font-weight: var(--weight-strong); font-size: var(--text-lead); line-height: var(--lh-lead); margin: 16px 0 8px; }
 #wizard .cfg-note { font-size: var(--text-small); line-height: var(--lh-small); color: #57606a; margin: 4px 0 0; overflow-wrap: anywhere; }
 #wizard p.cfg-note { margin: 0 0 8px; }

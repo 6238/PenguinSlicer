@@ -33,6 +33,8 @@ FORMATS = {
     # The newest front server, written by each front server at its start (README-details.md,
     # "Two front servers at once"): its mark, when it started and its version.
     "newest_front_server": 1,
+    # The printer a user last sent to, `last-printer/<user id>.json` (last_printer.py).
+    "last_printer": 1,
 }
 
 

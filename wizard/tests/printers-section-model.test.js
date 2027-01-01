@@ -147,8 +147,8 @@ test('a name: empty, too long, a control, format or direction character, taken b
   assert.equal(problem('x'.repeat(41)), 'A name has 1 to 40 characters.');
   assert.equal(problem(` ${'x'.repeat(40)} `), null);
   for (const c of ['\u0007', '‎', '‮', ' ']) assert.equal(problem(`Shop${c}H2S`), 'A name cannot hold that character.', JSON.stringify(c));
-  assert.equal(problem(' shop p1s '), 'Another printer of this Onshape group is named shop p1s.');
-  assert.equal(problem('GARAGE H2S'), 'Another printer of this Onshape group is named GARAGE H2S.');
+  assert.equal(problem(' shop p1s '), 'The configuration already has a printer named shop p1s.');
+  assert.equal(problem('GARAGE H2S'), 'The configuration already has a printer named GARAGE H2S.');
   assert.equal(problem('Shop H2S'), null);
 });
 
@@ -156,6 +156,7 @@ test('removing a printer: free, a print PenguinSlicer follows, a print seen at t
   assert.deepEqual(removePrinterQuestion(SHOP_H2S, '6238 (Popcorn Penguins)'), {
     question: 'Remove Shop H2S? Nobody in 6238 (Popcorn Penguins) can send to it until it is added again.', line: null,
   });
+  assert.equal(removePrinterQuestion(SHOP_H2S, null).question, 'Remove Shop H2S? You cannot send to it until it is added again.', 'in Only me');
   assert.deepEqual(removePrinterQuestion(SHOP_P1S, '6238 (Popcorn Penguins)'), {
     question: 'Remove Shop P1S?', line: 'Sam Rivera\'s print on it keeps printing, but PenguinSlicer stops following it.',
   });

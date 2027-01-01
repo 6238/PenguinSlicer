@@ -19,7 +19,7 @@ import { createPrinting, currentCard, printCard, trackOf } from '../src/printing
 import { createSending } from '../src/sending.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, example, printerExample, steps } from './fakes/front_server.js';
+import { FakeFrontServer, choosingExample, errorReport, example, printerExample, steps } from './fakes/front_server.js';
 
 const file = printerExample;
 const GROUP = '61a9c0d2e4b7f80012345678';
@@ -977,15 +977,48 @@ test('a 202 without a delivery job the page can read asks the user\'s own jobs a
   assert.equal(card(t).pct, '38%');
 });
 
-test('a change of the current group ends the following and takes the card away', async () => {
+// A print sent to "Shop H2S" in GROUP, with "Home H2S" of OTHER_GROUP chosen after it.
+async function followedAcross(t) {
+  const shop = { ...yours().printer, id: 'pshop', name: 'Shop H2S', configuration: GROUP };
+  const home = { ...file('printer-free.json').printer, id: 'phome', name: 'Home H2S', configuration: OTHER_GROUP };
+  t.server.setPrinter({ printer: home });
+  t.store.set({ group: OTHER_GROUP, printers: { printers: [home, shop], connectors: [], additions: [], removed: [], before: false } });
+  await t.printerStatus.refresh();
+}
+const named = (t, method, path) => t.server.made(method, path).map((r) => r.headers['x-penguinslicer-group']);
+
+test('followed across configurations: another printer chosen, the print goes on being followed under its printer\'s name, and every request names its configuration', async () => {
   const t = await setUp();
-  await sent(t);
-  t.store.set({ group: OTHER_GROUP });
+  t.server.setDelivery(ID, report(1), { slice: SLICE });
+  t.printing.sent(SLICE, ACCEPTED, { printer: 'pshop', configuration: GROUP });
   await t.clock.advance(0);
-  assert.equal(card(t), null);
-  t.server.feedDelivery(ID, report(57));
+  await followedAcross(t);
+  await feed(t, report(57));
+  assert.deepEqual([card(t).pct, card(t).id], ['38%', ID]);
+  assert.match(JSON.stringify(card(t)), /Shop H2S/);
+  assert.doesNotMatch(JSON.stringify(card(t)), /Home H2S/);
+  // the stream reopened, the print stopped
+  t.server.restart({ sequence: 58 });
   await t.clock.advance(0);
+  await t.printing.stopPrint();
+  assert.deepEqual(named(t, 'GET', EVENTS), [GROUP, GROUP]);
+  assert.deepEqual(named(t, 'POST', '/api/printer/print-stop'), [GROUP]);
+});
+
+test('a page opened with another printer chosen finds the print sent in another configuration and follows it there', async () => {
+  const t = await setUp();
+  await followedAcross(t);
+  const body = choosingExample('wizard-front/printer-mine-every-configuration.json');
+  t.server.setMine({ live: null, lives: [{ ...body.live, id: ID, slice: SLICE, configuration: GROUP, progress: report(57) }], last_print: null });
+  t.server.setDelivery(ID, report(57), { slice: SLICE });
+  await t.printing.resume(await t.printing.find(SLICE), { quiet: true });
+  await t.clock.advance(0);
+  assert.equal(card(t).id, ID);
+  assert.deepEqual(named(t, 'GET', EVENTS), [GROUP]);
+  // its end is told under its printer's name
+  await feed(t, doneReport(60));
   assert.equal(card(t), null);
+  assert.match(t.printing.model().outcome.title ?? JSON.stringify(t.printing.model().outcome), /Shop H2S/);
 });
 
 test('a restart of the front server: the stream reopened, its first report taken though its sequence is lower, the card keeping what it showed', async () => {
@@ -1646,98 +1679,6 @@ test('a print of this plate is never "your other plate" when GET /api/printer/mi
   t.server.script('GET', '/api/printer/mine', steps.report(errorReport('front.group_not_allowed')));
   await t.printing.start();
   assert.equal(t.sending.model().view.kind, 'mine');
-});
-
-test('after the group changes and changes back, the user\'s print of this plate that GET /api/printer/mine names is never "your other plate"; another plate\'s is', async () => {
-  const t = await setUp();
-  await t.printing.start();
-  await sent(t);
-  t.server.setPrinter(yours());
-  await t.printerStatus.refresh();
-  t.server.setMine({ live: { ...file('printer-mine.json').live, id: ID, slice: SLICE }, last_print: null });
-  t.store.set({ group: OTHER_GROUP });
-  await t.clock.advance(0);
-  t.store.set({ group: GROUP });
-  await t.clock.advance(0);
-  await t.printerStatus.refresh();
-  assert.equal(t.sending.model().view.kind, 'mine', 'this plate\'s own print, though no longer followed');
-  // the same, when GET /api/printer/mine names another plate's slice job
-  t.server.setMine({ live: { ...file('printer-mine.json').live, id: ID, slice: 'a0a0a0a0' }, last_print: null });
-  t.store.set({ group: OTHER_GROUP });
-  await t.clock.advance(0);
-  t.store.set({ group: GROUP });
-  await t.clock.advance(0);
-  await t.printerStatus.refresh();
-  assert.equal(t.sending.model().view.kind, 'busy');
-  assert.equal(card(t).file, '8 instances of Gusset Plate, sent by you');
-});
-
-test('a refusal of GET /api/printer/mine after a change of group leaves the page\'s own print, no longer followed, the page\'s own: never "your other plate"', async () => {
-  const t = await setUp();
-  await t.printing.start();
-  await sent(t);
-  t.server.setPrinter(yours());
-  await t.printerStatus.refresh();
-  // the other group's answer, then the refusal of this group's
-  // (and of the one the next status asks again)
-  const refused = () => steps.report(errorReport('front.group_not_allowed'));
-  t.server.script('GET', '/api/printer/mine', steps.answer(200, { live: null, last_print: null }), refused(), refused());
-  t.store.set({ group: OTHER_GROUP });
-  await t.clock.advance(0);
-  t.store.set({ group: GROUP });
-  await t.clock.advance(0);
-  await t.printerStatus.refresh();
-  await t.clock.advance(0);
-  assert.equal(t.server.made('GET', '/api/printer/mine').length, 4, 'the opening\'s, the other group\'s, this group\'s, and this group\'s again at the status');
-  assert.equal(t.sending.model().view.kind, 'mine');
-});
-
-test('a change of group and back before GET /api/printer/mine answers asks again for the group now current: the user\'s other plate is still "your other plate"', async () => {
-  const t = await setUp({ printer: 'printer-printing-yours.json' });
-  await t.printing.start();
-  assert.equal(t.sending.model().view.kind, 'busy');
-  t.store.set({ group: OTHER_GROUP });
-  t.store.set({ group: GROUP });
-  await t.clock.advance(0);
-  await t.printerStatus.refresh();
-  assert.equal(t.sending.model().view.kind, 'busy');
-  await t.clock.advance(60_000);
-  await t.printerStatus.refresh();
-  assert.equal(t.sending.model().view.kind, 'busy');
-  assert.equal(card(t).file, '8 instances of Gusset Plate, sent by you');
-});
-
-test('an answer of GET /api/printer/mine asked before a change of group settles nothing after it, even back in the same group', async () => {
-  const t = await setUp({ printer: 'printer-printing-yours.json' });
-  await t.printing.start();
-  // asked in the other group and held; this group's asked after the change back, and refused
-  t.server.script('GET', '/api/printer/mine', steps.hold(), steps.report(errorReport('front.group_not_allowed')));
-  t.store.set({ group: OTHER_GROUP });
-  await t.clock.advance(0);
-  t.store.set({ group: GROUP });
-  await t.clock.advance(0);
-  const held = t.server.made('GET', '/api/printer/mine').find((r) => r.held);
-  assert.ok(held, 'the other group\'s ask is held');
-  // the other group's answer, naming the delivery job the status names with another slice job
-  held.held.release(steps.answer(200, { live: { ...file('printer-mine.json').live, id: ID, slice: 'a0a0a0a0' }, last_print: null }));
-  await t.clock.advance(0);
-  assert.equal(t.sending.model().view.kind, 'mine', 'the refused ask of the current group leaves the print the page\'s own');
-});
-
-test('a change of group while the opening\'s GET /api/printer/mine is unanswered: its answer, the other group\'s, gives neither the note nor "your other plate"; the new group\'s is asked', async () => {
-  const t = await setUp({ printer: 'printer-printing-yours.json' });
-  t.server.script('GET', '/api/printer/mine', steps.hold(), steps.report(errorReport('front.group_not_allowed')));
-  const opening = t.printing.start();
-  await t.clock.advance(0);
-  t.store.set({ group: OTHER_GROUP });
-  await t.clock.advance(0);
-  const [held] = t.server.made('GET', '/api/printer/mine');
-  held.held.release(steps.answer(200, { ...file('printer-mine.json'), live: null }));
-  await opening;
-  await t.clock.advance(0);
-  assert.equal(t.server.made('GET', '/api/printer/mine').length, 2, 'the new group\'s asked after the opening');
-  assert.equal(t.printing.model().note, null, 'the other group\'s last print is never the note');
-  assert.equal(t.sending.model().view.kind, 'mine', 'the new group\'s refused: the print stays the page\'s own');
 });
 
 test('a refusal of GET /api/printer/mine after a 202 the page could not read keeps the print the page\'s own, and the next status asks again: then the live delivery job of this slice job is followed', async () => {

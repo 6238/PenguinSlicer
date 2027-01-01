@@ -23,6 +23,9 @@ CALLS = {
     "printers": dict(asker=ASKER),
     "pair_connector": dict(asker=ASKER, code="B6MQDN77", name="Alex's house"),
     "rename_connector": dict(asker=ASKER, connector="d3f8a61c09b27e450", name="Workshop"),
+    "move_connector": dict(asker=ASKER, connector="d3f8a61c09b27e450",
+                           to="6202bb11c0ffee0098765432", name="Workshop",
+                           from_name="6238 (Popcorn Penguins)", to_name="FRC 1678"),
     "remove_connector": dict(asker=ASKER, connector="d3f8a61c09b27e450",
                              pairing="2026-11-28T18:12:30Z"),
     "add_printer": dict(asker=ASKER, connector="d3f8a61c09b27e450", name="Garage H2S",
@@ -39,6 +42,7 @@ CALLS = {
 DEFAULTS = {"printers": (200, "printers.json"),
             "pair_connector": (201, "printer-connector-paired.json"),
             "rename_connector": (200, "printer-connector-renamed.json"),
+            "move_connector": (200, "printer-connector-moved.json"),
             "remove_connector": (200, "printer-removed.json"),
             "add_printer": (202, "printer-add-accepted.json"),
             "update_printer": (200, "printer-updated.json"),
@@ -71,7 +75,8 @@ def test_each_new_call_answers_its_first_success_by_default(relay, call):
 @pytest.mark.parametrize("call, file", sorted(relay_fake.STAGE_2_ANSWERS))
 def test_every_scripted_answer_is_an_example_with_its_status(relay, call, file):
     relay.answer(call, file)
-    arguments = CALLS.get(call) or dict(asker=ASKER, sliced_file=None)
+    others = {"send": dict(asker=ASKER, sliced_file=None), "mine": dict(asker=ASKER)}
+    arguments = {**CALLS, **others}[call]
     answer = getattr(relay, call)(**arguments)
     assert answer.status == relay_fake.STAGE_2_ANSWERS[(call, file)]
     assert answer.body == _example(file)

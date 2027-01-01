@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="fde06800a8e789180b367dec923f4b5b6ce9d25e84c5017520fe1e9ed68b0035">
+<meta name="penguin-docs-inputs" content="a4f60098b8e787ead992508272e7527cf0e72aab62f54884dc7d2295e2792b67">
 <title>Filaments and profiles in the configuration area · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -69,13 +69,13 @@
 <main class="docs">
 <p class="docs-crumb">Reference · The configuration area</p>
 <h1 id="filaments-and-profiles-in-the-configuration-area">Filaments and profiles in the configuration area</h1>
-<p>Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s <a href="/docs/glossary#filament">filaments</a> and their
-<a href="/docs/glossary#profile">profiles</a> are what the Settings step offers everyone in it. You add and change
+<p>A <a href="/docs/glossary#configuration">configuration</a>'s <a href="/docs/glossary#filament">filaments</a> and their
+<a href="/docs/glossary#profile">profiles</a> are what the Settings step offers for its printers. You add and change
 them in the <a href="/docs/glossary#configuration-area">configuration area</a>. To make your first profile step by
 step, read <a href="/docs/filaments-and-profiles">Add a filament and make your own profile</a>.</p>
 <!-- covers: screens config:filament/filament config:add_filament/search config:filament/add_profile config:filament/profile config:filament/profile_advanced -->
 <h2 id="a-filaments-section">A filament's section</h2>
-<p><img src="/docs/assets/filament-section.e2e549d81d2c.png" alt="A filament's section" width="480" height="640"></p>
+<p><img src="/docs/assets/filament-section.b37295a9e994.png" alt="A filament's section" width="480" height="640"></p>
 <p>The configuration area lists one section for each filament, in alphabetical order under the heading
 <strong>Filaments</strong>, after <strong>Printers</strong>. Choose one to open its section.</p>
 <p><strong>Profiles</strong> lists the filament's profiles in the order the Settings step shows them. Each row gives
@@ -106,12 +106,12 @@ that nozzle it slices with the values for a standard nozzle. That usually works,
 result.</li>
 </ul>
 <p><strong>Remove this filament</strong> asks first, where the buttons were, naming every profile it takes with it
-and saying that everyone in the Onshape group loses them. After the removal, the area opens the next
+and, in an <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration, saying that everyone in it loses them. After the removal, the area opens the next
 filament by name. The button is off for the only filament: &quot;The configuration needs at least one
 filament.&quot; Parts that were set to a removed filament move to another on the Settings step, which
 says what they now use.</p>
 <h2 id="add-a-filament">Add a filament</h2>
-<p><img src="/docs/assets/add-filament-search.d56b39ca4b67.png" alt="Add a filament with a search typed and two filaments ticked" width="480" height="640"></p>
+<p><img src="/docs/assets/add-filament-search.7fd965e83b0e.png" alt="Add a filament with a search typed and two filaments ticked" width="480" height="640"></p>
 <p><strong>Add a filament</strong> comes after the filaments in the list of sections. Its line says, for example,
 &quot;Filaments from PenguinSlicer's catalog, for Quillmont Makers&quot;. While PenguinSlicer reads its
 catalog the screen says &quot;Reading PenguinSlicer's catalog…&quot;; it reads the catalog again each time
@@ -123,13 +123,13 @@ list:</p>
 <li>Choose a <strong>Brand</strong> (it starts on <strong>All brands</strong>) or a <strong>Material</strong> (it starts on
 <strong>All materials</strong>).</li>
 <li>Choose a <strong>Printer</strong>. It starts on <strong>Your printers</strong>: the <a href="/docs/glossary#printer-type">printer types</a>
-of the Onshape group's printers and of its For download list, or the Bambu Lab H2S when there are
+of the configuration's printers and of its For download list, or the Bambu Lab H2S when there are
 none. Choose one model to see what fits it, or <strong>All printers</strong>.</li>
 </ul>
 <p>Each filament is a box to tick, with lines under its name where they apply:</p>
 <ul>
 <li>In use as and your filament's name, such as &quot;In use as Generic PETG&quot;, for a catalog filament the
-Onshape group already has. You can still add it again.</li>
+configuration already has. You can still add it again.</li>
 <li>Not for and a model, such as &quot;Not for a Bambu Lab A1.&quot;, where the filament does not fit that model,
 or &quot;Not for your printers.&quot; when it fits none of them.</li>
 <li>The High Flow line above, where it applies.</li>
@@ -146,7 +146,7 @@ added.</p>
 tooltip says &quot;The configuration holds at most 20 filaments.&quot; Leaving with boxes ticked asks &quot;Leave
 Add a filament? What you ticked is not kept.&quot;</p>
 <h2 id="a-profiles-screen">A profile's screen</h2>
-<p><img src="/docs/assets/profile-screen.6b6ef77c3064.png" alt="A profile's screen" width="480" height="640"></p>
+<p><img src="/docs/assets/profile-screen.fc796e7735df.png" alt="A profile's screen" width="480" height="640"></p>
 <p>Choose a profile in its filament's section. The screen's title is the profile's name, the line under
 it names its filament, such as Profile of PETG, and its back button names the filament. One <strong>Save</strong>
 writes everything on it:</p>
@@ -171,7 +171,7 @@ print settings and Generic PETG's values as they are.&quot;</li>
 <li><strong>Edit advanced settings</strong> opens the profile's advanced settings, below.</li>
 <li>A quiet example says what the profile prints with on a real printer, such as &quot;For example, on Shop
 H2S with a 0.6 mm High Flow nozzle, Strong prints with Orca's 0.24mm Balanced Quality @BBL H2S 0.6
-nozzle and these changes.&quot; It names the Onshape group's first printer that PenguinSlicer sends to,
+nozzle and these changes.&quot; It names the configuration's first printer that PenguinSlicer sends to,
 or else the Bambu Lab H2S.</li>
 <li>The catalog filament's line, as on the filament's section.</li>
 </ul>
@@ -181,16 +181,16 @@ read-only, under Also set by and the profile's name. PenguinSlicer ships and che
 never marked as a problem on a built-in profile.</p>
 <h3 id="saving-a-profile">Saving a profile</h3>
 <p>When you press <strong>Save</strong>, PenguinSlicer checks the profile's changes, then saves them, and a green line
-says what changed, such as &quot;Changed the settings of Strong of PETG.&quot; Everyone in the Onshape group
+says what changed, such as &quot;Changed the settings of Strong of PETG.&quot; Everyone who uses the configuration
 sees the profile the next time their page reads the configuration.</p>
 <p>PenguinSlicer checks that every value is
 one Orca Slicer takes, but that is not a print. Look closely at the first parts you print with a new
 profile.</p>
 <h2 id="a-setting-penguinslicer-no-longer-has">A setting PenguinSlicer no longer has</h2>
-<p><img src="/docs/assets/profile-lost-setting.c89a8795a772.png" alt="A profile with a setting PenguinSlicer no longer has" width="480" height="640"></p>
+<p><img src="/docs/assets/profile-lost-setting.4ffd005b7be7.png" alt="A profile with a setting PenguinSlicer no longer has" width="480" height="640"></p>
 <p>PenguinSlicer takes its list of settings from Orca Slicer, again each time it moves to a new version
 of Orca Slicer. A new version can drop a setting, rename it, or stop taking a value it took before. A
-profile your Onshape group saved earlier may then hold a change PenguinSlicer can no longer pass on.</p>
+profile someone saved earlier may then hold a change PenguinSlicer can no longer pass on.</p>
 <p>On the profile's screen, such a change is in an amber box under What it changes, under Orca Slicer's
 own name for it, since PenguinSlicer no longer has its label:</p>
 <ul>
@@ -226,7 +226,7 @@ the Settings step, then press <strong>Save as profile</strong> there. See
 change to Structural, the first profile of PETG.&quot; It is off for a filament's only profile, with &quot;PETG
 needs at least one profile.&quot;</p>
 <h2 id="a-profiles-advanced-settings">A profile's advanced settings</h2>
-<p><img src="/docs/assets/profile-advanced.3ace3058b449.png" alt="A profile's advanced settings on the Filament tab" width="480" height="640"></p>
+<p><img src="/docs/assets/profile-advanced.8da0a0f74f66.png" alt="A profile's advanced settings on the Filament tab" width="480" height="640"></p>
 <p><strong>Edit advanced settings</strong> on a profile's screen opens that profile's advanced settings inside the configuration area. The title is
 <strong>Advanced settings</strong>, the line under it names the profile and its filament, such as Profile Strong
 of PETG, and the back button names the profile.</p>

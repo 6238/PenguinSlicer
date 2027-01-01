@@ -18,10 +18,31 @@ import { CONFIG_CHANGED_AFTER_SLICE } from '../src/sentences.js';
 import * as T from '../src/slicing-sentences.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
+import * as choosing from './fakes/choosing-page.js';
 import { FakeClock, settle } from './fakes/clock.js';
-import { FakeFrontServer, VERSION, builtInDefaultAnswer, errorReport, events, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, VERSION, builtInDefaultAnswer, choosingExample, errorReport, events, steps } from './fakes/front_server.js';
 import { doneReport, feedStream, failedReport, openPage as openPreviewPage, progress } from './fakes/preview-page.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
+
+// ---- a plate a page of before stored
+
+test('a plate of before, whose printer is in another configuration than its group, opens with its parts and its printer\'s configuration', async () => {
+  const b = choosing.browser();
+  const part = { sha256: 'a'.repeat(64), units: 'mm', name: 'Bracket', quantity: 2, record: null, saved: true };
+  // a page of before wrote the target by its printer's id and name alone, and the browser's current group
+  b.records.map.set('owner', choosing.ME.user.id);
+  b.records.map.set('currentGroup', choosing.POPCORN.id);
+  b.records.map.set('plates/old', {
+    format: 1, plate_id: 'old', user: choosing.ME.user.id, group: choosing.POPCORN.id, parts: [part], instances: [],
+    settings: { filament: 'PETG', profile: 'Structural', changes: {} }, slice: null, step: 'parts', advanced: false, last_used_ms: b.clock.now(),
+    target: { printer: choosing.HOME.id, name: choosing.HOME.name }, nozzle: { diameter_mm: 0.6, flow: 'high_flow' },
+  });
+  const page = await choosing.openPage(b);
+  assert.equal(page.store.get().plateId, 'old');
+  assert.deepEqual(page.storage.plate().parts, [part]);
+  assert.deepEqual(choosing.chosen(page), ['Home H2S', choosing.ONLY_ME.id, 'PETG', 'Structural']);
+  assert.equal(page.storage.plate().group, choosing.ONLY_ME.id);
+});
 
 // ---- the two rules
 
@@ -57,6 +78,19 @@ test('a move to the Parts, Settings or Layout step, or the slice waited for gone
     [{ step: 'preview', sliced: false }, { step: 'preview', sliced: false }, false],
   ];
   for (const [state, before, takes] of rows) assert.equal(takesWaiting(state, before), takes, `${JSON.stringify(before)} → ${JSON.stringify(state)}`);
+});
+
+test('the configuration of another printer chosen on the Send step waits there though the slice no longer stands', () => {
+  const sliced = { step: 'send', sliced: true, configurationOf: 'g1', configurationWaiting: { configuration: 'g2' } };
+  const gone = { ...sliced, sliced: false };
+  const rows = [
+    [gone, sliced, false],
+    [{ ...gone, step: 'preview' }, gone, true],
+    [{ ...gone, step: 'settings' }, gone, true],
+    // the parts still as sliced: seen on the Preview step with the configuration they were sliced with
+    [{ ...sliced, step: 'preview' }, sliced, false],
+  ];
+  for (const [state, before, takes] of rows) assert.equal(takesWaiting(state, before), takes, JSON.stringify(state));
 });
 
 // ---- result.js: the slice running, and the line with Slice again
@@ -126,11 +160,11 @@ test('the line shows on a sliced plate only while a newer configuration waits, a
 
 // ---- the opening with the rules as built
 
-const ME = example('wizard-front/me.json');
+const ME = choosingExample('wizard-front/me.json');
 
 // The built-in default as answered, with `change(filaments)` applied, at revision `revision`.
 function answer(revision, change = (filaments) => filaments) {
-  const body = builtInDefaultAnswer(ME.groups[0].name);
+  const body = builtInDefaultAnswer(ME.configurations[0].name);
   body.configuration.filaments = change(structuredClone(body.configuration.filaments));
   return { ...body, revision };
 }

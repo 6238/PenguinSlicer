@@ -309,6 +309,7 @@ STAGE_2_REQUESTS = {
     "printers": {("GET", "/api/printers")},
     "pair_connector": {("POST", "/api/printer/connectors")},
     "rename_connector": {("PATCH", "/api/printer/connectors/<id>")},
+    "move_connector": {("PATCH", "/api/printer/connectors/<id>")},
     "remove_connector": {("DELETE", "/api/printer/connectors/<id>")},
     "add_printer": {("POST", "/api/printer/printers")},
     "update_printer": {("PATCH", "/api/printer/printers/<id>")},
@@ -370,6 +371,13 @@ STAGE_2_ANSWERS = {
     ("add_printer", "printer-username-invalid.json"): 422,
     ("add_printer", "printer-password-invalid.json"): 422,
     ("send", "printer-send-connector-lacks-kind.json"): 409,
+    ("printers", "printers-every-configuration.json"): 200,
+    ("mine", "printer-mine-every-configuration.json"): 200,
+    ("move_connector", "printer-connector-moved.json"): 200,
+    ("move_connector", "printer-connector-unknown.json"): 404,
+    ("move_connector", "printer-connector-name-taken.json"): 409,
+    ("move_connector", "printer-name-taken.json"): 409,
+    ("move_connector", "printer-too-many-connectors.json"): 409,
 }
 #: {(call, file): (status, headers, folder)}: every answer a test may script.
 _ANSWERS = {**{key: (status, headers, EXAMPLES)
@@ -517,8 +525,16 @@ class Relay:
     # The calls of several printers (contracts/relay-caller.md, "Several printers and other
     # Bambu Lab models").
 
-    def printers(self, asker, plate=None):
-        return self._answer("printers", {"asker": asker, "plate": plate})
+    def printers(self, asker, plate=None, configurations=None):
+        return self._answer("printers", {
+            "asker": asker, "plate": plate,
+            **({} if configurations is None else {"configurations": configurations})})
+
+    def move_connector(self, asker, connector, to, name=None, *, from_name, to_name):
+        assert to != asker.group, "the relay moves to another configuration only"
+        return self._answer("move_connector", {
+            "asker": asker, "connector": connector, "to": to, "name": name,
+            "from_name": from_name, "to_name": to_name})
 
     def pair_connector(self, asker, code, name):
         normal = re.sub(r"[^0-9A-Za-z]", "", code).upper()
@@ -578,8 +594,10 @@ class Relay:
     def stop_following(self, asker, delivery_id):
         return self._answer("stop_following", {"asker": asker, "delivery_id": delivery_id})
 
-    def mine(self, asker):
-        return self._answer("mine", {"asker": asker})
+    def mine(self, asker, configurations=None):
+        return self._answer("mine", {
+            "asker": asker,
+            **({} if configurations is None else {"configurations": configurations})})
 
     def stop_print(self, asker, print_id):
         return self._answer("stop_print", {"asker": asker, "print_id": print_id})

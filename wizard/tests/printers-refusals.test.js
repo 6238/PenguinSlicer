@@ -39,6 +39,7 @@ async function setUp() {
   const requests = [];
   const held = (method) => (path, { json } = {}) => new Promise((resolve) => { requests.push({ method, path, json, answer: resolve }); });
   const api = {
+    forConfiguration() { return this; },
     get: async (path) => (path.startsWith('/api/configuration')
       ? { ok: true, status: 200, body: { ...builtInDefaultAnswer('6238 (Popcorn Penguins)'), revision: 'r1' } }
       : { ok: true, status: 200, body: printersExample('printer-values.json') }),
@@ -234,7 +235,7 @@ test('a printer removed by another user before the save: said where the user is,
   page.requests[0].answer({ ok: false, status: 404, report: { ...REPORT, code: 'delivery.printer_unknown' } });
   await settled();
   assert.equal(page.notices.length, 1);
-  assert.match(page.notices[0].what, /This printer is no longer in this Onshape group\./);
+  assert.match(page.notices[0].what, /This printer is no longer in the configuration\./);
   assert.equal(page.notices[0].action, undefined);
   assert.equal(page.store.get().configDirty, false);
 });

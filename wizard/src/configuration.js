@@ -63,17 +63,38 @@ export function firstChoice(configuration) {
 // rename keeps the choice), then by their names (compared exactly, case and spaces included),
 // for a plate stored before the ids; otherwise the first filament or the filament's first
 // profile in its place. `gone` says which name went: {filament} or {profile, filament}, or null.
-export function settleChoice(configuration, chosen) {
+// `byName`: the choice was made in another configuration, whose ids mean nothing here: the names
+// alone decide, and a missing profile gives way to the filament's first that the printer type and
+// nozzle can use.
+export function settleChoice(configuration, chosen, { byName = false } = {}) {
   const first = firstChoice(configuration);
   if (!chosen || chosen.filament === null || chosen.filament === undefined) return { ...first, gone: null };
-  const byId = (list, id) => (typeof id === 'string' && id ? list.find((x) => x.id === id) : undefined);
+  const byId = (list, id) => (!byName && typeof id === 'string' && id ? list.find((x) => x.id === id) : undefined);
   const filament = byId(configuration.filaments, chosen.filamentId) ?? configuration.filaments.find((f) => f.name === chosen.filament);
   if (!filament) return { ...first, gone: { filament: chosen.filament } };
   const profile = byId(filament.profiles, chosen.profileId) ?? filament.profiles.find((p) => p.name === chosen.profile);
   const filamentId = filament.id ?? null;
   if (profile) return { filament: filament.name, profile: profile.name, filamentId, profileId: profile.id ?? null, gone: null };
   const gone = chosen.profile === null || chosen.profile === undefined ? null : { profile: chosen.profile, filament: filament.name };
-  return { filament: filament.name, profile: filament.profiles[0].name, filamentId, profileId: filament.profiles[0].id ?? null, gone };
+  const next = (byName && filament.profiles.find(slicesHere)) || filament.profiles[0];
+  return { filament: filament.name, profile: next.name, filamentId, profileId: next.id ?? null, gone };
+}
+
+// What of a plate's filament and profile another configuration does not have, by name:
+// {filament}, {profile, filament}, or null. `configuration` is the one of a shape=new answer.
+export function missingFrom(configuration, { filament, profile }) {
+  if (filament === null || filament === undefined) return null;
+  const same = configuration.filaments.find((f) => f.name === filament);
+  if (!same) return { filament };
+  return profile === null || profile === undefined || same.profiles.some((p) => p.name === profile) ? null : { profile, filament };
+}
+
+// The ids another configuration holds the plate's filament and profile of the same names under,
+// {config_filament_id, config_profile_id}, or null when it lacks one.
+export function idsIn(configuration, { filament, profile }) {
+  const same = configuration.filaments.find((f) => f.name === filament);
+  const own = same ? same.profiles.find((p) => p.name === profile) : null;
+  return own ? { config_filament_id: same.id, config_profile_id: own.id } : null;
 }
 
 // The table's catalog entry of a printer profile, with its printable area and height, or null
@@ -174,6 +195,7 @@ export function resolveConfiguration(answer, entries, target) {
 // The steps where the user changes the plate: moving to one takes the configuration waiting, so the
 // next slice uses it.
 const CHANGING_STEPS = new Set(['parts', 'settings', 'layout']);
+export const changesThePlate = (step) => CHANGING_STEPS.has(step);
 
 // Whether a newer configuration read now waits rather than being taken: while a slice of the plate
 // runs (`sliceRunning`, which result.js keeps from the slicing card) or the plate has a sliced file
@@ -187,9 +209,15 @@ export function waitsForSlice(state) {
 // Whether a change of the store (`state` after, `before` before it) takes the waiting
 // configuration: a move to the Parts, Settings or Layout step, or the slice it waited for gone (a
 // slice that failed, a sliced file that expired, a plate changed so its sliced file no longer
-// stands), after which nothing holds the configuration back.
+// stands), after which nothing holds the configuration back. The configuration of a printer chosen on
+// the Send step waits there whatever becomes of the slice, so that going back to the printer before
+// finds the filament, the profile and the changes the parts were sliced with.
 export function takesWaiting(state, before) {
   if (state.step !== before.step && CHANGING_STEPS.has(state.step)) return true;
+  const { configurationWaiting: mark } = state;
+  if (mark && state.configurationOf != null && mark.configuration !== state.configurationOf) {
+    return state.step !== 'send' && !waitsForSlice(state) && (state.step !== before.step || waitsForSlice(before));
+  }
   return waitsForSlice(before) && !waitsForSlice(state);
 }
 
@@ -250,9 +278,22 @@ export function entriesProblem(body) {
 export function meProblem(body) {
   if (!isObject(body)) return 'the answer is not an object';
   if (!isObject(body.user) || !isText(body.user.id)) return 'user.id is not a string';
-  if (!Array.isArray(body.groups) || body.groups.length === 0) return 'groups is not a list of at least one group';
-  for (const [i, group] of body.groups.entries()) {
-    if (!isObject(group) || !isText(group.id) || typeof group.name !== 'string') return `groups[${i}] has no string id and name`;
+  // a front server of before gives no `configurations`
+  for (const name of body.configurations === undefined ? ['groups'] : ['groups', 'configurations']) {
+    const list = body[name];
+    if (!Array.isArray(list) || list.length === 0) return `${name} is not a list of at least one`;
+    for (const [i, item] of list.entries()) {
+      if (!isObject(item) || !isText(item.id) || typeof item.name !== 'string') return `${name}[${i}] has no string id and name`;
+    }
+  }
+  return null;
+}
+
+// What is wrong with an answer to GET /api/configurations for the page's use, or null.
+export function configurationsProblem(body) {
+  if (!isObject(body) || !Array.isArray(body.configurations)) return 'configurations is not a list';
+  for (const [i, c] of body.configurations.entries()) {
+    if (!isObject(c) || !isText(c.id) || !Array.isArray(c.download_printers)) return `configurations[${i}] has no string id and download_printers`;
   }
   return null;
 }

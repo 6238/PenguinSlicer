@@ -55,9 +55,10 @@
 //                                settings"); choose(id) is called with the item chosen, after
 //                                which the screen calls groups() again with its new `current`.
 //                                null puts the sections back; leaving the screen does too
-// and carries `context`, {api, store, clock, storage, configuration}, the page's own modules and
-// the area's configuration (area.js):
-//   configuration.current()      the configuration of the area's Onshape group as last read (the
+// and carries `context`, {api, store, clock, storage, configuration}: the clock and the storage are
+// the page's own, and `api` and `store` are those of the configuration shown (view.js), so that a
+// section reads and writes the one the area shows, whichever is in use:
+//   configuration.current()      the configuration shown as last read (the
 //                                answer of GET /api/configuration?shape=new), or null before it
 //   configuration.save({apply, line, item, itemName, onItem, then})
 //                                one press of Save (saving.js): resolves to true once saved, after
@@ -76,7 +77,7 @@
 
 //
 // Sections made from the configuration (unit 3A, for stage 3): one section for each filament of the
-// Onshape group, listed alphabetically under "Filaments". A provider is {id, sections(read)}, where
+// configuration shown, listed alphabetically under "Filaments". A provider is {id, sections(read)}, where
 // `read` is the area's configuration as last read (configuration.current(), null before the first
 // read) and sections(read) gives the sections it lists now, each of the shape above. The registry
 // lists a provider's sections at its place in the order registered.

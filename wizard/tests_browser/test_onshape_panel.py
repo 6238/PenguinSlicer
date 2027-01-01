@@ -130,7 +130,7 @@ def test_the_page_says_hello_asks_for_one_solid_body_and_a_click_becomes_a_part(
     assert [b[1] for b in panel_server.bodies if b[1].startswith("/api/parts")] == ["/api/parts?units=in"]
     p.wait_line("pick_ended", outcome="part")
     kinds = [line["kind"] for line in p.lines()]
-    for kind in ("opened", "message_sent", "message_heard", "group_chosen", "pick_heard", "pick_sent", "pick_ended"):
+    for kind in ("opened", "message_sent", "message_heard", "pick_heard", "pick_sent", "pick_ended"):
         assert kind in kinds, kind
     [opened] = [line for line in p.lines() if line["kind"] == "opened"]
     assert (opened["home"], opened["framed"], opened["target"], opened["target_origin"], opened["ancestor_origin"]) == (

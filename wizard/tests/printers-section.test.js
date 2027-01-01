@@ -15,8 +15,8 @@ import { createStore } from '../src/state.js';
 import { FakeClock, settle } from './fakes/clock.js';
 import { FakeConfigHost } from './fakes/config-host.js';
 import { installDocument } from './fakes/dom.js';
-import { FakeFrontServer, printersExample, steps } from './fakes/front_server.js';
-import { LIST, PT, byName, connectorNamed, stateOf } from './printers-fixtures.js';
+import { FakeFrontServer, choosingExample, errorReport, printersExample, steps } from './fakes/front_server.js';
+import { GROUP, LIST, PT, byName, connectorNamed, stateOf } from './printers-fixtures.js';
 
 // The fake host, its body a fake document's element so that a screen can draw in it.
 class Host extends FakeConfigHost {
@@ -158,20 +158,106 @@ test('a printer removed by another user while its screen is open: back to the li
   const { section, host, store } = setUp();
   host.draw(section, 'printer', { id: byName('Shop H2S').id });
   store.set({ printers: { ...LIST, printers: LIST.printers.filter((p) => p.name !== 'Shop H2S') } });
-  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer is no longer in this Onshape group.'] } });
+  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer is no longer in the configuration.'] } });
 });
 
 test('a printer connector\'s screen: its lines, its printers, the guide link, its rename and its removal\'s question', async () => {
   const { section, host } = setUp();
   host.draw(section, 'connector', { id: connectorNamed('Shop').id });
   assert.equal(host.titleText, 'Shop');
-  assert.equal(host.line, 'Printer connector of 6238 (Popcorn Penguins) · Online');
+  assert.equal(host.line, 'Printer connector · Online');
   const all = texts(host.element);
   for (const expected of ['Runs on a Windows computer · Paired by Alex Chen on Nov 28', 'Garage P2S, Shop H2S', 'Moving this printer connector to another computer']) assert.ok(all.includes(expected), expected);
   assert.equal(control(host.element, 'Moving this printer connector to another computer').href, LINKS.moving);
   pressRemove(host);
   assert.equal(host.confirmation.question, 'Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer. Its files hold their access codes.');
   assert.equal(host.formSpec.remove.label, 'Remove this printer connector');
+});
+
+// ---- moving a printer connector to another of the user's configurations
+
+const ME = choosingExample('wizard-front/me.json');
+const OTHER = ME.configurations[2].id;
+const SHOP = connectorNamed('Shop');
+const menuOf = (host) => find(host.element, (n) => n.tagName === 'SELECT')[0];
+const choose = (host, id) => { menuOf(host).value = id; for (const listener of menuOf(host).listeners.get('change')) listener({}); };
+const lineOf = (host) => texts(find(host.element, (n) => n.className === 'msg info')[0] ?? { children: [] }).join('');
+function setUpMove({ printers } = {}) {
+  const page = setUp(printers ? { ...LIST, printers } : LIST);
+  page.store.set({ user: ME.user, groups: ME.configurations, configurations: ME.configurations });
+  page.host.draw(page.section, 'connector', { id: SHOP.id });
+  page.patches = () => page.server.made('PATCH', /connectors\/d/).map((r) => JSON.parse(r.body));
+  return page;
+}
+
+test('moving a printer connector: the field Configuration for a user with several, and who can send once another is chosen', () => {
+  const { host, store } = setUpMove();
+  const fields = find(host.element, (n) => n.tagName === 'LABEL').map((n) => n.textContent);
+  assert.deepEqual(fields, ['Name', 'Configuration', 'Its printers']);
+  assert.deepEqual(menuOf(host).children.map((o) => [o.value, o.textContent]), ME.configurations.map((c) => [c.id, c.name]));
+  assert.equal(menuOf(host).value, GROUP);
+  assert.equal(lineOf(host), '');
+  assert.equal(host.formSpec.dirty(), false);
+  choose(host, OTHER);
+  assert.equal(lineOf(host), 'Everyone in FRC 1678 can send to Garage P2S and Shop H2S. They use the filaments and profiles of FRC 1678.');
+  assert.equal(host.formSpec.dirty(), true);
+  choose(host, ME.user.id);
+  assert.equal(lineOf(host), 'Only you can send to Garage P2S and Shop H2S.');
+  host.pressRevert();
+  assert.deepEqual([menuOf(host).value, lineOf(host), host.formSpec.dirty()], [GROUP, '', false]);
+
+  store.set({ printers: { ...LIST, printers: LIST.printers.filter((p) => p.name === 'Shop H2S'), answeredAt: 0 } });
+  choose(host, OTHER);
+  assert.equal(lineOf(host), 'Everyone in FRC 1678 can send to Shop H2S. It uses the filaments and profiles of FRC 1678.');
+  store.set({ printers: { ...LIST, printers: [], answeredAt: 0 } });
+  assert.equal(lineOf(host), '', 'nobody gains a printer');
+
+  const one = setUp();
+  one.store.set({ configurations: [ME.configurations[1]] });
+  one.host.draw(one.section, 'connector', { id: SHOP.id });
+  assert.equal(menuOf(one.host), undefined);
+});
+
+test('moving a printer connector: one request with what changed, then the list of the configuration shown', async () => {
+  const moved = setUpMove();
+  choose(moved.host, OTHER);
+  assert.equal(await moved.host.pressSave(), true);
+  assert.deepEqual(moved.patches(), [{ configuration: OTHER }]);
+
+  const both = setUpMove();
+  typeInto(inputs(both.host.element)[0], 'Workshop');
+  choose(both.host, OTHER);
+  const saving = both.host.pressSave();
+  // the list without it may come before the answer
+  both.store.set({ printers: { ...LIST, connectors: [], printers: [], answeredAt: 0 } });
+  assert.deepEqual(both.host.opened, []);
+  assert.equal(await saving, true);
+  assert.deepEqual(both.patches(), [{ name: 'Workshop', configuration: OTHER }]);
+  assert.deepEqual(both.host.opened, [{ section: 'printers', screen: 'list', params: { told: ['Renamed the printer connector Shop to Workshop.', 'Moved the printer connector Workshop to FRC 1678.'] } }]);
+});
+
+test('moving a printer connector: each refusal shown, what was chosen kept', async () => {
+  for (const [code, status, message, remedy] of [
+    ['front.group_not_allowed', 403, 'PenguinSlicer could not use that Onshape group.', 'Choose another.'],
+    ['delivery.connector_name_taken', 409, 'The configuration already has a printer connector named Shop.', 'Choose another name.'],
+    ['delivery.printer_name_taken', 409, 'The configuration already has a printer named Shop H2S.', 'Choose another name.'],
+    ['delivery.too_many_connectors', 409, 'There are 20 printer connectors.', 'Remove one.'],
+  ]) {
+    const { host, server, patches } = setUpMove();
+    server.script('PATCH', /connectors\/d/, steps.report({ ...errorReport('delivery.connector_name_taken'), code, message, remedy, retryable: false }, { status }));
+    choose(host, OTHER);
+    assert.equal(await host.pressSave(), false);
+    assert.equal(patches().length, 1);
+    assert.ok(texts(host.element).includes(`${message} ${remedy}`), code);
+    assert.equal(menuOf(host).value, OTHER);
+    assert.equal(host.refusals[0].what, message);
+    assert.deepEqual(host.opened, []);
+  }
+  const { host, server } = setUpMove();
+  server.refusePrinters('PATCH', /connectors\/d/, 'printer-connector-unknown.json');
+  choose(host, OTHER);
+  await host.pressSave();
+  assert.deepEqual(host.opened.at(-1).params.told, ['This printer connector is no longer in the configuration.']);
 });
 
 test('Add a printer connector: its two steps, Pair off until typed, paired back to the list with its line', async () => {
@@ -225,5 +311,5 @@ test('Add a printer: the sentence on the two modes and its links, the four field
 test('Add a printer for a printer connector no longer listed goes back to the list', () => {
   const { section, host } = setUp();
   host.draw(section, 'add', { connector: 'd0000000000000000' });
-  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer connector is no longer in this Onshape group.'] } });
+  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer connector is no longer in the configuration.'] } });
 });

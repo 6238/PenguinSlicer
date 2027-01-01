@@ -37,10 +37,10 @@ const SECOND = 'other000000000000002';
 
 test('each line of the contract\'s shape reads as its sentence', () => {
   const cases = [
-    [{ what: 'put_back', how: 'changed', name: '6238 (Popcorn Penguins)', value: '2026-12-16T00:32:04Z' }, 'Put back this Onshape group\'s changes as they were on Tue Dec 15, 4:32 pm.'],
-    [{ what: 'put_back', how: 'changed', name: '6238 (Popcorn Penguins)' }, 'Put back this Onshape group\'s changes as they were after an earlier save.'],
-    [{ what: 'put_back_file', how: 'changed', name: '6238 (Popcorn Penguins)', file_name: 'penguinslicer-6238-2026-12-15.json' }, 'Put back this Onshape group\'s changes from the file penguinslicer-6238-2026-12-15.json.'],
-    [{ what: 'replaced_from_file', how: 'changed', name: '6238 (Popcorn Penguins)', value: 'Northside Makers', file_name: 'penguinslicer-northside-2026-12-10.json' }, 'Replaced this Onshape group\'s filaments and profiles with those of Northside Makers, from the file penguinslicer-northside-2026-12-10.json.'],
+    [{ what: 'put_back', how: 'changed', name: '6238 (Popcorn Penguins)', value: '2026-12-16T00:32:04Z' }, 'Put back this configuration\'s changes as they were on Tue Dec 15, 4:32 pm.'],
+    [{ what: 'put_back', how: 'changed', name: '6238 (Popcorn Penguins)' }, 'Put back this configuration\'s changes as they were after an earlier save.'],
+    [{ what: 'put_back_file', how: 'changed', name: '6238 (Popcorn Penguins)', file_name: 'penguinslicer-6238-2026-12-15.json' }, 'Put back this configuration\'s changes from the file penguinslicer-6238-2026-12-15.json.'],
+    [{ what: 'replaced_from_file', how: 'changed', name: '6238 (Popcorn Penguins)', value: 'Northside Makers', file_name: 'penguinslicer-northside-2026-12-10.json' }, 'Replaced this configuration\'s filaments and profiles with those of Northside Makers, from the file penguinslicer-northside-2026-12-10.json.'],
     [{ what: 'printer', how: 'added', name: 'Alex\'s A1', connector_name: 'Alex\'s house' }, 'Added the printer Alex\'s A1 to the printer connector Alex\'s house.'],
     [{ what: 'printer', how: 'added', name: 'Shop H2S' }, 'Added the printer Shop H2S.'],
     [{ what: 'printer', how: 'renamed', name: 'Garage H2S', old_name: 'Shop H2S' }, 'Renamed the printer Shop H2S to Garage H2S.'],
@@ -100,9 +100,9 @@ test('an entry whose time cannot be read keeps its place with its line and no ti
   // the front server names its file by the epoch's day in Pacific time (configuration_history.file_date)
   assert.equal(view.entries[1].download.name, `penguinslicer-${GROUP}-1969-12-31.json`);
   assert.equal(LINE_SENTENCE({ what: 'put_back', how: 'changed', name: '6238 (Popcorn Penguins)', value: 'soon' }, PT),
-    'Put back this Onshape group\'s changes as they were after an earlier save.');
+    'Put back this configuration\'s changes as they were after an earlier save.');
   assert.equal(HISTORY_PUT_BACK_QUESTION('Sam Rivera', entryWhen(null, NOW, PT)),
-    'Put back this Onshape group\'s changes as they were after Sam Rivera\'s save? Put back undoes later changes. The History keeps them.');
+    'Put back this configuration\'s changes as they were after Sam Rivera\'s save? Put back undoes later changes. The History keeps them.');
 });
 
 test('the file\'s name is the front server\'s: the Onshape group\'s id and the entry\'s day in Pacific time', () => {
@@ -226,7 +226,7 @@ test('Put back asks in place under the entry, then sends a new save with put_bac
   press(control(entryNode(p.host, FIRST), 'Put back'));
   await settle();
   const under = texts(entryNode(p.host, FIRST));
-  assert.ok(under.includes('Put back this Onshape group\'s changes as they were after Sam Rivera\'s save of 2:41 pm? Put back undoes later changes. The History keeps them.'), under.join('|'));
+  assert.ok(under.includes('Put back this configuration\'s changes as they were after Sam Rivera\'s save of 2:41 pm? Put back undoes later changes. The History keeps them.'), under.join('|'));
   assert.equal(p.server.made('PUT', '/api/configuration').length, 0);
   pressYes(p.host);
   await settle();
@@ -239,7 +239,7 @@ test('Put back asks in place under the entry, then sends a new save with put_bac
   assert.equal('from_file' in body, false);
   assert.equal(put.headers['x-penguinslicer-group'], GROUP);
   // the green message in the history's words, the page told at once, the history read again
-  assert.deepEqual(p.host.told, [{ kind: 'ok', text: 'Put back this Onshape group\'s changes as they were on Wed Dec 16, 2:41 pm.' }]);
+  assert.deepEqual(p.host.told, [{ kind: 'ok', text: 'Put back this configuration\'s changes as they were on Wed Dec 16, 2:41 pm.' }]);
   assert.deepEqual(p.reloads, [{ ownSave: true }]);
   assert.equal(p.server.made('GET', '/api/configuration/history').length, 2);
   assert.ok(texts(p.host.element).includes('Alex Chen · 2:43 pm'));
@@ -252,7 +252,7 @@ test('the question adds that PenguinSlicer\'s own changes stay when the built-in
   await p.draw();
   press(control(entryNode(p.host, FIRST), 'Put back'));
   await settle();
-  assert.ok(texts(entryNode(p.host, FIRST)).includes('Put back this Onshape group\'s changes as they were after Sam Rivera\'s save of 2:41 pm? Put back undoes later changes. The History keeps them. PenguinSlicer\'s own changes since then stay.'));
+  assert.ok(texts(entryNode(p.host, FIRST)).includes('Put back this configuration\'s changes as they were after Sam Rivera\'s save of 2:41 pm? Put back undoes later changes. The History keeps them. PenguinSlicer\'s own changes since then stay.'));
 });
 
 test('Cancel takes the question away and sends nothing', async () => {
@@ -278,7 +278,7 @@ test('another user\'s save before Put back shows the question again under it, an
   await settle();
   const under = texts(entryNode(p.host, FIRST));
   assert.ok(under.includes('Sam Rivera saved a change at 2:50 pm, after you opened the History.'), under.join('|'));
-  assert.ok(under.some((t) => t.startsWith('Put back this Onshape group\'s changes as they were after Sam Rivera\'s save of 2:41 pm?')));
+  assert.ok(under.some((t) => t.startsWith('Put back this configuration\'s changes as they were after Sam Rivera\'s save of 2:41 pm?')));
   assert.deepEqual(p.host.told, []);
   pressYes(p.host);
   await settle();

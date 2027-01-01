@@ -45,13 +45,13 @@ test('the page of stage 3 reads whole what the page of stage 2 wrote', async () 
   for (const [key, value] of Object.entries(BEFORE.records)) records.map.set(key, structuredClone(value));
   const clock = new FakeClock();
   const storage = storageOn(records, new FakeTab(BEFORE.tab), clock);
-  const { plate } = await storage.begin({ user: USER, groups: GROUPS });
+  const { plate } = await storage.begin({ user: USER, configurations: GROUPS });
   assert.equal(plate.plate_id, 'plate-1');
   assert.deepEqual(plate.parts, [PART]);
   assert.equal(plate.step, 'send');
   assert.deepEqual(plate.settings, BEFORE.records['plates/plate-1'].settings);
   // written before the mark of a preselected nozzle was kept: read as a nozzle kept as it is
-  assert.deepEqual(storage.plateTarget(), { target: TARGET, nozzle: NOZZLE, nozzle_preselected: false, slices: { [SLICE_KEY]: 's-0001' } });
+  assert.deepEqual(storage.plateTarget(), { group: GROUPS[0].id, target: TARGET, nozzle: NOZZLE, nozzle_preselected: false, slices: { [SLICE_KEY]: 's-0001' } });
   assert.equal(await storage.lastPrinter(GROUPS[0].id), TARGET.printer);
   assert.equal(await storage.choice('uploadUnits'), 'in');
   const seen = createSeenEndings({ storage, clock, line: () => {}, where: () => ({ group: GROUPS[0].id, printer: TARGET.printer }) });
@@ -65,8 +65,11 @@ test('the page of stage 3 doing the same writes the same keys, each in the form 
   const clock = new FakeClock();
   await playPage(storageOn(records, tab, clock), clock);
   const now = Object.fromEntries(records.map);
-  assert.deepEqual(Object.keys(now).sort(), Object.keys(BEFORE.records).sort());
-  for (const [key, value] of Object.entries(BEFORE.records)) {
+  // since choosing a printer the page writes neither: the configuration in use is the printer's, and
+  // the last printer is the front server's record
+  const written = Object.entries(BEFORE.records).filter(([key]) => key !== 'currentGroup' && !key.startsWith('lastPrinter/'));
+  assert.deepEqual(Object.keys(now).sort(), written.map(([key]) => key).sort());
+  for (const [key, value] of written) {
     assert.deepEqual(formChanges(formOf(value), formOf(now[key])), [], key);
   }
   assert.deepEqual(tab.entries, BEFORE.tab);

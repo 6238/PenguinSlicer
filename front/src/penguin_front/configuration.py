@@ -100,6 +100,8 @@ def register(app):
                      methods=["GET"])
     app.add_url_rule("/api/configuration", "configuration_write", write_configuration,
                      methods=["PUT"])
+    app.add_url_rule("/api/configurations", "configurations_list", list_configurations,
+                     methods=["GET"])
     app.add_url_rule("/api/configuration/file-preview", "configuration_file_preview",
                      file_preview, methods=["POST"])
     app.add_url_rule("/api/profiles/check", "profiles_check", check_profile,
@@ -123,6 +125,16 @@ def _utc(moment):
 
 
 # Reading.
+
+def list_configurations():
+    """`GET /api/configurations`: every configuration of the user, in the order of `/api/me`,
+    each with its printer types for download."""
+    ctx, identity = context(), signed_in()
+    return {"configurations": [
+        {"id": cid, "name": name, "download_printers":
+            merged(DEFAULT_2, current(ctx, cid).differences)["download_printers"]}
+        for cid, name in identity.configurations]}
+
 
 @acts_for_group
 def read_configuration():

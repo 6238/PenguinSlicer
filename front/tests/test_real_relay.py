@@ -381,6 +381,33 @@ def test_a_paired_connectors_printer_messages_reach_the_log_through_the_real_rel
     assert len(log.events("printer_message")) == 6
 
 
+def test_a_printer_connector_moved_through_the_real_relay_prints_in_the_other_configuration(
+        client, connector, bucket, log):
+    """What the stand-in cannot show: that the real relay takes the page's move and the
+    history lines it writes are ones the front server's history keeps, in both configurations."""
+    paired(client, connector)
+    stored(bucket)
+    moved = page(client, "PATCH", f"/api/printer/connectors/{CONNECTOR}",
+                 json={"configuration": USER})
+    assert (moved.status_code, moved.get_json()["configuration"]) == (200, USER)
+    assert connector.sync().status_code == 200              # with the token of before
+    listed = page(client, "GET", "/api/printers?configurations=all").get_json()
+    assert [(p["name"], p["configuration"]) for p in listed["printers"]] == [("Shop H2S", USER)]
+    for group, how, other in ((GROUP, "moved_out", "Only me"),
+                              (USER, "moved_in", "Development Group")):
+        entries = page(client, "GET", "/api/configuration/history",
+                       headers={"X-PenguinSlicer-Group": group}).get_json()["entries"]
+        assert {"what": "printer_connector", "how": how, "name": "Shop",
+                "configuration": other} in [line for entry in entries for line in entry["lines"]]
+    assert log.events("configuration_history_failed") == []
+    # Sliced in the Onshape group, sent to the printer where it is now.
+    sent = page(client, "POST", "/api/printer/deliveries",
+                json={"slice": JOB, "printer": connector.printer},
+                headers={"X-PenguinSlicer-Group": USER})
+    assert sent.status_code == 202, sent.get_json()
+    assert connector.job()["id"] == sent.get_json()["delivery"]["id"]
+
+
 def test_a_camera_picture_of_the_largest_size_reaches_the_page_and_no_line(
         client, connector, log, sentry_sent):
     """The connector's request is larger than any other the front server takes from one: the

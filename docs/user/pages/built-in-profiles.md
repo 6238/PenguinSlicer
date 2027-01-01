@@ -60,7 +60,7 @@ nozzle PenguinSlicer offers for them. The temperatures and speeds are Orca Slice
 
 ### The other built-in filaments
 
-The built-in default also holds PLA, whose one profile, Standard, takes Medium and turns supports on, and G-Flex PETG, whose one profile, Standard, takes Medium with Structural's changes and the filament maker's lower temperature and fan. A profile an [Onshape group](glossary.md#onshape-group) adds in the [configuration area](glossary.md#configuration-area) is checked against what Orca Slicer accepts, and nobody has printed it either; see [Filaments and profiles in the configuration area](filaments-section.md).
+The built-in default also holds PLA, whose one profile, Standard, takes Medium and turns supports on, and G-Flex PETG, whose one profile, Standard, takes Medium with Structural's changes and the filament maker's lower temperature and fan. A profile someone adds in the [configuration area](glossary.md#configuration-area) is checked against what Orca Slicer accepts, and nobody has printed it either; see [Filaments and profiles in the configuration area](filaments-section.md).
 
 ## What every profile shares
 

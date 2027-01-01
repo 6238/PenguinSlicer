@@ -204,18 +204,22 @@ Now, in PenguinSlicer, on any computer:
 
 ![The Printers section with no printer connector](picture:printers-empty)
 
-1. At the top of the panel, press the gear after the configuration's name. The
+1. At the top of the panel, press the gear after the help icon. The
    [configuration area](glossary.md#configuration-area) opens over the panel.
-2. In its list of sections, choose **Printers**. In a narrow panel, open the list from the menu
+2. In the bar at its top, choose whose printer it is to be. Sam chooses Quillmont Makers, so that
+   everyone there can send to it. Without a printer yet, the bar starts on
+   [Only me](glossary.md#only-me): leave it there for a printer that only you use. If you belong to no Onshape group, there is nothing to
+   choose.
+3. In the list of sections, choose **Printers**. In a narrow panel, open the list from the menu
    at the top of the configuration area. With nothing set up, the section says "No printer
    connector is paired yet."
-3. Choose **Add a printer connector**. The screen says where the printer connector runs, with
-   a link, **How to run it**, to the steps above.
-4. Under **Code**, type the pairing code the printer connector shows. Capitals or small letters
+4. Choose **Add a printer connector**. The screen names the configuration it goes into, and says where
+   the printer connector runs, with a link, **How to run it**, to the steps above.
+5. Under **Code**, type the pairing code the printer connector shows. Capitals or small letters
    both work, with or without the hyphen.
-5. Under **Name for this printer connector**, type a name people will know it by, such as the
+6. Under **Name for this printer connector**, type a name people will know it by, such as the
    room it is in. Sam types Shop.
-6. Press **Pair**.
+7. Press **Pair**.
 
 ![Add a printer connector](picture:pair-task)
 
@@ -306,8 +310,8 @@ names the model you chose:
 [When the printer connector cannot add a Prusa](printers-section.md#when-the-printer-connector-cannot-add-a-prusa)
 has every form of the message.
 
-Bambu Lab printers go on working through it meanwhile. If another printer connector of your Onshape
-group can add the Prusa, the panel offers it. It must be on the same network as the printer.
+Bambu Lab printers go on working through it meanwhile. If another printer connector of the same
+configuration can add the Prusa, the panel offers it. It must be on the same network as the printer.
 
 ## The nozzles
 
@@ -364,5 +368,5 @@ Three things to remember from here:
   [printer type](glossary.md#printer-type) instead, with the nozzle to slice for. In the **Printers** section, under **For download**, choose
   **Add a printer type for download**. Choose the **Model**, such as Bambu Lab P2S, its
   **Nozzle** and, where the size has both, its **Flow**, then press **Add**. The printer type
-  then appears on the Settings step under **For download**, and you print its files by
+  then appears in the Printer menu on the Settings step, marked For download, and you print its files by
   downloading them.

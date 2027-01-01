@@ -37,7 +37,7 @@ export function createPairTask({ api, store, printersList = null }) {
   }
   const canPair = () => !busy && /[A-Za-z0-9]/.test(code) && Boolean(name.trim()) && !nameText();
 
-  // After a lost answer: whether the Onshape group now has a connector of this name paired by you.
+  // After a lost answer: whether the configuration shown now has a connector of this name paired by you.
   async function pairedMeanwhile(wanted) {
     const answer = await api.get('/api/printers');
     if (!answer.ok || !isObject(answer.body) || !Array.isArray(answer.body.connectors)) return false;

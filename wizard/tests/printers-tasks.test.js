@@ -12,9 +12,10 @@ import { ADDITION_RESEND_FOR_S, createAddPrinterTask } from '../src/config/print
 import { createConnectorForm } from '../src/config/printers/connector-form.js';
 import { ADDITION_ID_RE } from '../src/config/printers/ids.js';
 import { createPairTask } from '../src/config/printers/pair-task.js';
+import { createConfigurationView } from '../src/config/view.js';
 import { createStore } from '../src/state.js';
 import { FakeClock, settle } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, printersExample, steps } from './fakes/front_server.js';
+import { FakeFrontServer, choosingExample, errorReport, printersExample, steps } from './fakes/front_server.js';
 import { LIST, byName, connectorNamed, stateOf } from './printers-fixtures.js';
 
 const SHOP = connectorNamed('Shop');
@@ -37,7 +38,7 @@ test('a printer connector\'s rename: one PATCH of its name, the green line, a ta
   const form = createConnectorForm({ api, store, connectorId: SHOP.id, printersList });
   assert.deepEqual(form.model().printers.map((p) => p.name), ['Garage P2S', 'Shop H2S']);
   form.setName('alex\'s HOUSE');
-  assert.equal(form.model().nameProblem, 'Another printer connector of this Onshape group is named alex\'s HOUSE.');
+  assert.equal(form.model().nameProblem, 'The configuration already has a printer connector named alex\'s HOUSE.');
   assert.equal(form.valid(), false);
   form.setName(' Workshop ');
   server.script('PATCH', /connectors\/d/, steps.answer(200, { connector: SHOP.id, name: 'Workshop', revision: 5 }));
@@ -81,7 +82,7 @@ test('Add a printer connector: Pair off until a code and a free name, then one P
   assert.equal(task.model().canPair, false);
   task.setCode(' 7K2-9QX ');
   task.setName('Shop');
-  assert.equal(task.model().nameProblem, 'Another printer connector of this Onshape group is named Shop.');
+  assert.equal(task.model().nameProblem, 'The configuration already has a printer connector named Shop.');
   assert.equal(task.model().canPair, false);
   task.setName(' Garage ');
   assert.equal(task.model().canPair, true);
@@ -89,6 +90,36 @@ test('Add a printer connector: Pair off until a code and a free name, then one P
   assert.deepEqual(paired, { ok: true, name: 'Garage' });
   assert.deepEqual(JSON.parse(server.made('POST', '/api/printer/connectors')[0].body), { code: '7K2-9QX', name: 'Garage' });
   assert.equal(task.typed(), false, 'what was typed goes once paired');
+});
+
+test('added to the configuration shown: the printer connector, a printer on it, each named so', async () => {
+  const { server, store, api, clock } = setUp();
+  const me = choosingExample('wizard-front/me.json');
+  store.set({ user: me.user, configurations: me.configurations });
+  const onlyMe = createConfigurationView({ store, api, configuration: me.user.id });
+  const task = createPairTask({ api: onlyMe.api, store: onlyMe.store });
+  task.setCode('7K2-9QX');
+  task.setName('Shop');
+  assert.equal(task.model().nameProblem, null, 'the name is taken in the configuration in use alone');
+  await task.pair();
+  assert.equal(server.made('POST', '/api/printer/connectors')[0].headers['x-penguinslicer-group'], me.user.id);
+
+  store.set({ printers: { ...choosingExample('wizard-front/printers-every-configuration.json'), answeredAt: clock.now() } });
+  const house = onlyMe.store.get().printers.connectors[0];
+  const added = createAddPrinterTask({ api: onlyMe.api, store: onlyMe.store, clock, connectorId: house.id });
+  for (const [key, value] of Object.entries({ name: 'Bench H2S', serial: '0938FE000000099', address: '192.0.2.77', access_code: '87654321' })) added.set(key, value);
+  const told = [];
+  added.onDone(({ lines }) => told.push(...lines));
+  added.add();
+  await settle();
+  const [request] = server.made('POST', '/api/printer/printers');
+  assert.equal(request.headers['x-penguinslicer-group'], me.user.id);
+  const { printers } = store.get();
+  store.set({ printers: { ...printers, additions: [{
+    id: JSON.parse(request.body).addition, printer: printersExample('printer-add-accepted.json').printer, connector: house.id, configuration: me.user.id,
+    name: 'Bench H2S', state: 'added', result: 'applied', existing: null, by: { name: 'Alex Chen', you: true }, asked_at: '2026-12-17T20:00:00Z',
+  }] } });
+  assert.deepEqual(told, ['Bench H2S is added. Only you can send to it.']);
 });
 
 test('Add a printer connector refused: a wrong code under the fields, the code kept', async () => {
@@ -142,7 +173,7 @@ test('Add a printer: off until every field is good, the addition id made at the 
   assert.equal(task.model().problems.serial, 'A serial number has 8 to 32 letters and digits.');
   assert.equal(task.model().canAdd, false);
   fill(task, { name: 'garage h2s' });
-  assert.equal(task.model().problems.name, 'Another printer of this Onshape group is named garage h2s.');
+  assert.equal(task.model().problems.name, 'The configuration already has a printer named garage h2s.');
   fill(task, { address: ' 192.0.2.77 ' });
   assert.equal(task.model().canAdd, true);
   await task.add();

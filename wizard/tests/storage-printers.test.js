@@ -21,13 +21,13 @@ async function open(records, { tab = new FakeTab(), user = USER, locks = new Fak
     openRecords: () => records.open(), locks, tab, clock: new FakeClock(), newId: () => { n += 1; return `plate-${n}`; },
     report: () => {},
   });
-  const begun = await storage.begin({ user, groups: GROUPS });
+  const begun = await storage.begin({ user, configurations: GROUPS });
   return { storage, tab, ...begun };
 }
 
 test('a plate has no target, nozzle or slices until set, and the empty plate holds none of the keys', async () => {
   const { storage, plate } = await open(new FakeRecords());
-  assert.deepEqual(storage.plateTarget(), { target: null, nozzle: null, nozzle_preselected: false, slices: {} });
+  assert.deepEqual(storage.plateTarget(), { group: GROUPS[0].id, target: null, nozzle: null, nozzle_preselected: false, slices: {} });
   for (const key of ['target', 'nozzle', 'slices']) assert.equal(key in plate, false);
 });
 
@@ -36,7 +36,7 @@ test('the target, the nozzle chosen and the slices per printer type and nozzle a
   const tab = new FakeTab();
   const locks = new FakeLocks();
   const first = await open(records, { tab, locks: locks.forTab('A') });
-  assert.equal(await first.storage.setPlateTarget({ target: TARGET, nozzle: NOZZLE, nozzle_preselected: true }), true);
+  assert.equal(await first.storage.setPlateTarget({ target: TARGET, nozzle: NOZZLE, nozzle_preselected: true, group: 'g2' }), true);
   await first.storage.setPlateSlice('Bambu Lab H2S 0.6 nozzle|high_flow', 's1');
   await first.storage.setPlateSlice('Bambu Lab H2S 0.4 nozzle|standard', 's2');
   await first.storage.setPlateSlice('Bambu Lab H2S 0.4 nozzle|standard', null);
@@ -45,7 +45,7 @@ test('the target, the nozzle chosen and the slices per printer type and nozzle a
   locks.closeTab('A');
   const again = await open(records, { tab, locks: locks.forTab('A') });
   assert.deepEqual(again.storage.plateTarget(), {
-    target: TARGET, nozzle: { diameter_mm: 0.4, flow: 'standard' }, nozzle_preselected: false, slices: { 'Bambu Lab H2S 0.6 nozzle|high_flow': 's1' },
+    group: 'g2', target: TARGET, nozzle: { diameter_mm: 0.4, flow: 'standard' }, nozzle_preselected: false, slices: { 'Bambu Lab H2S 0.6 nozzle|high_flow': 's1' },
   });
 });
 
@@ -61,11 +61,11 @@ test('a stored plate whose target is no object is one the page cannot read, and 
   assert.deepEqual(again.plate.parts, []);
 });
 
-test('lastPrinter/<group> is kept per Onshape group and cleared for a different user', async () => {
+test('lastPrinter/<group>, a page of before\'s, is read for its configuration and cleared for a different user', async () => {
   const records = new FakeRecords();
   const { storage } = await open(records);
   assert.equal(await storage.lastPrinter(GROUPS[0].id), null);
-  assert.equal(await storage.setLastPrinter(GROUPS[0].id, 'p2179899153f1b1a3'), true);
+  records.map.set(lastPrinterKey(GROUPS[0].id), 'p2179899153f1b1a3');
   assert.equal(await storage.lastPrinter(GROUPS[0].id), 'p2179899153f1b1a3');
   assert.equal(await storage.lastPrinter('6202bb11c0ffee0098765432'), null);
   assert.equal(lastPrinterKey('g1'), 'lastPrinter/g1');

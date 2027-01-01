@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="1af92e970dd41d1c9d2eb778e7381b75f45c3e18a1d89e2aaa5dcffcb87e39b4">
+<meta name="penguin-docs-inputs" content="5243fb618b4c9ae0c546c1dfe75a9a1ccc8251fca97863297ca030c177611a6f">
 <title>What PenguinSlicer keeps about you · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -77,7 +77,7 @@ and for how long, who can see it, and how to stop using it.</p>
 in Onshape. It reads:</p>
 <ul>
 <li>when you sign in: your name, your Onshape user id, and the names and ids of the companies and
-classrooms you belong to;</li>
+classrooms you belong to. It reads those companies and classrooms again after 30 days;</li>
 <li>when you click a part: the list of parts in that Part Studio, or what that Assembly is made of,
 with its units, and the shape of the part you clicked.</li>
 </ul>
@@ -93,37 +93,41 @@ the rest:</p>
 <colgroup><col class="w60"><col class="w40"></colgroup>
 <thead>
 <tr>
-<th class="cell-mid">What</th>
+<th class="cell-text">What</th>
 <th class="cell-mid">How long</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-mid">The shapes of the parts you slice</td>
+<td class="cell-text">The shapes of the parts you slice</td>
 <td class="cell-mid">Until 2 hours after they were last used</td>
 </tr>
 <tr>
-<td class="cell-mid">The <a href="/docs/glossary#sliced-file">sliced file</a></td>
+<td class="cell-text">The <a href="/docs/glossary#sliced-file">sliced file</a></td>
 <td class="cell-mid">2 hours after the slice, or after its last print</td>
 </tr>
 <tr>
-<td class="cell-mid">A print you sent: your name, the parts' names and how it went</td>
+<td class="cell-text">A print you sent: your name, the parts' names and how it went</td>
 <td class="cell-mid">Until a day after the print ends</td>
 </tr>
 <tr>
-<td class="cell-mid">Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration, and its last 100 saved changes with the name of who made each</td>
-<td class="cell-mid">As long as the Onshape group uses PenguinSlicer</td>
+<td class="cell-text">Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration and your own, <a href="/docs/glossary#only-me">Only me</a>, each with its last 100 saved changes and the name of who made each</td>
+<td class="cell-mid">As long as the Onshape group, or you, use PenguinSlicer</td>
 </tr>
 <tr>
-<td class="cell-mid">Each <a href="/docs/glossary#printer-connector">printer connector</a> and printer: its name, the last four characters of the <a href="/docs/glossary#serial-number">serial number</a>, and who set it up</td>
+<td class="cell-text">Which printer you last printed on, so that new parts start on it</td>
+<td class="cell-mid">Until you print on another</td>
+</tr>
+<tr>
+<td class="cell-text">Each <a href="/docs/glossary#printer-connector">printer connector</a> and printer: its name, the last four characters of the <a href="/docs/glossary#serial-number">serial number</a>, and who set it up</td>
 <td class="cell-mid">Until someone removes it</td>
 </tr>
 <tr>
-<td class="cell-mid">The record of what happened, described below</td>
+<td class="cell-text">The record of what happened, described below</td>
 <td class="cell-mid">90 days</td>
 </tr>
 <tr>
-<td class="cell-mid">Reports of faults, which hold ids in place of names</td>
+<td class="cell-text">Reports of faults, which hold ids in place of names</td>
 <td class="cell-mid">30 days</td>
 </tr>
 </tbody>
@@ -165,9 +169,8 @@ and is dropped within 2 minutes. It is not saved.</li>
 and who sent it. While a printer's printer connector is online, they also see the printer's IP address
 and what opens it: the serial number and access code of a Bambu Lab printer, or the PrusaLink username
 and password of a Prusa. On a printer whose camera PenguinSlicer can read, they can take a picture.</li>
-<li>Someone who leaves your Onshape group may keep all of that access until they sign in to
-PenguinSlicer again. Their sign-in lasts for as long as they use PenguinSlicer at least once every
-30 days.</li>
+<li>Nobody else sees what is in Only me or what its printers are printing.</li>
+<li>PenguinSlicer reads who belongs to an Onshape group when each person signs in, and again after 30 days.</li>
 <li>People who were never in your Onshape group see nothing of yours in PenguinSlicer.</li>
 <li>The people who run PenguinSlicer can read everything the server keeps. They do so to find faults
 and to answer you, and they use AI coding assistants for that work, which read the same records.</li>

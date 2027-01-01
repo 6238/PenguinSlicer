@@ -80,13 +80,12 @@ FRONT_REPORTS = {
     },
     "front.group_not_allowed": {
         "status": 403, "retryable": False, "kind": USER,
-        "message": "You are not in that Onshape group.",
-        "remedy": "Choose one of your own Onshape groups and try again.",
+        "message": "That configuration is not one of yours.",
+        "remedy": "Reload the page, then try again.",
     },
     "front.configuration_changed": {
         "status": 409, "retryable": False, "kind": USER,
-        "message": "Someone else changed the configuration before this change was saved, "
-                   "so it was not saved.",
+        "message": "The configuration changed before this change was saved, so it was not saved.",
         "remedy": "Reload the configuration and make the change again.",
     },
     "front.configuration_invalid": {

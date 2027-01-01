@@ -19,6 +19,7 @@ from front_helpers import front
 from panel_helpers import pick_body, post_pick
 from penguin_front import reduced_log, sentry
 from penguin_front.buckets import FolderBucket
+from penguin_front.cookie import Identity
 from penguin_front.identity import GROUP_HEADER
 from penguin_front.log import Log
 from penguin_front.reduced_log import Record
@@ -293,6 +294,28 @@ def test_a_sign_in_is_whole_only_when_every_group_it_names_is_kept_in_full():
                                  "groups": [{"id": FULL}, {"id": OTHER}], "reduced": True}
 
 
+def test_onshapes_list_of_groups_is_whole_only_when_every_group_it_names_is_kept_in_full():
+    """Whichever group the request acts for."""
+    record = Record((FULL,))
+
+    def kept(body):
+        line = {"component": "front", "event": "onshape_answer", "step": "groups", "endpoint": "/companies",
+                "status": 200, "body": body}
+        with flask.Flask("test").test_request_context("/"):
+            flask.g.penguin_identity = types.SimpleNamespace(user_name=PLANTED["person"], groups=((FULL, "a"),))
+            return line, record.kept(line)
+
+    own, other = {"id": FULL, "name": "a"}, {"id": OTHER, "name": PLANTED["group"]}
+    line, whole = kept(json.dumps({"items": [own]}))
+    assert whole == line
+    for body, listed in ((json.dumps({"items": [own, other]}), 2),
+                         (json.dumps({"items": [own, {"name": PLANTED["group"]}]}), 2),
+                         (json.dumps({"items": [own, other]})[:-9], None), (json.dumps({"items": []}), 0)):
+        line, out = kept(body)
+        del line["body"]
+        assert out == {**line, **({} if listed is None else {"parts_listed": listed}), "reduced": True}
+
+
 def test_a_line_that_cannot_be_reduced_is_never_written_whole(monkeypatch):
     monkeypatch.setattr(reduced_log, "_Rules", None)
     assert reduced("front", "error", detail=PLANTED["part"]) == {
@@ -309,8 +332,8 @@ def test_the_group_in_use_decides(groups, checked, header, full):
     record = Record((FULL,))
     app = flask.Flask("test")
     with app.test_request_context("/", headers={GROUP_HEADER: header} if header else {}):
-        flask.g.penguin_identity = types.SimpleNamespace(user_name=PLANTED["person"],
-                                                         groups=tuple((one, "x") for one in groups))
+        flask.g.penguin_identity = Identity("u1", PLANTED["person"],
+                                            tuple((one, "x") for one in groups), None, 0)
         flask.g.penguin_group = checked
         line = {"component": "front", "event": "error", "body": "x"}
         assert (record.kept(line) == line) is full and record.in_full_here() is full

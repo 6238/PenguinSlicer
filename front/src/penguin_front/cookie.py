@@ -3,7 +3,7 @@
 
 The cookie holds the user's Onshape id and name, each of their groups by id and name in a
 fixed order, the two tokens Onshape issued (none for the development identity), the time of
-its last use and a format number, as one JSON object. `CookieKey.seal` encrypts it with
+its last use, the time its groups were last read and a format number, as one JSON object. `CookieKey.seal` encrypts it with
 AES-256-GCM under a key derived from the cookie key by HKDF-SHA256, a fresh 12-byte random
 nonce each time, and writes nonce and ciphertext as unpadded base64url; `CookieKey.open`
 gives the `Identity` back, or None for anything that is not a cookie this front server made
@@ -41,6 +41,8 @@ COOKIE_EXTEND_AFTER_S = 86_400
 COOKIE_SIZE_LINE_BYTES = 3_800
 #: The cookie's format. A cookie of every format up to this one is read.
 COOKIE_FORMAT = 1
+#: The name of a user's own configuration, which the cookie never holds.
+ONLY_ME = "Only me"
 #: What the key is derived for, so the same secret could never serve as another key.
 _KEY_INFO = b"penguinslicer cookie key"
 _NONCE_BYTES = 12
@@ -51,25 +53,32 @@ _MAX_TEXT = 8_192
 @dataclass(frozen=True)
 class Identity:
     """Who is signed in: the user key and name, the groups as (id, name) pairs in their
-    fixed order, Onshape's tokens (None for the development identity), and the cookie's
-    last-use time in whole seconds since the epoch."""
+    fixed order, Onshape's tokens (None for the development identity), the cookie's
+    last-use time in whole seconds since the epoch, and when the groups were last read from
+    Onshape (None in a cookie that does not say)."""
 
     user_id: str
     user_name: str
     groups: tuple
     tokens: dict | None
     used_at: int
+    groups_read_at: int | None = None
 
     def used(self, moment):
         """The same sign-in, last used at `moment`."""
         return replace(self, used_at=int(moment))
 
+    @property
+    def configurations(self):
+        """What the user can use, as (id, name) pairs in the order every menu keeps: Only me,
+        whose id is the user's own, then the Onshape groups. The cookie's groups of a user in
+        no Onshape group are that user alone, so they have only Only me."""
+        return ((self.user_id, ONLY_ME),
+                *(group for group in self.groups if group[0] != self.user_id))
+
     def group_name(self, group_id):
-        """The name of the group `group_id`, or None when the cookie does not list it."""
-        for listed, name in self.groups:
-            if listed == group_id:
-                return name
-        return None
+        """The name of the configuration `group_id`, or None when it is none of the user's."""
+        return dict(self.configurations).get(group_id)
 
 
 def _aead(secret):
@@ -95,6 +104,8 @@ class CookieKey:
             "groups": [{"id": gid, "name": name} for gid, name in identity.groups],
             "tokens": identity.tokens,
             "used_at": identity.used_at,
+            **({} if identity.groups_read_at is None
+               else {"groups_read_at": identity.groups_read_at}),
         })
 
     def seal_fitted(self, identity, name=COOKIE_NAME):
@@ -199,6 +210,7 @@ def _identity(fields):
             or not all(isinstance(g, dict) and _text(g.get("id")) and
                        isinstance(g.get("name"), str) for g in groups):
         return None
-    tokens = fields.get("tokens")
+    tokens, read_at = fields.get("tokens"), fields.get("groups_read_at")
     return Identity(user["id"], user["name"], tuple((g["id"], g["name"]) for g in groups),
-                    tokens if isinstance(tokens, dict) else None, fields["used_at"])
+                    tokens if isinstance(tokens, dict) else None, fields["used_at"],
+                    read_at if _whole(read_at) else None)

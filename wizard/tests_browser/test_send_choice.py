@@ -67,18 +67,17 @@ def test_the_icon_counts_the_free_printers_and_its_details_list_them(page, serve
 def test_the_send_step_picks_a_printer_from_the_menu_and_sends_to_it(page, server):
     w = open_send(page, server)
     w.until("return document.querySelector('#send-printer-choice') !== null;")
-    w.until("return document.querySelector('#btn-do').textContent === 'Send to Garage H2S';")
+    w.until("return document.querySelector('#btn-do').textContent === 'Send to Shop H2S';")       # the last printer
     nozzle = page.locator("#send-summary .send-nozzle").inner_text()
     assert "Nozzle chosen: 0.6 mm High Flow" in nozzle
-    assert "On Garage H2S now: 0.6 mm High Flow" in nozzle
+    assert "On Shop H2S now: 0.6 mm High Flow" in nozzle
     # two printer connectors: the plate-clear line names the printer's
     w.until("return document.querySelector('#send-printer .plate-clear-line') !== null;")
     assert "(printer connector " in page.locator("#send-printer .plate-clear-line").inner_text()
     page.click("#send-printer-choice")
-    page.locator("#send-summary .pick-item", has_text="Shop H2S").click()
-    w.until("return document.querySelector('#btn-do').textContent === 'Send to Shop H2S';")
+    page.locator("#send-summary .pick-item", has_text="Garage H2S").click()
+    w.until("return document.querySelector('#btn-do').textContent === 'Send to Garage H2S';")
     page.click("#btn-do")
     sent = [json.loads(b) for (m, p, b) in server.until_body(lambda m, p, b: m == "POST" and p == "/api/printer/deliveries")
             if m == "POST" and p == "/api/printer/deliveries"]
-    shop = next(p for p in two_printers()["printers"] if p["name"] == "Shop H2S")
-    assert sent[-1]["printer"] == shop["id"]
+    assert sent[-1]["printer"] == GARAGE

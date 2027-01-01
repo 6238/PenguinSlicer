@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="ffad8f5d890784e09380eac0693497a3149ac4482c5ba2ff6c2a58c6cf7d3121">
+<meta name="penguin-docs-inputs" content="69fcf9aebf1462b429f15441aac976796b589eeeb8a6b7d1560d729cfe187ce6">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -70,66 +70,64 @@
 <p class="docs-crumb">Reference · The five steps</p>
 <h1 id="the-settings-step">The Settings step</h1>
 <!-- covers: screens step:settings -->
-<p>On the Settings step you choose how your parts are printed: which
-<a href="/docs/glossary#filament">filament</a>, on which printer and nozzle, with which
+<p>On the Settings step you choose how your parts are printed: on which printer and nozzle, in which
+<a href="/docs/glossary#filament">filament</a>, with which
 <a href="/docs/glossary#profile">profile</a>, and the few settings people most often change for one print. Every
 other setting is one button away, in <a href="/docs/glossary#advanced-settings">advanced settings</a>. The
-filaments, printers and profiles on offer come from your
-<a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration, which anyone in it can change in the
+filaments and profiles on offer come from the <a href="/docs/glossary#configuration">configuration</a> the printer
+belongs to, which anyone who can use the printer can change in the
 <a href="/docs/glossary#configuration-area">configuration area</a> behind the gear in the header.</p>
-<h2 id="filament-printer-nozzle-and-profile">Filament, Printer, Nozzle and Profile</h2>
-<p><img src="/docs/assets/settings-step.7c791a845dd2.png" alt="The Settings step with PETG and the Structural profile chosen for the printer Shop H2S" width="480" height="640"></p>
-<p>The four fields come in this order, one under the other, because each choice limits the next.</p>
-<h3 id="filament">Filament</h3>
-<p>The <strong>Filament</strong> menu lists your Onshape group's filaments by name, in alphabetical order. A
-filament has no colour in PenguinSlicer, so two filaments of one material are told apart by their
-names.</p>
-<p>A filament that cannot be printed on the chosen printer and nozzle is greyed with &quot;Not for this
-printer&quot;. One that PenguinSlicer can no longer slice, because PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a> no longer has it, is
-greyed with &quot;Can no longer be sliced&quot;. If no filament fits the printer, the step says, for example,
-&quot;None of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the
-configuration.&quot; and Next is off.</p>
-<p>Choosing another filament also chooses that filament's first profile.</p>
-<p>New parts start on PETG with the Structural profile. If the configuration no longer offers that
-pair, or the printer cannot print it, they start on PETG's first profile that the printer can print.
-Failing that, they start on the first filament by name that it can.</p>
+<h2 id="printer-nozzle-filament-and-profile">Printer, Nozzle, Filament and Profile</h2>
+<p><img src="/docs/assets/settings-step.a00f04504889.png" alt="The Settings step with PETG and the Structural profile chosen for the printer Shop H2S" width="480" height="640"></p>
+<p>The four fields come in this order, one under the other. Each one depends only on the fields above
+it, so a choice never changes a field above the one you chose.</p>
 <h3 id="printer">Printer</h3>
-<p>The <strong>Printer</strong> menu lists your Onshape group's printers that PenguinSlicer can send to, by name.
-Each row has a line under the name with the printer's state and the nozzle fitted on it. The state
+<p>The <strong>Printer</strong> menu lists all the printers you can use that PenguinSlicer can send to, whichever document
+is open: those of each <a href="/docs/glossary#onshape-group">Onshape group</a> you belong to, and those of
+<a href="/docs/glossary#only-me">Only me</a>, your own configuration. Each configuration's printers stand under
+its name. If you belong to no Onshape group, there are no such headings.</p>
+<p><img src="/docs/assets/printer-menu.3e0acd27ec9c.png" alt="The Printer menu open, with the printers under the name of their configuration" width="480" height="640"></p>
+<p>Each row has a line under the name with the printer's state and the nozzle fitted on it, such as
+Free · 0.4 mm standard nozzle. The state
 is the one the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top right of the panel
 shows, such as Free, Printing with its percentage and who sent the print, or Not connected. A nozzle
 is named by its size and its <a href="/docs/glossary#nozzle-flow">nozzle flow</a>, standard or
 <a href="/docs/glossary#high-flow">High Flow</a>, since the two flows need different settings. A printer whose
-nozzle is not known reads &quot;Nozzle not known&quot;. The nozzle line reads, for example, &quot;Has a 0.6 mm High
-Flow nozzle.&quot;</p>
-<p>Under <strong>For download</strong>, the menu then lists each <a href="/docs/glossary#printer-type">printer type</a> your
-Onshape group added for download. PenguinSlicer slices for these but does not send to them: you
-download the <a href="/docs/glossary#sliced-file">sliced file</a> and print it yourself.</p>
-<p>A printer the chosen filament cannot be printed on is greyed, with a line saying which filament it
-is not for.</p>
-<p>You can switch between a Bambu Lab printer and a Prusa with any filament that works on both, such as the
-built-in PETG, PLA and G-Flex PETG (<a href="/docs/filaments-and-profiles#filaments-on-a-prusa">Filaments on a Prusa</a>).
-The profile, its Layers and your changes stay. Orca's print settings, the temperatures and the build plate
-become those of the printer you choose, so the parts are laid out on its plate, 250 × 210 mm for a Prusa
-MK3S+, and sliced again.</p>
+nozzle is not known reads &quot;Nozzle not known&quot;.</p>
+<p>After a configuration's printers, the menu lists each <a href="/docs/glossary#printer-type">printer type</a> added
+to that configuration for download, marked <strong>For download</strong>. PenguinSlicer slices for these but does not send to
+them: you download the <a href="/docs/glossary#sliced-file">sliced file</a> and print it yourself.</p>
 <p>With only one printer and nothing for download, the field is a plain line, not a menu.</p>
 <p>New parts start on a printer PenguinSlicer can send to, picked in this order: the printer you last
-sent a print to in this Onshape group, if it is still listed; otherwise the first printer that is
-connected, in alphabetical order of name; otherwise the first printer in alphabetical order; with
-no printer, the first printer type under For download; and with none of those, an H2S with a 0.6 mm
+sent a print to, from any document and on any computer, if it is still listed; otherwise the first
+printer in the menu that is connected; otherwise the first printer in the menu; with
+no printer, the first printer type for download; and with none of those, an H2S with a 0.6 mm
 High Flow nozzle.</p>
 <p>With no printer PenguinSlicer can send to, the field is called <strong>Printer type</strong> and lists every
 printer type PenguinSlicer slices for, under one of these lines:</p>
 <ul>
-<li>&quot;For a download. This Onshape group has no printer yet.&quot;</li>
-<li>&quot;For a download. PenguinSlicer cannot send to this Onshape group's printers yet.&quot; Your Onshape
-group has printers, but none PenguinSlicer can send to.</li>
+<li>&quot;For a download. You have no printer yet.&quot;</li>
+<li>&quot;For a download. PenguinSlicer cannot send to your printers yet.&quot; You have printers, but none
+PenguinSlicer can send to.</li>
 </ul>
 <p>Choosing a printer or printer type sets what the parts are laid out and sliced for: its plate size,
 its height limit and its profiles. It also chooses the nozzle for you, as <a href="/docs/settings-step#nozzle">Nozzle</a>
 below says. When the
 plate size changes, the Layout step moves every <a href="/docs/glossary#instance">instance</a> so that the layout
 keeps its place around the plate's centre.</p>
+<p>Your parts stay when you choose another printer. They are laid out and sliced again when the new
+printer needs it. The Filament and Profile menus then offer the filaments and profiles of the
+configuration that printer belongs to. A filament and a profile of the same name stay chosen, with your
+changes. When there is none, PenguinSlicer chooses one, and a line under Profile says so until your next choice:</p>
+<ul>
+<li>&quot;Home P1P has no Structural profile for PETG.&quot;, then the name of the profile chosen.</li>
+<li>&quot;Home P1P has no PLA set up.&quot; with &quot;PETG and Structural are chosen.&quot;</li>
+</ul>
+<p>You can switch between a Bambu Lab printer and a Prusa with any filament that works on both, such as the
+built-in PETG, PLA and G-Flex PETG (<a href="/docs/filaments-and-profiles#filaments-on-a-prusa">Filaments on a Prusa</a>).
+Orca's print settings, the temperatures and the build plate
+become those of the printer you choose, so the parts are laid out on its plate, 250 × 210 mm for a Prusa
+MK3S+, and sliced again.</p>
 <h3 id="nozzle">Nozzle</h3>
 <p>The <strong>Nozzle</strong> menu lists the chosen printer's nozzles, each by its size and flow. The nozzle fitted
 on the printer now is marked in green with the printer's name. When the printer is not connected,
@@ -153,8 +151,23 @@ says which nozzle to fit (<a href="/docs/send-step#the-nozzle">The nozzle</a>). 
 step keeps the nozzle chosen in the same way.</p>
 <p>For a printer type, the menu lists the sizes and flows PenguinSlicer slices for on that model.
 <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a> explains sizes and flows.</p>
+<h3 id="filament">Filament</h3>
+<p>The <strong>Filament</strong> menu lists the filaments of the configuration the chosen printer belongs to, by name, in
+alphabetical order. The name of the configuration is the heading of the open menu when you have more than one. A
+filament has no colour in PenguinSlicer, so two filaments of one material are told apart by their
+names.</p>
+<p>A filament that cannot be printed on the chosen printer and nozzle is greyed with &quot;Not for this
+printer&quot;. One that PenguinSlicer can no longer slice, because PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a> no longer has it, is
+greyed with &quot;Can no longer be sliced&quot;. If no filament fits the printer, the step says, for example,
+&quot;None of the filaments in this configuration fits Shop H2S. Add one with Add a filament in the
+configuration.&quot; and Next is off.</p>
+<p>Choosing another filament also chooses that filament's first profile.</p>
+<p>New parts start on PETG with the Structural profile. If the configuration no longer offers that
+pair, or the printer cannot print it, they start on PETG's first profile that the printer can print.
+Failing that, they start on the first filament by name that it can.</p>
 <h3 id="profile">Profile</h3>
-<p>The Profile menu lists the chosen filament's profiles by the names your Onshape group gave them.
+<p>The Profile menu lists the chosen filament's profiles by the names given to them in the configuration,
+with the name of the configuration as its heading when you have more than one.
 Point at a profile in the open menu to see what it is for.</p>
 <p>The built-in PETG offers four:</p>
 <ul>
@@ -278,9 +291,8 @@ or profile therefore clears every change. From your first change until they are 
 under the Profile menu warns you, for example &quot;Changing the filament or the profile clears your 2
 changes.&quot;</p>
 <h2 id="the-summary">The summary</h2>
-<p><img src="/docs/assets/change-details.083a8e7c76f4.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
-<p>From the Settings step on, three short lines under the header sum up what you are printing, the same
-on every step:</p>
+<p><img src="/docs/assets/change-details.449fa4cc2714.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
+<p>Three short lines under the header sum up what you are printing, the same on every step:</p>
 <ol>
 <li>The parts and instances, such as 2 parts · 3 instances.</li>
 <li>The filament and the profile, such as PETG · Structural, followed by a pill that counts your
@@ -321,7 +333,7 @@ warn you about this: the failure shows only when you slice.</p>
 <p>To print on an H2S with a 0.8 mm nozzle, set the <strong>Supports</strong> menu on this step to Off. That is
 enough: the same profiles slice on that nozzle with supports off. For a part that needs supports,
 set <strong>Bed adhesion</strong> to Raft and leave Supports on: Raft also widens the support tips, which is what
-Orca asks for there. Or slice the part for another nozzle. A profile your Onshape group saves with
+Orca asks for there. Or slice the part for another nozzle. A profile of your own with
 supports off slices on the 0.8 mm nozzle too.
 <a href="/docs/built-in-profiles#the-four-profiles">The built-in profiles</a> describes each built-in profile.</p>
 <h2 id="notifications-on-this-step">Notifications on this step</h2>
@@ -342,7 +354,7 @@ layout on the Layout step.</li>
 <nav class="page-toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-<li class="docs-nav"><a href="/docs/settings-step#filament-printer-nozzle-and-profile">Filament, Printer, Nozzle and Profile</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#printer-nozzle-filament-and-profile">Printer, Nozzle, Filament and Profile</a></li>
 <li class="docs-nav"><a href="/docs/settings-step#the-quick-changes">The quick changes</a></li>
 <li class="docs-nav"><a href="/docs/settings-step#the-summary">The summary</a></li>
 <li class="docs-nav"><a href="/docs/settings-step#the-check-of-a-profile">The check of a profile</a></li>

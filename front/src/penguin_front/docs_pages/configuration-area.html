@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="15fb1ea5a2b13c3812e84271f23e5529817fdf9cdb4292fecdbd1208d9d73849">
+<meta name="penguin-docs-inputs" content="4a1f24539940892196e3b094f8a9008ad4a8c0742621670af358fca08f9e4030">
 <title>The configuration area and the History · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -69,37 +69,50 @@
 <main class="docs">
 <p class="docs-crumb">Reference · The configuration area</p>
 <h1 id="the-configuration-area-and-the-history">The configuration area and the History</h1>
-<p>The <a href="/docs/glossary#configuration-area">configuration area</a> is where your
-<a href="/docs/glossary#onshape-group">Onshape group</a> keeps what everyone in it shares: the printers, the
-<a href="/docs/glossary#printer-type">printer types</a> it slices for without sending to them, the filaments with
+<p>The <a href="/docs/glossary#configuration-area">configuration area</a> is where you see and change a
+<a href="/docs/glossary#configuration">configuration</a>: its printers, the
+<a href="/docs/glossary#printer-type">printer types</a> you slice for without sending to them, its filaments with
 their profiles, and the History of every change. The Printers section and the filaments have pages
 of their own: <a href="/docs/printers-section">Printers, printer connectors and nozzles</a> and
 <a href="/docs/filaments-section">Filaments and profiles</a>.</p>
 <!-- covers: screens config:history/entries -->
 <h2 id="the-gear">The gear</h2>
-<p>The gear is at the end of the Config line, the second line at the top of the panel, after the name
-of the configuration in use. Its tooltip reads <strong>Configuration</strong>. Press it to open the configuration
-area.</p>
-<p>Everyone in the Onshape group may open it. There is no separate administrator: anyone who can print
-can also add a printer, change a profile or put back an earlier save. That way an Onshape group does
-not depend on one person, and the History is the safety net, since it keeps every change and who
-made it.</p>
+<p>The gear is on the first line at the top of the panel, between the help icon and the
+<a href="/docs/glossary#printer-status-icon">printer-status icon</a>. Its tooltip reads <strong>Configuration</strong>. Press it
+to open the configuration area.</p>
+<p>Everyone in an <a href="/docs/glossary#onshape-group">Onshape group</a> may change its configuration. There is no
+separate administrator: anyone who can print can also add a printer, change a profile or put back an
+earlier save. That way an Onshape group does not depend on one person, and the History is the safety
+net, since it keeps every change and who made it. <a href="/docs/glossary#only-me">Only me</a> is yours alone.</p>
 <p>The configuration area covers the whole panel, the way
 <a href="/docs/glossary#advanced-settings">advanced settings</a> does on the Settings step. Your parts, layout and
 settings stay as they were underneath, and nothing you do in the area clears them. Press <strong>Close</strong>
 at the right end of the bar at the top to go back to them.</p>
-<p>A change saved in the configuration area reaches every user of the Onshape group. Other users see it
+<p>A change saved in an Onshape group's configuration reaches everyone in that Onshape group. Other users see it
 the next time their page reads the configuration again: when they move to another step, open a menu
 or come back to their tab.</p>
+<h2 id="the-configuration-shown">The configuration shown</h2>
+<p><img src="/docs/assets/configuration-menu.d8dd09aee4ec.png" alt="The menu of configurations open in the bar at the top of the configuration area" width="480" height="640"></p>
+<p>A bar runs across the top of the area, the band. It reads Configuration, then the name of the
+configuration shown, with <strong>Close</strong> at its right end. The name is a menu of your configurations: that
+of each Onshape group you belong to, and Only me. Choose another to see and change that one.</p>
+<p>The area opens on the configuration of the printer your parts are for, or on Only me when you have no
+printer. Showing another configuration changes nothing about your parts: they stay on their printer,
+with its filaments and profiles. To print with another configuration, choose one of its printers on
+the Settings step (<a href="/docs/settings-step#printer">The Settings step</a>).</p>
+<p>Everything in the area belongs to the configuration shown: its printers, its filaments and its
+History, and whatever you add goes into it. To add a printer for yourself alone, choose Only me
+first.</p>
+<p>If you belong to no Onshape group, Only me is your one configuration, and its name is plain text.</p>
 <h2 id="the-band-and-the-sections">The band and the sections</h2>
-<p><img src="/docs/assets/config-area-320.ec24494d5539.png" alt="The configuration area in a narrow panel, its menu of sections open" width="320" height="640"></p>
-<p>A bar runs across the top of the area, the band. It reads Configuration · and the Onshape group's
-name, with <strong>Close</strong> at its right end. A long name is cut short, and its tooltip shows it whole.</p>
+<p><img src="/docs/assets/config-area-320.b5ef6f04bb81.png" alt="The configuration area in a narrow panel, its menu of sections open" width="320" height="640"></p>
+<p>A long name in the band is cut short, and its tooltip shows it whole. In a narrow panel the band has a
+second row, which holds the menu of sections and <strong>Close</strong>.</p>
 <p>The sections are:</p>
 <ul>
 <li><strong>Printers</strong>, with <strong>For download</strong> under its list. See
 <a href="/docs/printers-section">Printers, printer connectors and nozzles</a>.</li>
-<li>One section for each of the Onshape group's filaments, in alphabetical order under the heading
+<li>One section for each of the configuration's filaments, in alphabetical order under the heading
 <strong>Filaments</strong>, then <strong>Add a filament</strong>. See <a href="/docs/filaments-section">Filaments and profiles</a>.</li>
 <li><strong>History</strong>, at the foot of the list. See <a href="/docs/configuration-area#the-history">The History</a> below.</li>
 </ul>
@@ -122,7 +135,7 @@ of its own in place of Save.</li>
 place of the buttons, so you answer it where you were looking.</li>
 </ul>
 <p>If you try to leave a screen with changes not saved, by the back button, another section,
-<strong>Close</strong> or a change to another Onshape group, PenguinSlicer asks first, at the top of the screen:</p>
+<strong>Close</strong> or the menu of configurations, PenguinSlicer asks first, at the top of the screen:</p>
 <ul>
 <li>On a screen you were editing: &quot;Shop H2S has changes that are not saved.&quot; with <strong>Save</strong>,
 <strong>Leave without saving</strong> and <strong>Keep editing</strong>.</li>
@@ -130,8 +143,6 @@ place of the buttons, so you answer it where you were looking.</li>
 <strong>Leave</strong> and <strong>Keep going</strong>. Add a filament asks &quot;Leave Add a filament? What you ticked is not
 kept.&quot;</li>
 </ul>
-<p>Changing to another Onshape group closes the area, since the area belongs to the Onshape group it
-was opened for.</p>
 <p>When PenguinSlicer is updated, the page normally reloads itself to take the new version. It never
 does that while you have changes not saved, so an update cannot lose what you typed.</p>
 <h2 id="saving">Saving</h2>
@@ -150,28 +161,27 @@ at the top of the section you went to or, with the configuration area closed, at
 with a button such as <strong>Back to Shop H2S</strong>. That button, or opening the configuration area again,
 shows the screen as you left it, with what you typed. This also holds for adding, changing and
 removing printers and <a href="/docs/glossary#printer-connector">printer connectors</a>.</p>
-<p>What you typed is kept only while the page is open. If you change to another Onshape group before
-such a change is saved, PenguinSlicer names it and asks first.</p>
+<p>What you typed is kept only while the page is open.</p>
 <h2 id="when-another-user-saved-first">When another user saved first</h2>
-<p><img src="/docs/assets/config-conflict.9bf13afc34c5.png" alt="Another user saved first: the amber message, Save again and Revert" width="480" height="640"></p>
+<p><img src="/docs/assets/config-conflict.abb7617d41df.png" alt="Another user saved first: the amber message, Save again and Revert" width="480" height="640"></p>
 <p>Two people can open the same screen and both make changes. PenguinSlicer does not let the second
 save quietly undo the first. When another user saved after you opened the screen, PenguinSlicer
 refuses your save, reads the newer configuration and says what happened in amber above the buttons.
 There are three cases.</p>
 <p>Another user changed something else: &quot;Alex Chen saved a change at 4:32 pm, after you opened this
-screen.&quot; with &quot;Save again to add your change to theirs, or Revert to see theirs.&quot; Press
+screen.&quot; with &quot;Save again to add your change to it, or Revert to see it.&quot; Press
 <strong>Save again</strong> to keep both changes, or <strong>Revert</strong> to drop yours and see the configuration as it
 is now.</p>
 <p>Another user changed the same thing: &quot;Alex Chen changed PETG at 4:32 pm, after you opened this
-screen.&quot; with &quot;Save again to replace their change with yours, or Revert to see theirs.&quot; Save again
+screen.&quot; with &quot;Save again to replace that change with yours, or Revert to see it.&quot; Save again
 puts your version in place of theirs; Revert keeps theirs.</p>
 <p>Another user removed it: &quot;Alex Chen removed Bambu Lab X1 Carbon at 4:32 pm, after you opened this
 screen.&quot; with &quot;Your change is not saved. The button at the top goes back.&quot; There is nothing left to
 save your change to, so there are no buttons. When a whole section was removed, the second sentence
 reads &quot;Your change is not saved. Choose another section.&quot;</p>
 <p>A save made on another day gives the day as well as the time, such as Tue Dec 15, 4:32 pm. When
-PenguinSlicer does not know who made the other save, the message reads, for example, &quot;Another user
-of Quillmont Makers saved a change after you opened this screen.&quot;</p>
+PenguinSlicer does not know who made the other save, the message reads &quot;Another change was
+saved after you opened this screen.&quot;</p>
 <p>Sometimes the newer configuration leaves no room for your change, for example when another user's
 new filaments brought the configuration to its limit of 20. Then there is no Save again: the
 message says what happened, the screen's own button stays off, and its tooltip says why.</p>
@@ -183,17 +193,17 @@ refuses a save as not valid, the fault is PenguinSlicer's. The screen shows &quo
 inside PenguinSlicer.&quot; and nothing is saved; see
 <a href="/docs/when-something-goes-wrong#reporting-a-problem">Reporting a problem</a> for what to send.</p>
 <h2 id="a-configuration-that-cannot-be-used">A configuration that cannot be used</h2>
-<p>Very rarely, PenguinSlicer may no longer be able to read the configuration saved for your Onshape
-group, for example after a change to the rules a configuration must follow. It does not stop you
+<p>Very rarely, PenguinSlicer may no longer be able to read a saved configuration, for example after a change to the rules a configuration must follow. It does not stop you
 printing. At the top of each section it says, for example, &quot;The saved configuration of Quillmont
 Makers cannot be used.&quot; and &quot;PenguinSlicer uses its default until a change is saved here.&quot;</p>
-<p>Until then, everyone in the Onshape group prints with the
+<p>Until then, everyone who uses that configuration prints with the
 <a href="/docs/glossary#built-in-default">built-in default</a>. The next save anyone makes in the area replaces
 the configuration that could not be used, and the History records it as &quot;Replaced the saved
 configuration that could not be used.&quot;</p>
 <h2 id="the-history">The History</h2>
-<p><img src="/docs/assets/history-entries.1a896ee193ab.png" alt="The History with four entries" width="480" height="640"></p>
-<p>The <strong>History</strong> lists every kept change to the configuration, newest first. It keeps the newest 100
+<p><img src="/docs/assets/history-entries.e8545c9d56b5.png" alt="The History with four entries" width="480" height="640"></p>
+<p>The <strong>History</strong> lists every kept change to the configuration shown, newest first. Each configuration
+has a History of its own, which keeps the newest 100
 saved changes and removes older ones (see <a href="/docs/limits">Limits and figures</a>).</p>
 <p>Each entry names who made the change and when, such as Alex Chen · 4:32 pm, with the day before the
 time for a change on another day. When PenguinSlicer itself updates the built-in default, its entry
@@ -202,38 +212,39 @@ shows only the date. Under that come the change's lines, for example:</p>
 <li>&quot;Added the profile Strong of PETG.&quot;</li>
 <li>&quot;Removed the filament PLA.&quot;</li>
 <li>&quot;Renamed the printer Shop H2S to Garage H2S.&quot;</li>
+<li>&quot;Moved the printer connector Shop to Only me.&quot; The History of the other configuration says &quot;Moved the
+printer connector Shop here from Quillmont Makers.&quot;</li>
 </ul>
 <p>A save that made many changes lists the first few, then a line that counts the rest, such as And 3
 more changes. With no changes at all, the History says &quot;No changes yet.&quot;</p>
 <h3 id="download">Download</h3>
 <p>Every entry has <strong>Download</strong>. It saves the configuration as it was right after that change to a
-file on your computer, named for the Onshape group and the day, and then says under the entry which
+file on your computer, named for the configuration and the day, and then says under the entry which
 file it saved. Keep such a file as a backup, or use it to copy filaments and profiles to another
-Onshape group.</p>
+configuration.</p>
 <h3 id="put-back">Put back</h3>
 <p>Every save's entry but the newest has <strong>Put back</strong>. PenguinSlicer's own entries and a printer's
 changes do not, since those are not yours to undo. Put back asks first, under the entry: whether to
-put back the Onshape group's changes as they were after that save, naming who made it and when, and
+put back the changes as they were after that save, naming who made it and when, and
 saying that Put back undoes later changes and that the History keeps them.</p>
 <p>Put back undoes every save made after that one but does not erase them: the History keeps every
 entry, so you can put a later one back again. When PenguinSlicer has updated the built-in default
 since that save, the question adds &quot;PenguinSlicer's own changes since then stay.&quot; Put back restores
-your Onshape group's own changes and leaves PenguinSlicer's updates in place.</p>
+the changes people saved and leaves PenguinSlicer's updates in place.</p>
 <p>If another user saves while the question is open, it comes again, under a line such as &quot;Alex Chen
 saved a change at 4:32 pm, after you opened the History.&quot;</p>
 <h3 id="put-back-from-a-file">Put back from a file</h3>
-<p><img src="/docs/assets/history-file-question.e4c699b13b3e.png" alt="The question of Put back from a file" width="480" height="640"></p>
+<p><img src="/docs/assets/history-file-question.0c983186d8d5.png" alt="The question of Put back from a file" width="480" height="640"></p>
 <p><strong>Put back from a file</strong>, at the top of the History, opens your browser's file chooser. Choose a file
 that Download saved earlier. PenguinSlicer reads it, checks it with its server, says what it holds
-(its Onshape group, who made the change and when, its filaments and how many profiles), and asks:</p>
+(its configuration, who made the change and when, its filaments and how many profiles), and asks:</p>
 <ul>
-<li>For a file of this Onshape group: &quot;Put back this Onshape group's changes as they were in this
+<li>For a file of the configuration shown: &quot;Put back this configuration's changes as they were in this
 file? Put back undoes later changes. The History keeps them.&quot; with <strong>Put back</strong>.</li>
-<li>For a file of another Onshape group: &quot;Replace the filaments and profiles of Quillmont Makers with
+<li>For a file of another configuration: &quot;Replace the filaments and profiles of Quillmont Makers with
 those in this file? Printers stay as they are. The History keeps what is replaced.&quot; with
 <strong>Replace</strong>. Printers never travel in a file, since they belong to the
-<a href="/docs/glossary#printer-connector">printer connectors</a> of the
-Onshape group that added them.</li>
+<a href="/docs/glossary#printer-connector">printer connectors</a> of their own configuration.</li>
 </ul>
 <p>PenguinSlicer reads a file of at most 300 kB. It refuses a file, and changes nothing, when:</p>
 <ul>
@@ -255,6 +266,7 @@ a Chrome tab, sign in, and use the History there: it is the same configuration.<
 <h2>On this page</h2>
 <ul>
 <li class="docs-nav"><a href="/docs/configuration-area#the-gear">The gear</a></li>
+<li class="docs-nav"><a href="/docs/configuration-area#the-configuration-shown">The configuration shown</a></li>
 <li class="docs-nav"><a href="/docs/configuration-area#the-band-and-the-sections">The band and the sections</a></li>
 <li class="docs-nav"><a href="/docs/configuration-area#moving-between-screens">Moving between screens</a></li>
 <li class="docs-nav"><a href="/docs/configuration-area#saving">Saving</a></li>

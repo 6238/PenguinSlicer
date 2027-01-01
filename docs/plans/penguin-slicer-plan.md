@@ -387,6 +387,12 @@ As of Fri 2026-12-04, with phase 3 brought up to the night of Sat 2026-12-05, ph
 Sun 2026-12-06, the plan before other Onshape groups to Sun 2026-12-20 and the user
 documentation to Mon 2026-12-21:
 
+- **[Choosing a printer](../specs/2027-01-01-printer-choice-design.md) is built (Fri 2027-01-01,
+  [its build plan](2027-01-01-printer-choice-plan.md)), not yet shipped:** the page shows the
+  printers of every configuration of the user's in one menu, and the printer chosen decides the
+  filaments and profiles; every user has a configuration of their own, Only me; a printer
+  connector moves to another configuration with its printers; and Onshape groups are read again
+  after 30 days.
 - **For the public beta** (built Tue 2026-12-29): the log's record is kept in full for FRC Team
   6238's Onshape group alone and reduced for every other
   ([the front server's guide](../../front/README.md#where-it-goes-and-who-reads-it)); PenguinSlicer
@@ -466,8 +472,7 @@ documentation to Mon 2026-12-21:
   [its plan](2026-12-06-phase-4-onshape-panel-plan.md) and the records of its units under
   `docs/orchestration/phase-4/records/`). The wizard opens in Onshape's right panel with a
   Connect button and a small sign-in window; a click on a part in Onshape becomes a part on
-  the Parts step in the document's units; the group follows the document where the user
-  belongs to its company. Everything Onshape says is kept in the log, and one command prints
+  the Parts step in the document's units. Everything Onshape says is kept in the log, and one command prints
   the story of each load of the panel. That morning the owner clicked parts in a Part Studio
   and in an ordinary Assembly and each arrived, a linked part included, at four calls and one
   download for a first click; the click's shape, the answer to a stop and the user and
@@ -706,7 +711,7 @@ documentation to Mon 2026-12-21:
   built against fake front servers and joined with the real front server and a stand-in for
   Onshape (Sat 2026-12-05): signing in with Onshape by the page's own trip, a page that comes
   back from a failed trip, Sign out (which makes no trip while it leaves, a fault the joining
-  found), choosing a group for a user in several, the wizard's mark on every changing request,
+  found), the wizard's mark on every changing request,
   and the measurement of progress through the hosts as a command. Its state is in [its guide](../../wizard/README.md).
 - **The front server** is built for phase 2 but for the tests of a previous release (its
   guide says so). Of phase 5, its half of the printer work is built against a stand-in for
@@ -1002,8 +1007,7 @@ it is in and what is selected, and the export of the selected parts and the docu
 units, delivered to the wizard as a part set. Signing in is the front server's and is
 already there from phase 3: the panel uses the same sign-in and the same routes as
 phase 3, made inside the panel as PenguinCAM does, by a Connect button and a small window
-the first time in a browser, and the current group follows the document the user has
-open ([the wizard's guide](../../wizard/README.md#to-be-confirmed-inside-onshape-in-phase-4)
+the first time in a browser ([the wizard's guide](../../wizard/README.md#to-be-confirmed-inside-onshape-in-phase-4)
 says what only real Onshape can confirm).
 
 **As built (Sun 2026-12-06), and first used in real Onshape the same day**

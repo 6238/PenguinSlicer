@@ -22,18 +22,20 @@ function setUp({ showable = async () => ({ url: 'data:image/jpeg;base64,DRAWN' }
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => example('wizard-front/me.json').groups[0].id, random: () => 0.5 });
   const lines = [];
   const asked = [];
-  const camera = createCamera({ api, clock, decoder: { showable: (p) => { asked.push(p); return showable(p); } }, notShown: (l) => lines.push(l) });
+  const camera = createCamera({ api, clock, decoder: { showable: (p) => { asked.push(p); return showable(p); } }, notShown: (l) => lines.push(l), configurationFor: () => 'home' });
   const made = () => server.requests.map((r) => `${r.method} ${r.path}`);
   return { clock, server, camera, lines, asked, made };
 }
 
 test('a picture is asked for, fetched and given with its id, its address and when it was taken', async () => {
-  const { clock, camera, asked, made } = setUp();
+  const { clock, server, camera, asked, made } = setUp();
   assert.deepEqual(await camera.takePicture(PRINTER), {
     ok: true, id: PICTURE.picture, url: 'data:image/jpeg;base64,DRAWN', takenAt: clock.now() - PICTURE.age_s * 1000, light: PICTURE.light,
   });
   assert.deepEqual(asked, [{ format: PICTURE.format, data: PICTURE.data }]);
   assert.deepEqual(made(), [`POST ${ASK}`, `GET ${FETCH}`]);
+  // in the printer's own configuration, whichever is in use
+  assert.deepEqual(server.requests.map((r) => r.headers['x-penguinslicer-group']), ['home', 'home']);
 });
 
 test('a picture still being taken is asked for again at once', async () => {

@@ -3,5 +3,11 @@
   "groups": [
     {"id": "61a9c0d2e4b7f80012345678", "name": "6238 (Popcorn Penguins)"},
     {"id": "6202bb11c0ffee0098765432", "name": "FRC 1678"}
-  ]
+  ],
+  "configurations": [
+    {"id": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Only me"},
+    {"id": "61a9c0d2e4b7f80012345678", "name": "6238 (Popcorn Penguins)"},
+    {"id": "6202bb11c0ffee0098765432", "name": "FRC 1678"}
+  ],
+  "last_printer": "p2179899153f1b1a3"
 }

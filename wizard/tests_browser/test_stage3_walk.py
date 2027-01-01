@@ -150,7 +150,7 @@ def test_a_filament_and_its_profile_made_in_the_area_are_sliced_with_changed_put
     mine_entry = entries.nth(1)
     mine_entry.locator("[data-act=put-back]").click()
     mine_entry.locator(".cfg-put-back [data-act=yes]").click()
-    w.page.wait_for_selector("#config .cfg-top .msg >> text=Put back this Onshape group")
+    w.page.wait_for_selector("#config .cfg-top .msg >> text=Put back this configuration")
     put = saves(kept_server)[-1]
     assert put["put_back"]
     [entry] = [f for f in put["differences"]["filaments"]["added"] if f["id"] == filament]

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="4fb9b30842b0f38420f97ecb1595a59d582ed821d22d1a9da156c88762f9f4e6">
+<meta name="penguin-docs-inputs" content="5a8b46421fb7fbf17df4a18c3af8a500ae30d58c8eba08e8bc9c78914848dd51">
 <title>Words PenguinSlicer uses · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -91,8 +91,8 @@ ended and goes once you have seen the ending. See
 <a href="/docs/printer-status#the-badge">The printer-status icon and the printer details</a>.</p>
 <h2 id="built-in-default">built-in default</h2>
 <p>The built-in default is the configuration PenguinSlicer ships: its filaments and their profiles,
-which every <a href="/docs/glossary#onshape-group">Onshape group</a> starts from. Its profiles are the built-in
-profiles, such as PETG · Structural. An Onshape group's own changes are kept apart from it, so
+which every <a href="/docs/glossary#configuration">configuration</a> starts from. Its profiles are the built-in
+profiles, such as PETG · Structural. The changes people save are kept apart from it, so
 PenguinSlicer can update the built-in default without undoing them. See
 <a href="/docs/built-in-profiles">The built-in profiles</a>.</p>
 <h2 id="catalog">catalog</h2>
@@ -101,14 +101,15 @@ PenguinSlicer can update the built-in default without undoing them. See
 Orca Slicer ships for Bambu Lab and Prusa printers. You pick from it when you add a filament or a printer type
 for download. See <a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
 <h2 id="configuration">configuration</h2>
-<p>The configuration is what everyone in one <a href="/docs/glossary#onshape-group">Onshape group</a> shares: its
-printers and printer connectors, the printer types it slices for without sending, and its filaments
-with their profiles. Every user of the Onshape group sees the same configuration and may change it.
-See <a href="/docs/configuration-area">The configuration area and the History</a>.</p>
+<p>A configuration is a set of printers, filaments and profiles that the same people use, with the
+printer connectors that reach those printers and the printer types sliced for without sending. Each
+<a href="/docs/glossary#onshape-group">Onshape group</a> has one, which everyone in it uses and may change. Each
+person also has one of their own, <a href="/docs/glossary#only-me">Only me</a>. The printer you choose decides which
+one your parts use. See <a href="/docs/configuration-area">The configuration area and the History</a>.</p>
 <h2 id="configuration-area">configuration area</h2>
-<p>The configuration area is the view where anyone in an <a href="/docs/glossary#onshape-group">Onshape group</a>
-edits its printers, filaments, profiles and <a href="/docs/glossary#history">History</a>. You open it with the gear
-at the end of the Config line, the second line at the top of the panel. See
+<p>The configuration area is the view where you edit the printers, filaments and profiles of a
+<a href="/docs/glossary#configuration">configuration</a> and see its <a href="/docs/glossary#history">History</a>. You open it with the gear
+at the top of the panel, and choose which of your configurations it shows in the bar at its top. See
 <a href="/docs/configuration-area">The configuration area and the History</a>.</p>
 <h2 id="connection-check">connection check</h2>
 <p>The connection check is a test the <a href="/docs/glossary#printer-connector">printer connector</a> runs in its
@@ -126,8 +127,8 @@ shows it after the printer's own description of the fault, or alone when it has 
 is not the same thing as an <a href="/docs/glossary#access-code">access code</a> or a
 <a href="/docs/glossary#pairing-code">pairing code</a>. See <a href="/docs/errors#how-a-print-ended">Errors and warnings</a>.</p>
 <h2 id="filament">filament</h2>
-<p>A filament, in PenguinSlicer, is one entry in the configuration's list of filaments: a name your
-Onshape group chooses, made from one filament of PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a>, with
+<p>A filament, in PenguinSlicer, is one entry in a <a href="/docs/glossary#configuration">configuration's</a> list of filaments: a name
+someone chose for it, made from one filament of PenguinSlicer's <a href="/docs/glossary#catalog">catalog</a>, with
 one or more <a href="/docs/glossary#profile">profiles</a>. Two entries can be made from the same catalog filament,
 for example for two brands of PETG that need different settings. See
 <a href="/docs/filaments-section#a-filaments-section">Filaments and profiles</a>.</p>
@@ -137,7 +138,7 @@ an AMS unit. You choose one under <strong>Print from</strong> on the Send step, 
 <a href="/docs/send-step#print-from">The Send step and the print card</a>.</p>
 <h2 id="for-download">For download</h2>
 <p>For download is the list, in the configuration area's Printers section, of the
-<a href="/docs/glossary#printer-type">printer types</a> your Onshape group slices for without a printer
+<a href="/docs/glossary#printer-type">printer types</a> you can slice for without a printer
 PenguinSlicer sends to, such as a Bambu Lab P2S. Parts sliced for one of them can only be downloaded
 and printed another way. See <a href="/docs/printers-section#for-download">Printers, printer connectors and nozzles</a>.</p>
 <h2 id="high-flow">High Flow</h2>
@@ -147,7 +148,7 @@ kind of nozzle as part of what it slices for. See
 <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a>.</p>
 <h2 id="history">History</h2>
 <p>The History is the section of the <a href="/docs/glossary#configuration-area">configuration area</a> that lists the
-newest 100 saved changes of the configuration, with who made each one and when. From it you can
+newest 100 saved changes of the configuration it shows, with who made each one and when. From it you can
 download the configuration as it was after any of them, or put an earlier one back. See
 <a href="/docs/configuration-area#the-history">The configuration area and the History</a>.</p>
 <h2 id="instance">instance</h2>
@@ -194,10 +195,15 @@ takes, but even a red one does not hold you on the step. It goes when you leave 
 <p>The nozzle flow is whether a nozzle is a standard one or a <a href="/docs/glossary#high-flow">High Flow</a> one.
 PenguinSlicer slices for one nozzle size and flow at a time, and before a send it checks that the
 printer has that nozzle fitted. See <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a>.</p>
+<h2 id="only-me">Only me</h2>
+<p>Only me is the <a href="/docs/glossary#configuration">configuration</a> that is yours alone. Nobody else sees its printers, filaments
+and profiles or can send to its printers. Everyone has one, whether or not they belong to an
+<a href="/docs/glossary#onshape-group">Onshape group</a>. Add a printer of your own there. See
+<a href="/docs/configuration-area#the-configuration-shown">The configuration area and the History</a>.</p>
 <h2 id="onshape-group">Onshape group</h2>
-<p>An Onshape group is the Onshape company or classroom whose users share one PenguinSlicer
-configuration and its printers. Someone who belongs to none works in a configuration of their own,
-named after them. See <a href="/docs/signing-in">Signing in, signing out and your Onshape group</a>.</p>
+<p>An Onshape group is an Onshape company or classroom. Its users share one
+<a href="/docs/glossary#configuration">configuration</a> and its printers. You can belong to several, or to none.
+See <a href="/docs/signing-in#your-configurations-and-their-printers">Signing in, signing out and your Onshape group</a>.</p>
 <h2 id="pairing-code">pairing code</h2>
 <p>A pairing code is the eight-character code, shown as four characters, a hyphen and four more, that a
 <a href="/docs/glossary#printer-connector">printer connector</a> shows in its window until it is paired. You type
@@ -213,8 +219,8 @@ also say plate for the parts you are printing together, as in &quot;This plate's
 everywhere else these pages say the parts. See <a href="/docs/layout-step">The Layout step</a>.</p>
 <h2 id="print-card">print card</h2>
 <p>The print card is the card on the Send step that follows a print on the chosen printer: Sending,
-Starting, Preparing, Printing and Done, with the layer and the time left. Everyone in the Onshape
-group sees it there, with the name of whoever sent the print. See
+Starting, Preparing, Printing and Done, with the layer and the time left. Everyone who can
+use the printer sees it there, with the name of whoever sent the print. See
 <a href="/docs/send-step#the-print-card">The Send step and the print card</a>.</p>
 <h2 id="printer-connector">printer connector</h2>
 <p>The printer connector is a small program that runs on a computer on the same network as your
@@ -236,8 +242,8 @@ behind it, to slice for a printer PenguinSlicer does not send to. See
 <a href="/docs/settings-step">The Settings step</a>.</p>
 <h2 id="printer-status-icon">printer-status icon</h2>
 <p>The printer-status icon is at the right end of the PenguinSlicer line at the top of the panel: a
-printer, a coloured dot and a word, such as Free or Printing. It shows the state of the printer the
-parts are for, or with several printers how many are free, and opens the
+printer, a coloured dot and a word, such as Free or Printing. It shows the state of your
+printer, or with several printers how many are free, and opens the
 <a href="/docs/glossary#printer-details">printer details</a>. See
 <a href="/docs/printer-status">The printer-status icon and the printer details</a>.</p>
 <h2 id="printers-touchscreen">printer's touchscreen</h2>
@@ -249,7 +255,7 @@ screen in the configuration area, which is PenguinSlicer's page for that printer
 <h2 id="profile">profile</h2>
 <p>A profile is a named set of settings for one filament: what it is for, its
 <a href="/docs/glossary#layers">Layers</a>, and the settings it changes from Orca Slicer's own. You choose one on the
-Settings step, and anyone in the Onshape group can add or change profiles in the configuration area.
+Settings step, and anyone who uses the configuration can add or change its profiles in the configuration area.
 See <a href="/docs/filaments-section#a-profiles-screen">Filaments and profiles</a>.</p>
 <h2 id="prusalink">PrusaLink</h2>
 <p>PrusaLink is Prusa's own program for printing over the network. On a Prusa MK3S+ it runs on a Raspberry
@@ -286,7 +292,7 @@ it has taken and, while it waits, how many slices are ahead of yours. See
 <p>A step is one of PenguinSlicer's five stages, each with its own tab: Parts, Settings, Layout,
 Preview and Send. See <a href="/docs/getting-started">Getting started</a>.</p>
 <h2 id="summary">summary</h2>
-<p>The summary is the lines at the top of the steps from Settings on: how many parts and instances,
+<p>The summary is the three lines at the top of every step: how many parts and instances,
 the filament and profile with any changes, and the printer and nozzle the parts are for. See
 <a href="/docs/settings-step#the-summary">The Settings step</a>.</p>
 <h2 id="view-tips">view tips</h2>
@@ -322,6 +328,7 @@ panel. See <a href="/docs/layout-step#view-tips">The Layout step</a>.</p>
 <li class="docs-nav"><a href="/docs/glossary#not-connected">Not connected</a></li>
 <li class="docs-nav"><a href="/docs/glossary#notification">notification</a></li>
 <li class="docs-nav"><a href="/docs/glossary#nozzle-flow">nozzle flow</a></li>
+<li class="docs-nav"><a href="/docs/glossary#only-me">Only me</a></li>
 <li class="docs-nav"><a href="/docs/glossary#onshape-group">Onshape group</a></li>
 <li class="docs-nav"><a href="/docs/glossary#pairing-code">pairing code</a></li>
 <li class="docs-nav"><a href="/docs/glossary#panel">panel</a></li>

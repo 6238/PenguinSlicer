@@ -5,8 +5,9 @@
 // printers (printer objects of GET /api/printers), the catalog's printers (`catalog.printers` of the
 // table of settings in format 2), the nozzle chosen, and the plate's facts the page holds.
 //
-//   choiceEntries, entryKey, rowOf  the printer choice's entries and the words of each row
-//   nozzleLinesOf                   "Nozzle chosen: …" and the fitted nozzle under the menu
+// (The menu itself, its entries and rows, is printer-rows.js's, the same as on the Settings step.)
+//
+//   nozzleLinesOf                  "Nozzle chosen: …" and the fitted nozzle under the menu
 //   fittedMatches, typeOf           a fitted nozzle against the one chosen; an entry's printer type
 //   changeOutcome                   what a change to another entry does (the four outcomes)
 //   nozzleLineOf                    the nozzle's line in its three cases
@@ -17,43 +18,17 @@
 //   noPrinterLines                  the lines of no supported printer
 //   targetGoneLine                  a plate's target removed, and what is chosen in its place
 import { DOCS_LINKS, FAMILY_LINKS } from './docs-links.js';
-import { choiceStateOf, isConnected, sliceKey, supported } from './printer-choice.js';
+import { choiceStateOf, isConnected, sliceKey } from './printer-choice.js';
 import { forPlateOf, stateOf } from './printer-model.js';
-import { DIAMETER_TOLERANCE_MM, nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
-import { nozzleWords, sizeWords } from './plate-target.js';
+import { byName, entryName, fittedWords, near } from './printer-rows.js';
+import { nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
+import { nozzleWords } from './plate-target.js';
 import * as S from './sentences/send-sentences.js';
 import * as W from './sentences/settings-sentences.js';
 
-const foldedName = (name) => String(name ?? '').normalize('NFKC').toLowerCase();
-const byName = (a, b) => {
-  const x = foldedName(a.name);
-  const y = foldedName(b.name);
-  if (x !== y) return x < y ? -1 : 1;
-  return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
-};
 const rowsOf = (catalog) => (Array.isArray(catalog) ? catalog.filter((r) => r && typeof r === 'object') : []);
 const catalogRow = (catalog, type) => rowsOf(catalog).find((r) => r.name === type.printer && r.nozzle_flow === type.nozzle_flow) ?? null;
-const near = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= DIAMETER_TOLERANCE_MM + 1e-9;
 const flowOf = (n) => (near(n.diameter_mm, 0.2) ? 'standard' : n.flow);
-
-// The supported printers by name, then the configuration's printer types for download the catalog
-// offers, in the configuration's order: {printer} or {type: {printer, nozzle_flow}, model, nozzle}.
-export function choiceEntries({ printers = [], downloadPrinters = [], catalog = [] } = {}) {
-  const usable = (Array.isArray(printers) ? printers : []).filter((p) => supported(p, catalog)).sort(byName);
-  const types = [];
-  for (const d of Array.isArray(downloadPrinters) ? downloadPrinters : []) {
-    const row = d && catalogRow(catalog, d);
-    if (!row || row.offered === false) continue;
-    types.push({ type: { printer: d.printer, nozzle_flow: d.nozzle_flow }, model: row.model, nozzle: { diameter_mm: row.nozzle_diameter_mm, flow: row.nozzle_flow } });
-  }
-  return [...usable.map((printer) => ({ printer })), ...types];
-}
-
-// An entry's key: `p:<printer id>`, or `d:<printer>|<nozzle_flow>` for a printer type for download.
-export const entryKey = (entry) => (entry.printer ? `p:${entry.printer.id}` : `d:${sliceKey(entry.type)}`);
-
-// The name an entry goes by in a sentence: the printer's name, or the model of a printer type.
-export const entryName = (entry) => (entry.printer ? entry.printer.name : entry.model);
 const entryModel = (entry) => (entry.printer ? entry.printer.model : entry.model);
 
 // typeOf(entry, nozzle, catalog): the printer type and nozzle the entry slices for with the nozzle
@@ -68,54 +43,6 @@ export function fittedMatches(fitted, chosen) {
   if (!fitted || !chosen || !near(fitted.diameter_mm, chosen.diameter_mm)) return false;
   if (fitted.flow == null) return true;
   return flowOf(fitted) === flowOf(chosen);
-}
-
-// A fitted nozzle in words: its size alone when the printer does not report its flow.
-const fittedWords = (n) => (n.flow == null && !near(n.diameter_mm, 0.2) ? `${sizeWords(n.diameter_mm)} mm` : nozzleWords(n));
-const floorOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : null);
-
-// The state's words and colour of a supported printer's row (several printers' details' states),
-// in the Settings step's words.
-function stateWords(p) {
-  switch (choiceStateOf(p)) {
-    case 'free': return [W.PRINTER_ROW_FREE, 'green'];
-    case 'nozzle_not_known': return [W.PRINTER_ROW_NOZZLE_NOT_KNOWN, 'muted'];
-    case 'not_connected': return [W.PRINTER_ROW_NOT_CONNECTED, 'muted'];
-    case 'waiting': return [W.PRINTER_ROW_NOT_HEARD, 'muted'];
-    case 'not_understood': return [W.PRINTER_ROW_NOT_UNDERSTOOD, 'muted'];
-    case 'printing': {
-      const state = stateOf(p);
-      const c = p.current ?? {};
-      if (state === 'waiting_for_person') return [W.PRINTER_ROW_WAITING_FOR_PERSON, 'amber'];
-      if (state === 'preparing') return [W.PRINTER_ROW_PREPARING, 'blue'];
-      const words = state === 'sending' ? W.PRINTER_ROW_SENDING(floorOrNull(c.sent_percent)) : W.PRINTER_ROW_PRINTING(floorOrNull(c.percent));
-      const sender = c.from_penguinslicer && c.sender ? (c.sender.you ? W.PRINTER_ROW_YOU : c.sender.name) : null;
-      return [sender ? W.PRINTER_ROW_PRINTING_BY(words, sender) : words, 'blue'];
-    }
-    default: return [null, null];
-  }
-}
-
-// rowOf(entry, {nozzle, catalog, compare, filament, filamentFits}): a row of the printer choice,
-// {key, label, state, stateClass, line, disabled, title}. A printer's row: its state, and under it
-// its fitted nozzle while it is connected and has reported one ("Has a … nozzle, not the …
-// chosen." on the Send step, `compare`). A printer the plate's filament does not fit
-// (`filamentFits(type)` gives {fits: false, sentence}) is greyed: "Not for <filament>", the
-// catalog's sentence as its line. A printer type for download reads its model alone.
-export function rowOf(entry, { nozzle = null, catalog = [], compare = false, filament = null, filamentFits = null } = {}) {
-  const base = { key: entryKey(entry), label: entryName(entry), state: null, stateClass: null, line: null, disabled: false, title: null };
-  if (!entry.printer) return base;
-  const p = entry.printer;
-  const type = typeOf(entry, nozzle, catalog);
-  const fit = filamentFits && type.printer ? filamentFits(type) : null;
-  if (fit && fit.fits === false) return { ...base, state: W.PRINTER_ROW_NOT_FOR(filament ?? ''), stateClass: 'muted', line: fit.sentence ?? null, disabled: true, title: fit.sentence ?? null };
-  const [state, stateClass] = stateWords(p);
-  let line = null;
-  if (isConnected(p) && p.nozzle) {
-    const fitted = fittedWords(p.nozzle);
-    line = compare && nozzle && !fittedMatches(p.nozzle, nozzle) ? S.ROW_HAS_NOT_CHOSEN(fitted, nozzleWords(nozzle)) : W.PRINTER_HAS_NOZZLE(fitted);
-  }
-  return { ...base, state, stateClass, line };
 }
 
 // nozzleLinesOf(entry, nozzle): the lines under the menu, [{text, amber}]: the nozzle chosen; for a
@@ -140,16 +67,18 @@ function sizeOf(row) {
   return xs.length ? [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] : [0, 0];
 }
 
-// changeOutcome({entry, nozzle, catalog, slicedKey, checkLine, fit}): what choosing `entry` does,
-// the nozzle chosen staying, {kind, outcome, line, lines?} (outcome: the page line's word):
+// changeOutcome({entry, nozzle, catalog, slicedKey, missing, checkLine, fit}): what choosing `entry`
+// does, the nozzle chosen staying, {kind, outcome, line, lines?} (outcome: the page line's word):
 //   same      the entry slices for the printer type and nozzle of the sliced file (`slicedKey`):
 //             that file is sent (same_slice), or downloaded for a printer type (download_only)
 //   no_nozzle the catalog holds no such nozzle for its printer type: Change settings
-//   settings  the slice service's check refuses the profile's changes there (`checkLine`, the
+//   settings  the printer's configuration does not have the filament or the profile chosen
+//             (`missing`, the store's configurationWaiting.missing), or the slice service's check
+//             refuses the profile's changes there (`checkLine`, the
 //             Settings step's sentence of the refusal, settings-choice.js's): Change settings
 //   layout    some instances do not fit as laid out (`fit`: {outside, total}): Lay out for
 //   slice     every instance fits (or no fit was worked out): Slice for
-export function changeOutcome({ entry, nozzle, catalog = [], slicedKey = null, checkLine = null, fit = null }) {
+export function changeOutcome({ entry, nozzle, catalog = [], slicedKey = null, missing = null, checkLine = null, fit = null }) {
   const name = entryName(entry);
   const model = entryModel(entry);
   const type = typeOf(entry, nozzle, catalog);
@@ -158,6 +87,12 @@ export function changeOutcome({ entry, nozzle, catalog = [], slicedKey = null, c
     return { kind: 'no_nozzle', outcome: 'change_settings', line: noHighFlow ? S.NO_HIGH_FLOW(model, name) : S.NO_SUCH_NOZZLE(model, nozzleWords(nozzle), name) };
   }
   if (sliceKey(type) === slicedKey) return { kind: 'same', outcome: entry.printer ? 'same_slice' : 'download_only', line: null };
+  if (missing) {
+    const line = missing.profile === undefined
+      ? `${W.NO_SUCH_FILAMENT_SET_UP(name, missing.filament)} ${W.CHOOSE_A_FILAMENT}`
+      : `${W.NO_SUCH_PROFILE_SET_UP(name, missing.profile, missing.filament)} ${W.CHOOSE_A_PROFILE}`;
+    return { kind: 'settings', outcome: 'change_settings', line };
+  }
   if (checkLine) return { kind: 'settings', outcome: 'change_settings', line: null, lines: [checkLine] };
   if (fit && fit.outside > 0) {
     const [width, depth] = sizeOf(catalogRow(catalog, type));
@@ -187,20 +122,18 @@ export function nozzleLineOf(p, nozzle, catalog) {
 }
 
 // Whether a printer takes the plate as it is: its printer type and nozzle chosen are the sliced
-// file's, its fitted nozzle is the one chosen, the relay's verdict refuses nothing, and the plate's
-// filament fits it.
-function takesAsIs(p, { nozzle, catalog, slicedKey, filamentFits }) {
+// file's, its fitted nozzle is the one chosen, and the relay's verdict refuses nothing. What is set
+// up in its configuration does not matter: the parts go to it as they are sliced.
+function takesAsIs(p, { nozzle, catalog, slicedKey }) {
   const type = typeOf({ printer: p }, nozzle, catalog);
   if (type.reason || sliceKey(type) !== slicedKey || !fittedMatches(p.nozzle, nozzle)) return false;
   const verdict = forPlateOf(p);
-  if (verdict && verdict.refusal) return false;
-  const fit = filamentFits ? filamentFits(type) : null;
-  return !(fit && fit.fits === false);
+  return !(verdict && verdict.refusal);
 }
 
-// freeLineOf(chosen, printers, {nozzle, catalog, slicedKey, filamentFits}): the free-printer line,
+// freeLineOf(chosen, printers, {nozzle, catalog, slicedKey}): the free-printer line,
 // {printer, what, label}, when the chosen printer is not free and another of `printers` (the
-// supported ones) is free and takes the plate as it is, the first such by name; else null.
+// supported ones of every configuration) is free and takes the plate as it is, the first such by name; else null.
 export function freeLineOf(chosen, printers, context) {
   if (!chosen || stateOf(chosen) === 'free') return null;
   const other = [...printers].sort(byName).find((p) => p.id !== chosen.id && choiceStateOf(p) === 'free' && takesAsIs(p, context));
@@ -235,7 +168,7 @@ export function signedWarningOf(p) {
 }
 
 // noPrinterLines(printers): the two lines under "Sliced file cannot be sent directly to printer."
-// with no supported printer: the Onshape group has none, or none it has is supported.
+// with no supported printer: the user has none, or none the user has is supported.
 export const noPrinterLines = (printers) => (Array.isArray(printers) && printers.length
   ? [S.CANNOT_SEND_YET, S.EACH_LINE_SAYS]
   : [S.NO_PRINTER_YET, S.NO_PRINTER_TO_ADD]);

@@ -3,7 +3,7 @@ screens: config:printers/add
 ---
 # Add a printer
 
-Here you add a printer, so that everyone in your Onshape group can send to it.
+Here you add a printer to the configuration named in the bar.
 
 - Under **Kind of printer**, choose Bambu Lab or your Prusa's model, then type a **Name**.
 - Bambu Lab: turn on LAN Only Mode and Developer Mode on the printer's touchscreen, then type the **Serial number**, **IP address** and **Access code** it shows.

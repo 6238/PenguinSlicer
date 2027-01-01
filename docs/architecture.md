@@ -57,9 +57,9 @@ each decision made there now lives.
 - **Every user signs in with Onshape,** in Onshape's panel and outside Onshape alike,
   and signing in is not something a user manages: inside the panel it is not felt as
   separate from being signed in to Onshape. A **group** is the users who share one
-  configuration and its printers: an Onshape company or classroom, or a user who belongs to
-  none. Every user of a group
-  may edit its configuration.
+  configuration and its printers: an Onshape company or classroom. Every user of a group
+  may edit its configuration. Every user also has a configuration of their own, **Only me**,
+  which nobody else sees.
 - **Development spends almost none of Onshape's yearly allowance of calls.** Work on one
   machine and the tests make no calls; the hosted service makes two at each sign-in and
   no others until phase 4.
@@ -86,8 +86,8 @@ server** and **wizard** are the plan's too, repeated here with what the hosted d
 
 | Term | Meaning |
 |---|---|
-| **group** | The users who share one configuration and its printers (the Onshape group of the specs). It is one Onshape company or classroom, named by Onshape's id for it. A user who belongs to none is a group of one, named by the user's Onshape id. |
-| **current group** | The one group, of those a user belongs to, whose configuration and printer the user is using now. |
+| **group** | The users who share one configuration and its printers (the Onshape group of the specs). It is one Onshape company or classroom, named by Onshape's id for it. Each user is also a group of one, named by the user's Onshape id, whose configuration is **Only me**. |
+| **current group** | The one group, of those a user belongs to, whose configuration a request acts for: that of the printer the user chose, or the one shown in the configuration area. |
 | **front server** | The component, and the one process, that serves the wizard's pages, signs users in, passes parts and slice jobs to the slice service, keeps sliced files and configurations in the state bucket and, from phase 5, runs the relay. Hosted, it runs in a container of its own on Railway; in phase 2 it is a process on the one machine. |
 | **wizard** | The code in the browser: the pages a user sees and what they keep in the browser's storage. It talks only to the front server. |
 | **slice container** | The container on Railway that runs one slice service process and nothing else. |
@@ -365,19 +365,16 @@ Signing in is not something a user manages.
 - **A different person signed in to Onshape** at the same browser is followed: the
   sign-in is made again for that person, and the previous user's stored work is
   cleared.
-- **The front server reads a user's groups again itself,** at every sign-in and when
-  Onshape says the user is working in a company that the sign-in does not list; there is
-  nothing for a user to press. Inside Onshape the current group is the group of the
-  document the user has open. Until the Onshape app is public, a user removed from an
-  Onshape company keeps its configuration and printer for as long as they keep using
-  PenguinSlicer outside Onshape, which is accepted; once it is public, groups are read
-  daily.
+- **The front server reads a user's groups itself,** at every sign-in, and they are read
+  again after 30 days; there is nothing for a user to press. The configuration in use is that
+  of the printer the user chose, inside Onshape and outside it alike, whichever document is
+  open.
 
 From phase 3 the Onshape app asks permission to read who the user is, their companies
 and classrooms, and their documents, and never to write. Calls to Onshape count against
 a yearly allowance until the app is public, so work on one machine (where the development
 identity stands in for Onshape) and the tests make none, the hosted service makes two at
-each sign-in, and each is logged and counted.
+each sign-in and one when a user's groups are read again, and each is logged and counted.
 
 The whole of this, with the allowance, the routes that need no sign-in and the protection
 against requests from other sites, is in
@@ -646,8 +643,9 @@ own computer is described under
 
 | State | Lives in | How long | A restart of that container |
 |---|---|---|---|
-| A plate for each tab: its parts with their units and hashes, its layout, its chosen settings, the step, the id of its slice job and when it was submitted, and the user and group it belongs to | The browser's storage | Until no tab has used it for 12 hours, its tab's user removes all parts or changes the current group, or a different user signs in at the browser; an expired sliced file does not drop it | Not affected |
-| How STL files are read, and, for a user in several groups outside Onshape, the current group | The browser's storage | Until the user changes it | Not affected |
+| A plate for each tab: its parts with their units and hashes, its layout, its chosen settings, the step, the id of its slice job and when it was submitted, and the user and group it belongs to | The browser's storage | Until no tab has used it for 12 hours, its tab's user removes all parts, or a different user signs in at the browser; an expired sliced file does not drop it | Not affected |
+| How STL files are read | The browser's storage | Until the user changes it | Not affected |
+| The printer a user last sent to | The state bucket, one small record per user | Until the user sends to another | Kept |
 | Who is signed in, their groups, their Onshape tokens | An encrypted cookie in the browser | Thirty days from its last use, each use extending it, or until the user signs out | Not affected |
 | Uploaded parts | The part store, in the slice container | Two hours after last use | Gone; the page uploads them again, unasked |
 | Slice jobs | The slice service process's memory | Until two hours after the slice ends | Gone; the page submits a waiting or running plate again, unasked, and a finished one is known by its sliced file |
@@ -928,12 +926,7 @@ touchscreen there is no picture. The printer connector opens the camera only for
 address it holds for that printer, and gives the access code only after the camera's certificate names
 the printer's serial number
 ([the camera's design](specs/2026-12-22-printer-camera-design.md#who-may-see-it-and-what-is-kept)).
-A user removed from the Onshape company keeps the camera, as the configuration and the printers, while
-their sign-in lasts: thirty days from its last use, so for as long as they keep using PenguinSlicer
-outside Onshape. Whether that is right for a view into a room is an open choice for the owner: to accept
-it until the app is public and groups are read daily, which costs nothing and is recommended, or to read the groups again before a picture, at a
-cost in calls to Onshape
-([the options and their cost](specs/2026-12-22-printer-camera-design.md#an-open-choice-somebody-removed-from-the-onshape-company)).
+A camera of a printer of Only me is that user's alone. Onshape groups are read again after 30 days.
 
 **What goes to Sentry, and what never does.** Sentry is an outside service, so what reaches
 it is held to a rule. Everything an error or a line carries goes, its cause text first (the

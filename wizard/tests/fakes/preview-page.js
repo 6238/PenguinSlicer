@@ -47,7 +47,7 @@ export async function openPage({ step = 'layout', changes = {}, ready = null } =
   // the tab's plate is plate-1; Remove all parts begins plate-2, plate-3…
   let plates = 0;
   const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab: new FakeTab(), clock, newId: () => `plate-${(plates += 1)}`, report });
-  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
+  const { plate, group } = await storage.begin({ user: ME.user.id, configurations: ME.groups });
   await storage.addPart({ sha256: hex(A), units: 'mm', name: 'Bracket', quantity: 2, record: null }, A);
   await storage.addPart({ sha256: hex(B), units: 'in', name: 'Spacer', quantity: 1, record: null }, B);
   await storage.update({

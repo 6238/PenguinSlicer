@@ -1927,7 +1927,8 @@ At each sync of a connector that lists `remove_files`, the relay first reads `re
 name it names to that connector gets `file_removed_at` and a `printer_file_removed` line (a
 write the store refuses is `record_write_failed` with `what` `file removed`, taken at the next
 sync). Then `remove` names the files still to remove (`_files_named`): this connector's
-delivery jobs under the current pairing that have ended, have a `printer_file` and no
+delivery jobs on a printer `added`, in its configuration and in each of its record's
+`moved_from`, that have ended, have a `printer_file` and no
 `file_removed_at`, at most 20 (`MAX_FILES_TO_REMOVE`), oldest end first; left out when there
 is none. A record is removed a day after its job ended, so a file not removed within that day
 is never named again. A store failure while naming answers `503`.
@@ -2264,7 +2265,7 @@ the group is in the store and not in the new relay's memory. As built (`service.
 - **Before an answer of "not known", always.** A page's delivery job of the form of an id that
   is not held is read from the store before it is answered `UnknownDelivery`
   (`_of_askers_group`), and a connector's token whose pairing the memory does not show,
-  before the answer `unpaired` (`paired_connector`): the old relay may have made the send, or
+  before the answer `unpaired` (`moving.Moving.place`): the old relay may have made the send, or
   collected the token, after the overlap's reads.
 - **A pairing not collected in time** is undone only after its record is read again, within
   the overlap: the token may have been collected through the other relay.
@@ -2595,7 +2596,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 
 | Code | Comes from | Retryable |
 |---|---|---|
-| `delivery.not_paired` | A send when the asker's Onshape group has no printer `added` ("No printer is paired with this Onshape group yet.") | no |
+| `delivery.not_paired` | A send when the asker's Onshape group has no printer `added` ("The configuration has no printer yet.") | no |
 | `delivery.connector_never_reported` | The connector has not synced since its token was collected or since the relay started | yes |
 | `delivery.no_printer_status` | The engine's record has no snapshot yet (the Relay refuses with `delivery.connector_never_reported` first whenever the connector has not synced) | yes |
 | `delivery.connector_silent` | The connector was last heard more than two minutes (`STATUS_ONLINE_SECONDS`) ago (the minutes are stated) | yes |
@@ -2628,17 +2629,17 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.pairing_code_unknown` | `pair_connector`: a typed code that no connector offers now, offered by two, held in a record, already used, mistyped or not a code; the same answer for each (`404`) | yes |
 | `delivery.already_paired` | Raised by no call: retired with the pairing routes of one printer (`pair`), kept in `errors.CODES` | no |
 | `delivery.unpair_while_printing` | Raised by no call: retired with `unpair`, kept in `errors.CODES` | yes |
-| `delivery.printer_unknown` | `connection_change`, `send`, `update_printer` and `printer_values`: the `printer` named is no printer `added` of the Onshape group (no record, or one not `added` and not removed by a user; `404`). "This printer is no longer in this Onshape group.", "Choose another printer." | no |
+| `delivery.printer_unknown` | `connection_change`, `send`, `update_printer` and `printer_values`: the `printer` named is no printer `added` of the Onshape group (no record, or one not `added` and not removed by a user; `404`). "This printer is no longer in the configuration.", "Choose another printer." | no |
 | `delivery.connection_change_unavailable` | `connection_change`: the connector, heard since the relay started, did not list `connection_change` and the ability of every value given in its last request (`409`); `detail` names what it listed and what the change needs. "This printer connector is too old to take changes from this page.", "Restart it on its computer, then enter the change again." | no |
 | `delivery.access_code_invalid` | `connection_change` and `add_printer`: an access code that is not 4 to 32 characters, each `!` to `~` (`422`); `detail` names the rule, never the value or its length. "That is not an access code.", "Read the access code on the printer's screen under Settings, then LAN Only, and enter it again." | no |
 | `delivery.username_invalid` | `connection_change` and `add_printer` of a Prusa: a username that is not 3 to 256 characters with no colon and no quotation mark (`422`); `detail` is one word (`too_short`, `too_long`, `character`). "That is not a username PrusaLink can have.", "Type the username that opens the PrusaLink page of the printer." | no |
 | `delivery.password_invalid` | `connection_change` and `add_printer` of a Prusa: an empty password, or one over 256 characters (`422`); `detail` is one word (`empty`, `too_long`). "That is not a password PrusaLink can have.", "Type the password that opens the PrusaLink page of the printer." | no |
 | `delivery.address_invalid` | `connection_change` and `add_printer`: an address that is neither an IPv4 address in dotted form, an IPv6 address without a zone (`%`, which the connector does not read), a host name of 1 to 253 letters, digits, dots and hyphens (a text of digits and dots only is an IPv4 address or nothing), nor such a host followed by `:mqtt,ftps`, each port 1 to 65535 (`422`); `detail` names the rule. "That is not an IP address.", "Read the IP address on the printer's screen under Settings, then LAN Only, and enter it again." | no |
-| `delivery.connector_name_taken` | `pair_connector`, `rename_connector`: a name another printer connector `paired` of the Onshape group has, compared trimmed and case folded (`409`). "Another printer connector of this Onshape group is named <name>.", "Choose another name." | no |
-| `delivery.printer_name_taken` | `add_printer`, `update_printer`: a name another printer `adding` or `added` of the Onshape group has (`409`). "Another printer of this Onshape group is named <name>.", "Choose another name." | no |
+| `delivery.connector_name_taken` | `pair_connector`, `rename_connector`: a name another printer connector `paired` of the Onshape group has, compared trimmed and case folded (`409`). "The configuration already has a printer connector named <name>.", "Choose another name." | no |
+| `delivery.printer_name_taken` | `add_printer`, `update_printer`: a name another printer `adding` or `added` of the Onshape group has (`409`). "The configuration already has a printer named <name>.", "Choose another name." | no |
 | `delivery.name_invalid` | `pair_connector`, `add_printer` and the renames: a name of no characters after trimming, of more than 40, or holding a control, format or direction character (`422`); its sentence by the rule broken (`errors.VARIANTS`: `too_long` "A name has 1 to 40 characters.", `empty` "A name cannot be empty.", `character` "A name cannot hold that character.") | no |
 | `delivery.serial_invalid` | `add_printer`: a serial number that is not 8 to 32 ASCII letters and digits, or an addition without its three values (`422`); nothing names the value. "A serial number has 8 to 32 letters and digits.", "Copy it again from the printer's screen." | no |
-| `delivery.connector_unknown` | `add_printer`, `rename_connector`: a printer connector the Onshape group has no record `paired` of (`404`). "This printer connector is no longer in this Onshape group.", "Look at the list of printers again." | no |
+| `delivery.connector_unknown` | `add_printer`, `rename_connector`: a printer connector the Onshape group has no record `paired` of (`404`). "This printer connector is no longer in the configuration.", "Look at the list of printers again." | no |
 | `delivery.connector_offline` | `add_printer` and `printer_values`: the printer connector has not synced within `online_s` (120 s), or not since this relay started (`409`). "The printer connector <name> is offline.", "Start it, then press Add printer again." | yes |
 | `delivery.nozzles_invalid` | `update_printer`: a list of nozzles that would be empty, longer than 8, or hold a size other than 0.2, 0.25, 0.3, 0.4, 0.5, 0.6 or 0.8 mm or a High Flow 0.2 mm nozzle (`422`) | no |
 | `delivery.values_no_answer` | `printer_values`: no answer within `values_wait_s` (15 s), the connector's `missing`, or an answer not of the contract's form (`504`). "<name> did not answer.", "Try again in a moment." | yes |
@@ -2648,6 +2649,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.picture_failed` | `picture`: the connector answered with another reason, or not within `picture_wait_s` (`502`); `detail` has the reason. "The printer connector could not get a picture from <name>.", "Try again in a moment." | yes |
 | `delivery.picture_format` | `picture`: the camera's video is not H.264 (`502`). "The camera of <name> sends pictures PenguinSlicer cannot show yet.", "Check the printer in person." | no |
 | `delivery.printer_removed` | The final report of a live delivery job whose printer, or whose printer's connector, was removed; recorded `ended` `failed`; its sentence by how far the job had gone, `detail` naming which (`errors.VARIANTS`: `not_started`, `starting`, `printing`) | no |
+| `delivery.printer_moved` | The final report of a live delivery job whose printer's connector was moved to another configuration; recorded `ended` `failed`; its sentence and `detail` as `delivery.printer_removed`'s ([Moving a printer connector](#moving-a-printer-connector)) | no |
 | `delivery.stop_after_removal` | A print stop the connector had not taken when its printer was removed: on the delivery job's final report, its `print_stop` in state `lapsed` with this code. "<remover> removed <name> before the stop reached it.", "Stop the print on the printer's screen." | no |
 | `delivery.printer_was_removed` | `send`, `update_printer`, a repeat of `add_printer`: a printer a user removed (`404`), carrying its id in `where.printer` (`errors.VARIANTS`: `send`, `list`) | no |
 | `delivery.too_many_printers` | `add_printer`: past the 10 printers `adding` or `added` of a printer connector (`409`) | no |
@@ -3272,10 +3274,11 @@ codes and the status the relay gives.
 
 | The contract's request | The relay's call | What it does |
 |---|---|---|
-| `GET /api/printers` | `printers(asker, plate=None)` | `200 {"printers", "connectors", "additions", "removed"}`: the Onshape group's printers `added`, its printer connectors `paired`, the additions `adding` or with a result written within 10 minutes, and the printers removed ([Printer connectors, printers and sending](#printer-connectors-printers-and-sending)) |
+| `GET /api/printers` | `printers(asker, plate=None, configurations=None)` | With `configurations` (the ids the front server takes from the cookie, in its order), the same over each in turn, each item with `configuration`, one count and one line. `200 {"printers", "connectors", "additions", "removed"}`: the Onshape group's printers `added`, its printer connectors `paired`, the additions `adding` or with a result written within 10 minutes, and the printers removed ([Printer connectors, printers and sending](#printer-connectors-printers-and-sending)) |
 | `GET /api/printer` | `printer(asker)` | Kept for pages of before: the printer object of the Onshape group's first printer by name whose `model_standing` is `seen` or `believed`, or `no_printer`; its `state` by the contract's ten rules in order ([What the wizard needs](#what-the-wizard-needs)) |
 | `POST /api/printer/connectors` | `pair_connector(asker, code, name)` | [Pairing](#pairing) |
 | `PATCH /api/printer/connectors/<id>` | `rename_connector(asker, connector, name)` | Last write wins ([Names](#names-limits-and-the-history)) |
+| the same, with another `configuration` | `move_connector(asker, connector, to, name=None, from_name=, to_name=)` | [Moving a printer connector](#moving-a-printer-connector) |
 | `DELETE /api/printer/connectors/<id>?pairing=<paired.at>` | `remove_connector(asker, connector, pairing)` | [Removing a printer connector](#removing-a-printer-connector) |
 | `POST /api/printer/printers` | `add_printer(asker, connector, name, values, addition)` | [Adding a printer](#adding-a-printer) |
 | `PATCH /api/printer/printers/<id>` | `update_printer(asker, printer, save, name=None, nozzles_added=None, nozzles_removed=None)` | A rename and the list of nozzles ([Names](#names-limits-and-the-history)) |
@@ -3286,7 +3289,7 @@ codes and the status the relay gives.
 | `GET /api/printer/deliveries/<delivery>/events` | `subscribe(asker, id, listener)` | `Subscription.first`, then each new report to the listener |
 | `POST /api/printer/deliveries/<delivery>/cancel` | `cancel(asker, id)` | `cancel_asked_at` written first, then the cancel |
 | `POST /api/printer/deliveries/<delivery>/stop-following` | `stop_following(asker, id)` | Stop following, from any user of the group |
-| `GET /api/printer/mine` | `mine(asker)` | The user's live delivery job and last one in the current group |
+| `GET /api/printer/mine` | `mine(asker, configurations=None)` | The user's live delivery jobs and last one in the current group, or over `configurations`, each job with `configuration`: `live` the latest sent and `last_print` the last ended of them all |
 
 Each call hands back an `Answer(status, body, headers)`, the page's whole answer, which
 the front server passes on as it is; `headers` is empty but for `Retry-After` on a `429`.
@@ -3540,7 +3543,9 @@ holds how the relay checks and counts them. The token names the connector id and
   connector record is `removed` with the token's pairing as `removed_pairing` is
   `403 {"error": "unpaired", "removed": true, "pairing": <removed_pairing>}`; one that
   verifies but names no pairing the record holds now with its token collected (another
-  earlier pairing, a lost record) is a bare `403 {"error": "unpaired"}`; a store that fails
+  earlier pairing, a lost record) is a bare `403 {"error": "unpaired"}`; one whose record is
+  `moved` is followed to the configuration the connector is in, where all of this is asked
+  ([Moving a printer connector](#moving-a-printer-connector)); a store that fails
   is `503 {"error": "store unavailable"}`, which the connector tries again after its wait.
 - `POST /printer/connector/pair` takes `{"code", "connector", "pairing"}` (`pairing` the
   connector's earlier `{group, paired_at}`, or none). A connector that sends no connector id (one
@@ -3662,6 +3667,7 @@ of one printer connector print at once: each printer holds its own delivery job.
 |---|---|
 | `relay/penguin_delivery_relay/printer_records.py` | The two records' paths (`CONNECTORS_PREFIX`, `PRINTERS_PREFIX`), the ids (`printer_id_for`, `new_entry_id`, `PRINTER_ID_RE`, `ADDITION_ID_RE`, `ENTRY_ID_RE`), the checks of what a page types (`name_refusal`, `name_key`, `serial_refusal`, `nozzles_refusal`), the ended record (`ended`, `ENDED_KEYS`), the history entry due (`add_due`) and the limits (`MAX_CONNECTORS`, `MAX_PRINTERS`, `MAX_ADDITIONS`, `ENDED_KEEP_S`, `RESULT_LISTED_S`, `MAX_NAME_CHARS`, `MAX_NOZZLES`, `NOZZLE_DIAMETERS`) |
 | `relay/penguin_delivery_relay/service.py` | `Relay.offer`, `printers`, `pair_connector`, `rename_connector`, `remove_connector`, `add_printer`, `update_printer`, `printer_values`, `remove_printer`, `send`, `sync_records` (what a sync says of the records), `connector_synced`, `_upgrade` and `_end_of_overlap`, `_Offer` with the code's fifteen minutes (`RelaySettings.code_life_s`) |
+| `relay/penguin_delivery_relay/moving.py` | `Moving`, as `Relay.moving`: [Moving a printer connector](#moving-a-printer-connector) and reading a token (`place`) |
 | `relay/penguin_delivery_relay/printer_values.py` | [The three values](#the-three-values) |
 | `connector/penguin_delivery_connector/pairing.py` | The connector id (`new_connector_id`, `is_connector_id`), the pairing code (`generate_pairing_code`, `format_pairing_code`, `is_pairing_code`, `PAIRING_CODE_SECONDS`), the pairing code's file (`load_code`, `save_code`, `clear_code`), the run lock (`RunLock`, `lock_path`, `LOCK_NAME`) and the pairing a token names (`token_pairing`) |
 | `connector/penguin_delivery_connector/config.py` | The settings file: `ConnectorConfig`, one `PrinterSettings` for each `[[printers]]` table, and `SettingsWriter`, its one writer |
@@ -3676,12 +3682,14 @@ The relay keeps two records of its own beside the delivery jobs' in its caller's
 `format` 1, their fields fixed by [the relay and its caller](../contracts/relay-caller.md):
 
 - **The printer connector record**, `printer/connectors/<group>/<connector>.json`: `group`,
-  `connector`, `name`, `state` (`paired` or `removed`), `revision`, `paired_by`,
+  `connector`, `name`, `state` (`paired`, `removed` or `moved`), `revision`, `paired_by`,
   `paired_at`, `code_hash`, `token_collected_at`, `token_key`, `silent_since`,
   `connector_os`, `upgraded_printer`, `renamed_by`, `renamed_at`, once removed
   `removed_pairing`, `removed_by` and `removed_at`, and `history_due`. While a new pairing's
   token is not collected it also keeps the pairing it replaced (`before_pairing`), and after
-  the collection, until the first sync, the printers it kept (`kept_check`).
+  the collection, until the first sync, the printers it kept (`kept_check`). Once moved, both
+  records also have `moves` and `moved_from`, and the one left `moved`
+  ([Moving a printer connector](#moving-a-printer-connector)).
 - **The printer record**, `printer/printers/<group>/<printer>.json`: `group`, `printer`,
   `addition`, `connector`, `name`, `state` (`adding`, `added`, `removing` or `ended`), `why`,
   `result`, `result_at`, `asked_at`, `revision`, `added_by`, `added_at`, `renamed_by`,
@@ -4152,6 +4160,62 @@ at the other relay, each `403`; a late repeat naming the earlier pairing; the ol
 new pairing (bare `403`, nothing forgotten); refusals that are not a removal (bare `403`, `401`,
 a `403` not of the relay's JSON, a `403 removed` naming another pairing), each doing what its
 row says.
+
+### Moving a printer connector
+
+Fixed by [Moving a printer connector](../contracts/relay-caller.md#moving-a-printer-connector) and
+[A token of a printer connector that was moved](../contracts/connector-relay.md#a-token-of-a-printer-connector-that-was-moved);
+`moving.Moving` (`Relay.moving`) holds all of it.
+
+`move` checks, then makes one conditional write on the record left: `state` `moved`, `moves` one
+more than the higher count of the two records, and `moved` `{to, name, from_name, to_name, by,
+at, entry_out, entry_in, finished}`. That write is the move. `finish` then makes the six steps of
+the contract, every one safe to repeat:
+
+1. the record there, `paired` with the same pairing, `moves` and `moved_from`
+   (`prc.connector_arriving`), written when there is none or one `moved` or `removed` with a
+   lower `moves`, whose own `history_due` it keeps;
+2. each printer record not `ended`, there (`prc.printer_arriving`), while the record of step 1
+   is `paired` with this move's count;
+3. each of them left `ended` with `why` `moved` (`prc.printer_left`), its own history entries
+   written first; its values and its connection change dropped from memory;
+4. each live delivery job of the connector left behind ended with `delivery.printer_moved`
+   (`_end_removed_jobs`, which also ends a removal's);
+5. the two history lines, by the entry ids of the record;
+6. `finished` true, the code's hash and `before_pairing` cleared.
+
+It runs in the call, in a repeat of the call and at every tick (`_printers_round`, by `due`,
+which is also true while a printer record not `ended` still names the connector there). A store
+that fails after the one write leaves the answer `200` and is a `record_write_failed` line with
+`what` `move`. `finish_before` finishes the unfinished move of a record before another move or a
+pairing of it, which is `503` while it cannot.
+
+**A token** is read by `place(connector, group, paired_at)`: from the record of the
+configuration it names, through each `moved` one, to the first that is not;
+first in memory, then, before a no, each read again from the store. An unfinished move on the
+way has its first three steps made (`first_steps=True`); a store that does not take them is
+`503`, never `403`. A `moved` record that leads back to one already read is a move back; that one is
+then read once more, since the first steps just made may have written it `paired`, and it is the
+last one read. Every route then acts in the configuration reached. A token that names
+another configuration than that one is answered, at the sync, with a new one (`key_used`, line
+`token_reissued`).
+
+**The sync being answered.** The move wakes the held sync of the configuration left. As every
+sync is answered it asks `place` again (`connector_app.moved_meanwhile`), and after a move the
+whole answer, its token included, is the other configuration's.
+
+**The code's hash** of a `moved` record is in no index (`prc.waiting_code`): a pairing not yet
+collected is collected, or undone, where it went.
+
+The lines are `move_connector` (the call) and `connector_moved` (finished).
+
+*Tests* (`relay/tests/test_relay_move_connector.py`, `relay/tests/test_relay_two_relays.py`,
+`tests/test_move_together.py`, `tests/test_released_rust_connector.py`,
+`tests/test_previous_connector.py`): the relay stopped after each write of a move in turn, each
+ending as an uncut one; each refusal; printers being added and removed; a job by how far it had
+gone; moved twice, back, while the connector is off, removed and paired again after it; a sync
+held during it; and the connector in Python, the Rust one as released and the Python one of
+before several printers, each going on with nothing done at its computer.
 
 ### Sending
 

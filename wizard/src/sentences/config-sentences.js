@@ -9,8 +9,12 @@ import { dayAndTime } from '../config/history/history-time.js';
 
 // ---- the gear and the frame
 export const GEAR_TIP = 'Configuration';
-export const GEAR_NAME = (name) => `Configuration of ${name}`;
 export const AREA_CAPTION = (name) => `Configuration · ${name}`;
+// the same with a menu of the user's configurations: the caption before it, what the menu's button
+// and the menu are to a screen reader
+export const AREA_CONFIGURATION = 'Configuration';
+export const AREA_CONFIGURATION_NAMED = (name) => `Configuration: ${name}`;
+export const AREA_CONFIGURATIONS = 'Configurations';
 export const AREA_CLOSE = 'Close';
 export const AREA_SECTIONS = 'Sections of the configuration';
 export const AREA_BACK_TO = (label) => `Back to ${label}`;
@@ -42,9 +46,9 @@ export const SAVE_AGAIN = 'Save again';
 export const CONFLICT_OTHER = (who, when) => `${who} saved a change at ${when}, after you opened this screen.`;
 export const CONFLICT_SAME = (who, item, when) => `${who} changed ${item} at ${when}, after you opened this screen.`;
 export const CONFLICT_REMOVED = (who, item, when) => `${who} removed ${item} at ${when}, after you opened this screen.`;
-export const CONFLICT_UNKNOWN = (name) => `Another user of ${name} saved a change after you opened this screen.`;
-export const CONFLICT_OTHER_TODO = 'Save again to add your change to theirs, or Revert to see theirs.';
-export const CONFLICT_SAME_TODO = 'Save again to replace their change with yours, or Revert to see theirs.';
+export const CONFLICT_UNKNOWN = 'Another change was saved after you opened this screen.';
+export const CONFLICT_OTHER_TODO = 'Save again to add your change to it, or Revert to see it.';
+export const CONFLICT_SAME_TODO = 'Save again to replace that change with yours, or Revert to see it.';
 export const CONFLICT_NOT_SAVED = 'Your change is not saved.';
 export const CONFLICT_REMOVED_ITEM_TODO = 'Your change is not saved. The button at the top goes back.';
 export const CONFLICT_REMOVED_SECTION_TODO = 'Your change is not saved. Choose another section.';
@@ -98,11 +102,11 @@ export function LINE_SENTENCE(line, offsetMin) {
     // (a value that is not a time the page can read says no time)
     const when = typeof line.value === 'string' && line.value ? dayAndTime(line.value, offsetMin) : null;
     return when !== null
-      ? `Put back this Onshape group's changes as they were on ${when}.`
-      : 'Put back this Onshape group\'s changes as they were after an earlier save.';
+      ? `Put back this configuration's changes as they were on ${when}.`
+      : 'Put back this configuration\'s changes as they were after an earlier save.';
   }
-  if (what === 'put_back_file') return `Put back this Onshape group's changes from the file ${line.file_name}.`;
-  if (what === 'replaced_from_file') return `Replaced this Onshape group's filaments and profiles with those of ${line.value}, from the file ${line.file_name}.`;
+  if (what === 'put_back_file') return `Put back this configuration's changes from the file ${line.file_name}.`;
+  if (what === 'replaced_from_file') return `Replaced this configuration's filaments and profiles with those of ${line.value}, from the file ${line.file_name}.`;
   if (what === 'printer') {
     const connector = line.connector_name ? ` the printer connector ${line.connector_name}` : '';
     if (how === 'added') return `Added the printer ${name}${connector ? ` to${connector}` : ''}.`;
@@ -113,6 +117,9 @@ export function LINE_SENTENCE(line, offsetMin) {
     if (how === 'added') return `Paired the printer connector ${name}.`;
     if (how === 'renamed') return `Renamed the printer connector ${line.old_name} to ${name}.`;
     if (how === 'removed') return `Removed the printer connector ${name}.`;
+    // (`configuration`: the name of the other one, the History being of one of the two)
+    if (how === 'moved_out') return `Moved the printer connector ${name} to ${line.configuration}.`;
+    if (how === 'moved_in') return `Moved the printer connector ${name} here from ${line.configuration}.`;
   }
   if (what === 'nozzle' && how === 'added') return `Added a ${nozzleWords(line.nozzle)} to ${name}.`;
   if (what === 'nozzle' && how === 'removed') return `Removed the ${nozzleWords(line.nozzle)} from ${name}.`;

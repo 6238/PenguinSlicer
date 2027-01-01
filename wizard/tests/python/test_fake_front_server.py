@@ -7,7 +7,9 @@ import urllib.request
 
 import pytest
 
-from tests_browser.fake_front_server import SLICED, EXAMPLES, FakeFrontServer, error_report, example, progress_event, stream
+from tests_browser.fake_front_server import (
+    EXAMPLES, SLICED, FakeFrontServer, choosing_example, error_report, example, progress_event, stream,
+)
 
 VERSION_META = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
 
@@ -38,7 +40,7 @@ def ask(server, method, path, headers=None):
 
 
 @pytest.mark.parametrize("method, path, status, body", [
-    ("GET", "/api/me", 200, example("wizard-front/me.json")),
+    ("GET", "/api/me", 200, choosing_example("wizard-front/me.json")),
     ("PUT", "/api/configuration", 200, example("wizard-front/configuration-written.json")),
     ("GET", "/api/settings-table", 200, example("settings-table.json")),
     ("POST", "/api/slices", 202, example("wizard-front/slice-accepted.json")),
@@ -50,6 +52,25 @@ def test_the_default_answers_are_the_contract_examples(server, method, path, sta
     assert (got_status, got) == (status, body)
     assert headers["X-PenguinSlicer-Version"] == server.version
     assert headers["Cache-Control"] == "no-store"
+
+
+def test_the_configurations_are_the_contract_examples_with_the_printer_types_the_fakes_configuration_holds(server):
+    types = [{"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}]
+    expected = choosing_example("wizard-front/configurations.json")
+    assert [c["download_printers"] for c in expected["configurations"]] == [[], types, []]
+    first = example("wizard-front/me.json")["groups"][0]["id"]
+
+    def asked():
+        status, _, body = ask(server, "GET", "/api/configurations")
+        assert status == 200
+        return body
+
+    served = ask(server, "GET", "/api/configuration?shape=new")[2]
+    assert served["configuration"]["download_printers"] == []
+    assert asked() == {"configurations": [{**c, "download_printers": []} for c in expected["configurations"]]}
+    server.configuration_new = {**served, "configuration": {**served["configuration"], "download_printers": types}}
+    assert [c["id"] for c in asked()["configurations"] if c["download_printers"]] == [first]
+    assert asked() == expected
 
 
 def test_a_progress_stream_is_by_default_the_contracts_example_closed(server):
@@ -127,7 +148,7 @@ def test_a_scripted_answer_comes_first_then_the_default(server):
     server.script("GET", "/api/me", (503, error_report("front.unexpected", retryable=True), {"Retry-After": "7"}))
     status, headers, body = ask(server, "GET", "/api/me")
     assert (status, body["code"], headers["Retry-After"]) == (503, "front.unexpected", "7")
-    assert ask(server, "GET", "/api/me")[2] == example("wizard-front/me.json")
+    assert ask(server, "GET", "/api/me")[2] == choosing_example("wizard-front/me.json")
 
 
 def test_from_phase_3_a_changing_request_without_the_mark_is_refused(server):

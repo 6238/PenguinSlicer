@@ -52,8 +52,8 @@ export const CONNECTOR_AWAY = (status) => ` (${status})`;
 export const SERIAL_ENDING_PART = (end) => `Serial number ending ${end}`;
 export const PRINTERS_JOIN = ' · ';
 export const PRINTERS_NAME = 'Name';
-export const PRINTER_NAME_TAKEN = (name) => `Another printer of this Onshape group is named ${name}.`;
-export const CONNECTOR_NAME_TAKEN = (name) => `Another printer connector of this Onshape group is named ${name}.`;
+export const PRINTER_NAME_TAKEN = (name) => `The configuration already has a printer named ${name}.`;
+export const CONNECTOR_NAME_TAKEN = (name) => `The configuration already has a printer connector named ${name}.`;
 export const CHOOSE_ANOTHER_NAME = 'Choose another name.';
 export const NAME_TOO_LONG = 'A name has 1 to 40 characters.';
 export const NAME_EMPTY = 'A name cannot be empty.';
@@ -96,9 +96,11 @@ export const ADDED_NOZZLE = (nozzle, name) => `Added a ${nozzle} nozzle to ${nam
 export const REMOVED_NOZZLE = (nozzle, name) => `Removed the ${nozzle} nozzle from ${name}.`;
 export const RENAMED_PRINTER = (from, to) => `Renamed the printer ${from} to ${to}.`;
 export const RENAMED_CONNECTOR = (from, to) => `Renamed the printer connector ${from} to ${to}.`;
+export const MOVED_CONNECTOR = (name, configuration) => `Moved the printer connector ${name} to ${configuration}.`;
 
 // ---- removing
-export const REMOVE_PRINTER_QUESTION = (name, onshapeGroup) => `Remove ${name}? Nobody in ${onshapeGroup} can send to it until it is added again.`;
+// (`onshapeGroup` null for the user's own configuration, Only me)
+export const REMOVE_PRINTER_QUESTION = (name, onshapeGroup) => `Remove ${name}? ${onshapeGroup === null ? 'You cannot' : `Nobody in ${onshapeGroup} can`} send to it until it is added again.`;
 export const REMOVE_PRINTING_QUESTION = (name) => `Remove ${name}?`;
 export const PRINT_KEEPS_GOING = (sender) => `${sender}'s print on it keeps printing, but PenguinSlicer stops following it.`;
 export const THE_PRINT_KEEPS_GOING = 'The print on it keeps printing, but PenguinSlicer stops following it.';
@@ -118,11 +120,19 @@ export const CONNECTOR_THE_PRINT_KEEPS_GOING = (printer) => `The print on ${prin
 export const PRINTER_REMOVED = (name) => `Removed the printer ${name}.`;
 export const CONNECTOR_REMOVED = (name) => `Removed the printer connector ${name}.`;
 // (the build's) a printer or a printer connector removed by another user while its screen is open
-export const GONE_PRINTER = 'This printer is no longer in this Onshape group.';
-export const GONE_CONNECTOR = 'This printer connector is no longer in this Onshape group.';
+export const GONE_PRINTER = 'This printer is no longer in the configuration.';
+export const GONE_CONNECTOR = 'This printer connector is no longer in the configuration.';
 
 // ---- a printer connector's screen
-export const CONNECTOR_OF = (onshapeGroup, status) => `Printer connector of ${onshapeGroup} · ${status}`;
+export const CONNECTOR_CONFIGURATION = 'Configuration';
+// Once another configuration is chosen for it: who can send to its printers (`names`, one or more)
+// after the save, and whose filaments and profiles they use (docs/plans/2027-01-01-printer-choice-plan.md).
+const listed = (names) => {
+  const all = Array.isArray(names) ? names : [names];
+  return all.length <= 1 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
+};
+export const MOVE_TO_GROUP = (onshapeGroup, names) => `Everyone in ${onshapeGroup} can send to ${listed(names)}. ${Array.isArray(names) && names.length > 1 ? 'They use' : 'It uses'} the filaments and profiles of ${onshapeGroup}.`;
+export const MOVE_TO_ONLY_ME = (names) => `Only you can send to ${listed(names)}.`;
 export const RUNS_ON = { Windows: 'Runs on a Windows computer', macOS: 'Runs on a Mac', Linux: 'Runs on a Linux computer' };
 export const PAIRED_BY_ON = (name, date) => `Paired by ${name} on ${date}`;
 export const ITS_PRINTERS = 'Its printers';
@@ -149,7 +159,10 @@ export const SERIAL_RULE = 'A serial number has 8 to 32 letters and digits.';
 export const ADD_PRINTER_BUTTON = 'Add printer';
 export const ADDING_PRINTER = 'Adding…';
 export const CONNECTING = (connector) => `${connector} is connecting to the printer.`;
-export const PRINTER_ADDED = (name, onshapeGroup) => `${name} is added. Everyone in ${onshapeGroup} can now send to it.`;
+// (`onshapeGroup` null for the user's own configuration, Only me)
+export const PRINTER_ADDED = (name, onshapeGroup) => (onshapeGroup === null
+  ? `${name} is added. Only you can send to it.`
+  : `${name} is added. Everyone in ${onshapeGroup} can now send to it.`);
 export const ADDED_NOT_SUPPORTED = (name, line) => `${name} is added. ${line}`;
 export const REPORTS_NOZZLE = (nozzle) => `It reports a ${nozzle} nozzle, now in its list of nozzles. Add its other nozzles on its screen.`;
 // An addition's results but `applied`: [what happened, what to do], the second null when none.

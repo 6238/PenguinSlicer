@@ -5,13 +5,14 @@
 //
 // createHistorySection(deps) gives the section {id: 'history', label: 'History', apart: true,
 // first: 'entries', screens: {entries}}. It takes from deps (src/config/filaments/filament-sections.js
-// says each): api, store (the current Onshape group, which the area belongs to), clock, pageLine,
-// saveFile, doc, reloadConfiguration; and, for tests, offsetMin (minutes behind UTC; the browser's
-// own unless given) and newSaveId.
+// says each): clock, pageLine, saveFile, doc, reloadConfiguration, and the page's store, for whether
+// the configuration shown is the one in use; and, for tests, offsetMin (minutes behind UTC; the
+// browser's own unless given) and newSaveId. Its requests and the configuration shown come from the
+// host's api and store (../view.js).
 //
 // What it does, screen by screen:
 // - Download: the browser saves GET /api/configuration/history/<entry>/file through a plain link
-//   naming the Onshape group in its query (deps.saveFile, the sliced file's download seam), and the
+//   naming the configuration in its query (deps.saveFile, the sliced file's download seam), and the
 //   entry shows "Saved <name> to this computer.", the name the front server gives the file.
 // - Put back: the entry's differences (GET …/<entry>) and its file's default_version (GET …/file:
 //   the history's list does not carry it) are read, then the question is asked in place under the
@@ -25,7 +26,8 @@
 //   back, the chooser's cancel event, or the press was left with neither (the button pressed again,
 //   or the History left), never with the file's name or contents.
 // - After a save: the green message in the history's words at the top (host.tell), the page told
-//   at once (deps.reloadConfiguration({ownSave: true})), the configuration and the history read
+//   at once when it is of the configuration in use (deps.reloadConfiguration({ownSave: true})), the
+//   configuration and the history read
 //   again. A 409 reads the configuration again and asks the question again under "<name> saved a
 //   change at <time>, after you opened the History.". Every other refusal is shown where it was
 //   asked, in its words.
@@ -49,12 +51,13 @@ const SAVE_PATH = '/api/configuration';
 const PREVIEW_PATH = '/api/configuration/file-preview';
 
 export function createHistorySection(deps = {}) {
-  const { api, store, clock, pageLine = () => {}, saveFile = () => {}, reloadConfiguration = () => {}, offsetMin, newSaveId = makeSaveId } = deps;
-  const saving = createConfigSaving({ api, clock, offsetMin });
+  const { clock, pageLine = () => {}, saveFile = () => {}, reloadConfiguration = () => {}, offsetMin, newSaveId = makeSaveId } = deps;
+  const saving = createConfigSaving({ api: deps.api, clock, offsetMin });
 
   function entries(host) {
+    const { api = deps.api, store = deps.store } = host.context;
     const doc = deps.doc ?? host.body().ownerDocument;
-    const group = store.get().group;
+    const group = store.get().group;      // the id of the configuration shown
     let read = host.context.configuration.current();
     let answer = null;          // the history's answer, once read
     let fault = null;           // the report of a history read that failed
@@ -200,7 +203,7 @@ export function createHistorySection(deps = {}) {
       const saved = read && read.differences && read.differences.saved;
       const who = saved && saved.by && typeof saved.by.name === 'string' && saved.by.name ? saved.by.name : null;
       const atMs = saved && typeof saved.at === 'string' ? Date.parse(saved.at) : NaN;
-      if (who === null || !Number.isFinite(atMs)) return HISTORY_SAVED_AFTER_OPENED_UNKNOWN(read ? read.name : '');
+      if (who === null || !Number.isFinite(atMs)) return HISTORY_SAVED_AFTER_OPENED_UNKNOWN;
       return HISTORY_SAVED_AFTER_OPENED(who, savedWhen(atMs, now(), offsetMin));
     }
 
@@ -315,7 +318,7 @@ export function createHistorySection(deps = {}) {
       if (got.ok) {
         notice = null;
         host.tell({ kind: 'ok', text: LINE_SENTENCE(line, offsetMin) });
-        reloadConfiguration({ ownSave: true });
+        if (deps.store.get().group === group) reloadConfiguration({ ownSave: true });
         await readConfiguration();
         if (left) return;
         await readHistory();

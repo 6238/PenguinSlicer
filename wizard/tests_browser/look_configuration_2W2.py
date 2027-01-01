@@ -51,8 +51,7 @@ def remove_printer(w, width):
 
 def connector(w, width):
     printers(w, width)
-    # the connectors by name: Alex's house, then Shop
-    w.page.locator("#cfg-body .cfg-conn").nth(1).click()
+    w.page.locator("#cfg-body .cfg-conn", has_text="Shop").click()
     w.page.wait_for_selector("#cfg-body .cfg-guide")
 
 

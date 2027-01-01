@@ -26,9 +26,10 @@ export const FILAMENTS_NAME_LENGTH = 'A name has 1 to 40 characters.';
 export const FILAMENTS_NAME_TAKEN = (name) => `Another filament is already named ${name}.`;
 export const FILAMENTS_REMOVE = 'Remove this filament';
 export const FILAMENTS_REMOVE_YES = 'Remove';
+// (`group` null for the user's own configuration, Only me: the question alone)
 export const FILAMENTS_REMOVE_ASK = (name, profiles, group) => {
   const all = Array.isArray(profiles) ? profiles : [profiles];
-  return `Remove ${name} and its ${all.length === 1 ? 'profile' : 'profiles'} ${FILAMENTS_LISTED(all)}? Everyone in ${group} loses them.`;
+  return `Remove ${name} and its ${all.length === 1 ? 'profile' : 'profiles'} ${FILAMENTS_LISTED(all)}?${group === null ? '' : ` Everyone in ${group} loses them.`}`;
 };
 export const FILAMENTS_ONLY = 'The configuration needs at least one filament.';
 

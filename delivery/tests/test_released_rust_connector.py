@@ -13,6 +13,7 @@ import os
 
 import pytest
 
+import joined_steps
 from harness import ProcessShop, program, wire
 from link_faults import CONTENT, SLICED_NAME
 from penguin_delivery_relay import kinds
@@ -79,6 +80,11 @@ def test_its_bambu_lab_printer_prints_from_a_send_to_its_end(shop):
     [connector] = shop.relay.printers(ALEX).body['connectors']
     assert connector['connector']['outdated'] is False
     assert connector['adds'] == {'prusa': 'not_known', 'prusa_models': 'not_known'}
+    assert told_of_it(shop) == []
+
+
+def test_a_move_needs_nothing_at_the_computer(shop):
+    joined_steps.moved_and_prints(shop, sliced_file(name=SLICED_NAME, data=CONTENT), CONTENT)
     assert told_of_it(shop) == []
 
 

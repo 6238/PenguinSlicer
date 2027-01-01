@@ -61,6 +61,21 @@ def test_a_relay_whose_store_fails_counts_as_not_due_with_a_line():
     assert "StoreUnavailable" in line["why"]
 
 
+@pytest.mark.parametrize("uses, kept, last_ended_at", [
+    ({GROUP: (False, 5.0), "second": (True, None), "third": (False, 9.0)}, True, 9.0),
+    ({GROUP: (False, None), "second": (False, 7.0), "third": (False, 3.0)}, False, 7.0),
+    ({}, False, None),
+])
+def test_a_file_sent_in_another_configuration_is_kept_while_its_job_lives(uses, kept,
+                                                                         last_ended_at):
+    relay = relay_fake.Relay(None, None, None, None, relay_fake.SecretKeys(b"k" * 32), None)
+    relay.uses = {(group, JOB): relay_fake.SliceUse(live=live, last_ended_at=ended)
+                  for group, (live, ended) in uses.items()}
+    got = Keeping(relay, relay_fake, Lines()).use(
+        {"slice": JOB, "group": GROUP, "sent_under": ["second", "third"]})
+    assert (got.kept, got.last_ended_at) == (kept, last_ended_at)
+
+
 def test_without_a_relay_or_a_group_the_relay_is_never_asked():
     assert Keeping(None, None, Lines()).use({"slice": JOB, "group": GROUP}) is NO_USE
     relay = relay_fake.Relay(None, None, None, None, relay_fake.SecretKeys(b"k" * 32), None)

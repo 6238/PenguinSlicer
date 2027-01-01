@@ -32,7 +32,7 @@ import { el } from './telling.js';
 // second line (printerSubOf), less the pairing form, Unpair and the two fields of a connection
 // change, which the Printers section holds. With no supported printer, "How to pair a printer"
 // opens the configuration area on the task that pairs a printer connector (`openConfig`), under
-// "PenguinSlicer cannot send to this Onshape group's printers yet." when its printers are not
+// "PenguinSlicer cannot send to your printers yet." when the user's printers are not
 // supported. While the configuration area is open (the store's `configOpen`) the icon and its
 // details sit in the area's band, as they do in advanced settings.
 const listOf = (state) => (state.printers && !state.printers.before ? state.printers : null);
@@ -64,6 +64,7 @@ export function createPrinterIcon(root, {
   store, clock, closeChangeDetails = () => {}, offsetMin, pairing = null, confirm = null, printing = null,
   connectionChange = null, caseShown = () => {}, seen = null, newsWindowMs = NEWS_WINDOW_MS, openConfig = null, cameraView = null,
 }) {
+  const gear = root.querySelector('#config-open');
   const icon = root.querySelector('#pstat');
   const pop = root.querySelector('#pstat-pop');
   const header = root.querySelector('#wiz-header');
@@ -366,7 +367,8 @@ export function createPrinterIcon(root, {
     }
     if (openRow && !printers.some((p) => p.id === openRow)) openRow = null;
     const ul = el('ul', 'pp-list');
-    for (const r of printerRowsOf(list.printers, catalog, { ...options, seen: seenOf })) {
+    for (const r of printerRowsOf(list.printers, catalog, { ...options, seen: seenOf, configurations: state.configurations })) {
+      if (r.heading) { ul.append(el('li', 'pp-config', r.heading)); continue; }
       const li = el('li', `pp-row${openRow === r.id ? ' open' : ''}`);
       const b = el('button', 'pp-row-btn');
       b.type = 'button';
@@ -578,16 +580,17 @@ export function createPrinterIcon(root, {
   });
   window.addEventListener('resize', place);
 
-  // Advanced settings fill the panel, header included: the icon and its details move into its name line.
-  // The configuration area covers the panel the same way: while it is open the icon sits in its band.
+  // Advanced settings fill the panel, header included: the gear, the icon and its details move into its
+  // name line. The configuration area covers the panel the same way: while it is open they sit there.
   function placeIcon(state) {
     const where = state.configOpen && configBrand ? 'config' : (state.advanced && advBrand ? 'advanced' : 'header');
     if (where === place_) return;
     place_ = where;
     close();
-    if (where === 'config') configBrand.append(icon, pop);
-    else if (where === 'advanced') advBrand.append(icon, pop);
-    else { brandRow.append(icon); header.append(pop); }
+    const line = where === 'config' ? configBrand : (where === 'advanced' ? advBrand : brandRow);
+    if (gear) line.append(gear);
+    line.append(icon);
+    (where === 'header' ? header : line).append(pop);
   }
 
   // drawn afresh only when the printer's status or the printers list changes, or advanced settings
@@ -595,7 +598,8 @@ export function createPrinterIcon(root, {
   // change elsewhere in the panel
   function draw(state, before) {
     if (before && before.printerStatus === state.printerStatus && before.advanced === state.advanced
-      && before.configOpen === state.configOpen && before.printers === state.printers && before.settingsTable === state.settingsTable) return;
+      && before.configOpen === state.configOpen && before.printers === state.printers && before.settingsTable === state.settingsTable
+      && before.configurations === state.configurations) return;
     placeIcon(state);
     drawIcon(state);
     if (isOpen()) drawDetails();

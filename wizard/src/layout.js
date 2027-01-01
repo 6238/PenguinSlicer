@@ -468,13 +468,14 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   // Laid out for a printer chosen on the Send step (several printers' details, "Lay out for"): the
-  // line with Go back to the printer before, which restores it and its nozzle chosen (the centre
+  // line with Go back to the printer before, which restores it, its configuration and its nozzle
+  // chosen (the centre
   // move then puts every instance back where it was measured from the plate's centre). The Send
   // step keeps `laidOutFor` in the store's plate until a sliced file is made for the plate.
   function laidOutNote() {
     const { laidOutFor } = store.get().plate;
     if (!laidOutFor) return null;
-    const back = () => store.set({ plate: { target: laidOutFor.from.target, nozzle: laidOutFor.from.nozzle, nozzlePreselected: laidOutFor.from.nozzlePreselected === true, laidOutFor: null, targetGone: null } });
+    const back = () => store.set({ group: laidOutFor.from.group, plate: { target: laidOutFor.from.target, nozzle: laidOutFor.from.nozzle, nozzlePreselected: laidOutFor.from.nozzlePreselected === true, laidOutFor: null, targetGone: null } });
     return { kind: 'info', what: LAID_OUT_FOR(laidOutFor.name), actions: [{ label: GO_BACK_TO(laidOutFor.fromName), run: back }], instances: [] };
   }
 

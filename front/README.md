@@ -202,7 +202,7 @@ like this.
    the value it sent out, and refuses the sign-in otherwise, so that nobody can be
    signed in by a link someone else prepared.
 3. The front server asks Onshape who the user is and which companies and classrooms they
-   belong to. That is two calls to Onshape, and they are the only two.
+   belong to. That is two calls to Onshape, and a sign-in makes no other.
 4. It sets the cookie that is the sign-in (see
    [The cookie](#the-cookie-and-why-there-are-no-sessions)), writes a log line with the
    user and their groups, and returns the browser to the step it left. The page, once it
@@ -305,24 +305,13 @@ long because each sign-in spends calls to Onshape
 ([Onshape's yearly allowance of calls](#onshapes-yearly-allowance-of-calls)).
 
 **When a user's groups are read.** The groups in the cookie are read from Onshape at
-every sign-in. They are read again in one other case, inside Onshape's panel, described
-under [Groups and the current group](#groups-and-the-current-group). Until the Onshape
-app is public in Onshape's App Store they are read at no other time; once it is public
-they are read once a day (the reason is the allowance, below).
-
-Two consequences are accepted until the app is public.
-
-- **A user removed from an Onshape company keeps that group's configuration and printer
-  for as long as they keep using PenguinSlicer outside Onshape,** because a sign-in
-  extended by use is never made again, and so their groups are not read again. They
-  lose access when thirty days pass without use, or when the daily reads begin.
-- **A user added to an Onshape company does not see the new group outside Onshape**
-  until their next sign-in. Inside Onshape they see it at once, because working in a
-  document of that company is what makes the front server read their groups again.
+every sign-in, and again once thirty days have passed since they were last read, in a tab
+and in Onshape's panel alike, when the page opens and asks who the user is. That costs one
+call to Onshape ([Groups and the current group](#groups-and-the-current-group)).
 
 **Renewing Onshape's tokens.** Onshape's access token lasts an hour. From phase 4 two
 requests call Onshape for a signed-in user: turning a click in Onshape into a part, and
-reading the user's groups again inside Onshape's panel. Before such a call, when the
+reading the user's groups again. Before such a call, when the
 cookie says the token runs out within five minutes or has run out, the front server
 renews it, and once more if Onshape answers that the token is not accepted; the answer to
 that request writes the new pair into the cookie. Onshape spends the renewal token each
@@ -356,49 +345,45 @@ A **group** is the users who share one configuration and its printers. It is one
 company or classroom. A user who belongs to none is a group of one. Every user of a
 group may do everything in it: there are no roles.
 
-A user works in one group at a time, the **current group**. Which one it is depends on
-where the wizard is.
+Every user also has a configuration of their own, named **Only me**, with its own printers
+and history, whether they are in an Onshape group or not. So a user's **configurations**
+are Only me and that of each of their groups. Only me of a user in no group is the group of
+one they always had, with everything in it. Nobody else can reach a user's Only me: it is
+accepted only from the user it belongs to.
 
-- **Outside Onshape,** a user in one group, which is nearly every user, has nothing to
-  choose. A user in more than one chooses in the wizard's header, and the browser keeps
-  the choice
-  ([the wizard's guide](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
-- **Inside Onshape's panel, from phase 4,** the current group is the company of the
-  document the user has open when the user belongs to it, and otherwise the group a tab
-  would open in (the owner's decision of Sat 2026-12-05), with no choice offered. The page
-  tells the front server which company Onshape names, once, when it opens.
+Each request acts for one group, the **current group** (or Only me). The page shows every
+printer of the user's configurations together, and the printer chosen decides the
+configuration it works in, in a tab and in Onshape's panel alike
+([the wizard's guide](../wizard/README.md#the-configuration-in-use)). The
+front server gives it what that needs: the user's configurations by name, the printers of
+all of them in one answer, each with its configuration, the printer types each
+configuration names for download, and the printer the user last sent to, which it remembers
+for each user when a send is accepted. If that memory cannot be read or written, the page
+is answered without it, and a send goes on.
 
-Either way the page sends the current group with each request, and the front server
-accepts it only if the cookie lists that group among the user's. This one check is what
+The page sends the current group (or Only me) with each request, and the front
+server accepts it only if it is one of the user's configurations. This one check is what
 keeps a user out of another group's configuration and away from another group's
 printer. It is made on every request that acts for a group: reading and writing the
 configuration; uploading a part; submitting a plate configuration; asking about and
 following a slice job; fetching a sliced file; and from phase 5 everything to do with a
 printer.
 
-**A company the cookie does not list.** When the page in Onshape's panel, as it opens,
-asks who the user is and names a company that the cookie does not list, the front server
-reads the user's groups again from Onshape itself, with the tokens in the cookie (one
-call), and writes the fresh list into the cookie in the same answer, with that company
-placed straight after the first group, so that a user in many groups does not lose it to
-the cookie's size. That is how a user just added to a company gets its configuration and
-printer without doing anything; there is nothing for a user to press to have their groups
-read again. If the fresh list still lacks the company (a document shared with the user by
-another company), the page works in the group a tab would open in, and remembers for a day
-not to ask again, so that a shared document costs its one call once a day at most. The
-front server does not rely on the page for that: a browser may refuse the page its storage,
-and a script ignores it. So the front server itself remembers for a day that Onshape did
-not list a company for a user, and reads a user's groups again at most four times in any
-hour; past either it answers from the cookie as it stands, with no call. No
-other request reads the groups again, and a request naming a group the cookie does not
-list is refused and logged, inside the panel as outside it. What the browser says about
-the company is never taken as proof of anything: it can cause one fresh read from Onshape,
-and only Onshape's answer adds a group.
+**The groups read again.** The cookie holds when the user's groups were last read. When the
+page asks who the user is and thirty days have passed since then, the front server reads
+the groups again from Onshape, with the tokens in the cookie (one call), and writes the
+fresh list into the cookie in the same answer. A cookie made before the front server kept
+that time counts as due, and is read again once. Any failure of the reading (Onshape does
+not answer, refuses, or refuses to renew the tokens) leaves the user signed in with the
+groups they had, and the next time the page opens it is tried again, at most four times in
+any hour for a user. No other request reads the groups again, and what the browser says
+about a company causes no reading. A request naming a group the cookie does not list is
+refused and logged, inside the panel as outside it.
 
 The page cannot read the cookie, so the front server tells it, on request, the user's
-name and the names of their groups, from the cookie and without calling Onshape. The
-wizard uses that to name the configuration in use, to tie the work stored in the browser
-to its user, and to offer a user in several groups the others.
+name and the names of their groups and configurations, from the cookie. The
+wizard uses that to name the configurations in its menus and to tie the work stored in the
+browser to its user.
 
 **A user in very many groups.** Real users are in two or three groups, and the cookie
 holds them easily. A browser keeps no cookie over about 4 kB, though, so the cookie keeps
@@ -498,8 +483,7 @@ below) and the stand-in used in tests all come from this rule.
 | Work on one machine, with the development identity | None |
 | The automated tests, which use a stand-in for Onshape | None |
 | A sign-in to the hosted service | 2; for a user who keeps coming back, once for each browser |
-| Reading a signed-in user's groups once a day | None until the app is public |
-| Reading a user's groups again when Onshape names a company the cookie does not list, from phase 4 | 1, at most once a day for a user and a company they are not in |
+| Reading a signed-in user's groups again, thirty days after the last reading | 1 for each browser; after a failure, at most 4 in an hour for a user |
 | The first part clicked in a Part Studio or an Assembly, from phase 4 | 4: the element's kind, its parts or its definition, the document's units, the export |
 | Each further part clicked in the same element within ten minutes, a part already on the plate included | 1: the export |
 | The download an export's redirect points to | 1 more for each export, if Onshape counts it; the log counts these apart |
@@ -509,11 +493,6 @@ So twenty people using the hosted service, each in two browsers, spend about 80 
 the 2,500 on signing in, and a session that adds ten different parts from one Part Studio
 spends 13 calls, or 23 if the downloads count. No ceiling on calls is enforced (the
 owner's decision of Sat 2026-12-05): every call is counted in the log instead.
-
-How often a signed-in user's groups are read again on a schedule is a setting of the
-front server. Until the app is public it is "never". Once the app is public it becomes
-once a day, so a removed user then keeps access for a day at most; a public app's calls
-do not count against the allowance, so the daily reads cost nothing.
 
 ### Sign-ins and the allowance
 
@@ -959,7 +938,11 @@ made from ([the wizard's guide](../wizard/README.md#slicing)).
 
 To know when a sliced file's last print ended, the front server relies on the relay's
 record of each **delivery job** (one sliced file on its way to one printer, from the
-send until the print ends): that record names the sliced file it used.
+send until the print ends): that record names the sliced file it used. A sliced file may be
+sent in another of the user's configurations than the one it was sliced in, and the relay
+keeps delivery jobs by configuration. So before such a send the front server writes that
+configuration beside the sliced file, and asks the relay about the file in every one written
+there. If that cannot be written, the send is refused and nothing reaches the printer.
 
 ### Telling the page when a sliced file expires
 
@@ -1367,6 +1350,11 @@ everything it writes.
   a printer's serial number, IP address and access code (a Prusa's IP address, username and
   password) for its screen in the Printers section: the relay asks the printer connector, and the answer is never kept, never kept by
   the browser either, and never asked again by itself. A send names the printer it goes to.
+- **Every configuration at once, and a move.** The list can be asked for every configuration
+  of the user together; which those are comes from the cookie alone, never from the request.
+  Changing a printer connector can also move it, with its printers, to another of the user's
+  configurations. A configuration that is not the user's is refused before the relay is
+  asked. Both configurations' histories say who moved it and where.
 - **Each request checked before the relay sees it.** A request of any other shape is refused
   with a message saying what was wrong, never repeating a value the user typed: a field
   missing or not listed, an identifier not of its form, a value longer than 256 characters,
@@ -2465,8 +2453,7 @@ there. The slice service's results, with the reservation below.
 
 **What it treats as hostile.** Everything from a browser: the cookie until it decrypts
 and is in date; the current group until the cookie confirms it; what the page says
-Onshape told it about the user or the company, which can cause a new sign-in or a fresh
-read of the user's groups and can grant nothing; any claim about whose a thing is, which
+Onshape told it about the user, which can cause a new sign-in and can grant nothing; any claim about whose a thing is, which
 it ignores in favour of the cookie; any changing request without the wizard's mark; and
 the page's reports about itself. Uploaded parts are hostile too, but the front server
 does not open them; it passes them to the slice container, which exists to contain
@@ -2484,10 +2471,9 @@ the one place where care is concentrated.
 
 **What is accepted as a risk, and why.**
 
-- A user removed from an Onshape company keeps that group for as long as they keep
-  using PenguinSlicer outside Onshape, until the app is public
-  ([The cookie](#the-cookie-and-why-there-are-no-sessions)), because the alternative
-  spends the allowance of calls.
+- A signed-in user's Onshape groups are read again after thirty days
+  ([The cookie](#the-cookie-and-why-there-are-no-sessions)), since each reading spends a
+  call of the allowance.
 - Anyone with an Onshape account can sign in as often as they like, take the slice
   service's places and spend the allowance
   ([Who may sign in](#who-may-sign-in),
@@ -2546,7 +2532,7 @@ These are the front server's own.
 | Onshape did not answer during a sign-in | The same, saying that Onshape did not answer | Try again |
 | Onshape asked PenguinSlicer to wait during a sign-in | The same, saying so, with the time, in the user's own time zone, from which signing in works again | Sign in again then |
 | The browser keeps the cookie from Onshape's panel and refuses to give it | In the panel: "Your browser does not let PenguinSlicer sign in inside Onshape.", with a link that opens PenguinSlicer in its own tab | Use the tab, or allow cookies from other sites for Onshape |
-| The request names no Onshape group, or one the user is not in even after their groups were read again | "You are not in that Onshape group." and "Choose one of your own Onshape groups and try again." The page then takes the first of the user's Onshape groups by itself and says so | Outside Onshape, choose another Onshape group in the header |
+| The request names no Onshape group, or one the user is not in | "That configuration is not one of yours." and "Reload the page, then try again.", when the page could not move by itself to a printer the user can still use | Reload the page |
 | A changing request without the wizard's mark | Nothing, in honest use; this is the refusal of another site's attempt | Nothing |
 | Another user saved the configuration first | That another user saved first, and what they changed | Make the change again |
 | The Onshape group's saved configuration cannot be used | No error. The wizard works with the built-in default, with a sentence saying why the saved one could not be used | Whoever wrote the document reads what is wrong there and in the log; the next save replaces it |
@@ -2830,9 +2816,9 @@ delivery's relay was built at the same time, and then the relay joined (below):
   with its sliced file (a plate sliced before this was built is described by its count of
   instances), and the fingerprint of each sliced file, worked out as the file is stored so
   that a send never reads the whole file again;
-- a send's own checks: only the user's own sliced file, sliced under the group the user is
-  now in, finished, stored and not expired, can be sent; anything else is refused before
-  the relay sees it, another user's and another group's alike with "unknown". A send that is
+- a send's own checks: only the user's own sliced file, finished, stored and not expired,
+  can be sent, whichever of the user's configurations it was sliced in; anything else is
+  refused before the relay sees it, another user's with "unknown". A send that is
   not a repeat stores the file afresh, so the backstop's three days count from it; a repeat
   while its print is under way writes nothing;
 - the second half of the sliced file's rule, wherever the front server decides whether a
@@ -3062,8 +3048,7 @@ designed in [the design of phase 4](../docs/specs/2026-12-06-phase-4-onshape-pan
 The front server's half is built and tested against a stand-in for Onshape only, not yet
 joined with the page's half nor used in real Onshape: the Connect page and the small
 window's last page; the framing rule for every Onshape host; the record of every load of
-the panel; making the sign-in again when Onshape names a different person; the current
-group's company read again from Onshape once; renewing the tokens; a click in Onshape
+the panel; making the sign-in again when Onshape names a different person; renewing the tokens; a click in Onshape
 turned into a part; the page's lines; and the log's report of a page's story, with the
 downloads after an export's redirect counted apart in the year's calls. What only real
 Onshape and real Chrome can show is listed under
@@ -3144,9 +3129,16 @@ a page from the wizard's help link in a real browser and sees the page's policy 
 stylesheet and pictures load. Believed until real use shows it: the help overlay's link opening
 its new tab from inside real Onshape's panel, which the log will show at its first use.
 
+**Choosing a printer.** Built on Fri 2027-01-01 from
+[its plan](../docs/plans/2027-01-01-printer-choice-plan.md), and not yet shipped: every
+user's Only me, the printers of all of a user's configurations in one answer, the printer a
+user last sent to, a sliced file sent from any of the user's configurations, a printer
+connector moved to another configuration, and the groups read again after thirty days. It is
+built against the stand-ins for the relay and for Onshape. The printer connector's move is
+printer delivery's, tested in its own suite. A page loaded before it is answered as before.
+
 In no phase: permissions inside an Onshape group, the different kind of server for many
-connections, something outside the host that watches the service, and, until the Onshape
-app is public, reading a signed-in user's groups once a day.
+connections, and something outside the host that watches the service.
 
 ## What is undecided or unmeasured
 
@@ -3229,16 +3221,12 @@ delivery's
 To be learned at the first use of the panel, from the log's line for each load: whether
 Onshape tells a panel who the user is and which company the document is in, and whether
 those ids are of the form the sign-in reads. It is known to give the document and the
-element. What follows when it does not:
+element. Without the user, nothing tells the front server that a different person is now
+signed in to Onshape at the same browser. PenguinSlicer then follows that person only
+when the sign-in is next made, and until then the panel works as the previous user.
+Nothing depends on the company: the printer chosen decides the group, whichever document
+is open.
 
-- Without the company, the current group is the group a tab would open in, and no call
-  is made.
-- Without the user, nothing tells the front server that a different person is now
-  signed in to Onshape at the same browser. PenguinSlicer then follows that person only
-  when the sign-in is next made, and until then the panel works as the previous user.
-
-A document of a company the user does not belong to (one shared with them) is decided:
-the page works in the group a tab would open in (the owner's decision of Sat 2026-12-05).
 How a click on a whole part is reported, and what Onshape's interface answers for the
 calls of a part, are believed from PenguinCAM's prototype and Onshape's documentation,
 and corrected from the answers the log keeps.

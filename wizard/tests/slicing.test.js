@@ -234,6 +234,19 @@ test('a configuration still worked out for the printer type before the plate\'s 
   assert.equal(page.submissions().length, 1);
 });
 
+test('parts for a printer whose configuration has not come are never sent with the one before', async () => {
+  const page = await openPage();
+  const { group } = page.store.get();
+  page.store.set({ configurationOf: 'another' });
+  await page.enter();
+  assert.equal(page.submissions().length, 0);
+  assert.equal(page.view().report.code, 'wizard.plate_not_ready');
+  page.store.set({ configurationOf: group });
+  await page.leave();
+  await page.enter();
+  assert.equal(page.submissions().length, 1);
+});
+
 test('an accepted answer the page cannot use is the wizard\'s bad answer, shown with Slice again', async () => {
   const page = await openPage();
   page.server.script('POST', '/api/slices', steps.answer(202, { slice: { id: 'no spaces allowed' } }));

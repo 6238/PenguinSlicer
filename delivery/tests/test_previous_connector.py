@@ -17,6 +17,7 @@ harm to the printer, without a loop and without forgetting its token, and the cu
 started on its home takes the printer up by `assign`. The exact behaviour is written into
 unit 2J1's build record (docs/orchestration/before-other-teams/build/2J1.md)."""
 
+import dataclasses
 import json
 from collections import Counter
 
@@ -34,6 +35,7 @@ from previous_connector.run_loop import InlineExecutor as OldInline
 from previous_connector.run_loop import RunLoop as OldLoop
 
 import connector_fakes
+import joined_steps
 from service_fakes import ALEX, CONNECTOR, GROUP, Bench, MemoryStore, sliced_file
 from together.stand_in import StandInPrinter
 from together.transport import InProcessSession
@@ -244,6 +246,41 @@ def test_it_does_not_loop(deployed):
     assert deployed.bench.log.events('loop_guard_tripped') == []
 
 
+def start_the_current_code(shop):
+    """The restart of the connector as released: the current code on the same home."""
+    config = cfg.load_config(shop.config_path)
+    assert config.token == shop.token
+    client = RelayClient(BASE, token=config.token, session=shop.session)
+    shop.loop = RunLoop(config, client, shop.printer, clock=shop.mono, sleep=shop.advance,
+                        executor=InlineExecutor(), rand=lambda: 0.5,
+                        log=lambda *a: shop.logged.append(' '.join(map(str, a))),
+                        download_dir=str(shop.home / 'downloads2'),
+                        start_record_path=str(shop.home / 'start.json'))
+
+
+def test_a_move_needs_nothing_at_the_computer(tmp_path):
+    """Moved while the connector as released runs, which is given no token before it is
+    restarted: it goes on being served with the one it has, and the current code started on
+    its home takes its printer up in the other configuration."""
+    shop = Deployed(tmp_path)
+    shop.drive(10)
+    moved = shop.relay.move_connector(ALEX, CONNECTOR, joined_steps.MOVED_TO,
+                                      from_name='6238', to_name='FRC 1678')
+    assert moved.status == 200, moved.body
+    made = len(shop.session.heard)
+    shop.drive(FINE_S)
+    assert statuses(shop.session.heard[made:], '/printer/connector/sync').keys() == {200}
+    assert old_cfg.load_config(shop.config_path).token == shop.token
+    shop.printer.finish()
+    start_the_current_code(shop)
+    shop.drive(30)
+    there = dataclasses.replace(ALEX, group=joined_steps.MOVED_TO)
+    listed = shop.relay.printers(there).body['printers']
+    assert [(p['id'], p['state']) for p in listed] == [(PRINTER, 'free')]
+    assert shop.relay.read_token(cfg.load_config(shop.config_path).token) == (
+        CONNECTOR, joined_steps.MOVED_TO)
+
+
 def test_the_current_code_started_on_its_home_takes_the_printer_up_and_prints(tmp_path):
     """The print ends before the restart; the current code, started on the same home (its
     settings file of before, the same token), is given its printer's id by `assign`, ends the
@@ -251,15 +288,7 @@ def test_the_current_code_started_on_its_home_takes_the_printer_up_and_prints(tm
     own: it changes what the tests above read.)"""
     shop = driven(tmp_path)
     shop.printer.finish()
-    config = cfg.load_config(shop.config_path)
-    assert config.token == shop.token
-    client = RelayClient(BASE, token=config.token, session=shop.session)
-    loop = RunLoop(config, client, shop.printer, clock=shop.mono, sleep=shop.advance,
-                   executor=InlineExecutor(), rand=lambda: 0.5,
-                   log=lambda *a: shop.logged.append(' '.join(map(str, a))),
-                   download_dir=str(shop.home / 'downloads2'),
-                   start_record_path=str(shop.home / 'start.json'))
-    shop.loop = loop
+    start_the_current_code(shop)
     shop.drive(30)
     assert [p.printer for p in cfg.load_config(shop.config_path).printers] == [PRINTER]
     listed = shop.relay.printers(ALEX).body['printers']
