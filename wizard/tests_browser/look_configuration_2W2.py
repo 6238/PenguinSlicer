@@ -74,7 +74,7 @@ def add(w, width):
 
 
 SCREENS = [
-    ("printers-rows", "several-printers", "The Printers section's rows: printer connectors, their printers, a printer not supported", printers),
+    ("printers-rows", "several-printers", "The Printers section's lists: printers, one of them not supported, and printer connectors", printers),
     ("printer-shown", "one-printer-shown", "A printer's screen with its serial number, IP address and access code shown whole", printer_shown),
     ("nozzle-add", "one-nozzle-add", "A nozzle added as a new row with its Size and Flow menus", nozzle_add),
     ("change-code", "one-change-code", "The access code typed in its field", change_code),

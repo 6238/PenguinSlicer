@@ -63,33 +63,59 @@ test('the section has the interface\'s shape, its five screens, none of them the
   assert.deepEqual(Object.keys(section.screens), ['list', 'printer', 'connector', 'pair', 'add']);
 });
 
-test('the rows: each printer connector and its printers, Add a printer to each, Add a printer connector', () => {
+// The first screen's texts in order, a heading marked with #.
+const outline = (host) => host.element.children.flatMap((n) => (n.tagName === 'H3' ? [`# ${n.textContent}`] : texts(n).filter((t) => t !== '›')));
+const onlyShop = (printers) => ({ ...LIST, connectors: [connectorNamed('Shop')], printers });
+const P2S_LINE = 'PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download.';
+
+test('the lists with two printer connectors: the printers of both, each naming its own, then the printer connectors', () => {
   const { section, host } = setUp();
   host.draw(section, 'list');
   assert.equal(host.titleText, 'Printers');
-  const all = texts(host.element);
-  for (const expected of [
-    'Alex\'s house', 'Printer connector · Online', 'Shop P1S', 'Bambu Lab P1S · Printing 61%, Sam Rivera · 1 nozzle', 'Add a printer to Alex\'s house',
-    'Shop', 'Garage P2S', 'PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download.',
-    'Shop H2S', 'Bambu Lab H2S · Free · 2 nozzles', 'Add a printer to Shop', 'Add a printer connector',
-  ]) assert.ok(all.includes(expected), expected);
-  assert.ok(!all.some((t) => t.includes('"')), 'no name in quotation marks');
+  assert.deepEqual(outline(host), [
+    '# Printers',
+    'Shop P1S', 'Bambu Lab P1S · Printing 61%, Sam Rivera · 1 nozzle', 'Printer connector: Alex\'s house',
+    'Garage P2S', P2S_LINE, 'Printer connector: Shop',
+    'Shop H2S', 'Bambu Lab H2S · Free · 2 nozzles', 'Printer connector: Shop',
+    'Add a printer to Alex\'s house', 'Add a printer to Shop',
+    '# Printer connectors',
+    'Alex\'s house', 'Online', 'Shop', 'Online',
+    'Add a printer connector',
+  ]);
+  const rows = find(host.element, (n) => n.tagName === 'BUTTON' && /cfg-open/.test(n.className));
+  press(rows[2]);
+  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'printer', params: { id: byName('Shop H2S').id } });
+  press(rows[4]);
+  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'connector', params: { id: connectorNamed('Shop').id } });
   press(control(host.element, 'Add a printer to Shop'));
   assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'add', params: { connector: connectorNamed('Shop').id } });
   press(control(host.element, 'Add a printer connector'));
   assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'pair', params: {} });
 });
 
-test('the rows with no printer connector, before the first answer, and against a front server of before', () => {
+test('the lists with one printer connector: no printer names it, with printers and with none', () => {
+  const { section, host, store } = setUp(onlyShop([byName('Shop H2S')]));
+  host.draw(section, 'list');
+  const connectors = ['# Printer connectors', 'Shop', 'Online', 'Add a printer connector'];
+  assert.deepEqual(outline(host), ['# Printers', 'Shop H2S', 'Bambu Lab H2S · Free · 2 nozzles', 'Add a printer to Shop', ...connectors]);
+  store.set({ printers: onlyShop([]) });
+  assert.deepEqual(outline(host), ['# Printers', 'Add a printer to Shop', ...connectors]);
+});
+
+test('the lists with no printer connector, before the first answer, and against a front server of before', () => {
   const { section, host, store } = setUp({ ...LIST, connectors: [], printers: [] });
   host.draw(section, 'list');
-  const all = texts(host.element);
-  assert.ok(all.includes('No printer connector is paired yet.'));
-  assert.ok(all.includes('A printer connector is the program that links PenguinSlicer to the printers on its network. Pair one, then add its printers.'));
+  assert.deepEqual(outline(host), [
+    '# Printers',
+    'No printer connector is paired yet.',
+    '# Printer connectors',
+    'A printer connector is the program that links PenguinSlicer to the printers on its network. Pair one, then add its printers.',
+    'Add a printer connector',
+  ]);
   store.set({ printers: null });
-  assert.ok(texts(host.element).includes('Reading the printers…'));
+  assert.deepEqual(outline(host), ['Reading the printers…']);
   store.set({ printers: { ...LIST, before: true } });
-  assert.deepEqual(texts(host.element).filter((t) => t.startsWith('PenguinSlicer is')), ['PenguinSlicer is being updated. Open this screen again in a minute.']);
+  assert.deepEqual(outline(host), ['PenguinSlicer is being updated. Open this screen again in a minute.']);
 });
 
 test('the list tells what happened, in green', () => {

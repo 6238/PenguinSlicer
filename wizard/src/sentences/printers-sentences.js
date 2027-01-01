@@ -14,7 +14,11 @@ export const PRINTERS_NONE_HOW = 'A printer connector is the program that links 
 export const PRINTERS_BEING_UPDATED = 'PenguinSlicer is being updated. Open this screen again in a minute.';
 // (the build's) the list before the first answer of GET /api/printers
 export const PRINTERS_READING = 'Reading the printers…';
-export const CONNECTOR_ROW_LINE = (status) => `Printer connector · ${status}`;
+export const CONNECTORS_HEADING = 'Printer connectors';
+// (the build's) the printer connector of a printer's row, when the configuration has several
+export const PRINTER_ROW_CONNECTOR = (connector) => `Printer connector: ${connector}`;
+// The line under a printer connector's title.
+export const CONNECTOR_TITLE_LINE = (status) => `Printer connector · ${status}`;
 export const CONNECTOR_ONLINE = 'Online';
 export const CONNECTOR_OFFLINE_SINCE = (t) => `Offline since ${t}`;
 // (the build's) for a connector whose silence is a lower bound, as DISCONNECTED_AT_LEAST says it

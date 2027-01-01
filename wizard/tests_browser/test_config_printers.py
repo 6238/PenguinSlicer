@@ -40,7 +40,7 @@ def row(w, name):
 def test_the_rows_and_a_printers_screen_with_its_three_values(page, printer_server, width):
     w = opened(page, printer_server, width)
     body = w.page.locator("#cfg-body").inner_text()
-    for expected in ["Alex's house", "Printer connector · Online", "Bambu Lab H2S · Free · 2 nozzles", "Add a printer to Shop", "Add a printer connector"]:
+    for expected in ["Alex's house", "Printer connectors", "Bambu Lab H2S · Free · 2 nozzles", "Printer connector: Shop", "Add a printer to Shop", "Add a printer connector"]:
         assert expected in body
     assert '"' not in body
     assert no_sideways_scroll(w.page) == []

@@ -1046,7 +1046,7 @@ open ([Saving while the slice service cannot be reached](#saving-while-the-slice
 
 ### For download
 
-Under the Printers section's list stands **For download**: the printer types the Onshape group
+Under the Printers section's lists of printers and of printer connectors stands **For download**: the printer types the Onshape group
 slices for without PenguinSlicer sending to them, each "Bambu Lab X1 Carbon, 0.4 mm standard
 nozzle". With none: "None. Add a printer type to slice for a printer PenguinSlicer does not
 send to." A printer type the catalog no longer offers reads "No longer offered. It still
@@ -1061,10 +1061,15 @@ offers." once every model PenguinSlicer offers is there, one entry for each.
 ### The Printers section
 
 From [the Printers section](../docs/specs/2026-12-15-several-printers-design-details.md#the-printers-section)
-of the several-printers design. It lists the Onshape group's printer connectors by name, each
-with its status ("Online", "Offline since 11:12 am", "Not heard from since it was paired",
-"Pairing"), and under each its printers by name: "Bambu Lab H2S · Free · 2 nozzles", the state
-in the printer-status icon's words ("Printing 61%, Sam Rivera"). A printer PenguinSlicer cannot
+of the several-printers design. It has three lists, each under its heading. "Printers" holds every
+printer of the configuration shown: "Bambu Lab H2S · Free · 2 nozzles", the state
+in the printer-status icon's words ("Printing 61%, Sam Rivera"), and, only when the configuration has
+several printer connectors, its own ("Printer connector: Shop"); then "Add a printer to Shop", one for each
+printer connector. "Printer connectors" holds each by name with its status ("Online", "Offline since
+11:12 am", "Not heard from since it was paired", "Pairing"), then "Add a printer connector". The
+third is [For download](#for-download). The three headings are always there, at every width. With
+no printer connector, "Printers" says "No printer connector is paired yet." and "Printer connectors" says
+what one is. A printer PenguinSlicer cannot
 send to has its reason in amber ("PenguinSlicer cannot send to a Bambu Lab P1S yet. To slice for
 it, add a Bambu Lab P1S under For download."); a printer of the X1, P1 or A1 family says
 "Watch the printer's own screen during the first prints."; and two printers of one model whose serial numbers end alike on two

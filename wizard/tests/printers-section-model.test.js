@@ -23,15 +23,16 @@ const GARAGE_P2S = byId('p9a4d7e2c05b1f836');
 const SHOP = LIST.connectors.find((c) => c.name === 'Shop');
 const HOUSE = LIST.connectors.find((c) => c.name === 'Alex\'s house');
 
-test('the rows: each printer connector by name with its printers by name, their model, state and count of nozzles', () => {
+test('the rows: each printer connector by name with its printers by name, their model, state and count of nozzles, and the printer connector when there are several', () => {
   const rows = connectorRows(LIST, CATALOG, timing);
+  const onShop = { text: 'Printer connector: Shop', amber: false };
   assert.deepEqual(rows.map((r) => [r.name, r.status]), [['Alex\'s house', 'Online'], ['Shop', 'Online']]);
   assert.deepEqual(rows[0].printers.map((p) => [p.name, p.lines]), [
-    ['Shop P1S', [{ text: 'Bambu Lab P1S · Printing 61%, Sam Rivera · 1 nozzle', amber: false }]],
+    ['Shop P1S', [{ text: 'Bambu Lab P1S · Printing 61%, Sam Rivera · 1 nozzle', amber: false }, { text: 'Printer connector: Alex\'s house', amber: false }]],
   ]);
   assert.deepEqual(rows[1].printers.map((p) => [p.name, p.supported, p.lines]), [
-    ['Garage P2S', false, [{ text: 'PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download.', amber: true }]],
-    ['Shop H2S', true, [{ text: 'Bambu Lab H2S · Free · 2 nozzles', amber: false }]],
+    ['Garage P2S', false, [{ text: 'PenguinSlicer cannot send to a Bambu Lab P2S yet. To slice for it, add a Bambu Lab P2S under For download.', amber: true }, onShop]],
+    ['Shop H2S', true, [{ text: 'Bambu Lab H2S · Free · 2 nozzles', amber: false }, onShop]],
   ]);
 });
 

@@ -125,7 +125,7 @@ export function drawForDownload(host, into, { section = 'printers' } = {}) {
     const read = configuration.current();
     const catalog = catalogOf(host);
     const list = read ? read.configuration.download_printers : [];
-    const parts = [el('div', 'cfg-grp', FOR_DOWNLOAD)];
+    const parts = [el('h3', 'cfg-grp', FOR_DOWNLOAD)];
     const rows = downloadRows(list, catalog);
     if (!rows.length) parts.push(el('p', 'cfg-note cfg-dl-none', DOWNLOAD_NONE));
     for (const row of rows) {

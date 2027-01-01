@@ -90,8 +90,11 @@
 #wizard .cfg-kind[hidden] { display: none; }
 #wizard .cfg-kind b { color: #1f2328; font-weight: var(--weight-strong); }
 #wizard .cfg-grp { font-weight: var(--weight-strong); font-size: var(--text-lead); line-height: var(--lh-lead); margin: 16px 0 8px; }
+#wizard .cfg-own > .cfg-grp:first-child { margin-top: 0; }
 #wizard .cfg-note { font-size: var(--text-small); line-height: var(--lh-small); color: #57606a; margin: 4px 0 0; overflow-wrap: anywhere; }
 #wizard p.cfg-note { margin: 0 0 8px; }
+/* the last line of its list: as far from the next heading as an add link is */
+#wizard p.cfg-printers-none { margin: 0; padding-bottom: 8px; }
 #wizard .cfg-note.amber, #wizard .cfg-row small.amber { color: #9a6700; }
 #wizard .cfg-bad { font-size: var(--text-small); line-height: var(--lh-small); color: #cf222e; margin-top: 4px; }
 #wizard .cfg-bad:empty { display: none; }

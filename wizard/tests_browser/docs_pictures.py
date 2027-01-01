@@ -863,6 +863,7 @@ def reach_pair_task(scene, open_page):
     area(panel)
     panel.page.locator("#cfg-body .cfg-add", has_text="Add a printer connector").click()
     panel.page.wait_for_selector("#cfg-task-button")
+    panel.page.mouse.move(0, 0)     # the task's link stands where the press was: not drawn as pointed at
 
 
 def reach_add_printer_task(scene, open_page):
