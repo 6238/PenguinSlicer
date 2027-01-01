@@ -1199,8 +1199,10 @@ preset becomes a profile under the filament chosen in its row, on the Layers nea
 height. Presets that cannot be taken stand under "Cannot be added" with the reason. **Add** is one save
 of everything ticked, so the History shows one entry and Put back undoes it. The file comes from
 outside, so what is read of it is bounded: 1,000 entries in an archive, 32 MB unpacked in all, and
-1 MB for one preset. The log gets counts and the names of settings not taken, never a name or
-a note from the file.
+1 MB for one preset. Bambu Studio names some filaments for one printer that PenguinSlicer's catalog holds
+under Orca's name: such a preset is taken on the one catalog filament of that name for that printer, and
+its row says so, since the two programs' values can differ. The log gets counts and the names of settings
+PenguinSlicer itself knows, never a name or a note from the file.
 
 **A profile's screen** is one form. Its title is the profile's name, its line "Profile of
 PETG", and its back button the filament's name. It holds:

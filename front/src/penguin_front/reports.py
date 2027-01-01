@@ -345,6 +345,11 @@ def _slicer_version_or_null(value):
     return value if fine else _Bad
 
 
+def _count(value):
+    fine = isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 10 ** 6
+    return value if fine else _Bad
+
+
 def _setting_names(value):
     fine = isinstance(value, list) and len(value) <= MAX_SETTINGS_NOT_TAKEN and all(
         isinstance(name, str) and SETTING_NAME.fullmatch(name) for name in value)
@@ -405,6 +410,7 @@ FIELDS = {
         ("offered", _counts(SLICER_COUNTS["offered"]), ("with", SLICER_PRESETS_READ)),
         ("refused", _counts(SLICER_COUNTS["refused"]), ("with", SLICER_PRESETS_READ)),
         ("not_taken", _setting_names, ("with", SLICER_PRESETS_READ)),
+        ("not_taken_unknown", _count, ("with", SLICER_PRESETS_READ)),
         ("help", _help_id, ("with", SCREEN_HELP_OPENED)),
         ("in_onshape", _flag, ("with", SCREEN_HELP_OPENED)),
         ("help", _help_id, ("with", SCREEN_HELP_LINK_FOLLOWED)),

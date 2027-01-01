@@ -2082,7 +2082,7 @@ route registered for a path): with no `format` or `format=1`, the kept copy's by
 (`settings_table.load_format_1`); with `format=2`
 ([the contract](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)), the
 format 2 table (`catalog.format_2_table`: the stored `settings` and `filament_settings`
-without their `default`, and `catalog.printers`, every printer type and nozzle sorted by name
+as they are, `default` among their fields, and `catalog.printers`, every printer type and nozzle sorted by name
 then flow, standard first, each with `name`, `nozzle_flow`, `model`, `nozzle_diameter_mm`,
 `usable_area`, `usable_height`, `default_process` and `offered`), made compact once per
 process at the start (`catalog_routes.served`); any other format `400 slice.bad_request`

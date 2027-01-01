@@ -18,10 +18,11 @@ import { cleanTyped } from '../../panel/typed-names.js';
 import { YOUR_GROUP } from '../../printer-sentences.js';
 import { LINE_SENTENCE } from '../../sentences/config-sentences.js';
 import {
-  IMPORT_ADD, IMPORT_BASED_ON, IMPORT_CHOOSE, IMPORT_CHOOSE_OTHERS, IMPORT_FILAMENTS, IMPORT_FILE_FAULTS, IMPORT_LABEL, IMPORT_LAYERS,
-  IMPORT_LAYERS_NEAREST, IMPORT_LEAVE, IMPORT_LINE, IMPORT_NAME, IMPORT_NOT_TAKEN, IMPORT_PROFILES, IMPORT_READING,
-  IMPORT_REFUSED_FILAMENT_ALONE, IMPORT_REFUSED_HEADING, IMPORT_REFUSED_NOT_A_PRESET, IMPORT_REFUSED_PARENT, IMPORT_REFUSED_PRINTER,
-  IMPORT_REFUSED_PRINT_ALONE, IMPORT_SAVE_REFUSED, IMPORT_SAVE_REFUSED_TODO, IMPORT_TAKE, IMPORT_TAKEN, IMPORT_TARGET,
+  IMPORT_ADD, IMPORT_AND_MORE, IMPORT_BASED_ON, IMPORT_CHOOSE, IMPORT_CHOOSE_OTHERS, IMPORT_FILAMENTS, IMPORT_FILE_FAULTS, IMPORT_LABEL,
+  IMPORT_LAYERS, IMPORT_LAYERS_NEAREST, IMPORT_LEAVE, IMPORT_LINE, IMPORT_NAME, IMPORT_NOT_READ, IMPORT_NOT_READ_TODO, IMPORT_NOT_TAKEN,
+  IMPORT_PROFILES, IMPORT_READING, IMPORT_REFUSED_FILAMENT_ALONE, IMPORT_REFUSED_HEADING, IMPORT_REFUSED_NOT_A_PRESET, IMPORT_REFUSED_PARENT,
+  IMPORT_REFUSED_PRINTER, IMPORT_REFUSED_PRINT_ALONE, IMPORT_SAVE_REFUSED, IMPORT_SAVE_REFUSED_TODO, IMPORT_TAKE, IMPORT_TAKEN, IMPORT_TARGET,
+  IMPORT_USED,
 } from '../../sentences/import-sentences.js';
 import { changeName } from '../../panel/advanced-rules.js';
 import { newItemId } from '../differences.js';
@@ -31,20 +32,24 @@ import { entryOf, layersWord } from '../profile-changes.js';
 import { SLICER_IMPORT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
 import { addedBy, applied, choiceProblems, newIds, rowRefused, settleTargets, startingChoices, targetsOf } from './import-plan.js';
 import { findPresets } from './import-reading.js';
+import { OUTSIDE_NAMES } from './outside-names.js';
 import { ACCEPT, fileKindOf, programOf, readPresetFiles } from './preset-files.js';
 import { parsePreset } from './preset-text.js';
 
-const SETTING_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 const NAMES_TOLD = 100;
+const LABELS_SHOWN = 30;
 
 const counts = (words) => words.reduce((out, word) => ({ ...out, [word]: (out[word] ?? 0) + 1 }), {});
 const KIND_WORDS = { print: 'process', filament: 'filament', printer: 'printer' };
 
 // The page line of one choice of files: counts, the kinds of file, the program and its version, and
-// the names of the settings not taken that have the form of one; nothing else of a file.
-export function readLine({ files, faults, presets, rows, refused }) {
+// the names of the settings not taken that are the table's or outside-names.js's, with how many others
+// there were; nothing else of a file.
+export function readLine({ files, faults, presets, rows, refused, table }) {
   const kinds = files.map((f) => fileKindOf(f.name) ?? 'other');
-  const names = [...new Set(rows.flatMap((r) => r.notTaken.flatMap((n) => n.names)))].filter((n) => SETTING_NAME.test(n));
+  const known = new Set([...table.settings.map((e) => e.name), ...table.filament_settings.map((e) => e.name), ...OUTSIDE_NAMES]);
+  const names = [...new Set(rows.flatMap((r) => r.notTaken.flatMap((n) => n.names)))];
+  const told = names.filter((n) => known.has(n));
   return {
     file_kinds: counts(kinds),
     file_faults: counts(faults.map((f) => f.fault)),
@@ -53,7 +58,8 @@ export function readLine({ files, faults, presets, rows, refused }) {
     presets: counts(presets.map((p) => KIND_WORDS[p.kind] ?? 'other')),
     offered: counts(rows.map((r) => KIND_WORDS[r.kind])),
     refused: counts(refused.map((r) => r.why)),
-    not_taken: names.slice(0, NAMES_TOLD),
+    not_taken: told.slice(0, NAMES_TOLD),
+    not_taken_unknown: names.length - told.length,
   };
 }
 
@@ -68,6 +74,11 @@ const figure = (mm) => String(Number(mm.toFixed(3)));
 const layersWords = (row) => (Math.abs(row.height - row.layersHeight) < 1e-6
   ? { text: IMPORT_LAYERS(layersWord(row.layers), figure(row.layersHeight)) }
   : { text: IMPORT_LAYERS_NEAREST(layersWord(row.layers), figure(row.layersHeight), figure(row.height)), amber: true });
+
+function labelsWords(labels) {
+  const shown = labels.slice(0, LABELS_SHOWN).map(cleanTyped).join(', ');
+  return labels.length > LABELS_SHOWN ? IMPORT_AND_MORE(shown, labels.length - LABELS_SHOWN) : shown;
+}
 
 function field(label, control) {
   const f = el('div', 'cfg-fld');
@@ -151,7 +162,8 @@ function drawPresets(host, { newId, ...page }) {
     label.append(box, textOf(cleanTyped(row.source), row.parent ? IMPORT_BASED_ON(cleanTyped(row.parent)) : null, [
       ...(row.kind === 'print' ? [layersWords(row)] : []),
       { text: IMPORT_TAKEN(row.taken) },
-      ...row.notTaken.map(({ why, labels }) => ({ text: IMPORT_NOT_TAKEN[why](labels.map(cleanTyped).join(', '), row.material), amber: true })),
+      ...(row.used ? [{ text: IMPORT_USED(row.used, cleanTyped(row.parent)), amber: true }] : []),
+      ...row.notTaken.map(({ why, labels }) => ({ text: IMPORT_NOT_TAKEN[why](labelsWords(labels), row.material), amber: true })),
     ]));
     const name = el('input', 'cfg-in');
     name.type = 'text';
@@ -218,7 +230,17 @@ function drawPresets(host, { newId, ...page }) {
     found = { ...got, faults };
     choices = startingChoices(found.rows, shown());
     draw();
-    page.pageLine?.('slicer_presets_read', readLine({ files, presets, ...found }));
+    page.pageLine?.('slicer_presets_read', readLine({ files, presets, table, ...found }));
+  }
+
+  // a fault nobody foresaw: the reading ends with what to do, and the page's reports about itself hear it
+  function failed(error, mine) {
+    globalThis.reportError(error);
+    if (!open || mine !== reading) return;
+    found = null;
+    place.replaceChildren(message({ kind: 'error', what: IMPORT_NOT_READ, todo: IMPORT_NOT_READ_TODO }));
+    opener.textContent = IMPORT_CHOOSE_OTHERS;
+    host.changed();
   }
 
   function modelsOf() {
@@ -228,7 +250,10 @@ function drawPresets(host, { newId, ...page }) {
 
   input.addEventListener('change', () => {
     const files = [...(input.files ?? [])];
-    if (files.length) take(files);
+    if (!files.length) return;
+    const taking = take(files);
+    const mine = reading;
+    taking.catch((error) => failed(error, mine));
   });
 
   const ticked = () => Boolean(found) && found.rows.some((r) => choices.get(r.id).ticked);

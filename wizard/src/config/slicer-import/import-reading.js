@@ -7,14 +7,16 @@
 //       of the configuration shown, by which the printer is chosen where a preset fits several.
 //       rows, in the order of the files:
 //         {id, kind: 'print', file, source, parent, printer, layers, height, layersHeight, overrides, taken, notTaken}
-//         {id, kind: 'filament', file, source, parent, alias, material, overrides, taken, notTaken, yours}
-//       source being the preset's own name (its file's when it has none, `file` of the preset) and
-//       yours whether its parent fits one of `models`.
+//         {id, kind: 'filament', file, source, parent, used, alias, material, overrides, taken, notTaken, yours}
+//       source being the preset's own name (its file's when it has none, `file` of the preset), yours
+//       whether its parent fits one of `models`, and used the catalog's filament profile taken in
+//       place of a parent that Bambu Studio names and the catalog does not, null for any other.
 //       refused: [{kind, source, why, parent}], why one of REFUSED
 //
 // The requests are the two the page already makes: POST /api/catalog/entries (the parents by name,
 // then the rows of layers of the printers chosen) and GET /api/filament-values, one for each
-// filament profile a preset is based on.
+// filament profile a preset is based on. A complete preset needs Orca's defaults too, which the table
+// of settings of a slice service of before does not hold: the page reads the table again then.
 import { filamentValuesPath } from '../../panel/advanced-rules.js';
 import { IMPORT_TRY_AGAIN, IMPORT_TRY_AGAIN_TODO } from '../../sentences/import-sentences.js';
 import { filamentChanges, printChanges } from './preset-values.js';
@@ -22,6 +24,7 @@ import { filamentChanges, printChanges } from './preset-values.js';
 export const REFUSED = Object.freeze(['printer', 'parent', 'no_parent', 'not_a_preset']);
 const ENTRIES_PATH = '/api/catalog/entries';
 const OFFERED_PATH = '/api/catalog/offered';
+const TABLE_PATH = '/api/settings-table?format=2';
 // the slice service's bounds of one request (contracts/slice-http-interface.md)
 const NAMES_AT_ONCE = 100;
 const PRINTERS_AT_ONCE = 100;
@@ -35,6 +38,24 @@ class Failed extends Error {
 const unique = (names) => [...new Set(names)].filter((n) => n && n.length <= NAME_MAX);
 const pieces = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, n) => list.slice(n * size, (n + 1) * size));
 const aliasOf = (parent) => parent.split(' @')[0];
+const tryAgain = () => new Failed({ message: IMPORT_TRY_AGAIN, remedy: IMPORT_TRY_AGAIN_TODO });
+
+// The printer models by the short names Bambu Studio puts in its filament presets' names, which end
+// "@BBL X1C" or "@BBL H2S 0.2 nozzle"; with no nozzle named they are for the 0.4 mm one among others.
+const BAMBU_MODELS = new Map([
+  ['X1C', 'Bambu Lab X1 Carbon'], ['X1', 'Bambu Lab X1'], ['X1E', 'Bambu Lab X1E'], ['P1S', 'Bambu Lab P1S'], ['P1P', 'Bambu Lab P1P'],
+  ['P2S', 'Bambu Lab P2S'], ['A1', 'Bambu Lab A1'], ['A1M', 'Bambu Lab A1 mini'], ['H2S', 'Bambu Lab H2S'],
+]);
+const BAMBU_PRINTER = /^ @BBL (\S+)(?: (\d\.\d) nozzle)?$/;
+
+// The one filament profile of a catalog filament that fits the printer a parent's name names, or null
+// when none or more than one does.
+function inPlaceOf(parent, filament) {
+  const [, model, nozzle = '0.4'] = BAMBU_PRINTER.exec(parent.slice(filament.alias.length)) ?? [];
+  const printer = BAMBU_MODELS.has(model) ? `${BAMBU_MODELS.get(model)} ${nozzle} nozzle` : null;
+  const fitting = filament.profiles.filter((p) => p.fits.some((f) => f.printer === printer));
+  return fitting.length === 1 ? fitting[0] : null;
+}
 
 async function answered(asking) {
   const answer = await asking;
@@ -52,7 +73,7 @@ async function namedEntries(api, processNames, aliases) {
     const held = new Map((body.named_processes ?? []).map((p) => [p.name, p]));
     // a name in neither list was not looked up: a front server of before this page, during a deploy
     if (asked.some((name) => !held.has(name) && !(body.lost.processes ?? []).includes(name))) {
-      throw new Failed({ message: IMPORT_TRY_AGAIN, remedy: IMPORT_TRY_AGAIN_TODO });
+      throw tryAgain();
     }
     for (const [name, process] of held) { found.processes.set(name, process); found.values.set(name, body.process_values[name]); }
     for (const filament of body.filaments) found.filaments.set(filament.alias, filament);
@@ -80,7 +101,8 @@ function clearFilament(preset, offered) {
   return alike.length === 1 ? alike[0] : (alike.find((f) => same(f.alias, `${vendor} ${type}`)) ?? null);
 }
 
-export async function findPresets({ presets, api, table, models }) {
+export async function findPresets({ presets, api, table: held, models }) {
+  let table = held;
   const catalogPrinters = table.catalog.printers;
   const modelOf = (name) => (catalogPrinters.find((p) => p.name === name) ?? {}).model;
   const refusals = new Map();
@@ -89,6 +111,12 @@ export async function findPresets({ presets, api, table, models }) {
     for (const p of presets) if (p.kind === null) refuse(p, 'not_a_preset'); else if (p.kind === 'printer') refuse(p, 'printer');
     const prints = presets.filter((p) => p.kind === 'print');
     const filaments = presets.filter((p) => p.kind === 'filament');
+
+    const noDefaults = () => !table.settings.some((entry) => entry.default !== undefined);
+    if ([...prints, ...filaments].some((p) => !p.parent) && noDefaults()) {
+      table = await answered(api.get(TABLE_PATH));
+      if (noDefaults()) throw tryAgain();
+    }
 
     // the catalog filaments of complete filament presets, whose profiles the offered list names
     const aliases = new Map(filaments.filter((p) => p.parent).map((p) => [p, aliasOf(p.parent)]));
@@ -126,7 +154,7 @@ export async function findPresets({ presets, api, table, models }) {
       const own = (profile) => profile.fits.some((f) => preset.printers.includes(f.printer));
       const yours = (profile) => profile.fits.some((f) => models.includes(modelOf(f.printer)));
       const list = filament ? filament.profiles : [];
-      const profile = preset.parent ? list.find((p) => p.name === preset.parent) : (list.find(own) ?? list.find(yours) ?? list[0]);
+      const profile = preset.parent ? (list.find((p) => p.name === preset.parent) ?? (filament && inPlaceOf(preset.parent, filament))) : (list.find(own) ?? list.find(yours) ?? list[0]);
       if (profile) based.set(preset, { filament, profile }); else refuse(preset, 'parent');
     }
     const answers = new Map();
@@ -156,7 +184,8 @@ export async function findPresets({ presets, api, table, models }) {
       } else if (based.has(preset) && answers.has(based.get(preset).profile.name)) {
         const { filament, profile } = based.get(preset);
         rows.push({
-          ...row, parent: profile.name, alias: filament.alias, material: filament.material, yours: profile.fits.some((f) => models.includes(modelOf(f.printer))),
+          ...row, parent: preset.parent || profile.name, used: preset.parent && preset.parent !== profile.name ? profile.name : null,
+          alias: filament.alias, material: filament.material, yours: profile.fits.some((f) => models.includes(modelOf(f.printer))),
           ...filamentChanges({ preset, table, answer: answers.get(profile.name), material: filament.material }),
         });
       } else {

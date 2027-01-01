@@ -115,6 +115,10 @@ the message names the preset.
 
 - A filament preset becomes a filament, made from the filament of PenguinSlicer's
   [catalog](glossary.md#catalog) that the preset is based on.
+- Bambu Studio has filaments of its own for one printer, such as Generic PLA @BBL X1C. PenguinSlicer
+  uses its own Generic PLA for that printer instead, and the row names both. The values you changed are
+  the same. The others come from PenguinSlicer's filament and can differ from Bambu Studio's, such as a fan
+  speed or the most plastic the filament can melt in a second, so compare them before you print.
 - A process preset becomes a profile. Its [Layers](glossary.md#layers) are Thin, Medium or Thick,
   whichever is nearest to the preset's layer height, and the row says which one and its height.
 - Filament settings belong to the profile here. So an imported filament's changes are in every profile
@@ -129,7 +133,8 @@ the message names the preset.
 
 The row names each changed setting that is not taken, with one of these reasons:
 
-- Custom G-code and post-processing scripts. PenguinSlicer never takes them.
+- Custom G-code. PenguinSlicer never takes it.
+- Post-processing scripts. PenguinSlicer never runs them.
 - Line widths. PenguinSlicer sets them from the nozzle and the Layers.
 - A process preset's separate value for a High Flow nozzle. The value for a standard nozzle is used on
   every nozzle.

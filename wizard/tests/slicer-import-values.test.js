@@ -3,7 +3,8 @@
 // slice service's real answers for a made-up filament and process preset
 // (contracts/examples/slicer-import/). The slice service's own suite
 // (slice/tests/test_slicer_import_examples.py) holds those answers to its catalog, and passes the
-// request these presets give through its check of profiles.
+// request these presets give through its check of profiles. The settings read from the stored table
+// are the ones the page is served, whole (slice/tests/test_settings_table_formats.py).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -40,8 +41,8 @@ function fakeApi({ named = example('entries-by-name'), values = example('filamen
     get: async (path) => { asked.push(path); return { ok: true, body: path.endsWith('/offered') ? { filaments: OFFERED } : values }; },
   };
 }
-const find = (presets, { api = fakeApi(), models = ['Bambu Lab H2S'] } = {}) => findPresets({
-  presets: presets.map((p) => parsePreset(typeof p === 'string' ? p : JSON.stringify(p))), api, table: TABLE, models,
+const find = (presets, { api = fakeApi(), models = ['Bambu Lab H2S'], table = TABLE } = {}) => findPresets({
+  presets: presets.map((p) => parsePreset(typeof p === 'string' ? p : JSON.stringify(p))), api, table, models,
 });
 const rowOf = async (preset, options) => {
   const { rows, refused } = await find([preset], options);
@@ -74,16 +75,43 @@ test('a process preset carries its parent\'s own differences from the Layers\' p
 test('each changed setting not taken is named with why, and a record is never told as a loss', async () => {
   const row = await rowOf(PROCESS);
   assert.deepEqual(row.notTaken, [
-    { why: 'gcode', names: ['post_process'], labels: ['Post-processing scripts'] },
+    { why: 'script', names: ['post_process'], labels: ['Post-processing scripts'] },
     { why: 'nozzle', names: ['outer_wall_line_width'], labels: ['Outer wall (Line width)'] },
     { why: 'high_flow', names: ['inner_wall_speed'], labels: ['Inner wall (Other layers speed)'] },
     { why: 'unknown', names: ['enable_height_slowdown'], labels: ['Slow down by height'] },
   ]);
   assert.ok(!('layer_height' in row.overrides) && !('outer_wall_line_width' in row.overrides));
+  assert.deepEqual(notTaken(await rowOf(changed(PROCESS, { post_process: ['; nothing\n'] }))).script ?? [], [], 'a script of comments only is no loss');
   const bad = await rowOf(changed(PROCESS, { wall_loops: 'many', tree_support_wall_count: '-1' }));
   assert.deepEqual(notTaken(bad).value, ['wall_loops', 'tree_support_wall_count']);
   assert.ok(!('wall_loops' in bad.overrides));
   assert.ok(!JSON.stringify(row).includes('made/up') && !JSON.stringify(row).includes('made-up note'), 'no value of a setting not taken, no note');
+});
+
+test('a process preset\'s value for a High Flow nozzle is told whatever the standard one is, by its variant or else by its place', async () => {
+  const speeds = (values, more, drop) => rowOf(changed(PROCESS, { inner_wall_speed: values, ...more }, drop));
+  const alone = await speeds(['nil', '250']);
+  assert.equal(alone.overrides.inner_wall_speed, example('entries-by-name').process_values[PROCESS.inherits].inner_wall_speed, 'nil is the parent\'s value');
+  assert.deepEqual([alone.taken, notTaken(alone).high_flow], [2, ['inner_wall_speed']]);
+  const placed = await speeds(['310', '250'], {}, ['print_extruder_variant']);
+  assert.deepEqual([placed.overrides.inner_wall_speed, notTaken(placed).high_flow], ['310', ['inner_wall_speed']]);
+  const turned = await speeds(['250', '310'], { print_extruder_variant: ['Direct Drive High Flow', 'Direct Drive Standard'] });
+  assert.deepEqual([turned.overrides.inner_wall_speed, notTaken(turned).high_flow], ['310', ['inner_wall_speed']]);
+  for (const same of [['300', '300'], ['300', 'nil'], ['300']]) assert.equal(notTaken(await speeds(same)).high_flow, undefined);
+});
+
+test('the names of a preset with very many are never searched through for each one', async (t) => {
+  // the longest list searched, counted, since a time would depend on the machine
+  const { includes } = Array.prototype;
+  let longest = 0;
+  Array.prototype.includes = function counted(...args) {
+    longest = Math.max(longest, this.length);
+    return includes.apply(this, args);
+  };
+  t.after(() => { Array.prototype.includes = includes; });
+  const row = await rowOf({ ...PROCESS, ...Object.fromEntries(Array.from({ length: 2000 }, (_, n) => [`made_up_${n}`, '1'])) });
+  assert.equal(notTaken(row).unknown.length, 2001);
+  assert.ok(longest < 1000, `a list of ${longest} was searched`);
 });
 
 test('names and values of older versions are read as today\'s', async () => {
@@ -97,7 +125,9 @@ test('names and values of older versions are read as today\'s', async () => {
     wall_sequence: ['inner wall/outer wall'], only_one_wall_top: ['1'], wipe_tower_wall_type: ['rib'],
     support_type: ['tree(manual)'], sparse_infill_filament_id: ['0'],
   });
-  assert.equal(currentSettings(new Map([['cooling', ['0']], ['slow_down_for_layer_cooling', ['1']]])).get('slow_down_for_layer_cooling')[0], '1');
+  for (const both of [[['cooling', ['0']], ['slow_down_for_layer_cooling', ['1']]], [['slow_down_for_layer_cooling', ['1']], ['cooling', ['0']]]]) {
+    assert.deepEqual(currentSettings(new Map(both)).get('slow_down_for_layer_cooling'), ['1'], 'the name of today wins, in either order');
+  }
   assert.equal((await rowOf(changed(PROCESS, { ensure_vertical_shell_thickness: '0' }))).overrides.ensure_vertical_shell_thickness, 'ensure_moderate');
 });
 
@@ -160,10 +190,61 @@ test('a complete preset is taken where its printer, or its vendor and type, name
   assert.deepEqual((await find([changed(PROCESS, { compatible_printers: ['Made Up 0.4 nozzle'] }, ['inherits'])])).refused.map((r) => r.why), ['no_parent']);
 });
 
+const ALONE = { filament_vendor: ['generic'], filament_type: ['PETG'], compatible_printers: [PRINTER] };
+
+test('a setting a complete preset leaves out has Orca\'s default, not the catalog filament\'s value nor the Layers\'', async () => {
+  const defaults = Object.fromEntries([...TABLE.settings, ...TABLE.filament_settings].map((e) => [e.name, e.default]));
+  const print = await rowOf(changed(PROCESS, { compatible_printers: [PRINTER] }, ['inherits']));
+  assert.equal(print.overrides.travel_speed, defaults.travel_speed);
+  const filament = await rowOf(changed(FILAMENT, { ...ALONE, filament_extruder_variant: ['Direct Drive Standard'] }, ['inherits']));
+  assert.equal(filament.overrides.overhang_fan_speed, defaults.overhang_fan_speed);
+  assert.deepEqual(filament.overrides.during_print_exhaust_fan_speed, { standard: defaults.during_print_exhaust_fan_speed }, 'for the nozzle flows the preset is for');
+  const both = await rowOf(changed(FILAMENT, ALONE, ['inherits']));
+  const { during_print_exhaust_fan_speed: fan } = defaults;
+  assert.deepEqual(both.overrides.during_print_exhaust_fan_speed, { standard: fan, high_flow: fan });
+  assert.equal(both.taken, 4,'what the preset itself holds is counted');
+});
+
+test('with a table of before, without the defaults, a complete preset waits for the table of now and the others are read', async () => {
+  const without = (list) => list.map(({ default: _default, ...entry }) => entry);
+  const before = { ...TABLE, settings: without(TABLE.settings), filament_settings: without(TABLE.filament_settings) };
+  const complete = changed(FILAMENT, ALONE, ['inherits']);
+  const answering = (table) => {
+    const api = fakeApi();
+    return { ...api, get: async (path) => (path.startsWith('/api/settings-table') ? { ok: true, body: table } : api.get(path)) };
+  };
+  assert.deepEqual((await rowOf(complete, { table: before, api: answering(TABLE) })).overrides, (await rowOf(complete)).overrides);
+  assert.equal((await find([complete], { table: before, api: answering(before) })).fault.message, 'PenguinSlicer could not look up these presets.');
+  assert.deepEqual((await rowOf(PROCESS, { table: before, api: answering(before) })).overrides, (await rowOf(PROCESS)).overrides);
+});
+
+test('a filament preset of Bambu Studio\'s own naming is taken on the one catalog filament of that name and printer, and says both', async () => {
+  const values = { ...example('filament-values'), filament_profile: 'Generic PETG' };
+  const named = (inherits, options) => find([changed(FILAMENT, { inherits })], options);
+  const carbon = (await named('Generic PETG @BBL X1C', { api: fakeApi({ values }) })).rows[0];
+  assert.deepEqual([carbon.parent, carbon.alias, carbon.used], ['Generic PETG @BBL X1C', 'Generic PETG', 'Generic PETG']);
+  const h2s = (await named('Generic PETG @BBL H2S 0.4 nozzle')).rows[0];
+  assert.deepEqual([h2s.parent, h2s.used], ['Generic PETG @BBL H2S 0.4 nozzle', 'Generic PETG @BBL H2S']);
+  assert.equal((await rowOf(FILAMENT)).used, null, 'a parent of the catalog\'s own name needs no word');
+  // a printer PenguinSlicer does not have, no printer, a name only alike, a nozzle that does not exist
+  for (const parent of ['Generic PETG @BBL H2C 0.4 nozzle', 'Generic PETG @base', 'Generic PETG Basic @BBL X1C', 'Generic PETG @BBL X1C 0.3 nozzle',
+    'Generic PETG @BBL constructor', 'Generic PETG - Copy']) {
+    assert.deepEqual((await named(parent)).refused.map((r) => [r.why, r.parent]), [['parent', parent]], parent);
+  }
+  const by = example('entries-by-name');
+  const [petg] = by.filaments;
+  const twice = { ...petg, profiles: [...petg.profiles, { ...petg.profiles.find((p) => p.name === 'Generic PETG'), name: 'Generic PETG @again' }] };
+  assert.deepEqual((await named('Generic PETG @BBL X1C', { api: fakeApi({ named: { ...by, filaments: [twice] } }) })).refused.map((r) => r.why), ['parent'], 'never one of two');
+});
+
 test('a name such as __proto__ does nothing, as a setting, a parent or a preset\'s own', async () => {
   const text = JSON.stringify(PROCESS).replace('{', '{"__proto__": {"wall_loops": "9"}, "constructor": "x", "toString": ["1"], ');
   const row = await rowOf(text);
   assert.deepEqual(row.overrides, (await rowOf(PROCESS)).overrides);
+  // a name of these whose value is a list of texts is a setting like any other, told as one not taken
+  const own = parsePreset('{"print_settings_id": "x", "__proto__": ["1"]}');
+  assert.deepEqual(own.values.get('__proto__'), ['1']);
+  assert.ok(notTaken(await rowOf(JSON.stringify(PROCESS).replace('{', '{"__proto__": ["1"], '))).unknown.includes('__proto__'));
   assert.equal({}.wall_loops, undefined);
   const { refused } = await find([{ name: '__proto__', print_settings_id: 'x', inherits: '__proto__' }]);
   assert.deepEqual(refused.map((r) => [r.source, r.why]), [['__proto__', 'parent']]);

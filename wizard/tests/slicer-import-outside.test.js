@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { OUTSIDE_NAMES, changesNothing, isGcode, isRecord, outsideLabel } from '../src/config/slicer-import/outside-names.js';
+import { OUTSIDE_NAMES, changesNothing, isRecord, outsideLabel, outsideReason } from '../src/config/slicer-import/outside-names.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../slice/src/penguin_slice/settings/${name}.json`, import.meta.url), 'utf8'));
 
@@ -27,8 +27,16 @@ test('a value that changes nothing: the program\'s own default, and G-code of co
   assert.equal(changesNothing('filament_start_gcode', ['; filament start gcode\n\n']), true);
   assert.equal(changesNothing('filament_start_gcode', ['; a note\nM106 P3 S150']), false);
   assert.equal(changesNothing('not_known_to_anyone', ['']), false);
-  assert.equal(isGcode('post_process'), true);
   assert.equal(isRecord('filament_notes'), true);
+});
+
+test('each setting falls under a reason true of it: G-code, a script, or one PenguinSlicer does not have', () => {
+  const settings = OUTSIDE_NAMES.filter((name) => !isRecord(name) && name !== 'filament_type');
+  const under = (why) => settings.filter((name) => outsideReason(name) === why);
+  assert.deepEqual(under('gcode').sort(), settings.filter((name) => name.endsWith('_gcode')).sort());
+  assert.equal(under('gcode').length, 4);
+  assert.deepEqual(under('script'), ['post_process']);
+  assert.equal(under('unknown').length, settings.length - 5);
 });
 
 test('a label: the one both programs show, else words made from the name', () => {

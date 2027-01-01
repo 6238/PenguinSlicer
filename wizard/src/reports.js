@@ -60,7 +60,9 @@ const PAGE_LINES = {
   camera_picture_not_shown: ['printer', 'picture', 'reason'],
   // files chosen for the import from Bambu Studio or Orca Slicer, read ("The page's line when presets
   // are read"): counts and names of settings, nothing else of a file
-  slicer_presets_read: ['file_kinds', 'file_faults', 'program', 'program_version', 'presets', 'offered', 'refused', 'not_taken'],
+  slicer_presets_read: [
+    'file_kinds', 'file_faults', 'program', 'program_version', 'presets', 'offered', 'refused', 'not_taken', 'not_taken_unknown',
+  ],
 };
 // The help lines (the documentation's details, "The help lines"; contracts/wizard-front-server.md,
 // "The user documentation"): each with its own fields, of the forms the contract gives

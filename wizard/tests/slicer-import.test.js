@@ -101,6 +101,54 @@ test('each preset is a row with its box, name and what is not taken; a process p
   assert.deepEqual([host.formSpec.dirty(), host.formSpec.valid(), host.formSpec.button], [true, true, 'Add']);
 });
 
+test('a row of a preset in Bambu Studio\'s naming says the preset it is based on, and the filament of PenguinSlicer used', async () => {
+  const { choose, rows } = setUp();
+  await choose(['a', { ...FILAMENT, inherits: 'Generic PETG @BBL H2S 0.4 nozzle' }], ['b', PROCESS]);
+  assert.deepEqual(rows()[0].words.slice(1, 4), [
+    'Based on Generic PETG @BBL H2S 0.4 nozzle', '4 changed settings taken.',
+    'The other settings come from PenguinSlicer\'s filament Generic PETG @BBL H2S. They can differ from those of Generic PETG @BBL H2S 0.4 nozzle.',
+  ]);
+  assert.ok(rows()[1].words.includes('Not taken, because PenguinSlicer runs no post-processing scripts: Post-processing scripts.'));
+});
+
+test('a row names at most 30 settings of one reason, and says how many more', async () => {
+  const { choose, rows } = setUp();
+  const many = (n) => ({ ...PROCESS, enable_height_slowdown: '0', ...Object.fromEntries(Array.from({ length: n }, (_, i) => [`made_up_${i}`, '1'])) });
+  await choose(['a', many(29)], ['b', many(31)]);
+  const last = (row) => row.words.find((w) => w.includes('has no such setting'));
+  assert.ok(last(rows()[0]).endsWith(', Made up 28.'), last(rows()[0]));
+  assert.ok(last(rows()[1]).endsWith(', Made up 28, and 2 more.'), last(rows()[1]));
+});
+
+test('a fault of the reading itself ends the reading with what to do, and is raised as the page\'s error', async (t) => {
+  const { host, choose, lines } = setUp();
+  const raised = [];
+  globalThis.reportError = (error) => raised.push(error.message);
+  t.after(() => { delete globalThis.reportError; });
+  t.mock.method(globalThis.TextDecoder.prototype, 'decode', () => { throw new TypeError('no such decoder'); });
+  await choose(...both);
+  t.mock.restoreAll();
+  assert.ok(texts(host.element).includes('PenguinSlicer could not read these files.'));
+  assert.ok(texts(host.element).includes('Choose other files'));
+  assert.deepEqual([raised, lines, host.formSpec.valid()], [['no such decoder'], [], false]);
+  await choose(...both);
+  assert.equal(host.formSpec.valid(), true, 'the next choice is read');
+});
+
+test('files chosen while others are read take their place, whichever are read first', async () => {
+  const held = [];
+  const { choose, pick, rows, lines } = setUp({
+    api: { get: () => new Promise((resolve) => { held.push(() => resolve({ ok: true, body: example('slicer-import/filament-values') })); }) },
+  });
+  pick(['Workshop', FILAMENT]);
+  await until(() => held.length === 1);
+  await choose(['Strong', PROCESS]);
+  assert.deepEqual(rows().map((r) => r.name), ['Strong bracket']);
+  held[0]();
+  for (let n = 0; n < 5; n += 1) await new Promise((resolve) => { setImmediate(resolve); });
+  assert.deepEqual([rows().map((r) => r.name), lines.length], [['Strong bracket'], 1]);
+});
+
 test('Add is one save: the filament with its process preset\'s profile, which carries the filament\'s changes', async () => {
   const { host, choose, saves, state, rows } = setUp();
   await choose(...both);
@@ -175,7 +223,14 @@ test('names: one already used is numbered, one made equal is refused under its f
   assert.equal(host.formSpec.valid(), true, 'a name left out is in nobody\'s way');
 });
 
-test('the same filament for several printers is ticked once; past 20 filaments Add is off with its reason', async () => {
+test('the same filament for several printers is ticked once, one for a printer of the configuration before the others', () => {
+  const row = (id, source, yours) => ({ id, kind: 'filament', file: 'a.zip', source, parent: 'p', yours });
+  const rows = [row('a', 'Shop PETG @BBL A1', false), row('b', 'Shop PETG @BBL H2S', true), row('c', 'shop petg @BBL X1C', true), row('d', 'Other', false)];
+  const choices = startingChoices(rows, { filaments: [] });
+  assert.deepEqual(rows.map((r) => choices.get(r.id).ticked), [false, true, false, true]);
+});
+
+test('past 20 filaments Add is off with its reason', async () => {
   const full = structuredClone(NEW);
   full.configuration.filaments = Array.from({ length: 19 }, (_, i) => ({ id: `f${i}`, name: `F${i}`, catalog_filament: 'Generic PETG', profiles: [{ id: `p${i}`, name: 'Standard', layers: 'medium' }] }));
   const { host, choose, rows } = setUp({ configuration: full });
@@ -221,13 +276,13 @@ test('a save refused names the preset and its setting, for a filament\'s own cha
   assert.equal(refused('x', { path: 'download_printers[0]' }), undefined, 'the service\'s own words for anything else');
 });
 
-test('one line for each choice of files, with counts and names of settings and nothing else of them', async () => {
+test('one line for each choice of files, with counts and names of settings PenguinSlicer knows, and nothing else of them', async () => {
   const { choose, lines } = setUp();
   await choose(...both, REFUSED_LINE, ['d', { ...PROCESS, 'A name of Someone': '1', own_setting: '3' }]);
   assert.deepEqual(lines, [{
     what: 'slicer_presets_read', file_kinds: { json: 4 }, file_faults: {}, program: null, program_version: '2.4.0.5',
     presets: { filament: 1, process: 2, printer: 1 }, offered: { filament: 1, process: 2 }, refused: { printer: 1 },
-    not_taken: ['filament_start_gcode', 'post_process', 'outer_wall_line_width', 'inner_wall_speed', 'enable_height_slowdown', 'own_setting'],
+    not_taken: ['filament_start_gcode', 'post_process', 'outer_wall_line_width', 'inner_wall_speed', 'enable_height_slowdown'], not_taken_unknown: 2,
   }]);
 });
 

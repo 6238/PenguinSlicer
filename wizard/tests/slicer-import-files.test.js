@@ -29,6 +29,13 @@ test('each kind of file is read, in the order given; an archive\'s JSON alone, w
   assert.equal(ACCEPT, '.json,.zip,.bbscfg,.bbsflmt,.orca_printer,.orca_filament');
 });
 
+test('a file is read by what it holds, whichever of the endings it has', async () => {
+  const { texts, faults } = await readPresetFiles([file('a.orca_filament', '\ufeff\n {"name": "Made up"}'), file('b.json', zipOf([one]))]);
+  assert.deepEqual(faults, []);
+  assert.deepEqual(texts.map((t) => JSON.parse(t.text.trim()).name), ['Made up', 'Made up']);
+  assert.deepEqual(await faultsOf(file('x.bbsflmt', `{${' '.repeat(MAX_PRESET_BYTES)}}`)), ['too_large']);
+});
+
 test('a file that cannot be read has its fault, and the others are still read', async () => {
   const good = zipOf([one]);
   const read = await readPresetFiles([file('a.zip', good.subarray(0, good.length - 30)), file('b.zip', good), file('notes.txt', 'x')]);
@@ -60,8 +67,10 @@ test('an archive cut or changed at any byte is refused or read, and never fails 
 test('the limits: the entries, one preset\'s size, and the bytes unpacked over all the files', async () => {
   const many = Array.from({ length: MAX_ENTRIES + 1 }, (_, n) => ({ name: `${n}.json`, text: '', stored: true }));
   assert.deepEqual(await faultsOf(file('x.zip', zipOf(many))), ['too_large']);
-  // a small archive that unpacks to more than one preset may hold
-  assert.deepEqual(await faultsOf(file('x.zip', zipOf([{ name: 'a.json', text: ' '.repeat(MAX_PRESET_BYTES + 1) }]))), ['too_large']);
+  // a small archive that unpacks to more than one preset may hold, and one that holds as much unpacked
+  for (const stored of [false, true]) {
+    assert.deepEqual(await faultsOf(file('x.zip', zipOf([{ name: 'a.json', text: ' '.repeat(MAX_PRESET_BYTES + 1), stored }]))), ['too_large']);
+  }
   assert.deepEqual(await faultsOf(file('x.json', ' '.repeat(MAX_PRESET_BYTES + 1))), ['too_large']);
   const full = { text: ' '.repeat(MAX_PRESET_BYTES) };
   const half = zipOf(Array.from({ length: MAX_UNPACKED_BYTES / MAX_PRESET_BYTES / 2 }, (_, n) => ({ ...full, name: `${n}.json` })));

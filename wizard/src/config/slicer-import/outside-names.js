@@ -6,10 +6,10 @@
 //
 //   isRecord(name)       whether a name only records something (who made the preset and for what, a
 //                        colour, a note) or is one neither program uses any longer: never told
-//   isGcode(name)        whether its value is G-code or a program to run
+//   outsideReason(name)  why its value is not taken: 'gcode', 'script' (a program to run) or 'unknown'
 //   changesNothing(name, list)
 //                        whether its values leave the print as it is: each one the program's own
-//                        default, or G-code that is empty or only comments
+//                        default, or G-code or a script that is empty or only comments
 //   outsideLabel(name)   the label the user knows, or words made from a name not listed
 
 const RECORDS = new Set([
@@ -34,7 +34,7 @@ const RECORDS = new Set([
 ]);
 
 const GCODE = new Set([
-  'filament_start_gcode', 'filament_end_gcode', 'filament_change_extrusion_role_gcode', 'process_change_extrusion_role_gcode', 'post_process',
+  'filament_start_gcode', 'filament_end_gcode', 'filament_change_extrusion_role_gcode', 'process_change_extrusion_role_gcode',
 ]);
 
 // name: [label, the program's own default (none where it has none a preset writes)]
@@ -173,10 +173,10 @@ const sameText = (a, b) => a === b || (a.trim() !== '' && b.trim() !== '' && Num
 export const OUTSIDE_NAMES = Object.freeze([...Object.keys(OUTSIDE), ...RECORDS, 'filament_type']);
 
 export const isRecord = (name) => RECORDS.has(name);
-export const isGcode = (name) => GCODE.has(name);
+export const outsideReason = (name) => (GCODE.has(name) ? 'gcode' : (name === 'post_process' ? 'script' : 'unknown'));
 
 export function changesNothing(name, list) {
-  if (GCODE.has(name)) return list.every(onlyComments);
+  if (outsideReason(name) !== 'unknown') return list.every(onlyComments);
   const defaults = Object.hasOwn(OUTSIDE, name) ? OUTSIDE[name].slice(1) : [];
   return list.every((v) => defaults.some((d) => sameText(v, d)));
 }

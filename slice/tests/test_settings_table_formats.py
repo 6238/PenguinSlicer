@@ -50,18 +50,16 @@ class TestFormat2:
         assert {key for p in table["catalog"]["printers"] for key in p} == {
             key for p in EXAMPLE_2["catalog"]["printers"] for key in p}
 
-    def test_its_settings_are_the_stored_tables_without_a_default(self, client, monkeypatch):
+    def test_its_settings_are_the_stored_tables_whole_with_the_slicers_defaults(self, client):
+        # the wizard's tests read the stored table as what the page gets, and the import from
+        # another slicer needs the defaults: a preset that leaves a setting out means them
         stored = json.loads(settings_table.TABLE_PATH.read_text())
         table = json.loads(client.get("/settings-table?format=2").data)
-        def without_default(entries):
-            return [{k: v for k, v in entry.items() if k != "default"} for entry in entries]
-        assert any("default" in entry for entry in stored["settings"])
-        assert table["settings"] == without_default(stored["settings"])
-        assert table["filament_settings"] == without_default(stored.get("filament_settings", []))
-        stored["settings"][0]["default"] = "0.2"
-        stored["filament_settings"] = [dict(stored["settings"][0], name="nozzle_temperature", default="220")]
-        made = catalog_routes.catalog_module.format_2_table(load_catalog(), stored)
-        assert "default" not in made["settings"][0] and "default" not in made["filament_settings"][0]
+        assert table["settings"] == stored["settings"]
+        assert table["filament_settings"] == stored["filament_settings"]
+        assert all("default" in entry for entry in table["filament_settings"])
+        assert {e["name"] for e in table["settings"] if "default" not in e} == {
+            "layer_height", "reduce_crossing_wall", "raft_layers"}
 
     def test_every_printer_type_and_nozzle_of_the_catalog_sorted_by_name_then_flow(self, client):
         catalog = load_catalog()

@@ -40,7 +40,7 @@ def written(log):
 @pytest.mark.parametrize("body", [
     EXAMPLE,
     dict(EXAMPLE, file_kinds={"other": 1}, file_faults={"kind": 1}, program=None,
-         program_version=None, presets={}, offered={}, refused={}, not_taken=[]),
+         program_version=None, presets={}, offered={}, refused={}, not_taken=[], not_taken_unknown=0),
 ])
 def test_the_line_is_written_with_exactly_its_fields(client, log, body):
     assert send(client, body).status_code == 204
@@ -56,6 +56,8 @@ def test_the_line_is_written_with_exactly_its_fields(client, log, body):
     ("program_version", 2.4), ("presets", {"Workshop PETG": 1}), ("offered", {"printer": 1}),
     ("refused", {"parent": -1}), ("not_taken", ["A note of the user's"]),
     ("not_taken", ["wall_loops"] * 101), ("not_taken", "wall_loops"), ("not_taken", [7]),
+    ("not_taken_unknown", -1), ("not_taken_unknown", True), ("not_taken_unknown", "my_own_setting"),
+    ("not_taken_unknown", ["my_own_setting"]), ("not_taken_unknown", None),
 ])
 def test_a_field_of_a_bad_form_is_refused(client, log, field, value):
     answer = send(client, dict(EXAMPLE, **{field: value}))

@@ -2345,14 +2345,16 @@ holds every rule and the test of each guarantee. The section `slicer_import` (`a
 | `preset-files.js` | The files: kinds, the zip directory, unpacking by `DecompressionStream`, the limits `MAX_ENTRIES` (1,000 an archive), `MAX_UNPACKED_BYTES` (32 MB in all) and `MAX_PRESET_BYTES` (1 MB), the faults |
 | `preset-text.js` | One preset read into a `Map` |
 | `preset-names.js` | The names and values of other versions, as today's |
-| `outside-names.js` | The names outside the table of settings: records, G-code, labels and defaults |
+| `outside-names.js` | The names outside the table of settings: records, labels, defaults, and why each is not taken (`outsideReason`) |
 | `preset-values.js` | The changes of a profile and of a filament, and what is not taken |
-| `import-reading.js` | What each preset is based on, through `POST /api/catalog/entries` with `process_names` and `GET /api/filament-values` |
+| `import-reading.js` | What each preset is based on, through `POST /api/catalog/entries` with `process_names` and `GET /api/filament-values`; Bambu Studio's own names of parents (`BAMBU_MODELS`); the table read again when a complete preset needs the defaults and the page's table has none |
 | `import-plan.js` | The choices and the one save |
 | `slicer-import.js` | The screen, `css/slicer-import.css`, and the page line's fields |
 
 Files are read, and the requests made, once for each choice of files; an answer that comes after
-another choice, or after the screen closed, is dropped. The save's spec has the hook `refused(report)`
+another choice, or after the screen closed, is dropped. An error nobody foresaw ends the reading with
+`IMPORT_NOT_READ` and goes to `reportError`, which the page's reports write as `page_failed`. A row names
+at most `LABELS_SHOWN` (30) settings of one reason, then how many more. The save's spec has the hook `refused(report)`
 (`saving.js`), which turns the front server's `422` into a sentence naming the preset and its setting.
 An Orca upgrade may rename settings: `tests/slicer-import-outside.test.js` fails when the slice service
 classifies a name as not offered or programmatic that `outside-names.js` lacks, and

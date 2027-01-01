@@ -17,10 +17,10 @@
 // labels}], why one of NOT_TAKEN, in that order; names are the settings', labels what a user reads.
 import { changeName } from '../../panel/advanced-rules.js';
 import { answerValue, readSetting, sameValue, variantFlow } from '../../settings.js';
-import { changesNothing, isGcode, isRecord, outsideLabel } from './outside-names.js';
+import { changesNothing, isRecord, outsideLabel, outsideReason } from './outside-names.js';
 import { currentSettings } from './preset-names.js';
 
-export const NOT_TAKEN = Object.freeze(['gcode', 'nozzle', 'high_flow', 'value', 'material', 'unknown']);
+export const NOT_TAKEN = Object.freeze(['gcode', 'script', 'nozzle', 'high_flow', 'value', 'material', 'unknown']);
 const LAYERS = ['medium', 'thin', 'thick'];
 // A preset holding this many of its parent's own values holds every setting, not only its changes.
 const WHOLE_AT = 20;
@@ -33,17 +33,14 @@ function collector(table) {
   const byWhy = new Map();
   return {
     add(why, name, label) {
-      if (!byWhy.has(why)) byWhy.set(why, { why, names: [], labels: [] });
-      const row = byWhy.get(why);
-      if (row.names.includes(name)) return;
-      row.names.push(name);
-      row.labels.push(label);
+      if (!byWhy.has(why)) byWhy.set(why, new Map());
+      if (!byWhy.get(why).has(name)) byWhy.get(why).set(name, label);
     },
     setting(why, entry) {
       const label = changeName(entry, table);
       this.add(why, entry.name, WIDTH.test(entry.name) && !/width/i.test(label) ? `${label} line width` : label);
     },
-    list: () => NOT_TAKEN.filter((why) => byWhy.has(why)).map((why) => byWhy.get(why)),
+    list: () => NOT_TAKEN.filter((why) => byWhy.has(why)).map((why) => ({ why, names: [...byWhy.get(why).keys()], labels: [...byWhy.get(why).values()] })),
   };
 }
 
@@ -58,11 +55,9 @@ function outside({ values, entries, table, whole, material, notTaken }) {
       continue;
     }
     if (list.every((v) => v.trim() === '' || v === 'nil')) continue;
-    if (isGcode(name)) {
-      if (!changesNothing(name, list)) notTaken.add('gcode', name, outsideLabel(name));
-    } else if (!(whole && changesNothing(name, list))) {
-      notTaken.add('unknown', name, other.has(name) ? changeName(other.get(name), table) : outsideLabel(name));
-    }
+    const why = outsideReason(name);
+    if ((whole || why !== 'unknown') && changesNothing(name, list)) continue;
+    notTaken.add(why, name, other.has(name) ? changeName(other.get(name), table) : outsideLabel(name));
   }
 }
 
@@ -83,8 +78,9 @@ export function printChanges({ preset, table, parentValues, parentHeight, entrie
   const values = currentSettings(preset.values);
   const notTaken = collector(table);
   const flows = (values.get('print_extruder_variant') ?? []).map(flowOf);
-  const at = (flow) => flows.indexOf(flow);
-  const standard = (list) => list[Math.max(0, at('standard'))] ?? list[0];
+  const standard = (list) => list[Math.max(0, flows.indexOf('standard'))] ?? list[0];
+  // without a list of its flows a preset's values go by their place, as in the slicer: the standard nozzle's first
+  const highFlowAt = flows.length ? flows.indexOf('high_flow') : 1;
 
   const row = entries.layers[printer];
   const heights = new Map(entries.processes.map((p) => [p.name, p.layer_height]));
@@ -102,15 +98,15 @@ export function printChanges({ preset, table, parentValues, parentHeight, entrie
     const parent = parentOf(entry);
     const own = values.get(name);
     let value = parent;
-    if (own && standard(own) !== 'nil') {
-      const read = readSetting(entry, standard(own));
+    if (own) {
+      const inherited = standard(own) === 'nil';
+      const read = inherited ? { ok: true, value: parent } : readSetting(entry, standard(own));
       if (read.ok) value = read.value;
       else if (!sameValue(entry, standard(own), parent)) notTaken.setting('value', entry);
-      if (own.length > 1 && at('high_flow') >= 0 && read.ok) {
-        const fast = own[at('high_flow')];
-        const differs = fast !== undefined && fast !== 'nil' && !sameValue(entry, fast, value);
-        if (differs && !(whole && parentValues && sameValue(entry, value, parent))) notTaken.setting('high_flow', entry);
-      }
+      const fast = own.length > 1 ? own[highFlowAt] : undefined;
+      if (read.ok && fast !== undefined && fast !== 'nil' && !sameValue(entry, fast, value)
+        // a preset holding every setting holds its parent's own High Flow values too
+        && (inherited || !(whole && parentValues && sameValue(entry, value, parent)))) notTaken.setting('high_flow', entry);
     }
     const changed = own !== undefined && value !== undefined && !sameValue(entry, value, parent);
     if (entry.follows_nozzle === true) {
@@ -135,9 +131,14 @@ export function filamentChanges({ preset, table, answer, material }) {
   const whole = complete || wholeOf(table.filament_settings, values, (e) => sameValue(e, values.get(e.name)[0], parentAt(e.name, first)));
 
   // the value the preset gives a setting for each flow, {flow: value}; a flow it gives none is left out
+  const flowsHeld = ['standard', 'high_flow'].filter((flow) => presetFlows.includes(flow));
   function given(entry) {
     const own = values.get(entry.name);
-    if (!own) return complete && entry.default !== undefined && entry.nil_allowed !== true ? { [first]: entry.default } : {};
+    if (!own) {
+      if (!complete || entry.default === undefined || entry.nil_allowed === true) return {};
+      const flows = entry.per_variant && flowsHeld.length ? flowsHeld : [first];
+      return Object.fromEntries(flows.map((flow) => [flow, entry.default]));
+    }
     if (!entry.per_variant) return { [first]: own[0] };
     const out = {};
     for (const flow of ['standard', 'high_flow']) {

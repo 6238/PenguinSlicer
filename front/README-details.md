@@ -5638,8 +5638,9 @@ example, and the kinds table in `tests/test_reports.py`.
 **The import's line** (`reports.SLICER_PRESETS_READ`, the same rules): `slicer_presets_read`, written once
 the page has read the files of an import from Bambu Studio or Orca Slicer, with exactly the fields of
 [its contract](../contracts/wizard-front-server.md#the-pages-line-when-presets-are-read): counts under
-fixed names, the program, a version of figures and points, and names of settings. Anything else is
-`400`, so no text of a user's file can pass. A note, which sends nothing to Sentry. Test:
+fixed names, the program, a version of figures and points, names of settings in the form of one, and
+how many names the page did not know. Anything else is `400`; the page sends only names PenguinSlicer
+itself knows, so no text of a user's file passes. A note, which sends nothing to Sentry. Test:
 `tests/test_reports_slicer_presets.py`.
 
 **The History's Download** (`reports.CONFIG_HISTORY_DOWNLOADED`, the same rules):

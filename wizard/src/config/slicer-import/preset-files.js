@@ -138,6 +138,11 @@ async function unpacked(bytes, entry, limit) {
 
 const textOf = (bytes) => new TextDecoder().decode(bytes);
 
+// Whether a file's bytes are JSON and no archive, whatever its ending says: programs have written a
+// plain preset under an archive's ending.
+const isJson = (bytes) => textOf(bytes.subarray(0, 64)).trimStart().startsWith('{');
+const isZip = (bytes) => bytes[0] === 0x50 && bytes[1] === 0x4b;
+
 export async function readPresetFiles(files) {
   const texts = [];
   const faults = [];
@@ -146,13 +151,15 @@ export async function readPresetFiles(files) {
     const kind = fileKindOf(file.name);
     try {
       if (kind === null) throw new Fault('kind');
-      if (file.size > (kind === 'json' ? MAX_PRESET_BYTES : MAX_UNPACKED_BYTES)) throw new Fault('too_large');
+      if (file.size > MAX_UNPACKED_BYTES) throw new Fault('too_large');
       let bytes;
       try { bytes = new Uint8Array(await file.arrayBuffer()); } catch { throw new Fault('unreadable'); }
       const own = [];
       const take = (whole) => { left -= whole.length; if (left < 0) throw new Fault('too_large'); own.push({ file: file.name, text: textOf(whole) }); };
-      if (kind === 'json') take(bytes);
-      else {
+      if (kind === 'json' ? !isZip(bytes) : isJson(bytes)) {
+        if (bytes.length > MAX_PRESET_BYTES) throw new Fault('too_large');
+        take(bytes);
+      } else {
         for (const entry of entriesOf(bytes).filter((e) => mayBePreset(e.name))) take(await unpacked(bytes, entry, Math.min(MAX_PRESET_BYTES, left)));
         if (!own.length) throw new Fault('empty');
       }
