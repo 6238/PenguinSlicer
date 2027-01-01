@@ -1,5 +1,5 @@
 // The page opening, and every later read of the configuration (wizard/README-details.md, "The
-// current group", "The configuration and the table of settings", "What the browser keeps"; from
+// configuration in use", "The configuration and the table of settings", "What the browser keeps"; from
 // stage 1 of the plan before other Onshape groups, the configuration's new form):
 //   1. GET /api/settings-table?format=2 and GET /api/me, at once: the table acts for no group, and
 //      the Layout step's plate, the plate summary and the change details are drawn from it;

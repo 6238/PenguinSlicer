@@ -98,10 +98,11 @@ def test_a_front_server_of_before_ignores_the_new_reads_and_knows_no_catalog_rou
     with FakeFrontServer(dist, before=True) as server:
         assert ask(server, "GET", "/api/configuration?shape=new") == (200, BEFORE_VERSION, TODAYS_CONFIGURATION)
         assert ask(server, "GET", "/api/settings-table?format=2")[2] == example("settings-table.json")
-        for method, path in (("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered")):
+        for method, path in (("POST", "/api/catalog/entries"), ("GET", "/api/catalog/offered"), ("GET", "/api/configurations")):
             status, version, body = ask(server, method, path)
             assert (status, version, body["code"]) == (404, BEFORE_VERSION, "front.no_such_request")
-        assert ask(server, "GET", "/api/me")[2] == ME
+        # and it names no configurations and no last printer
+        assert ask(server, "GET", "/api/me")[2] == {"user": ME["user"], "groups": ME["groups"]}
         server.serve_as_before(False)
         assert ask(server, "GET", "/api/configuration?shape=new") == (200, VERSION, built_in_default_answer())
         server.serve_as_before()

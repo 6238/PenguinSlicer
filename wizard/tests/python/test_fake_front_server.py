@@ -41,7 +41,6 @@ def ask(server, method, path, headers=None):
 
 @pytest.mark.parametrize("method, path, status, body", [
     ("GET", "/api/me", 200, choosing_example("wizard-front/me.json")),
-    ("GET", "/api/configurations", 200, choosing_example("wizard-front/configurations.json")),
     ("PUT", "/api/configuration", 200, example("wizard-front/configuration-written.json")),
     ("GET", "/api/settings-table", 200, example("settings-table.json")),
     ("POST", "/api/slices", 202, example("wizard-front/slice-accepted.json")),
@@ -53,6 +52,25 @@ def test_the_default_answers_are_the_contract_examples(server, method, path, sta
     assert (got_status, got) == (status, body)
     assert headers["X-PenguinSlicer-Version"] == server.version
     assert headers["Cache-Control"] == "no-store"
+
+
+def test_the_configurations_are_the_contract_examples_with_the_printer_types_the_fakes_configuration_holds(server):
+    types = [{"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}]
+    expected = choosing_example("wizard-front/configurations.json")
+    assert [c["download_printers"] for c in expected["configurations"]] == [[], types, []]
+    first = example("wizard-front/me.json")["groups"][0]["id"]
+
+    def asked():
+        status, _, body = ask(server, "GET", "/api/configurations")
+        assert status == 200
+        return body
+
+    served = ask(server, "GET", "/api/configuration?shape=new")[2]
+    assert served["configuration"]["download_printers"] == []
+    assert asked() == {"configurations": [{**c, "download_printers": []} for c in expected["configurations"]]}
+    server.configuration_new = {**served, "configuration": {**served["configuration"], "download_printers": types}}
+    assert [c["id"] for c in asked()["configurations"] if c["download_printers"]] == [first]
+    assert asked() == expected
 
 
 def test_a_progress_stream_is_by_default_the_contracts_example_closed(server):

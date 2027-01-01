@@ -1,4 +1,4 @@
-// The page opening (src/opening.js; wizard/README-details.md, "The current group", "The
+// The page opening (src/opening.js; wizard/README-details.md, "The configuration in use", "The
 // configuration and the table of settings" and "What the browser keeps"): GET /api/me, then the
 // tab's plate from the browser's storage, then GET /api/configuration?shape=new for the current
 // group and the catalog entries for it, with GET /api/settings-table?format=2 asked beside them;
