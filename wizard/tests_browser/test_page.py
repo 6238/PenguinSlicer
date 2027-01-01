@@ -57,7 +57,7 @@ def test_the_page_asks_only_for_itself_its_assets_and_what_it_opens_with(page, f
     assert front_server.requests[0] == "/app"
     assert len(front_server.requests) > 1
     others = [path.split("?")[0] for path in front_server.requests[1:] if not path.startswith("/assets/") and path != "/favicon.ico"]
-    assert sorted(others) == ["/api/catalog/entries", "/api/configuration", "/api/me", "/api/printer", "/api/printers", "/api/settings-table"]
+    assert sorted(others) == ["/api/catalog/entries", "/api/configuration", "/api/configurations", "/api/me", "/api/printer", "/api/printers", "/api/settings-table"]
 
 
 def test_an_opening_that_throws_is_sent_as_a_page_failed_report_and_marks_the_page_failed(page, front_server):

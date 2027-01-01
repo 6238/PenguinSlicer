@@ -497,12 +497,33 @@ def stage2_answer(method, path, body=b""):
     return None
 
 
+def choosing_answer(server, method, path):
+    """Who the user is and their configurations, choosing a printer: each configuration with the
+    printer types for download the fake's own configuration holds, so that the two reads agree. A
+    front server of before (`before` or `printers_before`) knows no configuration but the group's:
+    `GET /api/me` without them, `GET /api/configurations` refused. None for any other request."""
+    if method != "GET":
+        return None
+    route = path.split("?")[0]
+    of_before = server.before or server.printers_before
+    if route == "/api/me" and of_before:
+        me = choosing_example("wizard-front/me.json")
+        return 200, {"user": me["user"], "groups": me["groups"]}
+    if route == "/api/configurations":
+        if of_before:
+            return 404, error_report("front.no_such_request")
+        listed = choosing_example("wizard-front/configurations.json")["configurations"]
+        first = example("wizard-front/me.json")["groups"][0]["id"]
+        served = server.kept.answer() if server.kept else server.configuration_new
+        downloads = served["configuration"]["download_printers"] if served else []
+        return 200, {"configurations": [{**c, "download_printers": downloads if c["id"] == first else []} for c in listed]}
+    return None
+
+
 def default_answer(method, path, body=b""):
     route = path.split("?")[0]
     if method == "GET" and route == "/api/me":
         return 200, choosing_example("wizard-front/me.json")
-    if method == "GET" and route == "/api/configurations":
-        return 200, choosing_example("wizard-front/configurations.json")
     if method == "GET" and route == "/api/configuration":
         return 200, {"configuration": example("configuration-default.json"), "source": "default",
                      "name": "PenguinSlicer default", "revision": None}
@@ -821,6 +842,8 @@ class FakeFrontServer:
                 if scripted is None and not server.before:
                     scripted = stage1_answer(method, self.path, server.configuration_unusable, body,
                                              self.headers.get("X-PenguinSlicer-Group"), server.configuration_new)
+                if scripted is None:
+                    scripted = choosing_answer(server, method, self.path)
                 answer = scripted if scripted is not None else default_answer(method, self.path, body)
                 status, content, *rest = answer
                 if isinstance(content, bytes):

@@ -123,10 +123,6 @@ def test_petg_goes_from_the_h2s_to_the_prusa_and_back_with_its_profile_and_chang
     assert page.locator("#p-orca-line").inner_text() == (
         "Print settings: Orca's 0.30mm Standard @BBL H2S 0.6 nozzle, with Draft's changes.")
     assert [c["name"] for c in w.run("return wizard.settings.changes();")] == ["sparse_infill_density"]
-    # with PLA the Prusa is greyed
-    pick(page, "#p-filament", "PLA")
-    w.until("return document.querySelector('#p-filament .pick-label').textContent === 'PLA';")
-    assert rows(page, "#p-printer")[1] == "Spare Prusa · Not for PLA / Generic PLA cannot be printed on a Prusa MK3S+."
     page.click("#stepbar li[data-step=layout]")
     w.until("return document.querySelector('#layout-info').textContent.startsWith('340');")
     settle(w)

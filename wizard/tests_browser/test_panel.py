@@ -84,32 +84,35 @@ def test_a_panel_widened_across_480_px_changes_its_tabs_with_no_reload(wizard):
 
 # ---- the header
 
-def test_the_header_names_the_product_and_the_configuration_with_its_gear(wizard):
-    w = wizard(320)
-    assert w.page.locator("#wiz-header .brand").inner_text() == "PenguinSlicer"
-    w.set({"configName": None})
-    assert not visible(w.page, "#config-status")
-    w.set({"configName": "6238 (Popcorn Penguins)"})
-    # one line on the screen; the browser's innerText puts each flex item of the line on its own
-    assert w.page.locator("#config-status").inner_text().replace("\n", "") == "Config: 6238 (Popcorn Penguins)"
-    assert visible(w.page, "#config-open")
-    w.set({"configName": "PenguinSlicer default"})
-    assert w.page.locator("#config-name").inner_text() == "PenguinSlicer default"
+def test_the_top_line_and_the_summary_on_every_step(page):
+    """PenguinSlicer, the help icon, the gear and the printer-status icon on one line in that order,
+    with no line naming the configuration under it, then the tabs and the three summary lines: as the
+    style sheets lay them out, which Node does not show."""
+    with FakeFrontServer(DIST, printer=True) as server:
+        w = Wizard(page, server, 320)
+        w.set({"plate": PLATE, "sliced": True})
+        w.until("return wizard.store.get().printers !== null && document.querySelectorAll('#wiz-summary .sum-line').length === 3;")
+        for width in (320, 640):
+            w.width(width)
+            for step in STEPS:
+                w.set({"step": step})
+                top = [page.locator(s).bounding_box() for s in
+                       ("#wiz-header .brand", "#screen-help-open", "#config-open", "#pstat")]
+                for left, right in zip(top, top[1:]):
+                    assert left["x"] + left["width"] <= right["x"], (width, step)
+                    assert abs((left["y"] + left["height"] / 2) - (right["y"] + right["height"] / 2)) <= 2, (width, step)
+                assert "Config" not in page.locator("#wiz-header").inner_text()
+                tabs = page.locator("#stepbar").bounding_box()
+                assert 0 <= tabs["y"] - max(b["y"] + b["height"] for b in top) <= 16, (width, step)
+                assert [visible(page, f"#wiz-summary .sum-line >> nth={i}") for i in range(3)] == [True] * 3, (width, step)
+        assert w.problems == []
 
 
 def test_a_read_of_the_configuration_asks_its_listener(wizard):
     w = wizard(320)
-    w.set({"configName": "6238 (Popcorn Penguins)"})
     w.run("window.reloads = 0; wizard.panel.onReloadConfiguration(() => { window.reloads += 1; });")
     w.run("wizard.panel.reloadConfiguration();")
     assert w.page.evaluate("window.reloads") == 1
-
-
-def test_a_hostile_group_name_is_shown_as_text(wizard):
-    w = wizard(320)
-    w.set({"configName": "<img src=x onerror=\"window.hacked=1\">"})
-    assert w.page.locator("#config-name").inner_text() == "<img src=x onerror=\"window.hacked=1\">"
-    assert w.page.locator("#config-name img").count() == 0
 
 
 # ---- the step tabs, the panel line's passing use, Back and Next
@@ -186,14 +189,13 @@ def test_on_the_send_step_the_one_button_is_download_the_sliced_file(wizard):
 
 # ---- the plate summary
 
-def test_no_summary_on_the_parts_step_and_three_lines_from_the_settings_step(wizard):
-    # the third, the plate's target and the nozzle chosen, from several printers (unit 2W3): with no
-    # printers list, the built-in default's printer type and nozzle
+def test_the_summary_says_its_three_lines_on_every_step(wizard):
+    # the third, the plate's target and the nozzle chosen: with no printers list, the built-in
+    # default's printer type and nozzle
     w = wizard(320)
     w.set({"plate": PLATE})
-    assert not visible(w.page, "#wiz-summary")
     expected = ["1 part · 1 instance", "PETG · Structural", "Bambu Lab H2S · 0.6 mm High Flow nozzle"]
-    for step in STEPS[1:]:
+    for step in STEPS:
         w.set({"step": step, "sliced": True})
         # a step's move reads the configuration again, which draws the summary again: the lines
         # and the third's width are read together, once the lines are drawn (unit 2J2: the width
@@ -510,8 +512,8 @@ def test_while_the_retry_message_shows_a_held_click_shows_no_passing_line(wizard
 
 def test_every_request_carries_the_page_version_and_every_change_the_mark(wizard):
     w = wizard(320)
-    w.run("await wizard.api.get('/api/me'); await wizard.store.set({group: 'g-1'}); await wizard.api.post('/api/slices', {json: {}});")
-    sent = [(m, p, h) for (m, p, h) in w.server.request_headers[w.opening_requests:] if p.startswith("/api/")]
+    w.run("await wizard.api.get('/api/me'); await wizard.api.post('/api/slices', {json: {}, group: 'g-1'});")
+    sent = [(m, p, h) for (m, p, h) in w.server.request_headers[w.opening_requests:] if p in ("/api/me", "/api/slices")]
     assert [(m, p) for m, p, _ in sent] == [("GET", "/api/me"), ("POST", "/api/slices")]
     for _, _, headers in sent:
         assert headers["x-penguinslicer-page"] == w.server.version

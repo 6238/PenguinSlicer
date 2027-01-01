@@ -122,7 +122,7 @@ def test_the_send_step_checks_another_printer_type_with_the_changes_and_the_fit_
     assert w.problems == []
 
 
-def test_an_accepted_send_keeps_the_users_last_printer(page, server):
+def test_an_accepted_send_is_where_new_parts_start(page, server):
     # the fake printer's model, which answers the send, holds a free printer
     server.set_printer(example("wizard-front/printer-free.json"))
     sliced_stream(server)
@@ -136,8 +136,7 @@ def test_an_accepted_send_keeps_the_users_last_printer(page, server):
     w.until("return document.querySelector('#btn-do') !== null && document.querySelector('#btn-do').textContent.startsWith('Send to ') && !document.querySelector('#btn-do').disabled;")
     page.click("#btn-do")
     sent = until_sent(w, lambda: posted(server, "/api/printer/deliveries"))
-    kept = until_sent(w, lambda: w.run("return await wizard.storage.lastPrinter(wizard.store.get().group);"))
-    assert kept == sent[-1]["printer"]
+    w.until("return wizard.store.get().lastPrinters[0] === arg;", sent[-1]["printer"])
 
 
 def test_how_to_pair_opens_add_a_printer_connector_whose_pairing_asks_the_list_again(page, server):

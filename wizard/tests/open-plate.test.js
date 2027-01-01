@@ -18,10 +18,31 @@ import { CONFIG_CHANGED_AFTER_SLICE } from '../src/sentences.js';
 import * as T from '../src/slicing-sentences.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
+import * as choosing from './fakes/choosing-page.js';
 import { FakeClock, settle } from './fakes/clock.js';
 import { FakeFrontServer, VERSION, builtInDefaultAnswer, choosingExample, errorReport, events, steps } from './fakes/front_server.js';
 import { doneReport, feedStream, failedReport, openPage as openPreviewPage, progress } from './fakes/preview-page.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
+
+// ---- a plate a page of before stored
+
+test('a plate of before, whose printer is in another configuration than its group, opens with its parts and its printer\'s configuration', async () => {
+  const b = choosing.browser();
+  const part = { sha256: 'a'.repeat(64), units: 'mm', name: 'Bracket', quantity: 2, record: null, saved: true };
+  // a page of before wrote the target by its printer's id and name alone, and the browser's current group
+  b.records.map.set('owner', choosing.ME.user.id);
+  b.records.map.set('currentGroup', choosing.POPCORN.id);
+  b.records.map.set('plates/old', {
+    format: 1, plate_id: 'old', user: choosing.ME.user.id, group: choosing.POPCORN.id, parts: [part], instances: [],
+    settings: { filament: 'PETG', profile: 'Structural', changes: {} }, slice: null, step: 'parts', advanced: false, last_used_ms: b.clock.now(),
+    target: { printer: choosing.HOME.id, name: choosing.HOME.name }, nozzle: { diameter_mm: 0.6, flow: 'high_flow' },
+  });
+  const page = await choosing.openPage(b);
+  assert.equal(page.store.get().plateId, 'old');
+  assert.deepEqual(page.storage.plate().parts, [part]);
+  assert.deepEqual(choosing.chosen(page), ['Home H2S', choosing.ONLY_ME.id, 'PETG', 'Structural']);
+  assert.equal(page.storage.plate().group, choosing.ONLY_ME.id);
+});
 
 // ---- the two rules
 
