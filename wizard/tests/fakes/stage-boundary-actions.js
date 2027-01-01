@@ -1,7 +1,7 @@
 // What a page does with the browser's storage, step by step, for the boundary between stage 2 and
-// stage 3 (tests/stage-boundary-3.test.js, unit 3A): the opening, the user's two choices, a plate
+// stage 3 (tests/stage-boundary-3.test.js, unit 3A): the opening, the user's choice of units, a plate
 // with a part, a filament, a profile and changes on the Send step, its target, nozzle chosen and a
-// sliced plate for a printer type and nozzle, the user's last printer, and an ending's badge drawn
+// sliced plate for a printer type and nozzle, and an ending's badge drawn
 // and seen. tests/fakes/before/stage-2-storage.json is what the page of stage 2 wrote doing these
 // (recorded at main 944872d9, the end of stage 2); the test does the same on the page as it is now.
 import { createSeenEndings } from '../../src/seen-endings.js';
@@ -15,16 +15,14 @@ export const SLICE_KEY = 'Bambu Lab H2S 0.6 nozzle|high_flow';
 export const ENDING = { id: 'e0123456789abcdef', ended: 'done' };
 
 export async function playPage(storage, clock) {
-  await storage.begin({ user: USER, groups: GROUPS });
+  await storage.begin({ user: USER, configurations: GROUPS });
   await storage.setChoice('uploadUnits', 'in');
-  await storage.setChoice('currentGroup', GROUPS[0].id);
   await storage.update({
     step: 'send', advanced: false, parts: [PART], instances: [],
     settings: { filament: 'PETG', profile: 'Structural', config_filament_id: 'dpetg', config_profile_id: 'dpetgstruct', changes: { wall_loops: '4', nozzle_temperature: '250' } },
   });
   await storage.setPlateTarget({ target: TARGET, nozzle: NOZZLE });
   await storage.setPlateSlice(SLICE_KEY, 's-0001');
-  await storage.setLastPrinter(GROUPS[0].id, TARGET.printer);
   const seen = createSeenEndings({ storage, clock, line: () => {}, where: () => ({ group: GROUPS[0].id, printer: TARGET.printer }) });
   await seen.badgeDrawn(ENDING);
   await seen.acted(ENDING);

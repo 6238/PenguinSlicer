@@ -5,8 +5,11 @@
 //
 // The records, each under its key in the storage seam (src/seams/browser-storage.js):
 //   owner                                  the user.id the stored work belongs to
-//   uploadUnits, currentGroup              the user's two small choices
-//   plates/<plate_id>                      a plate: its user and group, its parts (each part's
+//   uploadUnits                            the user's small choice
+//   currentGroup                           written by a page of before; never read, and cleared
+//                                          with a different user's work
+//   plates/<plate_id>                      a plate: its user and `group`, the configuration its
+//                                          target is of, its parts (each part's
 //                                          sha256, units, name, record and whether its bytes are
 //                                          saved), its instances, its settings (filament and
 //                                          profile by name, with the configuration's ids beside
@@ -25,7 +28,8 @@
 //                                          type and nozzle (`slices`: {"<printer>|<nozzle_flow>":
 //                                          <slice id>}); a plate without them has none yet
 //   lastPrinter/<group>                    the printer id of the user's last accepted send in
-//                                          that Onshape group, for the plate's target rule
+//                                          a configuration, written by a page of before and read
+//                                          only while the front server names no last printer
 //   part-bytes/<plate_id>/<sha256>.<units> one part's bytes, exactly as they arrived
 //   seen_endings                           the printer's last endings this user has been shown
 //                                          the badge of, and has seen, for the news window
@@ -36,12 +40,11 @@
 // Each tab works with its own plate. The tab names its plate in its sessionStorage (the tab seam),
 // which survives a refresh and the page's own reload and dies with the tab, and holds the plate's
 // lock (the locks seam, the browser's Web Locks), which the browser releases when the tab closes
-// or crashes. A newly opened tab takes up the most recently used stored plate of its current
-// group that no tab holds and that was used less than PLATE_UNUSED_H ago; otherwise it begins an
-// empty plate. A stored plate that no tab holds and that has not been used for PLATE_UNUSED_H is
+// or crashes. A newly opened tab takes up the user's most recently used stored plate, of whichever
+// configuration, that no tab holds and that was used less than PLATE_UNUSED_H ago; otherwise it
+// begins an empty plate. A stored plate that no tab holds and that has not been used for PLATE_UNUSED_H is
 // dropped, checked when any page opens.
 
-import { chooseByUser } from './home.js';
 import { stepIndex } from './panel/steps.js';
 
 export const PLATE_UNUSED_H = 12;
@@ -175,18 +178,15 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
   }
 
   return {
-    // Opens the storage for `user` and gives the tab its plate and its current group:
-    //   {plate, group, selfReload, lost}
+    // Opens the storage for `user` and gives the tab its plate and the configuration in use:
+    //   {plate, group, selfReload}
     // selfReload: this load is the page's own reload for a new version (markSelfReload), told once.
-    // `groups` is /api/me's list; `choose` the page's home's way of choosing the current group
-    // (home.js): in a tab, the tab's own plate keeps its group while the user has it, a new tab
-    // starts in the stored current group when the user has it, and otherwise in the first.
-    // lost: a group id the tab's own plate or the stored choice named that `groups` no longer
-    // lists, or null.
-    async begin({ user, groups, choose = chooseByUser }) {
-      const has = (id) => groups.some((g) => g.id === id);
+    // `configurations` is every configuration of the user's ([{id, name}], from /api/me). The plate
+    // is taken whatever configuration it is of: `group` is the plate's while the user has it, else
+    // the first of `configurations`. The stored plate keeps the one it names until its target is
+    // settled (plate-target.js).
+    async begin({ user, configurations }) {
       const now = clock.now();
-      let lost = null;
       const selfReload = tab.get(TAB_SELF_RELOAD) === '1';
       if (selfReload) tab.set(TAB_SELF_RELOAD, '');
       try {
@@ -198,7 +198,6 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       const named = tab.get(TAB_PLATE);
       let own = null;
       let candidates = [];
-      let group = choose({ own: null, stored: null, groups });
       if (records) {
         try {
           const owner = await records.get('owner');
@@ -214,8 +213,6 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
           }
           if (owner !== user) await records.put('owner', user);
           tab.set(TAB_STORED, '1');
-          const storedChoice = await records.get('currentGroup');
-          const stored = typeof storedChoice === 'string' ? storedChoice : null;
           // Drop every plate no tab holds and unused for PLATE_UNUSED_H.
           const held = locks ? await locks.held() : new Set();
           const fresh = [];
@@ -232,22 +229,8 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
             else fresh.push(p);
           }
           own = named ? fresh.find((p) => p.plate_id === named && p.user === user) ?? null : null;
-          group = choose({ own: own ? own.group : null, stored, groups });
-          // A group this browser was working in that the user no longer has (they left that
-          // company): the tab's own plate's, else the stored choice. The tab's plate in it is
-          // dropped, as at any change of group, unless another tab holds it.
-          if (own && !has(own.group)) {
-            lost = own.group;
-            if (!held.has(plateLock(own.plate_id))) {
-              await dropPlate(own.plate_id);
-              fresh.splice(fresh.indexOf(own), 1);
-            }
-          } else if (stored !== null && !has(stored)) {
-            lost = stored;
-          }
-          if (own && own.group !== group) own = null;
           candidates = fresh
-            .filter((p) => p.user === user && p.group === group && p.plate_id !== named && !held.has(plateLock(p.plate_id)))
+            .filter((p) => p.user === user && p.plate_id !== named && !held.has(plateLock(p.plate_id)))
             .sort((a, b) => b.last_used_ms - a.last_used_ms);
         } catch (err) {
           report('storage_refused', { detail: `reading the browser's storage: ${failure(err)}` });
@@ -269,11 +252,12 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       if (!plate) {
         const plateId = newId();
         release = await hold(plateId);
-        plate = emptyPlate(plateId, user, group, now);
+        plate = emptyPlate(plateId, user, configurations[0].id, now);
       }
       tab.set(TAB_PLATE, plate.plate_id);
       await writePlate();
-      return { plate: structuredClone(plate), group, selfReload, lost };
+      const group = configurations.some((c) => c.id === plate.group) ? plate.group : configurations[0].id;
+      return { plate: structuredClone(plate), group, selfReload };
     },
 
     // Waits for every write asked for so far, so that the reloaded page finds the plate as this one
@@ -347,11 +331,11 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       }
     },
 
-    // Drops this tab's plate and begins an empty one with a new plate_id, in `group` (by default
-    // the plate's own), keeping the filament, the profile and the changes when `keepSettings`.
+    // Drops this tab's plate and begins an empty one with a new plate_id, of the same
+    // configuration, keeping the filament, the profile and the changes when `keepSettings`.
     // The old plate is dropped while this tab still holds its lock, and only then let go, so no
     // tab opening meanwhile can take up a plate whose records are being deleted.
-    async newPlate({ group = plate.group, keepSettings = false } = {}) {
+    async newPlate({ keepSettings = false } = {}) {
       const old = plate;
       unsaved.clear();
       await dropPlate(old.plate_id);
@@ -359,13 +343,13 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       release = null;
       const plateId = newId();
       release = await hold(plateId);
-      plate = emptyPlate(plateId, old.user, group, clock.now(), keepSettings ? structuredClone(old.settings) : null);
+      plate = emptyPlate(plateId, old.user, old.group, clock.now(), keepSettings ? structuredClone(old.settings) : null);
       tab.set(TAB_PLATE, plateId);
       await writePlate();
       return structuredClone(plate);
     },
 
-    // The user's small choices: 'uploadUnits' and 'currentGroup'.
+    // The user's small choice: 'uploadUnits'.
     async choice(name) {
       if (!records) return null;
       await writing;
@@ -385,10 +369,11 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
     // Writes it; resolves to whether it was stored.
     setSeenEndings: (value) => queue((r) => r.put(SEEN_ENDINGS, structuredClone(value))).then((outcome) => outcome === true),
 
-    // Several printers: the plate's target, the nozzle chosen and its sliced plates per printer
-    // type and nozzle, {target, nozzle, nozzle_preselected, slices}, each null (slices {},
-    // nozzle_preselected false) until set.
+    // Several printers: the plate's target, the nozzle chosen, its configuration and its sliced
+    // plates per printer type and nozzle, {target, nozzle, nozzle_preselected, group, slices}, each
+    // but `group` null (slices {}, nozzle_preselected false) until set.
     plateTarget: () => ({
+      group: plate.group,
       target: structuredClone(plate.target ?? null),
       nozzle: structuredClone(plate.nozzle ?? null),
       nozzle_preselected: plate.nozzle_preselected === true,
@@ -396,9 +381,10 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
     }),
     // Sets the target and the nozzle chosen together (the nozzle is set whenever the target is),
     // or the nozzle alone (the user's choice on the Nozzle menu), with whether the nozzle is
-    // preselected when given; written at once.
-    setPlateTarget({ target, nozzle, nozzle_preselected: preselected }) {
+    // preselected and the id of the target's configuration when given; written at once.
+    setPlateTarget({ target, nozzle, nozzle_preselected: preselected, group }) {
       const patch = { nozzle: structuredClone(nozzle ?? null) };
+      if (group != null) patch.group = group;
       if (target !== undefined) patch.target = structuredClone(target);
       if (preselected !== undefined) patch.nozzle_preselected = preselected === true;
       plate = { ...plate, ...patch, last_used_ms: clock.now() };
@@ -414,7 +400,8 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       return writePlate();
     },
 
-    // The printer id of the user's last accepted send in an Onshape group, or null; and its write.
+    // The printer id this browser kept, before the front server did, of the user's last accepted
+    // send in a configuration, or null. Read only, while /api/me names no last printer.
     async lastPrinter(group) {
       if (!records) return null;
       await writing;
@@ -423,7 +410,6 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
         return typeof value === 'string' ? value : null;
       } catch { return null; }
     },
-    setLastPrinter: (group, printerId) => queue((r) => r.put(lastPrinterKey(group), printerId)).then((outcome) => outcome === true),
 
     // Resolves once every write asked for so far is done.
     written: () => writing,

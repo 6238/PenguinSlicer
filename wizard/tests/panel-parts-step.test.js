@@ -44,7 +44,7 @@ async function openPage({ records = new FakeRecords(), tab = new FakeTab() } = {
   const store = createStore();
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });
   const storage = createStorage({ openRecords: () => records.open(), locks: new FakeLocks().forTab('A'), tab, clock, newId: () => 'plate-1', report: () => {} });
-  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
+  const { plate, group } = await storage.begin({ user: ME.user.id, configurations: ME.groups });
   store.set({ user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: 'parts', configuration: example('configuration-default.json') });
   const geometry = createGeometryClient(new InThreadWorker().port, { report: () => {} });
   const panel = fakePanel();

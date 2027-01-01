@@ -512,13 +512,19 @@ export class FakeFrontServer {
   // does now that the page pairs from the Printers section; on by default for a front server of
   // now, off for one of stage 1 or before (or when a test turns it off).
   //
+  // choosingBefore: a front server of before choosing a printer, with BEFORE_VERSION: /api/me
+  // without `configurations` and `last_printer`, GET /api/configurations 404 front.no_such_request,
+  // and `configurations=all` ignored, so that a list is that of the configuration named, its items
+  // naming none; `serveAsChoosingBefore(on)` turns it on or off mid-test.
+  //
   // keepsConfiguration (stage 3): the Onshape group's configuration kept and saved (above,
   // stage3Step); profileProblems: what POST /api/profiles/check answers (none unless set);
   // filamentValuesFail: GET /api/filament-values answers 503 front.slice_unreachable.
   constructor({
     version, checksMark = true, before = false, configurationUnusable = false, printersBefore = false, pairingRetired = !(before || printersBefore),
-    keepsConfiguration = false, profileProblems = null, filamentValuesFail = false,
+    keepsConfiguration = false, profileProblems = null, filamentValuesFail = false, choosingBefore = false,
   } = {}) {
+    this.choosingBefore = choosingBefore;
     this.kept = null;
     this.configurationRefusals = [];  // [{method, path, file or code}], each met once
     this.profileProblems = profileProblems;
@@ -529,7 +535,7 @@ export class FakeFrontServer {
     this.pairingRetired = pairingRetired;
     this.printersRefusals = [];   // [{method, path, file}], each met once
     this.newerVersion = version ?? VERSION;
-    this.version = version ?? (before ? BEFORE_VERSION : VERSION);
+    this.version = version ?? (before || choosingBefore ? BEFORE_VERSION : VERSION);
     this.configurationUnusable = configurationUnusable;
     this.checksMark = checksMark;
     this.requests = [];
@@ -547,6 +553,13 @@ export class FakeFrontServer {
   // From now on a front server of before (on) or the newer one (off), its version with it.
   serveAsBefore(on = true) {
     this.before = on;
+    this.version = on ? BEFORE_VERSION : this.newerVersion;
+    return this;
+  }
+
+  // The same for a front server of before choosing a printer.
+  serveAsChoosingBefore(on = true) {
+    this.choosingBefore = on;
     this.version = on ? BEFORE_VERSION : this.newerVersion;
     return this;
   }
@@ -672,6 +685,15 @@ export class FakeFrontServer {
   // The answer a request meets when no script gives it one: the printer's model, else the
   // contract's example.
   unscripted(method, path, body, headers = {}) {
+    if (this.choosingBefore && method === 'GET') {
+      if (path === '/api/me') {
+        const { configurations: _configurations, last_printer: _last, ...me } = choosingExample('wizard-front/me.json');
+        return steps.answer(200, me);
+      }
+      if (path === '/api/configurations') return steps.report(errorReport('front.no_such_request'));
+      const asked = path.replace(/([?&])configurations=all&?/, '$1').replace(/[?&]$/, '');
+      if (asked !== path) return this.unscripted(method, asked, body, headers);
+    }
     const refusal = this.printersRefusals.findIndex((r) => r.method === method && matches(r.path, path));
     if (refusal >= 0) {
       const [{ file }] = this.printersRefusals.splice(refusal, 1);

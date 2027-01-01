@@ -9,14 +9,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createApi } from '../src/api.js';
-import { PRINTER_POLL_S } from '../src/page-constants.js';
+import { PRINTER_POLL_S, ROW_SLOW_S } from '../src/page-constants.js';
 import { chosenOf, createPrinterStatus, createPrintersList, keepPrinters, printersListOf, withoutAddresses } from '../src/printer.js';
 import { createStore } from '../src/state.js';
 import { FakeClock } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, example, printerExample, printersExample, steps } from './fakes/front_server.js';
+import { FakeFrontServer, choosingExample, errorReport, printerExample, printersExample, steps } from './fakes/front_server.js';
 
-const LIST = printersExample('printers.json');
-const GROUP = example('wizard-front/me.json').groups[0].id;
+const LIST = choosingExample('wizard-front/printers-every-configuration.json');
+const OF_ONE = printersExample('printers.json');
+const ME = choosingExample('wizard-front/me.json');
+const GROUP = ME.groups[0].id;
+const ONLY_ME = ME.configurations[0].id;
+const byName = (list) => [...list].sort((a, b) => (a.name < b.name ? -1 : 1));
 const ids = (list) => list.map((p) => p.id);
 
 function setUp({ server = new FakeFrontServer(), slice = () => null, withStatus = false } = {}) {
@@ -69,13 +73,13 @@ test('the printers are by name after case folding, then by id', () => {
 
 // ---- asking
 
-test('the list is asked once started, kept in the store as given, and asked again every PRINTER_POLL_S', async () => {
+test('the list over every configuration is asked once started, kept in the store as given, and asked again every PRINTER_POLL_S', async () => {
   const { clock, server, store, list } = setUp();
   list.start();
   await clock.advance(0);
-  assert.equal(asked(server), 1);
+  assert.deepEqual(server.made('GET', '/api/printers').map((r) => r.path), ['/api/printers?configurations=all']);
   const printers = store.get().printers;
-  assert.deepEqual(printers.printers, LIST.printers);
+  assert.deepEqual(printers.printers, byName(LIST.printers));
   assert.deepEqual([printers.connectors, printers.additions, printers.removed], [LIST.connectors, LIST.additions, LIST.removed]);
   assert.deepEqual([printers.before, printers.slice, printers.answeredAt], [false, null, clock.now()]);
   await clock.advance(PRINTER_POLL_S * 1000 - 1);
@@ -93,11 +97,8 @@ test('on the Send step with a sliced plate the list is asked for it, and at once
   slice = '5e2b8c19';
   store.set({ step: 'send' });
   await clock.advance(0);
-  assert.deepEqual(server.made('GET', /^\/api\/printers/).map((r) => r.path), ['/api/printers', '/api/printers?slice=5e2b8c19']);
+  assert.deepEqual(server.made('GET', /^\/api\/printers/).map((r) => r.path), ['/api/printers?configurations=all', '/api/printers?configurations=all&slice=5e2b8c19']);
   assert.equal(store.get().printers.slice, '5e2b8c19');
-  for (const p of printersExample('printers-for-plate.json').printers) {
-    assert.deepEqual(store.get().printers.printers.find((q) => q.id === p.id).for_plate, p.for_plate);
-  }
 });
 
 test('refresh asks at once and resolves once its answer is shown', async () => {
@@ -133,18 +134,50 @@ test('a printer dropped for printer_was_removed leaves the list at once and is n
   assert.ok(!ids(store.get().printers.printers).includes(id));
 });
 
-test('a change of Onshape group forgets the list and asks for the new one at once', async () => {
+test('a printer of another configuration chosen asks nothing and forgets nothing', async () => {
   const { clock, server, store, list } = setUp();
   list.start();
   await clock.advance(0);
-  store.set({ group: 'other' });
-  assert.equal(store.get().printers, null);
+  const shown = store.get().printers;
+  store.set({ group: ONLY_ME });
   await clock.advance(0);
-  assert.equal(asked(server), 2);
-  assert.equal(server.made('GET', '/api/printers').at(-1).headers['x-penguinslicer-group'], 'other');
+  assert.equal(store.get().printers, shown);
+  assert.equal(asked(server), 1);
+});
+
+test('start resolves at the first answer, or once the first ask has been failing for long', async () => {
+  for (const answered of [true, false]) {
+    const server = new FakeFrontServer();
+    if (!answered) server.script('GET', '/api/printers', ...Array.from({ length: 30 }, () => steps.drop()));
+    const { clock, list } = setUp({ server });
+    let heard = false;
+    list.start().then(() => { heard = true; });
+    await clock.advance(1000);
+    assert.equal(heard, answered);
+    await clock.advance(ROW_SLOW_S * 1000);
+    assert.equal(heard, true);
+  }
 });
 
 // ---- old and new together
+
+test('a list of a front server of before choosing a printer speaks for the configuration asked alone, and the one then in use is asked at once', async () => {
+  const server = new FakeFrontServer();
+  const { clock, store, list } = setUp({ server });
+  list.start();
+  await clock.advance(0);
+  const mine = LIST.printers.filter((p) => p.configuration === ONLY_ME).map((p) => p.id);
+  server.serveAsChoosingBefore();
+  await clock.advance(PRINTER_POLL_S * 1000 * 3);
+  const shown = store.get().printers.printers;
+  assert.deepEqual(ids(shown.filter((p) => p.configuration === ONLY_ME)), mine, 'another configuration\'s are kept');
+  assert.deepEqual(ids(shown.filter((p) => p.configuration === GROUP)).sort(), ids(OF_ONE.printers).sort());
+  const before = asked(server);
+  store.set({ group: ONLY_ME });
+  await clock.advance(0);
+  assert.equal(asked(server), before + 1);
+  assert.equal(server.made('GET', '/api/printers').at(-1).headers['x-penguinslicer-group'], ONLY_ME);
+});
 
 test('against a front server of before the list is GET /api/printer\'s one printer, and GET /api/printers is not asked again', async () => {
   const server = new FakeFrontServer({ printersBefore: true });
@@ -223,12 +256,12 @@ test('following the list, the printer\'s status shows the chosen printer and ask
   list.start();
   await clock.advance(0);
   assert.equal(asked(server, '/api/printer'), 0);
-  // the first supported printer by name: Shop H2S (Garage P2S is only sliced for)
-  assert.equal(store.get().printerStatus.printer.name, 'Shop H2S');
+  // the first supported printer by name: Home P1S (Garage P2S is only sliced for)
+  assert.equal(store.get().printerStatus.printer.name, 'Home P1S');
   assert.equal(store.get().printerStatus.answeredAt, store.get().printers.answeredAt);
-  const p1s = LIST.printers.find((p) => p.name === 'Shop P1S');
-  store.set({ plate: { target: { printer: p1s.id, name: p1s.name, model: p1s.model } } });
-  assert.equal(store.get().printerStatus.printer.id, p1s.id);
+  const h2s = LIST.printers.find((p) => p.name === 'Shop H2S');
+  store.set({ plate: { target: { printer: h2s.id, name: h2s.name, model: h2s.model } } });
+  assert.equal(store.get().printerStatus.printer.id, h2s.id);
   await clock.advance(PRINTER_POLL_S * 1000 * 2);
   assert.equal(asked(server, '/api/printer'), 0);
 });
@@ -254,21 +287,11 @@ test('following the list with no supported printer, the printer\'s status shows 
   assert.equal(store.get().printerStatus.printer.state, 'no_printer');
 });
 
-test('following the list, a change of Onshape group forgets the printer shown', async () => {
-  const { clock, server, store, list, status } = setUp({ withStatus: true });
-  status.start();
-  list.start();
-  await clock.advance(0);
-  server.script('GET', '/api/printers', steps.hold());
-  store.set({ group: 'other' });
-  assert.equal(store.get().printerStatus.printer, null);
-});
-
 test('chosenOf: the plate\'s target printer when listed and supported, else the first supported by name', () => {
-  const printers = { printers: LIST.printers };
-  const h2s = LIST.printers.find((p) => p.name === 'Shop H2S');
-  const p1s = LIST.printers.find((p) => p.name === 'Shop P1S');
-  const p2s = LIST.printers.find((p) => p.name === 'Garage P2S');
+  const printers = { printers: OF_ONE.printers };
+  const h2s = OF_ONE.printers.find((p) => p.name === 'Shop H2S');
+  const p1s = OF_ONE.printers.find((p) => p.name === 'Shop P1S');
+  const p2s = OF_ONE.printers.find((p) => p.name === 'Garage P2S');
   const on = (id) => ({ plate: { target: id ? { printer: id } : { printer_type: { printer: 'Bambu Lab H2S 0.6 nozzle', nozzle_flow: 'high_flow' } } } });
   assert.equal(chosenOf(printers, on(null)).id, h2s.id);
   assert.equal(chosenOf(printers, on(p1s.id)).id, p1s.id);

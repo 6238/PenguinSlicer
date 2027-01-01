@@ -51,7 +51,7 @@ async function openPage(b = browser(), { uploadUnits = 'in', hash } = {}) {
   const reports = [];
   const report = (what, fields = {}) => { reports.push({ what, ...fields }); return Promise.resolve(true); };
   const storage = createStorage({ openRecords: () => b.records.open(), locks: b.locks.forTab('A'), tab: b.tab, clock: b.clock, newId: b.newId, report });
-  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
+  const { plate, group } = await storage.begin({ user: ME.user.id, configurations: ME.groups });
   const configuration = { ...example('configuration-default.json'), upload_units: uploadUnits };
   store.set({ user: ME.user, groups: ME.groups, group, plateId: plate.plate_id, step: plate.step, configuration });
   const worker = new InThreadWorker();

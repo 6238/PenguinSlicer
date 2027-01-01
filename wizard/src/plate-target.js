@@ -15,6 +15,7 @@
 // nozzle_flow}}, a printer type for download or, with no supported printer, any printer type
 // PenguinSlicer slices for (the built-in default's among them). The nozzle chosen is
 // {diameter_mm, flow}.
+import { configurationComing, configurationOf } from './configurations.js';
 import { defaultNozzle, supported, targetFor } from './printer-choice.js';
 import { DIAMETER_TOLERANCE_MM, nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
 import { FLOW_WORDS, TARGET_GONE_LAID_OUT, TARGET_REMOVED_LAID_OUT } from './sentences/settings-sentences.js';
@@ -62,16 +63,18 @@ const downloadModels = (downloadPrinters, catalogPrinters) => list(downloadPrint
   .map((d) => catalogRowOf(catalogPrinters, d)).filter((row) => row && row.offered !== false).map((row) => row.model);
 
 // Whether a plate keeps its target: a printer still listed and supported; a printer type offered by
-// the catalog that is under For download, or, while the Onshape group has no supported printer, any
-// printer type PenguinSlicer slices for.
-export function targetHolds(target, { printers = [], downloadPrinters = [], catalogPrinters = [] } = {}) {
+// the catalog that is for download in the plate's configuration, `group`, or, while the user has no
+// supported printer anywhere, any printer type PenguinSlicer slices for. `lost`: the user no longer
+// has the plate's configuration, and a printer type of it goes with it.
+export function targetHolds(target, { printers = [], downloadPrinters = [], catalogPrinters = [], group, lost = false } = {}) {
   if (!target) return false;
   const usable = usableOf(printers, catalogPrinters);
   if (target.printer) return usable.some((p) => p.id === target.printer);
-  if (!target.printer_type) return false;
+  if (!target.printer_type || lost) return false;
   const row = catalogRowOf(catalogPrinters, target.printer_type);
   if (!row || row.offered === false || nozzlesOf(catalogPrinters, row.model).length === 0) return false;
-  return usable.length === 0 || downloadModels(downloadPrinters, catalogPrinters).includes(row.model);
+  const own = list(downloadPrinters).filter((d) => configurationOf(d, group) === group);
+  return usable.length === 0 || downloadModels(own, catalogPrinters).includes(row.model);
 }
 
 // A printer target as stored: its id, with the name and model it shows now.
@@ -83,8 +86,10 @@ function fullTarget(target, printers) {
   return p ? printerTargetOf(p) : target;
 }
 
-// settleTarget({stored: {target, nozzle, preselected}, printers, downloadPrinters, catalogPrinters,
-// lastPrinter, removed}) is {target, nozzle, preselected, gone}: the stored target while it holds,
+// settleTarget({stored: {target, nozzle, preselected}, configurations, group, lost, printers,
+// downloadPrinters, catalogPrinters, lastPrinters, removed}) is {target, nozzle, preselected, group,
+// gone}, `group` the id of the configuration the target is of (a printer's own; a printer type's is
+// the plate's, `group`, while it holds): the stored target while it holds,
 // with its nozzle chosen while the target offers it and the nozzle was not preselected; a
 // preselected nozzle (`preselected` true: set by the nozzle chosen by default and not picked by the
 // user since) is the target's nozzle chosen by default as the printers list stands now, so that it
@@ -93,21 +98,26 @@ function fullTarget(target, printers) {
 // its nozzle chosen by default, and `gone`, {name, by} (by null when nobody is named), when a stored
 // printer went or a stored printer type is no longer offered. Every nozzle chosen by default comes
 // back `preselected` true.
-export function settleTarget({ stored = {}, printers = [], downloadPrinters = [], catalogPrinters = [], lastPrinter = null, removed = [] } = {}) {
+export function settleTarget({
+  stored = {}, configurations = [], group = null, lost = false, printers = [], downloadPrinters = [], catalogPrinters = [], lastPrinters = [], removed = [],
+} = {}) {
   const ctx = { printers, catalogPrinters };
-  if (targetHolds(stored.target, { printers, downloadPrinters, catalogPrinters })) {
+  if (targetHolds(stored.target, { printers, downloadPrinters, catalogPrinters, group, lost })) {
     const target = fullTarget(stored.target, printers);
+    const own = target.printer ? configurationOf(listed(target, printers), group) : group;
     const keep = stored.preselected !== true && stored.nozzle && !('reason' in sliceForOf(target, stored.nozzle, ctx));
     return keep
-      ? { target, nozzle: stored.nozzle, preselected: false, gone: null }
-      : { target, nozzle: defaultNozzle(target, ctx), preselected: true, gone: null };
+      ? { target, nozzle: stored.nozzle, preselected: false, group: own, gone: null }
+      : { target, nozzle: defaultNozzle(target, ctx), preselected: true, group: own, gone: null };
   }
-  const chosen = targetFor({ printers, downloadPrinters, lastPrinter, catalogPrinters });
-  const target = fullTarget(chosen, printers);
-  return { target, nozzle: defaultNozzle(target, ctx), preselected: true, gone: goneOf(stored.target, { removed, catalogPrinters }) };
+  const chosen = targetFor({ configurations, printers, downloadPrinters, lastPrinters, catalogPrinters });
+  const target = fullTarget(chosen.target, printers);
+  return {
+    target, nozzle: defaultNozzle(target, ctx), preselected: true, group: chosen.group ?? group, gone: goneOf(stored.target, { removed, catalogPrinters, lost }),
+  };
 }
 
-function goneOf(target, { removed, catalogPrinters }) {
+function goneOf(target, { removed, catalogPrinters, lost = false }) {
   if (!target) return null;
   if (target.printer) {
     const entry = list(removed).find((r) => r.printer === target.printer);
@@ -115,7 +125,7 @@ function goneOf(target, { removed, catalogPrinters }) {
     return { name: (entry && entry.name) || target.name || '', by };
   }
   const row = target.printer_type ? catalogRowOf(catalogPrinters, target.printer_type) : null;
-  if (row && row.offered !== false) return null;
+  if (row && row.offered !== false && !lost) return null;
   return { name: row ? row.model : target.printer_type?.printer ?? '', by: null };
 }
 
@@ -135,28 +145,42 @@ export const filamentLost = (entries, alias) => Boolean(entries && entries.lost 
 
 const json = (v) => JSON.stringify(v ?? null);
 
-// What the rule reads from the store.
+// What the rule reads from the store. The printers and the types for download are those of every
+// configuration the user has, each type for download with its `configuration`; until GET
+// /api/configurations has answered, and against a front server of before, the configuration held
+// gives its own alone.
 export function contextOf(state) {
   const table = state.settingsTable;
+  const configurations = list(state.configurations);
+  const has = (item) => configurations.length === 0 || configurations.some((c) => c.id === configurationOf(item, state.group));
+  const held = state.configuration ? list(state.configuration.download_printers).map((d) => ({ ...d, configuration: state.configurationOf ?? state.group })) : [];
   return {
-    printers: state.printers ? list(state.printers.printers) : [],
+    configurations,
+    group: state.group ?? null,
+    lastPrinters: state.lastPrinters ?? [],
+    printers: state.printers ? list(state.printers.printers).filter(has) : [],
     known: Boolean(state.printers),
     removed: state.printers ? list(state.printers.removed) : [],
-    downloadPrinters: state.configuration ? list(state.configuration.download_printers) : [],
+    downloadPrinters: (state.downloadPrinters ? list(state.downloadPrinters) : held).filter(has),
+    downloadsKnown: Boolean(state.downloadPrinters || (state.configuration && !configurationComing(state))),
     catalogPrinters: table && table.catalog ? list(table.catalog.printers) : [],
   };
 }
 
 // createPlateTarget({store, storage}) keeps the store's `plate.target`, `plate.nozzle`,
-// `plate.sliceFor` and `plate.targetGone` in step with the tab's stored plate and the rule:
+// `plate.sliceFor` and `plate.targetGone`, and with them its `group`, in step with the tab's stored
+// plate and the rule:
 //   - when the tab's plate is taken up (a page opening, or a new plate), its stored target and
 //     nozzle;
-//   - once the printers list, the configuration and the table are read: a target that no longer
+//   - once the printers list, the types for download and the table are read: a target that no longer
 //     holds falls back by the rule (with `targetGone` when it went), a plate with none takes the
 //     rule's, both written to the stored plate; before the printers list, a plate with none shows the
-//     rule's target over no printers, written nowhere;
-//   - a target or nozzle the user chooses on the Settings step (written into the store's plate by
-//     the step) is written to the stored plate;
+//     rule's target over no printers in the configuration in use, written nowhere;
+//   - `group`, the configuration in use, is the target's: the target printer's own, or the one a
+//     printer type is for download in. It changes in one change of the store with the target and is
+//     written to the stored plate with it. A configuration the user no longer has gives way at once;
+//   - a target or nozzle the user chooses (written into the store by a step, with `group`) is
+//     written to the stored plate;
 //   - `plate.nozzlePreselected` (the stored plate's `nozzle_preselected`) is true while the nozzle
 //     chosen is the one chosen by default and the user has not picked one since; such a nozzle
 //     follows the target printer's fitted nozzle at each read of the printers list, as it would
@@ -165,22 +189,15 @@ export function contextOf(state) {
 //     the Settings step lists writes `true`;
 //   - `sliceFor`, the printer type and nozzle sliced for, null until the table is read or when the
 //     target gives none.
-// `lastPrinter/<group>` is read once for the current Onshape group, before the rule first runs.
 export function createPlateTarget({ store, storage }) {
   let plateId = null;
   let written = null;
-  let last = { group: null, id: undefined };
   let busy = false;
+  // whether the plate's own configuration is one the user no longer has, until the rule has run
+  let lost = false;
   // the target (and nozzle) shown before the printers list by the rule over no printers, written
   // nowhere: never taken as the plate's own once the list is known (unit 2J2)
   let provisional = null;
-
-  function readLast(group) {
-    if (last.group === group) return;
-    last = { group, id: undefined };
-    const read = typeof storage.lastPrinter === 'function' ? storage.lastPrinter(group) : Promise.resolve(null);
-    Promise.resolve(read).then((id) => { if (last.group === group) { last.id = id ?? null; step(); } }, () => { if (last.group === group) { last.id = null; step(); } });
-  }
 
   function step() {
     if (busy) return;
@@ -189,6 +206,9 @@ export function createPlateTarget({ store, storage }) {
     busy = true;
     try {
       const patch = {};
+      const ctx = contextOf(state);
+      const has = (id) => ctx.configurations.length === 0 || ctx.configurations.some((c) => c.id === id);
+      let { group } = ctx;
       let { target, nozzle } = state.plate;
       let preselected = state.plate.nozzlePreselected === true;
       let gone = state.plate.targetGone ?? null;
@@ -199,33 +219,36 @@ export function createPlateTarget({ store, storage }) {
         nozzle = stored.nozzle;
         // a plate stored before the mark was kept has none: its nozzle is kept, as it was then
         preselected = stored.nozzle_preselected === true;
-        written = json({ target, nozzle, preselected });
+        written = json({ target, nozzle, preselected, group: stored.group ?? group });
+        lost = stored.group != null && !has(stored.group);
         gone = null;
         provisional = null;
       }
-      if (state.group) readLast(state.group);
-      const ctx = contextOf(state);
+      if (!has(group)) lost = true;
       if (ctx.catalogPrinters.length) {
-        if (ctx.known && last.id !== undefined) {
+        // a printer type, the plate's or the rule's, is settled once those for download are known
+        const typed = Boolean(target && target.printer_type && provisional !== json({ target, nozzle })) || usableOf(ctx.printers, ctx.catalogPrinters).length === 0;
+        if (ctx.known && (ctx.downloadsKnown || !typed)) {
           const shownOnly = provisional !== null && provisional === json({ target, nozzle });
           provisional = null;
           const stored = shownOnly ? { target: null, nozzle: null } : { target, nozzle, preselected };
-          const settled = settleTarget({ stored, ...ctx, lastPrinter: last.id });
+          const settled = settleTarget({ ...ctx, stored, lost });
+          lost = false;
           if (settled.gone) gone = settled.gone;
-          target = settled.target;
-          nozzle = settled.nozzle;
-          preselected = settled.preselected;
-          if (json({ target, nozzle, preselected }) !== written) {
-            written = json({ target, nozzle, preselected });
-            storage.setPlateTarget({ target, nozzle, nozzle_preselected: preselected });
+          ({ target, nozzle, preselected, group } = settled);
+          if (json({ target, nozzle, preselected, group }) !== written) {
+            written = json({ target, nozzle, preselected, group });
+            storage.setPlateTarget({ target, nozzle, nozzle_preselected: preselected, group });
           }
         } else if (!target) {
-          target = targetFor({ printers: [], downloadPrinters: ctx.downloadPrinters, catalogPrinters: ctx.catalogPrinters });
+          const downloadPrinters = ctx.downloadPrinters.filter((d) => d.configuration === group);
+          ({ target } = targetFor({ downloadPrinters, catalogPrinters: ctx.catalogPrinters }));
           nozzle = defaultNozzle(target, ctx);
           preselected = true;
           provisional = json({ target, nozzle });
         }
       }
+      if (!has(group)) group = ctx.configurations[0].id;
       const pair = target && nozzle ? sliceForOf(target, nozzle, ctx) : null;
       const sliceFor = pair && !('reason' in pair) ? pair : null;
       if (json(target) !== json(state.plate.target)) patch.target = target ?? null;
@@ -233,7 +256,8 @@ export function createPlateTarget({ store, storage }) {
       if (preselected !== state.plate.nozzlePreselected) patch.nozzlePreselected = preselected;
       if (json(sliceFor) !== json(state.plate.sliceFor)) patch.sliceFor = sliceFor;
       if (json(gone) !== json(state.plate.targetGone)) patch.targetGone = gone;
-      if (Object.keys(patch).length) store.set({ plate: patch });
+      if (group !== ctx.group) store.set({ group, plate: patch });
+      else if (Object.keys(patch).length) store.set({ plate: patch });
     } finally {
       busy = false;
     }
@@ -241,6 +265,7 @@ export function createPlateTarget({ store, storage }) {
 
   store.subscribe((state, before) => {
     if (state.plateId !== before.plateId || state.group !== before.group || state.printers !== before.printers
+      || state.configurations !== before.configurations || state.downloadPrinters !== before.downloadPrinters
       || state.configuration !== before.configuration || state.settingsTable !== before.settingsTable
       || json(state.plate.target) !== json(before.plate.target) || json(state.plate.nozzle) !== json(before.plate.nozzle)
       || state.plate.nozzlePreselected !== before.plate.nozzlePreselected) step();
