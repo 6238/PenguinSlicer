@@ -7,7 +7,7 @@ import threading
 import unittest
 
 from programs import (RUNS, EXE, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, SYSTEM, THIRD, WINDOWS,
-                      ProgramCase, connector, install, stand_in)
+                      ProgramCase, connector, stand_in)
 
 CURRENT, FILE = "/connector/current", "/connector/" + SYSTEM
 #: Short waits for a server that stays silent.
@@ -59,7 +59,7 @@ class Update(ProgramCase):
         self.assertNotIn("made-up", said)
         self.assertEqual((folder(), self.server.asked), (before, [CURRENT]))
 
-    def test_an_earlier_release_of_before_the_trial_is_taken_and_a_later_one_is_not(self):
+    def test_an_earlier_release_of_before_the_trial_is_taken(self):
         earlier = "2026-12-22T16:00:00Z"
         self.serve(OTHER, stand_in(OTHER, earlier), earlier)
         process = self.start(STAND_IN="knows no trial")
@@ -67,8 +67,7 @@ class Update(ProgramCase):
         self.assertIn(f"stand-in {OTHER} runs", process.stdout.readline())
         process.communicate("\n")
 
-        self.installed = self.signed(connector())
-        install(self.program, self.installed)
+    def test_a_later_program_that_knows_no_trial_is_not_taken(self):
         self.serve(OTHER, stand_in())
         _, said = self.run_it(STAND_IN="knows no trial")
         self.assert_kept(said, "did not show that it works")
