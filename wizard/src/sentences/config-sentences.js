@@ -9,8 +9,12 @@ import { dayAndTime } from '../config/history/history-time.js';
 
 // ---- the gear and the frame
 export const GEAR_TIP = 'Configuration';
-export const GEAR_NAME = (name) => `Configuration of ${name}`;
 export const AREA_CAPTION = (name) => `Configuration · ${name}`;
+// the same with a menu of the user's configurations: the caption before it, what the menu's button
+// and the menu are to a screen reader
+export const AREA_CONFIGURATION = 'Configuration';
+export const AREA_CONFIGURATION_NAMED = (name) => `Configuration: ${name}`;
+export const AREA_CONFIGURATIONS = 'Configurations';
 export const AREA_CLOSE = 'Close';
 export const AREA_SECTIONS = 'Sections of the configuration';
 export const AREA_BACK_TO = (label) => `Back to ${label}`;
@@ -113,6 +117,9 @@ export function LINE_SENTENCE(line, offsetMin) {
     if (how === 'added') return `Paired the printer connector ${name}.`;
     if (how === 'renamed') return `Renamed the printer connector ${line.old_name} to ${name}.`;
     if (how === 'removed') return `Removed the printer connector ${name}.`;
+    // (`configuration`: the name of the other one, the History being of one of the two)
+    if (how === 'moved_out') return `Moved the printer connector ${name} to ${line.configuration}.`;
+    if (how === 'moved_in') return `Moved the printer connector ${name} here from ${line.configuration}.`;
   }
   if (what === 'nozzle' && how === 'added') return `Added a ${nozzleWords(line.nozzle)} to ${name}.`;
   if (what === 'nozzle' && how === 'removed') return `Removed the ${nozzleWords(line.nozzle)} from ${name}.`;

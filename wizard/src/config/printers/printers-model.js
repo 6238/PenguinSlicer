@@ -208,8 +208,8 @@ export function printerTitleLine(printer, connector, { valuesShown = false, cata
 }
 
 // The line under a printer connector's title, and the one below it.
-export function connectorTitleLine(connector, onshapeGroup, timing = {}) {
-  return P.CONNECTOR_OF(onshapeGroup, connectorStatus(connector, timing));
+export function connectorTitleLine(connector, timing = {}) {
+  return P.CONNECTOR_ROW_LINE(connectorStatus(connector, timing));
 }
 export function connectorAboutLine(connector, { offsetMin } = {}) {
   const parts = [];
@@ -227,7 +227,7 @@ const followedSender = (printer) => {
   return isObject(c.sender) && isText(c.sender.name) ? c.sender.name : null;
 };
 
-// The question of removing a printer: {question, line}.
+// The question of removing a printer: {question, line}; `onshapeGroup` null for Only me.
 export function removePrinterQuestion(printer, onshapeGroup) {
   const sender = followedSender(printer);
   if (sender === undefined) return { question: P.REMOVE_PRINTER_QUESTION(printer.name, onshapeGroup), line: null };

@@ -33,6 +33,8 @@ async function setUp({ read = null, then = undefined } = {}) {
   const reads = [];
   const puts = [];
   const api = {
+    forConfiguration() { return this; },
+    post: async () => ({ ok: false, report: REFUSED.report }),
     get: () => (read ? new Promise((resolve) => { reads.push(resolve); }) : Promise.resolve(answer)),
     put: (path, { json }) => new Promise((resolve) => { puts.push({ json, answer: resolve }); }),
   };
@@ -276,22 +278,30 @@ test('two forms refused after Close are both told and both kept', async () => {
   assert.equal(page.field().textContent, 'more');
 });
 
-test('a refusal belongs to the Onshape group it was made for', async () => {
-  const page = await setUp();
-  page.field().type('PETG');
-  page.press('cfg-save');
+test('a refusal belongs to the configuration it was made in, which its button shows again', async () => {
+  const page = await closedWhileSaving();
   page.store.set({ group: 'g-2' });
-  assert.equal(page.area.isOpen(), false);
   page.puts[0].answer(REFUSED);
   await settled();
   assert.equal(page.notices[0].what, '6238 (Popcorn Penguins): printers: It was not saved.');
-  assert.equal(page.notices[0].action, undefined);
-  assert.equal(page.area.notSaved(), null);
   await page.area.open();
-  assert.equal(page.field().textContent, '', 'the other Onshape group has a form of its own');
-  page.area.close();
-  page.store.set({ group: 'g-1' });
-  await page.area.open();
+  assert.equal(page.field().textContent, '', 'the configuration in use has a form of its own');
+  page.notices[0].action.onClick();
+  assert.equal(page.field().textContent, 'PETG');
+  assert.deepEqual(page.notices, []);
+  assert.deepEqual(page.reloads.filter(Boolean), [], 'nothing of the configuration in use was saved');
+});
+
+test('a save refused once another configuration is shown is said there too, over what the area covers', async () => {
+  const page = await setUp();
+  page.field().type('PETG');
+  page.press('cfg-save');
+  await page.area.open(null, null, { configuration: 'g-2' });
+  await settled();
+  page.puts[0].answer(REFUSED);
+  await settled();
+  assert.match(page.text(), /printers: It was not saved\./);
+  page.notices[0].action.onClick();
   assert.equal(page.field().textContent, 'PETG');
 });
 

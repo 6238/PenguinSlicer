@@ -378,16 +378,8 @@ body { background: #f6f8fa; }
 #wizard.print-ended #final-action .btn.primary:hover:not(:disabled) { background: #ddf4ff; }
 #wizard.print-ended #final-action .split-caret { border-left: 1px solid var(--accent) !important; }
 
-/* ==== Choosing a printer: the gear on the top line, and the names of the configurations over their
-   printers, filaments and profiles (the design's pictures 1 to 4). ==== */
-
-/* The gear, between the help icon and the printer-status icon, in the help icon's measure; filled
-   while the configuration screen is open. */
-#wizard .brand-row .gear-btn { position: relative; width: 24px; height: 24px; margin: -4px 0; border: 0; border-radius: 6px; opacity: 1; }
-#wizard .brand-row .gear-btn svg { width: 18px; height: 18px; }
-#wizard .brand-row .gear-btn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); }
-#wizard .brand-row .gear-btn:hover { background: var(--hover); }
-#wizard .brand-row .gear-btn.on { background: #dbe8fd; color: #1d63d8; }
+/* ==== Choosing a printer: the names of the configurations over their printers, filaments and
+   profiles (the design's pictures 1 to 4). The gear's style is config.css's. ==== */
 
 /* A configuration's name as it is written, never in capitals. */
 #wizard .pick-list .pick-head, .pstat-pop .pp-config {

@@ -67,7 +67,7 @@ export function catalogLine(filament, entries, highFlow) {
   return standardOnHighFlow ? { kind: 'muted', text: FILAMENTS_HIGH_FLOW_STANDARD } : null;
 }
 
-export const removeQuestion = (filament, group) => FILAMENTS_REMOVE_ASK(shownName(filament), list(filament.profiles).map((p) => p.name), group || YOUR_GROUP);
+export const removeQuestion = (filament, group, { onlyMe = false } = {}) => FILAMENTS_REMOVE_ASK(shownName(filament), list(filament.profiles).map((p) => p.name), onlyMe ? null : group || YOUR_GROUP);
 
 export const onlyFilament = (configuration) => list(configuration && configuration.filaments).length <= 1;
 

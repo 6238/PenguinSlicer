@@ -34,6 +34,7 @@ import { nozzlesOf } from '../../printer-type.js';
 import { FIRST_PRUSA, PRUSA_MODELS, VALUE_KEYS, addsPrusa, asSent, hasRaspberryPi, lacksPrusa } from '../../printer-kind.js';
 import { groupName } from '../../pairing.js';
 import * as P from '../../sentences/printers-sentences.js';
+import { isOnlyMe } from '../view.js';
 import { additionId } from './ids.js';
 import { byName, catalogPrintersOf, firstPrintsLine, nameProblem, nozzleWords, printerNamesTaken, twoConnectorLines, unsupportedLine } from './printers-model.js';
 
@@ -157,7 +158,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
       const printer = (list?.printers ?? []).find((p) => p.id === done.printer) ?? null;
       const lines = [];
       const notSupported = printer ? unsupportedLine(printer, catalogPrintersOf(store.get())) : null;
-      lines.push(notSupported ? P.ADDED_NOT_SUPPORTED(done.name, notSupported) : P.PRINTER_ADDED(done.name, groupName(store.get())));
+      lines.push(notSupported ? P.ADDED_NOT_SUPPORTED(done.name, notSupported) : P.PRINTER_ADDED(done.name, isOnlyMe(store.get()) ? null : groupName(store.get())));
       if (printer) {
         const first = firstPrintsLine(printer);
         if (first) lines.push(first);

@@ -27,7 +27,7 @@ function setUp({ answer = answerOf() } = {}) {
   const store = createStore();
   store.set({ group: 'g-1' });
   const reads = { answer };
-  const api = { get: async () => ({ ok: true, status: 200, body: reads.answer }) };
+  const api = { forConfiguration() { return this; }, get: async () => ({ ok: true, status: 200, body: reads.answer }) };
   const chosen = [];
   const registry = createSectionRegistry();
   registry.register({ id: 'printers', label: 'Printers', first: 'list', screens: { list: (h) => h.title('Printers') } });
@@ -145,7 +145,7 @@ function setUpKeeping() {
   const root = doc.createElement('div');
   const store = createStore();
   store.set({ group: 'g-1' });
-  const api = { get: async () => ({ ok: true, status: 200, body: answerOf() }) };
+  const api = { forConfiguration() { return this; }, get: async () => ({ ok: true, status: 200, body: answerOf() }) };
   const backs = [];
   const registry = createSectionRegistry();
   const form = { dirty: () => true, valid: () => true, save: async () => true, revert() {} };
@@ -183,7 +183,7 @@ test('a screen\'s own move (a profile\'s row, Add a profile) with a change typed
   const root = doc.createElement('div');
   const store = createStore();
   store.set({ group: 'g-1' });
-  const api = { get: async () => ({ ok: true, status: 200, body: answerOf() }) };
+  const api = { forConfiguration() { return this; }, get: async () => ({ ok: true, status: 200, body: answerOf() }) };
   const registry = createSectionRegistry();
   const opened = [];
   let row = null;
@@ -223,6 +223,7 @@ test('after a save refused for another user\'s save, the list of sections shows 
   const newer = { ...answerOf([...first.configuration.filaments, { ...structuredClone(pla), id: 'zz9new01', name: 'Zinc PLA' }]), revision: 'r2' };
   let answer = first;
   const api = {
+    forConfiguration() { return this; },
     get: async () => ({ ok: true, status: 200, body: answer }),
     put: async () => { answer = newer; return { ok: false, status: 409, report: { code: 'front.configuration_changed', message: 'm', remedy: 'r', retryable: false, detail: 'd' } }; },
   };
@@ -266,6 +267,7 @@ test('configuration.reload() reads the configuration again, drawing nothing, and
   let answer = { ...answerOf(), revision: 'r1' };
   const puts = [];
   const api = {
+    forConfiguration() { return this; },
     get: async () => ({ ok: true, status: 200, body: answer }),
     put: async (path, { json }) => { puts.push(json.based_on); return { ok: true, status: 200, body: { revision: 'r3' } }; },
   };
@@ -291,6 +293,7 @@ test('a conflict whose newer read leaves the form refused offers no Save again: 
   store.set({ group: 'g-1' });
   let answer = { ...answerOf(), revision: 'r1' };
   const api = {
+    forConfiguration() { return this; },
     get: async () => ({ ok: true, status: 200, body: answer }),
     put: async () => {
       answer = { ...answerOf(), revision: 'r2', differences: { format: 2, saved: { save: 'x'.repeat(20), by: { name: 'Sam Rivera' }, at: '2026-12-16T22:50:00Z' } } };
