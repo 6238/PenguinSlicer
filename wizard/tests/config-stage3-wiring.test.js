@@ -1,7 +1,7 @@
 // The wiring of stage 3 that unit 3A landed so that no unit of stage 3 edits main.js or another
 // unit's file (the plan's 3A): src/config/stage-3.js calls each unit's factory with the page's
 // modules and registers what it gives after Printers, in the list's order (a filament's sections,
-// Add a filament, History), the profile's screens handed to the filaments' factory; each stub as
+// Add a filament, the import, History), the profile's screens handed to the filaments' factory; each stub as
 // landed gives nothing, so the area lists only Printers until its unit builds it; and main.js passes
 // every argument a unit of stage 3 takes (read from its text, since main.js runs only in a browser,
 // where the browser suite drives it whole).
@@ -30,13 +30,14 @@ test('each factory is called with the page\'s modules, and what it gives is regi
     profileScreens: (deps) => { calls.push(['profileScreens', deps]); return screens; },
     filamentSections: (deps) => { calls.push(['filamentSections', deps]); return { id: 'filaments', sections: () => [{ id: 'filament_dpetg', label: 'PETG', first: 'filament', screens: { filament: () => {}, ...deps.profileScreens } }] }; },
     addFilament: (deps) => { calls.push(['addFilament', deps]); return { id: 'add_filament', label: 'Add a filament', add: true, first: 'search', screens: { search: () => {} } }; },
+    slicerImport: (deps) => { calls.push(['slicerImport', deps]); return { id: 'slicer_import', label: 'Import', add: true, first: 'presets', screens: { presets: () => {} } }; },
     history: (deps) => { calls.push(['history', deps]); return { id: 'history', label: 'History', apart: true, first: 'entries', screens: { entries: () => {} } }; },
   };
   const registry = createSectionRegistry();
   registry.register(printers);
   registerStage3Sections({ registry, deps: DEPS, make });
-  assert.deepEqual(registry.sections({}).map((s) => s.id), ['printers', 'filament_dpetg', 'add_filament', 'history']);
-  assert.deepEqual(calls.map(([name]) => name), ['profileScreens', 'filamentSections', 'addFilament', 'history']);
+  assert.deepEqual(registry.sections({}).map((s) => s.id), ['printers', 'filament_dpetg', 'add_filament', 'slicer_import', 'history']);
+  assert.deepEqual(calls.map(([name]) => name), ['profileScreens', 'filamentSections', 'addFilament', 'slicerImport', 'history']);
   for (const [name, deps] of calls) {
     for (const key of Object.keys(DEPS)) assert.equal(deps[key], DEPS[key], `${name} is given ${key}`);
   }
@@ -52,13 +53,13 @@ test('the real factories: what each gives is registered after Printers in the li
   const registry = createSectionRegistry();
   registry.register(printers);
   registerStage3Sections({ registry, deps: DEPS });
-  const given = [STAGE_3_FACTORIES.addFilament(DEPS), STAGE_3_FACTORIES.history(DEPS)].filter(Boolean).map((s) => s.id);
+  const given = [STAGE_3_FACTORIES.addFilament(DEPS), STAGE_3_FACTORIES.slicerImport(DEPS), STAGE_3_FACTORIES.history(DEPS)].filter(Boolean).map((s) => s.id);
   const filaments = createFilamentSections({ ...DEPS, profileScreens: {} }).sections(read).map((s) => s.id);
   assert.deepEqual(registry.sections(read).map((s) => s.id), ['printers', ...filaments, ...given]);
   // History is built (unit 3W4): listed last
   assert.equal(given.at(-1), 'history');
   assert.equal(createFilamentSections(DEPS).id, 'filaments');
-  assert.deepEqual(Object.keys(STAGE_3_FACTORIES), ['profileScreens', 'filamentSections', 'addFilament', 'history']);
+  assert.deepEqual(Object.keys(STAGE_3_FACTORIES), ['profileScreens', 'filamentSections', 'addFilament', 'slicerImport', 'history']);
 });
 
 // The text of one call in a file's text, from its opening to its closing parenthesis.

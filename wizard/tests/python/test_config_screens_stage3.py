@@ -23,6 +23,7 @@ def names_of(constant):
 SCREEN_IDS = {
     "filament": names_of("FILAMENT_SCREENS"),
     "add_filament": names_of("ADD_FILAMENT_SCREENS"),
+    "slicer_import": names_of("SLICER_IMPORT_SCREENS"),
     "history": names_of("HISTORY_SCREENS"),
 }
 

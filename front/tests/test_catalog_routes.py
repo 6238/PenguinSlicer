@@ -4,8 +4,7 @@ format 2, its history and the catalog", "The requests of format 2, the history a
 and `GET /api/filament-values`, each passing the slice service's answer on unchanged, gzip or
 plain, signed in, for no Onshape group or with its check as its row says, and
 `503 front.slice_unreachable` when the slice service does not answer. The page's
-`POST /api/catalog/entries` reaches the slice service without `process_names`, which is the
-front server's own (the plan's decision 6)."""
+`POST /api/catalog/entries` reaches the slice service byte for byte."""
 
 import gzip
 import json
@@ -17,9 +16,8 @@ from penguin_front.catalog_routes import MAX_ENTRIES_REQUEST_BYTES
 from slice_standin import EXAMPLES
 
 ENTRIES_REQUEST = (EXAMPLES / "slice-http" / "catalog-entries-request.json").read_bytes()
-#: The page's request: the example without `process_names`, as the page sends it.
-PAGE_ENTRIES = json.dumps({key: value for key, value in json.loads(ENTRIES_REQUEST).items()
-                           if key != "process_names"}).encode()
+#: The page's request: the example, with `process_names`, as the import of presets sends it.
+PAGE_ENTRIES = ENTRIES_REQUEST
 VALUES = {"alias": "Generic PETG", "printer": "Bambu Lab H2S 0.6 nozzle",
           "nozzle_flow": "high_flow"}
 #: Each pass-through: (method, path the page asks, path the slice service is asked, the
@@ -143,32 +141,13 @@ def test_a_format_the_slice_service_does_not_have_is_its_refusal_passed_on(clien
     assert asked(standin, "table")[0].query == "format=3"
 
 
-# The catalog's entries: the page's request passed on, without `process_names`.
+# The catalog's entries: the page's request passed on.
 
 def test_the_pages_request_reaches_the_slice_service_byte_for_byte(client, standin):
     assert ask(client, "entries").status_code == 200
     [sent] = asked(standin, "entries")
     assert sent.body == PAGE_ENTRIES
     assert sent.headers["content-type"] == "application/json"
-
-
-@pytest.mark.parametrize("body", [
-    ENTRIES_REQUEST,
-    # Written twice, or with an escape in its name: still the one field, still removed.
-    b'{"printers": [], "process_names": ["a"], "filaments": [], "process_names": ["b"]}',
-    b'{"printers": [], "filaments": ["Generic PETG"], "process\\u005fnames": ["a"]}',
-    b'{"printers": [], "filaments": [], "process_names": "not even a list"}'])
-def test_process_names_sent_by_a_page_is_removed_before_the_slice_service_is_asked(
-        client, standin, body):
-    answer = client.post("/api/catalog/entries", data=body,
-                         headers={"Content-Type": "application/json"})
-    assert answer.status_code == 200
-    [sent] = asked(standin, "entries")
-    passed = json.loads(sent.body)
-    page = json.loads(body)
-    page.pop("process_names", None)
-    assert "process_names" not in passed and b"process" not in sent.body
-    assert passed == page
 
 
 @pytest.mark.parametrize("body", [b"", b"{not json", b"[]", b'"text"', b"null",

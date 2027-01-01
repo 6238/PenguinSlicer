@@ -29,6 +29,9 @@ SCREENS = [
     ("3W1", "filament-lost", "filament", "filament:lost", None, "a filament whose catalog filament is lost, and one no longer offered"),
     ("3W1", "search", "add_filament", "search", "several-search", "Add a filament: the count line, the search box and the three menus"),
     ("3W1", "search-ticked", "add_filament", "search:ticked", None, "Add a filament with filaments ticked, Add on"),
+    # the import from Bambu Studio or Orca Slicer, in 3W1's look list
+    ("3W1", "slicer-import", "slicer_import", "presets", None, "the import: a filament and two process presets"),
+    ("3W1", "slicer-import-refused", "slicer_import", "presets:refused", None, "the import with presets and files that cannot be added"),
     # unit 3W3: a profile's screen, its advanced settings, Add a profile
     ("3W3", "profile", "filament", "profile", "several-profile", "a profile's screen: Name, What it is for, Layers, What it changes, the example line"),
     ("3W3", "profile-one", "filament", "profile", "one-profile", "a profile's screen with one printer"),

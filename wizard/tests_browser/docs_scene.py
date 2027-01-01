@@ -495,7 +495,10 @@ class Scene:
         if method == "POST" and route == "/api/profiles/check":
             return 200, {"problems": []}
         if method == "GET" and route == "/api/filament-values":
-            return 200, json.loads((EXAMPLES / "slice-http" / "filament-values.json").read_text(encoding="utf-8"))
+            # the import's presets are for the H2S's 0.4 mm nozzle, whose values are an example of their own
+            imported = query.get("printer") == ["Bambu Lab H2S 0.4 nozzle"] and query.get("nozzle_flow") == ["standard"]
+            folder = "slicer-import" if imported else "slice-http"
+            return 200, json.loads((EXAMPLES / folder / "filament-values.json").read_text(encoding="utf-8"))
         return None
 
     def _printer(self, method, route, query, body):

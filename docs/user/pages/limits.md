@@ -105,6 +105,8 @@ These are not limits you plan around, but you may see them in a message:
 - When you add a printer, the printer connector waits up to 15 seconds for an answer at the IP
   address you typed, and the page follows the addition for up to 10 minutes.
 - Put back from a file reads a file of at most 300 kB.
+- Import from Bambu Studio or Orca Slicer reads presets of at most 1 MB each, zip files of at most
+  1,000 entries, and at most 32 MB in one go, counted once the files are unpacked.
 - You can take at most 20 pictures a minute with a printer's camera.
 - The pairing code a printer connector shows is good for 15 minutes; it shows a new one when the
   old one runs out.

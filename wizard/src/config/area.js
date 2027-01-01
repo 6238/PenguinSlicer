@@ -398,13 +398,13 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       // named by the group shown
       line.append(backButton());
       const name = currentGroup()?.label ?? '';
-      const m = button(name, 'cfg-b cfg-menu-btn', openMenu);
+      const m = button('', 'cfg-b cfg-menu-btn', openMenu);
       m.id = 'cfg-menu-btn';
       m.title = name;
       m.setAttribute('aria-haspopup', 'menu');
       m.setAttribute('aria-controls', 'cfg-menu');
       m.setAttribute('aria-label', AREA_GROUPS_NAMED(name));
-      m.append(el('span', 'cfg-caret'));
+      m.append(el('span', 'cfg-conf-name', name), el('span', 'cfg-caret'));
       line.append(m);
     } else if (page.back) {
       line.append(backButton());
@@ -413,12 +413,12 @@ export function createConfigArea({ root, registry, store, api, clock, storage, p
       line.append(t);
     } else if (page.at) {
       const label = sectionOf(page.at.section)?.label ?? '';
-      const m = button(label, 'cfg-b cfg-menu-btn', openMenu);
+      const m = button('', 'cfg-b cfg-menu-btn', openMenu);
       m.id = 'cfg-menu-btn';
       m.title = label;
       m.setAttribute('aria-haspopup', 'menu');
       m.setAttribute('aria-controls', 'cfg-menu');
-      m.append(el('span', 'cfg-caret'));
+      m.append(el('span', 'cfg-conf-name', label), el('span', 'cfg-caret'));
       line.append(m);
     }
     nav.replaceChildren();

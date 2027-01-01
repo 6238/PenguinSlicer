@@ -60,7 +60,8 @@ The sections are:
 - **Printers**, with **For download** under its list. See
   [Printers, printer connectors and nozzles](printers-section.md).
 - One section for each of the configuration's filaments, in alphabetical order under the heading
-  **Filaments**, then **Add a filament**. See [Filaments and profiles](filaments-section.md).
+  **Filaments**, then **Add a filament** and **Import from Bambu Studio or Orca Slicer**. See
+  [Filaments and profiles](filaments-section.md).
 - **History**, at the foot of the list. See [The History](configuration-area.md#the-history) below.
 
 In a wide panel the sections are listed in a column on the left, and the section you chose fills

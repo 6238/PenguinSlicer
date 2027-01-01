@@ -54,6 +54,18 @@ def test_shape_new_answers_the_built_in_default_named_as_the_group_and_todays_an
         assert ask(server, "GET", "/api/configuration?shape=old")[2] == TODAYS_CONFIGURATION
 
 
+def test_a_configuration_a_test_sets_or_keeps_has_the_name_of_the_one_asked(dist):
+    alone = {"X-PenguinSlicer-Group": ME["user"]["id"]}
+    with FakeFrontServer(dist) as server:
+        server.configuration_new = answer = built_in_default_answer("Made up")
+        assert ask(server, "GET", "/api/configuration?shape=new", alone)[2] == {**answer, "name": "Only me"}
+        assert ask(server, "GET", "/api/configuration?shape=new")[2] == answer
+    with FakeFrontServer(dist, keeps_configuration=True) as server:
+        for asked in ME["configurations"]:
+            kept = ask(server, "GET", "/api/configuration?shape=new", {"X-PenguinSlicer-Group": asked["id"]})[2]
+            assert kept["name"] == asked["name"]
+
+
 def test_the_unusable_form_is_answered_when_the_test_asks_for_it(dist):
     with FakeFrontServer(dist, configuration_unusable=True) as server:
         assert ask(server, "GET", "/api/configuration?shape=new")[2] == UNUSABLE
