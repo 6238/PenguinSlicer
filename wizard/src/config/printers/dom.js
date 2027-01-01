@@ -66,7 +66,7 @@ export function select(options, value, onChange, label = null) {
 }
 
 export const note = (text, className = '') => el('p', `cfg-note${className ? ` ${className}` : ''}`, text);
-export const heading = (text, className = '') => el('h3', `cfg-grp${className ? ` ${className}` : ''}`, text);
+export const heading = (text) => el('h3', 'cfg-grp', text);
 
 // A message: kind 'ok', 'warn' or 'error', its lines.
 export function message(kind, lines) {

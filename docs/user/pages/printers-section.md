@@ -23,8 +23,7 @@ MK3S+ you read only its IP address there, and on the other models the username a
 The section has three lists, one below the other:
 
 - **Printers**: every printer of the configuration, then a line to add a printer to each printer
-  connector, such as Add a printer to Shop. In a narrow panel the name of this list is the one in the bar
-  at the top.
+  connector, such as Add a printer to Shop.
 - **Printer connectors**: every printer connector of the configuration, then
   **Add a printer connector**.
 - **For download**: the printer types you slice for without sending, then
@@ -46,7 +45,7 @@ print when one is going, such as Printing 61%, Sam Rivera. A printer whose fitte
 PenguinSlicer does not know yet shows Nozzle not known in place of the count. See
 [The printer-status icon and the printer details](printer-status.md#every-state) for every state.
 When the configuration has more than one printer connector, the row also names the printer's own, such
-as On Shop.
+as Printer connector: Shop.
 
 A printer's row can carry a line in amber:
 
@@ -62,7 +61,7 @@ A printer's row can carry a line in amber:
   are one printer, remove one of them." One printer added on two printer connectors would be
   reached two ways at once, so PenguinSlicer points it out.
 
-With nothing paired, there is no list of printers, and **Printer connectors** says "No printer connector is paired yet." and "A printer
+With nothing paired, **Printers** says "No printer connector is paired yet." and **Printer connectors** says "A printer
 connector is the program that links PenguinSlicer to the printers on its network. Pair one, then
 add its printers."
 

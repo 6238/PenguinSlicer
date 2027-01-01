@@ -74,9 +74,9 @@ test('the lists with two printer connectors: the printers of both, each naming i
   assert.equal(host.titleText, 'Printers');
   assert.deepEqual(outline(host), [
     '# Printers',
-    'Shop P1S', 'Bambu Lab P1S · Printing 61%, Sam Rivera · 1 nozzle', 'On Alex\'s house',
-    'Garage P2S', P2S_LINE, 'On Shop',
-    'Shop H2S', 'Bambu Lab H2S · Free · 2 nozzles', 'On Shop',
+    'Shop P1S', 'Bambu Lab P1S · Printing 61%, Sam Rivera · 1 nozzle', 'Printer connector: Alex\'s house',
+    'Garage P2S', P2S_LINE, 'Printer connector: Shop',
+    'Shop H2S', 'Bambu Lab H2S · Free · 2 nozzles', 'Printer connector: Shop',
     'Add a printer to Alex\'s house', 'Add a printer to Shop',
     '# Printer connectors',
     'Alex\'s house', 'Online', 'Shop', 'Online',
@@ -106,8 +106,9 @@ test('the lists with no printer connector, before the first answer, and against 
   const { section, host, store } = setUp({ ...LIST, connectors: [], printers: [] });
   host.draw(section, 'list');
   assert.deepEqual(outline(host), [
-    '# Printer connectors',
+    '# Printers',
     'No printer connector is paired yet.',
+    '# Printer connectors',
     'A printer connector is the program that links PenguinSlicer to the printers on its network. Pair one, then add its printers.',
     'Add a printer connector',
   ]);

@@ -16,7 +16,7 @@ export const PRINTERS_BEING_UPDATED = 'PenguinSlicer is being updated. Open this
 export const PRINTERS_READING = 'Reading the printers…';
 export const CONNECTORS_HEADING = 'Printer connectors';
 // (the build's) the printer connector of a printer's row, when the configuration has several
-export const PRINTER_ROW_CONNECTOR = (connector) => `On ${connector}`;
+export const PRINTER_ROW_CONNECTOR = (connector) => `Printer connector: ${connector}`;
 // The line under a printer connector's title.
 export const CONNECTOR_TITLE_LINE = (status) => `Printer connector · ${status}`;
 export const CONNECTOR_ONLINE = 'Online';

@@ -69,12 +69,12 @@ export function createPrintersSection({ clock, printersList = null, offsetMin, f
         parts.push(note(P.PRINTERS_BEING_UPDATED, 'amber'));
       } else {
         const rows = connectorRows(printers, catalogPrintersOf(state), timing(store));
-        // with no printer connector there is neither a printer nor a way to add one
-        if (rows.length) parts.push(heading(PRINTERS_LABEL, 'cfg-grp-printers'));
+        parts.push(heading(PRINTERS_LABEL));
+        if (!rows.length) parts.push(note(P.PRINTERS_NONE, 'cfg-printers-none'));
         for (const p of rows.flatMap((c) => c.printers)) parts.push(openRow(p.name, p.lines, () => host.open(SECTION, 'printer', { id: p.id }), p.supported ? '' : 'unsupported'));
         for (const c of rows) parts.push(quiet(P.ADD_PRINTER_TO(c.name), 'cfg-add', () => host.open(SECTION, 'add', { connector: c.id })));
         parts.push(heading(P.CONNECTORS_HEADING));
-        if (!rows.length) parts.push(el('p', 'cfg-empty', P.PRINTERS_NONE), note(P.PRINTERS_NONE_HOW, 'cfg-empty-how'));
+        if (!rows.length) parts.push(note(P.PRINTERS_NONE_HOW));
         for (const c of rows) parts.push(openRow(c.name, [{ text: c.status, amber: false }], () => host.open(SECTION, 'connector', { id: c.id }), 'cfg-conn'));
         parts.push(quiet(P.ADD_A_CONNECTOR, 'cfg-add', () => host.open(SECTION, 'pair')));
       }
