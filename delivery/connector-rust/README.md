@@ -219,6 +219,10 @@ Windows, which has none, and one of Ctrl-C in a program that waits runs on Windo
 | Windows | A running program can be renamed. It cannot be deleted, so the one set aside goes at the next start. A server that is not there takes two seconds to be refused, so that start waits four |
 | Mac | A program with its stamp changed runs again once signed with nobody's name. A file that begins as a Mac program and is none was handed to `/bin/sh` by Rust's usual way of starting a program, and ended with the shell's status 126. The connector now has the system start it, which refuses it (`swap::never_by_a_shell`) |
 
+**Seen** there on Fri 2027-01-01, on all three systems: a paired connector that runs takes a newer program, and that
+one the next, with its printer; one that does not start leaves the connector running. On Windows each such update leaves one waiting
+process, and the file set aside, until the connector is next stopped and started.
+
 A Mac program, one for both kinds of processor, is 3.4 MB (1.9 MB in its zip), the Windows one 2.0 MB
 and the Linux one 2.2 MB.
 
@@ -234,9 +238,7 @@ was seen: all of PrusaLink is read in its source or believed. What else is belie
 
 **Believed** of the program:
 
-- that the update while it runs works on Windows and on a Mac, also in a connector started at a sign-in: it was run
-  on Linux alone, on Fri 2027-01-01. On Windows each such update leaves one waiting process, and the file set aside, until
-  the connector is next stopped and started;
+- that the update while it runs works in a connector started at a sign-in, with no window;
 - that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows 10;
 - what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
   at a new program is shorter than the 30 seconds it is given;
