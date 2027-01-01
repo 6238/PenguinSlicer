@@ -1094,7 +1094,8 @@ on the printer's own report that the print ended (finished; its state for a fail
 stopped print; idle with an error code set; or two minutes (`PRINT_VANISH_SECONDS`) of
 reports that show the print not under way: another file, no file, or idle with our file
 still named, which is
-`delivery.print_vanished`), on the connector's acknowledgement, or on a start gate that was
+`delivery.print_vanished`; but a finish that names no file, after the print was seen going,
+is its finish, [How a print ended](#how-a-print-ended)), on the connector's acknowledgement, or on a start gate that was
 never passed. A pause, an error code set while the print is paused or running, a door
 open, filament run out, a serious fault: each is the stage `waiting_for_person`, with the
 printer's code, its meaning where known and what to do at the printer, and the job goes
@@ -1249,9 +1250,10 @@ cannot know whether the command went never says it did, so the relay keeps answe
 5. Upload, judged by the size the printer lists for the file afterwards, not by the FTP
    reply. Three attempts (`UPLOAD_ATTEMPTS`) with the waits of [Retrying](#retrying), waiting for the printer between
    them; a failed upload's file is removed from the printer. A removal always sends the
-   delete for the name uploaded, and the log line comes from the printer's answer to it,
-   never from a listing: "removed" when it confirmed the delete, "was not on the printer"
-   when it answered that there is no such file, and otherwise a warning that the removal
+   delete for the name uploaded, and the log line comes from the printer's answer to it:
+   "removed" when it confirmed the delete, "was not on the printer" when it answered that
+   there is no such file, or answered 550 in other words and its listing shows so
+   ([A 550 in other words](#printed-files-removed-from-the-printer-the-connectors-half)), and otherwise a warning that the removal
    could not be confirmed, with the answer ("it answered: …"), or, when the printer gave
    no answer, with what happened ("no answer: timed out", "no connection: …").
 6. Wait for a free printer once more, as in step 3 (still cancellable), ask the printer
@@ -1961,7 +1963,7 @@ third-party guide), **claim** (a community library or report).
 
 | Fact | X1 | P1 | A1 | P2S | H2 |
 |---|---|---|---|---|---|
-| models and standing | X1 Carbon, X1, X1E: `believed` (post; X1E: Orca's profile only) | P1P, P1S: `believed` (post; a P1P's connection, login, reports and file port listing seen Thu 2026-12-31) | A1, A1 mini: `believed` (post) | P2S: `slicing_only` (guide) | H2S: `seen` (Sat 2026-12-05 and Sun 2026-12-13) |
+| models and standing | X1 Carbon, X1, X1E: `believed` (post; X1E: Orca's profile only) | P1P, P1S: `believed` (post; a P1P's connection, login, reports and file port listing seen Thu 2026-12-31; a print sent to it that finished, its report then naming no file, seen Fri 2027-01-01) | A1, A1 mini: `believed` (post) | P2S: `slicing_only` (guide) | H2S: `seen` (Sat 2026-12-05 and Sun 2026-12-13) |
 | `reports` | `whole` (claim) | `changes` (claim) | `changes` (claim) | not known | `whole` (seen) |
 | `idle_stage` | -1 (claim) | 255 (claim) | 255 (claim) | not known | -1 (seen) |
 | `needs_storage_card` | false (src) | true (src) | true (src) | false (src) | false (seen) |
@@ -2687,7 +2689,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.printer_refused_stop` | "The printer refused to stop the print.", "The print can be stopped on the printer's screen.": in a print stop's `error`, when the printer answered the stop message with a `result` other than `SUCCESS` ([The print stop](#the-print-stop)); the printer's `result` and `reason` in `detail` | yes |
 | `delivery.print_failed` | "The print failed.": the printer's own report says the print ended (`FAILED`) with no cancelling code, and it was not waiting for a person with a fault; its codes in `detail`, the fault in the final report's `printer_fault` (null when none). An error code while the print is paused or running is not this: it is the stage `waiting_for_person` | yes |
 | `delivery.print_ended_while_waiting` | "The print ended while the printer was waiting for someone.": the print ended while it waited for a person with a fault, and with no cancelling code (`where.stage` `waiting_for_person`); the fault in `printer_fault`. A print that ends with a cancelling code is no failure: it ends `cancelled` with `stopped_by` `{"kind": "printer"}` ([How a print ended](#how-a-print-ended)) | yes |
-| `delivery.print_vanished` | For two minutes (`PRINT_VANISH_SECONDS`) the printer's reports showed the print not under way (another file, none, or idle with ours named) without a finish; five (`RESTORED_VANISH_SECONDS`) for a print taken up from its record after a restart until it is seen under way | no |
+| `delivery.print_vanished` | For two minutes (`PRINT_VANISH_SECONDS`) the printer's reports showed the print not under way (another file, none, or idle with ours named) without a finish (one that names no file counts for a print seen going, [How a print ended](#how-a-print-ended)); five (`RESTORED_VANISH_SECONDS`) for a print taken up from its record after a restart until it is seen under way | no |
 | `delivery.outcome_unknown` | Past the start gate, the relay stopped following the job: the caller's stop-following of a stale job, or 24 hours (`OUTCOME_UNKNOWN_AFTER_SECONDS`) of continuous staleness. The print may be running, finished or never started; check the printer (`detail` says which, and for how long nothing fresh was heard) | no |
 
 `delivery.job_expired` (nothing heard for six hours) is gone: silence alone ends a
@@ -2736,6 +2738,23 @@ print_stop)`, where `fault` is the relay's reading of the printer's fault at the
 | The print ended and its fault is an error of the print whose key is in `STOP_KEYS`, with the end or within `end_settle_s` after it (below) | `ended` `cancelled`, `stopped_by` `{"kind": "printer"}` | `cancelled`, `stopped_by` `{"kind": "printer"}`, `printer_fault` null | `stopped` |
 | The print ended while it waited for a person with a fault, and no sign of a stop | `ended` `failed` | `failed`, `delivery.print_ended_while_waiting`, `printer_fault` | `failed` |
 | Any other bad ending | `ended` `failed` | `failed`, `delivery.print_failed`, `printer_fault` (null when none) | `failed` |
+
+**A finish that names no file.** A P1P's report names no file after a finish (seen Fri
+2027-01-01), and a Prusa's has no name when its printer connector started again after the
+print. `Delivery.finished_without_a_name` takes such a report as this print's finish, at once
+and by the same rule as one with its name, when it says `finished` and 100 percent, the
+printer's reports showed this print going, and none since named another file or showed a
+print going without this one's name (`Delivery.last_seen_going`). After a restart the record
+says the print was seen going: a stage of it marked, or, for a printer that reports no
+stage (a Prusa), its figures (`figures_given`) beside the acknowledgement (`printer_file`).
+That another print was seen is in memory only. A finish with no name before the print was
+seen going may be the previous print's, and one below 100 percent or an end that is no finish
+(`FAILED`) with no name says nothing of this print: the two minutes of
+`delivery.print_vanished` decide, but for a print stop sent and an end already held (below).
+*Tests:* `test_relay_deliveries.py` (`test_a_finish_with_no_file_named_ends_a_print_seen_going`,
+`test_no_other_report_without_our_name_is_our_finish` and the two of a left-over finish with
+no file named), `test_relay_last_ending.py::test_a_print_that_finished_in_a_silence_at_a_printer_that_then_names_no_file`,
+`test_relay_prusa.py::test_a_finish_heard_by_a_connector_started_again_names_no_file_and_is_the_prints`.
 
 Every final report carries `printer_fault`, null when the printer set none, for a stopped
 print and for a delivery job that ended before the print. A stopped print keeps `ended`
@@ -3135,12 +3154,24 @@ very name `_run_job` wrote; a job that ended before its upload names none.
   start names (a note that cannot be read removes nothing).
 - *The main loop,* `RunLoop._remove_named_file`, after each tick's sync: at most one removal a
   tick. A name not of the connector's form is refused and said once while named
-  (`file_removed`, `outcome` `refused_name`). The printer's answer to the delete decides:
+  (`file_removed`, `outcome` `refused_name`). The printer's answer to the delete decides,
+  with its listing after a 550 that does not say that the file is missing (next point):
   `removed` and `not_on_printer` are named in the sync body's `removed`, to a relay that lists
   `remove_files`, at every sync while the relay still names the file, so a sync lost to a
-  deploy loses nothing; `unconfirmed` is not, and the file is tried again at the next free
-  moment after the next sync answer names it again. Nothing is removed that no sync answer
-  named, and nothing is kept on disk.
+  deploy loses nothing. `unconfirmed` is not, and the file is tried again at a free moment
+  after the wait of the retry policy (`retrying.py`, up to 60 s), each file by itself; a file
+  not tried yet goes before one that failed. A file its own job removed (the last 50,
+  `MOST_GONE`) is named in `removed` once the relay names it, and not asked about again.
+  Nothing else is removed that no sync answer named, and nothing is kept on disk.
+- *A 550 in other words* (seen from a P1P on Fri 2027-01-01, for a file already removed): the
+  connector lists the upload folder, and the file is `not_on_printer` when the listing came
+  whole and no line could be it (`printer._is_not_listed`). It stays `unconfirmed` when a line
+  holds the job's id in any spelling, a name that is the beginning of the file's, or a short
+  name of DOS; when a line cannot be read, the listing is empty or did not come; and when the
+  file's name is not plain ASCII. `detail` is the printer's answer with the file's name
+  written `[file]`, then what the listing showed.
+- *Nothing waits for a removal* but a job that comes while one is under way, which starts at
+  its end. The Rust connector's update when idle does not wait for files still named.
 
 Why this is the connector's: "a file is never removed while it prints" is one of the three
 rules the design keeps in the connector; the relay chooses the names, the connector checks for
@@ -5645,7 +5676,7 @@ otherwise; a field of the wrong kind is dropped.
 | `note` | info | A line of the log file that no other event names ([The connector's screen and its log file](#the-connectors-screen-and-its-log-file)): each try, wait and step | `kind` (a word, the line's own name) and up to eight fields of the line's own, each a text, a number or a yes or no; a `delivery` must be a delivery job's id, anything else counted unknown | yes |
 | `error` | error | An exception the connector catches, and an error it reports (a token it cannot save, a note of a start it cannot write) | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the connector, `module:function:line`), `trace` (the frames inside the connector and the printer library, `module:function:line`, newest last, joined by ` > `, no values), `delivery` when one is concerned | yes |
 
-**A removal tried again:** the connector tries a file again after every sync that names it. The
+**A removal tried again:** the connector tries a file again by the retry policy while a sync names it. The
 relay (`Intake._removal_said`) writes a `file_removed` line the first time an answer comes for a
 delivery job and at its 10th, 100th, … try, with `tries`; another answer is written at once, with
 `earlier_tries`, how often the one before it came. The counts are in memory, for the last 500

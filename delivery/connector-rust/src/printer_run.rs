@@ -844,10 +844,18 @@ impl PrinterRun {
         self.state().named.given(names);
     }
 
+    /// The job's own removal of its file was answered: one that is gone is told so once PenguinSlicer names
+    /// it, and never asked about again.
+    pub(crate) fn own_file_removed(&self, name: &str, outcome: Removal) {
+        if outcome != Removal::Unconfirmed {
+            self.state().named.gone(name);
+        }
+    }
+
     /// Remove at most one file that PenguinSlicer named, when the moment is free. A name the connector
     /// does not write is refused, and that is said once.
     pub(crate) fn remove_named_file(self: &Arc<Self>) {
-        let Some(name) = self.state().named.next().map(str::to_owned) else { return };
+        let Some(name) = self.state().named.next(self.now()).map(str::to_owned) else { return };
         let delivery = job_in_name(&name);
         if !file_removal::own_name(&name) {
             self.state().named.refuse(&name);
@@ -877,7 +885,8 @@ impl PrinterRun {
         }
         let _mark = Removing(self);
         let (outcome, answer) = self.link.delete(&name);
-        self.state().named.tried(&name, outcome);
+        let (now, first_wait_s) = (self.now(), self.shared.timing.retry_seconds);
+        self.state().named.tried(&name, outcome, now, first_wait_s, |wait| self.shared.jittered(wait));
         let text = match outcome {
             Removal::Removed => format!("removed {name} from the printer, as PenguinSlicer asked"),
             Removal::NotOnPrinter => format!("{name} was not on the printer"),

@@ -1,7 +1,7 @@
 {
   "source": "invented",
   "base": "whole_print",
-  "description": "A P1S printing from its storage card, reporting only what changed: its whole report once in answer to each request for one (msg 0), then only the keys that changed (msg 1); the file sent to the root of the file port, which is the card, and started with url file:///sdcard/<name>; the start echoed with SUCCESS; one AMS unit with four spools, slot 0 loaded; a 0.4 mm hardened steel nozzle; the card normal. INVENTED, from the whole print's sequence (whole_print); every key and form below is BELIEVED until a real P1's messages are cut from the log.",
+  "description": "A P1S printing from its storage card, reporting only what changed: its whole report once in answer to each request for one (msg 0), then only the keys that changed (msg 1); the file sent to the root of the file port, which is the card, and started with url file:///sdcard/<name>; the start echoed with SUCCESS; one AMS unit with four spools, slot 0 loaded; a 0.4 mm hardened steel nozzle; the card normal; no file named in its report after the finish. INVENTED, from the whole print's sequence (whole_print); every key and form below is BELIEVED until a real P1's messages are cut from the log.",
   "believed": [
     "a P1 reports changes only, marked push_status with msg 1, and its whole report only in answer to pushall, marked msg 0 (src, Orca's DeviceManager.cpp; claim, OpenBambuAPI)",
     "a change names only the list entries that changed, by id, and never removes one (claim)",
@@ -11,6 +11,7 @@
     "a removal of a file the printer does not hold is answered 550 without saying so (seen Thu 2026-12-31 at a P1P that none was confirmed; the words believed)",
     "the answer to get_version names the model as product_name of module ota (claim)",
     "the start's echo with result and reason SUCCESS, as the H2S's (seen at the H2S only)",
+    "its report after a finish names no file, with stg_cur 255 (seen Fri 2027-01-01 at a P1P, in a whole report 25 minutes after it was last heard; that the names go with the finish itself, as empty texts, believed)",
     "the AMS under ams.ams with tray_now, the external spool under vt_tray, the nozzle in nozzle_diameter and nozzle_type"
   ],
   "reports": "changes",
@@ -19,6 +20,16 @@
   "start_answer": "accept",
   "card": "normal",
   "model_answer": "Bambu Lab P1S",
+  "print": [
+    {"gcode_state": "PREPARE", "stg_cur": -1, "mc_percent": 0, "mc_remaining_time": 0,
+     "layer_num": 0, "total_layer_num": 50, "gcode_file": "/data/Metadata/plate_1.gcode",
+     "subtask_name": "{subtask}", "print_error": 0, "hms": []},
+    {"gcode_state": "RUNNING", "stg_cur": 1, "mc_percent": 27, "mc_remaining_time": 13},
+    {"gcode_state": "RUNNING", "stg_cur": 0, "mc_percent": 50, "mc_remaining_time": 9,
+     "layer_num": 25},
+    {"gcode_state": "FINISH", "stg_cur": 255, "mc_percent": 100, "mc_remaining_time": 0,
+     "layer_num": 50, "gcode_file": "", "subtask_name": ""}
+  ],
   "idle": {"gcode_state": "IDLE", "stg_cur": 255, "mc_percent": 0, "mc_remaining_time": 0,
            "layer_num": 0, "total_layer_num": 0, "gcode_file": "", "subtask_name": "",
            "print_error": 0, "hms": [], "home_flag": 0,

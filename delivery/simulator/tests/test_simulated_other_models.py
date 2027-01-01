@@ -253,7 +253,9 @@ class TestAP1PrintOfChangesOnly(OtherModel):
         self.assertEqual(report['nozzle_diameter'], '0.4')
         self.assertEqual(report['ams']['ams'][0]['tray'][0]['tray_type'], 'PLA')
         snapshot = self.link.snapshot()
-        self.assertEqual(snapshot['state'], pr.FINISHED)
+        self.assertEqual((snapshot['state'], snapshot['percent']), (pr.FINISHED, 100))
+        # As a P1P's, Fri 2027-01-01: its report names no file after the finish.
+        self.assertEqual((snapshot['file'], snapshot['job_name']), ('', ''))
         self.assertEqual([n for n, _ in self.notes].count('believed_model_start'), 1)
 
     def test_a_file_for_the_folder_orca_names_does_not_arrive_and_is_not_found_to_remove(self):
@@ -265,10 +267,16 @@ class TestAP1PrintOfChangesOnly(OtherModel):
             self.link.upload(self.sliced(), name)
         self.assertIn('553 Could not create file.', caught.exception.detail)
         self.assertEqual(failure_variant('P1P', caught.exception.detail), 'storage_card')
-        self.assertEqual(self.link.delete(name), (pr.UNCONFIRMED, '550 Delete operation failed.'))
+        # A folder it has not is listed as an empty one, which shows nothing.
+        self.assertEqual(self.link.delete(name), (
+            pr.UNCONFIRMED, '550 Delete operation failed.; its listing does not settle it'))
         self.link.take_family(FAMILIES['p1'])
         self.link.upload(self.sliced(), name)
         self.assertEqual(self.link.delete(name)[0], pr.REMOVED)
+        # Asked again, beside another file, as on Fri 2027-01-01.
+        self.link.upload(self.sliced(), 'other-j7e2b1d0.gcode.3mf')
+        self.assertEqual(self.link.delete(name), (
+            pr.NOT_ON_PRINTER, '550 Delete operation failed.; its listing does not hold it'))
 
 
 class TestAP1SlotEmptiedBeforeTheStart(OtherModel):

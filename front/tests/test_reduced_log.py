@@ -221,6 +221,7 @@ SENT = "Plantwell bracket; 2's-j0123abc.gcode.3mf"
     ("connector", "upload_failed", "reply none; library said: Exception occurred: 553 Could not create file.", None),
     ("connector", "file_removed", "550 Delete operation failed.", None),
     ("connector", "file_removed", f"550 /{SENT}: Permission denied", "550 [file]: Permission denied"),
+    ("connector", "file_removed", "550 Could not delete /[file]; its listing does not hold it", None),
     ("connector", "printer_connect_failed", f"192.0.2.77:8883 refused serial {PLANTED['serial']}",
      "[address]:8883 refused serial …6789"),
     ("connector", "printer_connect_failed", "prusalink.local answered 401: Unauthorized",

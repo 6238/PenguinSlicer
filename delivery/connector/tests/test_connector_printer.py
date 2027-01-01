@@ -547,14 +547,51 @@ class TestPrinterLink(TempDirTestCase):
                 link._printer.list_fails = list_fails
                 self.assertEqual(link.delete('x.gcode.3mf')[0], pr.NOT_ON_PRINTER)
 
-    def test_any_other_answer_is_a_delete_that_could_not_be_confirmed(self):
-        """Only "there is no such file" is NOT_ON_PRINTER: a 550 that says something else,
-        a 4xx, a reply ftplib would not take as success, no answer at all, or no
-        connection, is UNCONFIRMED with the printer's answer, and none of it reaches the
-        connector's log as a library error."""
+    def test_a_550_that_does_not_say_why_is_settled_by_a_whole_listing(self):
+        """Seen on Fri 2027-01-01: a P1P answers 550 for a file already removed, in words that do
+        not say it is missing. A listing that could hold the file under another spelling, or is
+        empty, unreadable or failed, settles nothing. The answer is told without the name."""
+        name = 'Part one-j8f3a2c1.gcode.3mf'
+        folder = 'drwxrwxrwx 1 root root 0 Nov 19 18:00 Part'
+
+        def files(*names):
+            return ['total 2', folder, *(f'-rw-rw-rw- 1 root root 9 Nov 19 18:00 {one}'
+                                         for one in names)]
+
+        gone, held = 'its listing does not hold it', 'its listing does not settle it'
         cases = [
-            ('delete_failure', '550 Permission denied.', '550 Permission denied.'),
-            ('delete_failure', '550 Delete operation failed.', '550 Delete operation failed.'),
+            (name, files(), gone),
+            (name, files('Part one.gcode.3mf', 'Part one-j7e2b1d0.gcode.3mf'), gone),
+            *((name, files('other.3mf', other), held) for other in (
+                name, f'sdcard/{name}', name.upper(), 'Part_one-j8f3a2c1.gcode.3mf',
+                'Part one-j8f', 'PARTON~1.3MF')),
+            (name, [*files(), 'Part one'], held),
+            (name, [], held),
+            (name, None, held),
+            (name, 'fails', 'its listing did not come'),
+            ('Größe-j8f3a2c1.gcode.3mf', files(), held),
+            ('part.3mf', files(), held),
+        ]
+        for asked, lines, said in cases:
+            with self.subTest(asked=asked, lines=lines):
+                link, forwarded = self.forwarding_link()
+                link._printer.delete_failure = f'550 Could not delete /{asked}'
+                link._printer.list_fails = lines == 'fails'
+                link._printer.list_lines = lines
+                self.assertEqual(
+                    link.delete(asked),
+                    (pr.NOT_ON_PRINTER if said is gone else pr.UNCONFIRMED,
+                     f'550 Could not delete /[file]; {said}'))
+                self.assertEqual(forwarded, [])
+
+    def test_any_other_answer_is_a_delete_that_could_not_be_confirmed(self):
+        """Only "there is no such file" is NOT_ON_PRINTER by itself: a 550 that says something
+        else for a file the printer lists, a 4xx, a reply ftplib would not take as success, no
+        answer at all, or no connection, is UNCONFIRMED with the printer's answer, and none of it
+        reaches the connector's log as a library error."""
+        cases = [
+            ('delete_failure', '550 Permission denied.',
+             '550 Permission denied.; its listing does not settle it'),
             ('delete_failure', '421 Timeout.', '421 Timeout.'),
             ('delete_failure', '', 'no answer'),
             ('delete_reply', '226 Odd.', '226 Odd.'),

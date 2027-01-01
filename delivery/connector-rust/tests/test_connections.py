@@ -513,11 +513,25 @@ class FilePort(ConnectionsCase):
         program = self.connected(self.printer("p1_changes_only_print"))
         uploaded = program.do("upload", file=self.file(), name="part a.3mf", folder="sdcard/")
         self.assertIn("the printer answered: 553 Could not create file.", uploaded["detail"])
-        self.assertEqual(program.do("delete", folder="sdcard/", name="part a.3mf"),
-                         ["Unconfirmed", "550 Delete operation failed."])
+        # A folder it has not is listed as an empty one, which shows nothing.
+        self.assertEqual(program.do("delete", folder="sdcard/", name="part a-j8f3a2c1.gcode.3mf"),
+                         ["Unconfirmed", "550 Delete operation failed.; its listing does not settle it"])
         uploaded = program.do("upload", file=self.file(), name="part a.3mf")
         self.assertEqual(uploaded["note"], f"the printer has all {len(CONTENT)} bytes")
         self.assertEqual(program.do("delete", name="part a.3mf")[0], "Removed")
+
+    def test_a_removal_refused_without_saying_why_is_settled_by_the_printers_listing(self):
+        name = "part a-j8f3a2c1.gcode.3mf"
+        printer = self.printer("p1_changes_only_print")
+        printer.files["other.3mf"] = b"kept"
+        program = self.connected(printer)
+        self.assertEqual(program.do("delete", name=name),
+                         ["NotOnPrinter", "550 Delete operation failed.; its listing does not hold it"])
+        # The file is there, and the answer names it.
+        printer.files[name] = b"kept"
+        printer.remove = lambda name: f"550 Could not delete /{name}"
+        self.assertEqual(program.do("delete", name=name),
+                         ["Unconfirmed", "550 Could not delete /[file]; its listing does not settle it"])
 
     def test_an_upload_is_cancelled_between_two_blocks(self):
         program = self.connected(self.printer())
