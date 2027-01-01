@@ -394,6 +394,10 @@ body { background: #f6f8fa; }
 .pstat-pop .pp-config { padding: 8px 6px 2px; }
 .pstat-pop .pp-config + .pp-row { border-top: 0; }
 
+/* What a change of printer asks for or replaced, and the free printer named: in regular type. */
+#wizard #p-replaced .msg .what, #wizard .send-choice-line.regular .what { font-weight: var(--weight-regular); }
+#wizard #p-replaced .msg { margin-bottom: 16px; }
+
 /* The summary's third line keeps its place until the printer is known. */
 #wiz-summary .sum-target { min-height: var(--lh-small); }
 

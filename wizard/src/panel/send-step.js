@@ -160,7 +160,8 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     return parts;
   }
   // One of the printer choice's own lines: a message with its actions (and a link), or the grey line.
-  function choiceLine(line) {
+  // The line of a change and the free-printer line are in regular type.
+  function choiceLine(line, lines) {
     if (line.text) return el('p', 'grey-line send-grey', line.text);
     const box = message({
       kind: line.kind, what: line.what, todo: line.todo,
@@ -177,6 +178,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       if (acts) acts.before(todo); else box.append(todo);
     }
     box.classList.add('send-choice-line');
+    if (line === lines.change || line === lines.free) box.classList.add('regular');
     return box;
   }
 
@@ -368,7 +370,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       choice ? [choice.lines, choice.noPrinter] : null, changed ? changed.text : null]);
     if (key === printerKey) { /* unchanged */ } else if (holding && m.kind !== 'done' && m.kind !== 'expired') {
       warningBox = null;
-      printer.replaceChildren(...orderedLines(choice.lines).map(choiceLine));
+      printer.replaceChildren(...orderedLines(choice.lines).map((line) => choiceLine(line, choice.lines)));
     } else if (m.kind === 'expired') {
       warningBox = null;
       printer.replaceChildren(message({
@@ -382,7 +384,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       // (with the printer choice, in the order of its table: send-choice.js's LINE_ORDER)
       const rows = { nozzle: [], refusal: [], state: [], change: [], free: [], warning: [], clear: [], grey: [] };
       const own = choice ? choice.lines : {};
-      for (const k of ['nozzle', 'change', 'free', 'warning', 'grey']) if (own[k]) rows[k].push(choiceLine(own[k]));
+      for (const k of ['nozzle', 'change', 'free', 'warning', 'grey']) if (own[k]) rows[k].push(choiceLine(own[k], own));
       warningBox = null;
       // a change that waits for its work speaks for the plate: the relay's verdict on the plate,
       // sliced for another printer type, is not shown beside it

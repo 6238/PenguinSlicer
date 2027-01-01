@@ -342,9 +342,8 @@ def stage_2_screens():
     def link(text):
         return lambda w: w.page.locator("#cfg-body .cfg-add", has_text=text).click()
 
-    def second_connector(w):
-        # the printer connectors by name: Alex's house, then Shop
-        w.page.locator("#cfg-body .cfg-conn").nth(1).click()
+    def connector(w):
+        w.page.locator("#cfg-body .cfg-conn", has_text="Shop").click()
 
     def remove(w):
         w.page.wait_for_selector("#config .cfg-rm")
@@ -352,12 +351,12 @@ def stage_2_screens():
     return [
         ("printers", then(wait="#cfg-body .cfg-conn"), "first"),
         ("printer", then(row("Shop H2S"), wait="#cfg-body .cfg-whole"), "item"),
-        ("connector", then(second_connector, wait="#cfg-body .cfg-guide"), "item"),
+        ("connector", then(connector, wait="#cfg-body .cfg-guide"), "item"),
         ("pair", then(link("Add a printer connector"), wait="#cfg-task-button"), "task"),
         ("add", then(link("Add a printer to Shop"), wait="#cfg-task-button"), "task"),
         ("add_download", then(lambda w: w.page.click("#cfg-add-download"), wait="#cfg-task-button"), "task"),
         ("remove_printer", then(row("Shop H2S"), remove, wait="#config [data-confirm=yes]"), "question"),
-        ("remove_connector", then(second_connector, remove, wait="#config [data-confirm=yes]"), "question"),
+        ("remove_connector", then(connector, remove, wait="#config [data-confirm=yes]"), "question"),
     ]
 
 

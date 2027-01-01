@@ -315,8 +315,7 @@ Beside its pictures, these small differences are left, none ordered by the owner
   and its tests, so it is left for the owner.
 - The Settings step keeps the quick changes under Profile, as phase 2 built them, where the
   later mockup draws only Advanced settings.
-- Add a printer connector draws its list of steps further in with its link underlined, and the
-  Onshape group's name not bold.
+- Add a printer connector draws its list of steps further in with its link underlined.
 - On a printer's screen, Change sits right after the access code and the IP address, where the
   later mockup puts it at the box's right edge.
 - The printer details for several printers, and the Layout step's "Laid out for …" line, which
