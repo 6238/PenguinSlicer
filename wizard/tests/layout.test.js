@@ -63,7 +63,7 @@ async function openPage(b = browser(), { profile = 'Structural', opening = null 
   const panel = fakePanel();
   const parts = createParts({ api, storage, geometry, store, panel, report });
   const layout = createLayout({ geometry, storage, store, parts, panel });
-  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
+  const { plate, group } = await storage.begin({ user: ME.user.id, configurations: ME.groups });
   // The built-in default with supports left at the process's own value, off, so the spacing is
   // 5 mm; the default's own supports-on is the test of supportsFor below.
   const configuration = { ...supportsOff(example('configuration-default.json')), upload_units: 'mm' };

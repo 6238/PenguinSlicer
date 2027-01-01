@@ -3,7 +3,7 @@
 // a change to each of its outcomes with Go back, the nozzle's line and Slice for … instead, the
 // free-printer line, the signed-commands warning, the plate-clear line naming the printer
 // connector, the Printing line, no supported printer, a target that went, the send naming the
-// printer, the user's last printer kept, a printer removed dropped at once, and the page line
+// printer, the user's last printer, a printer of another configuration, a printer removed dropped at once, and the page line
 // printer_chosen. The store holds the printers list as printer.js keeps it; the printer's status
 // follows the plate's target as printer.js's does (printers-list.test.js shows that part).
 import { test } from 'node:test';
@@ -67,8 +67,8 @@ function fakeApi({ check = { problems: [] }, send = { ok: true, status: 202, bod
   return {
     calls,
     get: async (path) => { calls.push(['GET', path]); return { ok: false, report: { code: 'front.no_such_request' } }; },
-    post: async (path, { json }) => {
-      calls.push(['POST', path, json]);
+    post: async (path, { json, group }) => {
+      calls.push(['POST', path, json, group]);
       if (path === '/api/profiles/check') return { ok: true, status: 200, body: check };
       return typeof send === 'function' ? send(json) : send;
     },
@@ -84,7 +84,6 @@ function setUp({
   const store = createStore();
   const lines = [];
   const went = [];
-  const kept = [];
   store.set({
     group: GROUP, step: 'send', settingsTable: TABLE, catalogEntries: ENTRIES, configuration: CONFIGURATION,
     plate: { filament: 'PETG', profile: 'Structural', filamentId: 'dpetg', profileId: 'dpetgstruct', target, nozzle, nozzlePreselected, sliceFor, targetGone },
@@ -102,12 +101,11 @@ function setUp({
   store.subscribe(follow);
   const list = createPrintersList({ api, clock, store });
   const slicing = fakeSlicing();
-  const storage = { setLastPrinter: async (group, id) => { kept.push([group, id]); return true; } };
   const sending = createSending({
-    api, clock, store, slicing, printerStatus: { refresh: async () => store.get().printerStatus }, offsetMin: 0, storage, fitCheck, printing,
+    api, clock, store, slicing, printerStatus: { refresh: async () => store.get().printerStatus }, offsetMin: 0, fitCheck, printing,
     changes: () => ({ outer_wall_acceleration: '20000' }), printerChosen: (line) => lines.push(line), goTo: (step) => went.push(step),
   });
-  return { clock, store, api, list, slicing, sending, lines, went, kept };
+  return { clock, store, api, list, slicing, sending, lines, went };
 }
 
 const choice = (p) => p.sending.model().printerChoice;
@@ -123,13 +121,59 @@ test('the rows: the supported printers by name, then under For download each pri
   assert.deepEqual(p.sending.model().button, { label: 'Send to Shop H2S', disabled: false, caret: true });
 });
 
-test('a send names the chosen printer, and an accepted one is kept as the user\'s last printer of the Onshape group', async () => {
+test('a send names the chosen printer, and an accepted one makes it the user\'s last printer', async () => {
   const p = setUp();
   await p.sending.send();
   const sent = p.api.calls.find(([m, path]) => m === 'POST' && path === '/api/printer/deliveries');
   assert.deepEqual(sent[2], { slice: SLICE, printer: SHOP });
   await settle();
-  assert.deepEqual(p.kept, [[GROUP, SHOP]]);
+  assert.deepEqual(p.store.get().lastPrinters, [SHOP]);
+});
+
+// A printer of another configuration, HOME, with the parts sliced under GROUP's.
+const HOME = '9b1f00aa9b1f00aa9b1f00aa';
+const atHome = (printers) => {
+  const p = setUp({ printers: [printer(SHOP, 'Shop H2S', { configuration: GROUP }), ...printers.map((x) => ({ ...x, configuration: HOME }))] });
+  p.store.set({ configurations: [{ id: HOME, name: 'Only me' }, { id: GROUP, name: 'FRC 1678' }], configurationOf: GROUP });
+  return p;
+};
+const deliveries = (p) => p.api.calls.filter(([m, path]) => m === 'POST' && path === '/api/printer/deliveries');
+
+test('a printer of another configuration takes the parts as they are: no line, no check, and its configuration named on the send', async () => {
+  const p = atHome([printer(GARAGE, 'Home H2S')]);
+  p.sending.choosePrinter(`p:${GARAGE}`);
+  assert.equal(p.store.get().group, HOME);
+  assert.deepEqual(choice(p).lines, {});
+  assert.deepEqual(p.sending.model().button, { label: 'Send to Home H2S', disabled: false, caret: true });
+  await p.sending.send();
+  assert.deepEqual(deliveries(p).map((c) => c.slice(2)), [[{ slice: SLICE, printer: GARAGE }, HOME]]);
+  assert.equal(p.api.calls.some(([, path]) => path === '/api/profiles/check'), false);
+});
+
+test('what has to change first: only Go back until the other configuration is read; then the filament or the profile it lacks, chosen on the Settings step', async () => {
+  const p = atHome([printer(X1C, 'Home X1C', { model: 'Bambu Lab X1 Carbon' })]);
+  p.sending.choosePrinter(`p:${X1C}`);
+  assert.equal(p.sending.model().button.disabled, true);
+  assert.equal(choice(p).lines.change.what, null);
+  assert.deepEqual(choice(p).lines.change.actions.map((a) => a.label), ['Go back to Shop H2S']);
+  p.store.set({ configurationWaiting: { configuration: HOME, ids: null, catalog_filament: null, missing: { filament: 'PETG' } } });
+  choice(p);
+  await settle();
+  const { change } = choice(p).lines;
+  assert.equal(change.what, 'Home X1C has no PETG set up. Choose a filament on the Settings step.');
+  assert.deepEqual(change.actions.map((a) => a.label), ['Change settings', 'Go back to Shop H2S']);
+  // Go back: the printer before with its configuration
+  change.actions[1].run();
+  assert.deepEqual([p.store.get().group, p.store.get().plate.target.printer], [GROUP, SHOP]);
+  // and with both, the check in the printer's own configuration
+  p.sending.choosePrinter(`p:${X1C}`);
+  p.store.set({ configurationWaiting: { configuration: HOME, ids: { config_filament_id: 'hpetg', config_profile_id: 'hstruct' }, catalog_filament: 'Generic PETG', missing: null } });
+  choice(p);
+  await settle();
+  assert.equal(choice(p).lines.change.what, 'Home X1C is a Bambu Lab X1 Carbon. The parts are sliced again for it.');
+  const check = p.api.calls.find(([, path]) => path === '/api/profiles/check');
+  assert.deepEqual([check[2].config_filament_id, check[2].config_profile_id, check[3]], ['hpetg', 'hstruct', undefined]);
+  assert.equal(p.store.get().group, HOME, 'the request names the configuration in use, the printer\'s');
 });
 
 test('a print followed on one printer holds Send there only: another printer takes the same sliced file at once', async () => {
@@ -212,7 +256,7 @@ test('another printer type with instances that do not fit as laid out: Lay out f
   assert.equal(p.lines.at(-1).outcome, 'lay_out');
   // the Layout step's line and its Go back, kept in the store's plate until a sliced file is made
   assert.deepEqual(p.store.get().plate.laidOutFor, {
-    name: 'Alex X1C', fromName: 'Shop H2S', from: { target: { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: ST4, nozzlePreselected: false },
+    name: 'Alex X1C', fromName: 'Shop H2S', from: { group: GROUP, target: { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: ST4, nozzlePreselected: false },
   });
   p.store.set({ plate: { sliceFor: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } } });
   p.slicing.set({ kind: 'done', slice: '7a1c0d22', body: {}, details: {} });
@@ -255,7 +299,7 @@ test('a printer type with no such nozzle: the nozzle chosen stays, its line with
 
 test('a printer type for download: Download only, no caret', async () => {
   const p = setUp();
-  p.sending.choosePrinter('d:Bambu Lab A1 0.4 nozzle|standard');
+  p.sending.choosePrinter(`d:${GROUP}|Bambu Lab A1 0.4 nozzle|standard`);
   await settle();
   const m = p.sending.model();
   assert.equal(m.printerChoice.download, true);
@@ -287,7 +331,7 @@ test('the free-printer line, with Choose, while the chosen printer prints', () =
   const p = setUp({ printers: [printer(SHOP, 'Shop H2S', { state: 'printing', current: BUSY }), printer(GARAGE, 'Garage H2S')] });
   const m = p.sending.model();
   assert.equal(m.printerChoice.lines.free.what, 'Garage H2S is free and can print these parts as they are laid out.');
-  assert.equal(m.view.line, 'Shop H2S can take a new print once this one ends. PenguinSlicer does not queue prints.');
+  assert.deepEqual([m.view.line, m.view.lineTodo], ['Shop H2S can take a new print once this one ends.', 'PenguinSlicer does not queue prints.']);
   m.printerChoice.lines.free.actions[0].run();
   assert.equal(p.store.get().plate.target.printer, GARAGE);
 });
@@ -312,9 +356,9 @@ test('no supported printer: the built heading with the two lines and no link, an
   const p2s = printer('p1000000000000009', 'Garage P2S', { model: 'Bambu Lab P2S', model_standing: 'slicing_only' });
   const p = setUp({ printers: [p2s], target: { printer_type: { printer: 'Bambu Lab A1 0.4 nozzle', nozzle_flow: 'standard' } } });
   const m = p.sending.model();
-  assert.deepEqual(m.printerChoice.noPrinter, ['PenguinSlicer cannot send to this Onshape group\'s printers yet.', 'Each printer\'s line in the configuration says why.']);
+  assert.deepEqual(m.printerChoice.noPrinter, ['PenguinSlicer cannot send to your printers yet.', 'Each printer\'s line in the configuration says why.']);
   assert.deepEqual([m.view.message.what, m.view.message.todo, m.view.message.more, m.view.message.link], [
-    'Sliced file cannot be sent directly to printer.', 'PenguinSlicer cannot send to this Onshape group\'s printers yet.', ['Each printer\'s line in the configuration says why.'], null,
+    'Sliced file cannot be sent directly to printer.', 'PenguinSlicer cannot send to your printers yet.', ['Each printer\'s line in the configuration says why.'], null,
   ]);
   assert.equal(m.action, 'download');
 });

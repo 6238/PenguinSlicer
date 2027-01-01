@@ -5,8 +5,9 @@
 // sending and Stop following with each of their answers, and the last-print note. Its drawing is
 // panel/print-card.js.
 //
-// The page follows one delivery job at a time, the user's latest one of the current group: the
-// contract allows a group one delivery job that has not ended. The card stands while the delivery
+// The page follows one delivery job at a time, the user's latest one in whichever of the user's
+// configurations. It belongs to the configuration it was sent in, which every request about it names,
+// so choosing another printer changes nothing of the following. The card stands while the delivery
 // job has not ended; its end, however it ended, is one line where the last-print note stands
 // (endedLine), and a real cancel or a print no longer followed a notification. A print the page
 // does not follow (another user's, the user's own other plate, one started at the printer) is a
@@ -15,6 +16,7 @@
 //
 // Every sentence a user reads is the wizard's (printer-sentences.js) or printer delivery's own,
 // from its error report or its progress report's stage_label, shown as they are.
+import { configurationOf } from './configurations.js';
 import { followJob } from './following.js';
 import { lastEndingOf, whenOf, whenWords, windowFrom } from './last-ending.js';
 import { NEWS_WINDOW_MS, PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
@@ -25,7 +27,7 @@ import { createPrintPicture, pictureParts } from './print-picture.js';
 import * as T from './printer-sentences.js';
 import { STILL_HERE_NOTICE } from './slicing.js';
 
-const MINE = '/api/printer/mine';
+const MINE = '/api/printer/mine?configurations=all';
 const DELIVERIES = '/api/printer/deliveries';
 const PRINT_STOP = '/api/printer/print-stop';
 const FINAL = new Set(['done', 'failed', 'cancelled']);
@@ -51,6 +53,8 @@ export const isDeliveryReport = (r) => isObject(r) && typeof r.state === 'string
 // The progress report of delivery job `id`: a report naming another job is never taken as its.
 const isReportOf = (r, id) => isDeliveryReport(r) && r.job === id;
 const isDeliveryOf = (d) => isObject(d) && typeof d.id === 'string' && isReportOf(d.progress, d.id);
+// The user's delivery jobs that have not ended, as an answer of GET /api/printer/mine gives them.
+const livesOf = (body) => [body.live, ...(Array.isArray(body.lives) ? body.lives : [])].filter(isDeliveryOf);
 const isErrorReport = (r) => isObject(r) && typeof r.code === 'string' && typeof r.message === 'string';
 const timeOf = (iso) => {
   const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
@@ -560,7 +564,8 @@ function whenOfLatest(latest) {
 //             `ended`, endedLine's whole) and whether it shows on the step the panel shows, and the
 //             words of Send while the user's own plate is on its way or printing (null otherwise)
 //   follow(delivery, {slice})  a delivery job object (an accepted send's, or `live`): followed
-//   sent(slice, delivery)      a send accepted for `slice`: the note goes, a cancel's notification
+//   sent(slice, delivery, {printer, configuration})  a send accepted for `slice`, to the printer of
+//             that id in that configuration (neither from a front server of before): the note goes, a cancel's notification
 //             goes, the sliced file's expiry held; the delivery job followed (or, without one the
 //             page can read, found through GET /api/printer/mine)
 //   live()    {label} while the followed delivery job has not ended, else null
@@ -584,13 +589,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   let openingLive = false; // the opening's GET /api/printer/mine named a live delivery job
   let mineAsked = null;
   let aside = null;        // Stop following refused for a delivery job not followed: {id, what, todo, limited, timer}
-  let group = store.get().group;
-  let epoch = 0;           // counts the changes of the current group: an answer asked before one settles nothing
   let started = false;     // the opening's coming back has decided what this page follows
-  let opened = false;      // GET /api/printer/mine has answered in the current group, since `started`
+  let opened = false;      // GET /api/printer/mine has answered, since `started`
   let settling = null;     // the GET /api/printer/mine in flight that settles `opened` and `awaiting`
-  const followedHere = new Set(); // the delivery jobs this page has followed, in the current group
-  const liveSlices = new Map();   // delivery job -> its slice job, as `live` of GET /api/printer/mine named them
+  const followedHere = new Set(); // the delivery jobs this page has followed
+  const liveSlices = new Map();   // delivery job -> its slice job, as GET /api/printer/mine named those not ended
   let awaiting = null;     // a 202 of this page's whose delivery job it could not read, {slice},
                            // until GET /api/printer/mine answers it
   let other = null;        // the buttons of the card of a print this page does not follow:
@@ -604,11 +607,20 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     const s = store.get().printerStatus;
     return s && isPrinter(s.printer) ? s.printer : null;
   };
-  const printerName = () => {
-    const p = printer();
-    return p && typeof p.name === 'string' && p.name ? p.name : null;
-  };
-  const warning = createPauseWarning({ api, clock, printerStatus, printer, tell });
+  const nameOf = (p) => (p && typeof p.name === 'string' && p.name ? p.name : null);
+  const printerName = () => nameOf(printer());
+  // The printer of a delivery job, whichever printer is chosen now: the one of the printers list
+  // whose print it is, or the one it was sent to; the chosen one when the list tells neither.
+  function printerOf(j) {
+    const printers = store.get().printers?.printers ?? [];
+    const on = printers.find((p) => p.current && p.current.delivery === j.id);
+    if (on) j.printer = on.id;
+    const p = on ?? printers.find((x) => x.id === j.printer);
+    return isPrinter(p) ? p : printer();
+  }
+  // The printer of the card shown: the followed delivery job's, else the chosen one.
+  const cardPrinter = () => (cardShown() ? printerOf(job) : printer());
+  const warning = createPauseWarning({ api, clock, printerStatus, printer: cardPrinter, tell });
   const picture = createPrintPicture({ takePicture, tell });
   const doneSlice = () => {
     const m = slicing.model();
@@ -646,9 +658,9 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   // replaces the page's, and an ending read from its final report (which carries the stages seen)
   // is kept over the status's shorter one.
   // `about` is what else a source knows of the print, for the Send step's card of it: {sentAt, slice,
-  // instances, description}; for the same delivery job, what one source knows and the other does not
-  // is kept.
-  const ABOUT_FIELDS = ['sentAt', 'slice', 'instances', 'description'];
+  // instances, description, printer}, `printer` the id of the one it was on; for the same delivery job,
+  // what one source knows and the other does not is kept.
+  const ABOUT_FIELDS = ['sentAt', 'slice', 'instances', 'description', 'printer'];
   function ended(delivery, endedAt, ending, about = {}) {
     if (typeof delivery !== 'string' || !delivery || dismissed.has(delivery) || !isNumber(endedAt) || !ending) return;
     const unpaired = unpairedAt();
@@ -696,13 +708,15 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     return Boolean(job) && !FINAL.has(job.report.state);
   }
 
-  function track(delivery, { slice = null } = {}) {
+  function track(delivery, { slice = null, printer: sentTo = null, configuration = null } = {}) {
     drop();
     followedHere.add(delivery.id);
     const jobSlice = typeof delivery.slice === 'string' ? delivery.slice : slice;
     job = {
       id: delivery.id,
       slice: jobSlice,
+      printer: sentTo,
+      configuration: configurationOf(delivery, configuration ?? store.get().group),
       // the sliced plate's own print time, for the estimate while the printer gives no time left:
       // known only while the plate on the step is the one sent (printTimeOf, asked again until known)
       printTimeS: printTimeOf(jobSlice),
@@ -735,12 +749,13 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     panel.dropNotice(BACK_PRINT_NOTICE);
     if (Object.prototype.hasOwnProperty.call(r, 'sliced_file_kept') && j.slice) slicing.kept(j.slice, r.sliced_file_kept ?? null);
     const unknown = r.state === 'failed' && isErrorReport(r.error) && r.error.code === OUTCOME_UNKNOWN;
-    ended(j.id, j.endedAt, endingOfReport(r, j.seen), { sentAt: j.sentAt, slice: j.slice, instances: j.instances });
+    const name = nameOf(printerOf(j)) || T.THE_PRINTER;
+    ended(j.id, j.endedAt, endingOfReport(r, j.seen), { sentAt: j.sentAt, slice: j.slice, instances: j.instances, printer: j.printer });
     // a stopped print's final report is `cancelled` with `stopped_by`: never "Sending cancelled"
     if (told && r.state === 'cancelled' && !isObject(r.stopped_by)) {
-      panel.notify({ kind: 'info', what: T.CANCELLED_WHAT(printerName() || T.THE_PRINTER), todo: T.CANCELLED_TODO, key: STILL_HERE_NOTICE });
+      panel.notify({ kind: 'info', what: T.CANCELLED_WHAT(name), todo: T.CANCELLED_TODO, key: STILL_HERE_NOTICE });
     } else if (told && unknown) {
-      if (j.stopped) panel.notify({ kind: 'info', what: T.STOPPED_YOURS_WHAT(printerName() || T.THE_PRINTER), todo: T.STOPPED_YOURS_TODO, key: 'print-not-followed' });
+      if (j.stopped) panel.notify({ kind: 'info', what: T.STOPPED_YOURS_WHAT(name), todo: T.STOPPED_YOURS_TODO, key: 'print-not-followed' });
       else panel.notify({ kind: 'warn', what: r.error.message, todo: r.error.remedy, key: 'print-not-followed' });
     }
     if (job === j) drop();
@@ -766,11 +781,14 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     else tell();
   }
 
+  // The requests about a delivery job name the configuration it was sent in.
+  const apiOf = (j) => ({ ...api, ...api.forConfiguration(() => j.configuration) });
+
   function startFollowing(j) {
     stopFollower();
     if (FINAL.has(j.report.state)) return;
     follower = follow({
-      api, clock, random, path: path(j.id), firstIsCurrent: true,
+      api: apiOf(j), clock, random, path: path(j.id), firstIsCurrent: true,
       onReport: (r) => take(j, r),
       onRefused: (report) => {
         if (j !== job) return;
@@ -799,8 +817,9 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     const body = answer.ok && isObject(answer.body) ? answer.body : {};
     // the very delivery job the front server did not know is not followed again, so that two
     // answers that disagree never make the page ask in a loop
-    if (isDeliveryOf(body.live) && body.live.slice === j.slice && body.live.id !== j.id) {
-      followDelivery(body.live);
+    const live = livesOf(body).find((d) => d.slice === j.slice && d.id !== j.id);
+    if (live) {
+      followDelivery(live);
       return;
     }
     if (isDeliveryOf(body.last_print) && body.last_print.slice === j.slice) {
@@ -813,7 +832,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
 
   async function askReport(j) {
-    const answer = await api.get(path(j.id));
+    const answer = await apiOf(j).get(path(j.id));
     if (j !== job) return;
     if (answer.ok && answer.body && isDeliveryReport(answer.body.progress)) take(j, answer.body.progress);
     else if (!answer.ok && answer.report && answer.report.code === 'front.delivery_unknown') recover(j);
@@ -859,7 +878,8 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (!cardShown()) return otherCard();
     // (the sliced plate's details may arrive after the card began: a returning page)
     if (job.printTimeS === null) job.printTimeS = printTimeOf(job.slice);
-    return printCard(job, { name: printerName(), offsetMin, printer: printer(), halt, now: clock.now(), answering: warning.state, picture: picture.state });
+    const p = printerOf(job);
+    return printCard(job, { name: nameOf(p), offsetMin, printer: p, halt, now: clock.now(), answering: warning.state, picture: picture.state });
   }
   function clearOther() {
     if (other && other.timer !== null) clock.cancel(other.timer);
@@ -873,7 +893,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     const o = other;
     o.busy = true;
     tell();
-    const answer = await api.post(path(o.id, '/cancel'), {});
+    const answer = await api.post(path(o.id, '/cancel'), { group: printer()?.configuration });
     o.busy = false;
     if (answer.ok) {
       o.asked = true;
@@ -909,11 +929,11 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       const c = otherCard();
       return c ? cancelOther(c) : { ok: false };
     }
-    const c = printCard(j, { name: printerName(), offsetMin });
+    const c = printCard(j, { name: nameOf(printerOf(j)), offsetMin });
     if (!c.cancel.offered || c.cancel.disabled) return { ok: false };
     j.busy = 'cancel';
     tell();
-    const answer = await api.post(path(j.id, '/cancel'), {});
+    const answer = await apiOf(j).post(path(j.id, '/cancel'), {});
     j.busy = null;
     // the stream may have brought the cancelled report first, which ended the following
     if (answer.ok) {
@@ -955,7 +975,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     h.busy = true;
     h.refusal = null;
     tell();
-    const answer = await api.post(PRINT_STOP, { json: { print } });
+    const answer = await api.post(PRINT_STOP, { json: { print }, group: j ? j.configuration : printer()?.configuration });
     h.busy = false;
     if (answer.ok) {
       if (answer.body && isPrinter(answer.body.printer)) printerStatus.show(answer.body.printer);
@@ -1032,7 +1052,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (j && (j.busy !== null || j.limited)) return { ok: false };
     if (!j && aside && aside.id === id && aside.limited) return { ok: false };
     if (j) { j.busy = 'stop'; j.stopped = true; tell(); }
-    const answer = await api.post(path(id, '/stop-following'), {});
+    const answer = await api.post(path(id, '/stop-following'), { group: j ? j.configuration : printer()?.configuration });
     if (j) j.busy = null;
     if (!j && !answer.stopped) { if (answer.ok) clearAside(); else asideRefused(id, answer); }
     if (answer.ok) {
@@ -1072,12 +1092,10 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
   function mine() {
     if (!mineAsked) {
-      const asked = epoch;
       mineAsked = statusKnown().then((status) => (status.offered === false ? null : api.get(MINE)))
         .then((answer) => {
           const body = answer && answer.ok && isObject(answer.body) ? answer.body : null;
-          // (another group's answer names none of the current group's delivery jobs)
-          if (body && asked === epoch && isDeliveryOf(body.live) && typeof body.live.slice === 'string') liveSlices.set(body.live.id, body.live.slice);
+          if (body) for (const live of livesOf(body)) if (typeof live.slice === 'string') liveSlices.set(live.id, live.slice);
           return body;
         });
     }
@@ -1087,8 +1105,9 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   async function find(slice) {
     const body = await mine();
     if (!body) return null;
-    const { live, last_print: last } = body;
-    if (isDeliveryOf(live) && live.slice === slice) return { kind: 'live', job: live };
+    const live = livesOf(body).find((d) => d.slice === slice);
+    if (live) return { kind: 'live', job: live };
+    const last = body.last_print;
     if (isDeliveryOf(last) && last.slice === slice && FINAL.has(last.progress.state)) {
       const kept = last.progress.sliced_file_kept;
       if (isObject(kept) && isNumber(kept.expires_in_s) && kept.expires_in_s > 0) return { kind: 'ended', job: last };
@@ -1101,10 +1120,9 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (found.kind === 'live') {
       if (!followDelivery(found.job)) return;
       if (!quiet) {
-        let name = printerName();
-        if (!name) { await printerStatus.refresh(); name = printerName(); }
+        if (!printerName()) await printerStatus.refresh();
         if (job && !FINAL.has(job.report.state)) {
-          panel.notify({ kind: 'info', what: T.BACK_PRINTING(name || T.THE_PRINTER), todo: '', key: BACK_PRINT_NOTICE });
+          panel.notify({ kind: 'info', what: T.BACK_PRINTING(nameOf(printerOf(job)) || T.THE_PRINTER), todo: '', key: BACK_PRINT_NOTICE });
         }
       }
       return;
@@ -1115,16 +1133,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 
   async function start() {
     if (slicing.cameBack) await slicing.cameBack();
-    const asked = epoch;
     const body = await mine();
-    if (asked !== epoch) {
-      // the group changed meanwhile: its answer was another group's, and the new group's is asked
-      started = true;
-      noteOn = store.get().step;
-      settle();
-      tell();
-      return;
-    }
     if (body) {
       if (isObject(body.live)) openingLive = true;
       const last = body.last_print;
@@ -1143,28 +1152,26 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     tell();
   }
 
-  // Asks GET /api/printer/mine for the current group, unless an ask of it is in flight (or
-  // `again`, for a 202 asked after that ask): its answer names the live delivery job's slice job,
-  // and only an answer lets a print this page does not follow be said to be another plate's
-  // (`opened`), and a 202's delivery job be found (`awaiting`). Asked after every change of group
-  // once the opening has run, after a 202 the page could not read, and after a refusal at the
-  // next status that names a print of the user's the page cannot place; an answer asked before a
-  // change of group, or for an earlier 202, settles nothing.
+  // Asks GET /api/printer/mine, unless an ask of it is in flight (or `again`, for a 202 asked after
+  // that ask): its answer names the slice jobs of the delivery jobs that have not ended, and only an
+  // answer lets a print this page does not follow be said to be another plate's (`opened`), and a
+  // 202's delivery job be found (`awaiting`). Asked after a 202 the page could not read, and after a
+  // refusal at the next status that names a print of the user's the page cannot place; an answer for
+  // an earlier 202 settles nothing.
   function settle({ again = false } = {}) {
     if (settling && !again) return;
-    const asked = epoch;
     const wait = awaiting;
     mineAsked = null;
     const p = mine();
     settling = p;
     p.then((body) => {
       if (settling === p) settling = null;
-      if (asked !== epoch || !body) return;
+      if (!body) return;
       if (started) opened = true;
       if (wait && awaiting === wait) {
         awaiting = null;
-        const live = body.live;
-        if (isObject(live) && live.slice === wait.slice) followDelivery(live, { slice: wait.slice });
+        const live = livesOf(body).find((d) => d.slice === wait.slice);
+        if (live) followDelivery(live, wait);
       }
       tell();
     });
@@ -1182,10 +1189,10 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   }
 
   // elsewhere(delivery): whether the user's own delivery job `delivery` (the status's
-  // `current.delivery`) is known to be another plate's. Never one this page follows or followed in
-  // the current group, nor while a 202 of this page's awaits its following; one GET
+  // `current.delivery`) is known to be another plate's. Never one this page follows or followed,
+  // nor while a 202 of this page's awaits its following; one GET
   // /api/printer/mine named is another plate's when its slice job is not the plate's; any other is
-  // another plate's once GET /api/printer/mine has answered in the current group (the opening
+  // another plate's once GET /api/printer/mine has answered (the opening
   // then followed any print of this page's plate), since it was sent from another tab or browser.
   // Until it has, the status asks it again (`unplaced`, `settle`).
   function elsewhere(delivery) {
@@ -1196,29 +1203,6 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
 
   // ---- what changes around it
   store.subscribe((state, before) => {
-    if (state.group !== group) {
-      group = state.group;
-      epoch += 1;
-      drop();
-      followedHere.clear();
-      liveSlices.clear();
-      awaiting = null;
-      clearAside();
-      clearOther();
-      clearHalt();
-      warning.clear();
-      picture.clear();
-      latest = null;
-      noteEnd();
-      openingLive = false;
-      mineAsked = null;
-      settling = null;
-      // the new group's GET /api/printer/mine is asked when its status, asked at once, names a
-      // print of the user's (`unplaced`)
-      opened = false;
-      tell();
-      return;
-    }
     if (before && state.step !== before.step && noteOn !== null) { noteOn = null; tell(); }
     if (before && state.printerStatus !== before.printerStatus) {
       openingLive = false;
@@ -1230,7 +1214,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       const last = p ? p.last_print : null;
       if (last && last.sender && last.sender.you === true) {
         ended(last.delivery, timeOf(last.ended_at), endingOfLast(last), {
-          sentAt: timeOf(last.sent_at), description: typeof last.description === 'string' ? last.description : null,
+          sentAt: timeOf(last.sent_at), description: typeof last.description === 'string' ? last.description : null, printer: p.id,
         });
       }
       // the last ending of the same delivery job gives its honest time: exact, a span or a bound
@@ -1251,6 +1235,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       const ending = note();
       const step = store.get().step;
       const live = job && !FINAL.has(job.report.state);
+      const on = ending ? printerOf({ id: latest.delivery, printer: latest.printer }) : null;
       return {
         card: shownCard(),
         // the one line for how the user's latest print ended, and all of it: the note on the step
@@ -1259,7 +1244,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
         ended: ending,
         noteShown: Boolean(ending) && step !== 'send' && step === noteOn,
         // on the Send step, the card of how it ended in the note's place, above sending again
-        outcome: ending ? endedCard(latest, { name: printerName(), offsetMin, plate: doneSlice(), now: clock.now(), printer: printer(), picture: picture.state }) : null,
+        outcome: ending ? endedCard(latest, { name: nameOf(on), offsetMin, plate: doneSlice(), now: clock.now(), printer: on, picture: picture.state }) : null,
         button: live ? buttonLabel(job.report, job.printerAt) : null,
       };
     },
@@ -1270,15 +1255,15 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       return latest !== null && latest.delivery === delivery && note() !== null;
     },
     follow: followDelivery,
-    sent(slice, delivery) {
+    sent(slice, delivery, to = {}) {
       if (latest) { dismissed.add(latest.delivery); latest = null; noteEnd(); }
       panel.dropNotice(STILL_HERE_NOTICE);
       panel.dropNotice('print-not-followed');
       if (slicing.hold) slicing.hold(slice);
-      if (followDelivery(delivery, { slice })) { awaiting = null; return; }
+      if (followDelivery(delivery, { slice, ...to })) { awaiting = null; return; }
       // a 202 whose delivery job the page cannot read: the live one of this slice job, if any;
       // until GET /api/printer/mine answers, no print of the user's is said to be another plate's
-      awaiting = { slice };
+      awaiting = { slice, ...to };
       settle({ again: true });
     },
     live() {

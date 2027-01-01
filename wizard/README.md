@@ -16,7 +16,7 @@ relay and connector against a simulated printer on one machine; none of it has m
 Of stage 1 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
 the page reads the configuration in its new form, built on Thu 2026-12-17, joined with the
 real servers and shipped the same day: a
-filament list sorted by name with no colour, the header always naming the group, and
+filament list sorted by name with no colour, and
 the configuration read again whenever the user moves between steps or comes back to the page.
 Of stage 2 of that plan, built the same day and joined with the real servers against two
 simulated printers, shipped Sat 2026-12-19: the configuration area behind the gear, with its Printers
@@ -37,6 +37,9 @@ Of the user documentation, built on Mon 2026-12-21 and shipped that day: the hel
 screen and the help overlay with its eighteen help texts and its help lines, every link to a
 documentation page in one place, and the command that takes the documentation's pictures
 ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)).
+Of [the printer choice](../docs/plans/2027-01-01-printer-choice-plan.md), built against stand-ins
+for the front server: the printers of all the user's configurations in one menu, with the filaments
+and profiles that follow the printer chosen ([The configuration in use](#the-configuration-in-use)).
 What waits for the real printer, and for later phases, is listed in
 [What is to be built, by phase](#what-is-to-be-built-by-phase).
 This guide is its design: what a user sees and does at
@@ -57,7 +60,7 @@ points at what nobody has seen drawn and at what is not settled. The parts of th
    [Where to look first](#where-to-look-first)
 2. [The panel as a whole](#the-panel-as-a-whole): width, header, how the panel says
    something, who writes a failure's sentences, units, retrying
-3. [Signing in](#signing-in) and [The current group](#the-current-group), then
+3. [Signing in](#signing-in) and [The configuration in use](#the-configuration-in-use), then
    [The configuration area](#the-configuration-area) with the Printers section, and
    [Which printer a plate is for](#which-printer-a-plate-is-for)
 4. The five steps: [Parts](#the-parts-step), [Settings](#the-settings-step),
@@ -140,12 +143,12 @@ The plan's terms hold here. The ones this guide leans on, each in a sentence:
   and a closed tab. It is kept for each browser and for each address the page is opened
   at, and what the wizard keeps in it belongs to the signed-in user.
 - A **group** is the users who share one configuration and its printers: one Onshape company
-  or classroom, or a user alone who belongs to none. The **current group** is the one
-  group, of those a user belongs to, that the user is working in now. Most users belong to
-  one group and never meet the word. Every sentence a user reads calls it an "Onshape group"
+  or classroom, or a user alone. Every sentence a user reads calls it an "Onshape group"
   ("your Onshape group"), never a group alone.
-- The **configuration** is the current group's shared settings: PenguinSlicer's built-in
-  default with the group's own differences laid over it. It holds the filaments, each made
+- A **configuration** is the shared settings and printers of one group: PenguinSlicer's built-in
+  default with the group's own differences laid over it. A user has one for each of their Onshape
+  companies and classrooms, and one of their own, **Only me**. The **configuration in use** is the one
+  the chosen printer belongs to ([The configuration in use](#the-configuration-in-use)). It holds the filaments, each made
   from a filament of Orca's catalog and holding its own profiles, and whether uploaded files are
   read in inches or millimetres, and the printer types for download. A profile names no printer:
   the page works each profile out for the printer type and nozzle the plate is sliced for
@@ -393,13 +396,13 @@ role and its size, and a test refuses a style sheet that writes a size of its ow
 
 The header is the same on every step. Its first line holds "PenguinSlicer" and, at the
 right, the **help icon** and the **printer-status icon**: a small pill with a printer, a
-coloured dot and a word, which says at a glance whether the group's printers are free
+coloured dot and a word, which says at a glance whether the user's printers are free
 ([The printer-status icon](#the-printer-status-icon)). The help icon opens help for the screen
-the user is on ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)). Its
-second line names the
-configuration in use, "Config: 6238 (Popcorn Penguins)", with a gear after it that opens the
-configuration area ([The configuration area](#the-configuration-area)); its tooltip is
-"Configuration". Below that are the step tabs.
+the user is on ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)).
+Between the two icons is a gear that opens the configuration area
+([The configuration area](#the-configuration-area)); its tooltip is
+"Configuration". Below that are the step tabs. The header names no configuration: the printer
+chosen says which one is in use ([The configuration in use](#the-configuration-in-use)).
 
 **The step tabs.** From 480 px they are PenguinCAM's: a number, a name, and a check mark
 after the name of a finished step. Below 480 px they are five small numbered circles
@@ -420,8 +423,8 @@ until a request is answered and may hold a link or a button. When both apply the
 use is shown and the passing one is not, since a user whose click was held can see why
 from the step itself.
 
-**The plate summary.** The Parts step has none. From the Settings step on, three lines of
-text sit under the header, the same on every step and updated at once: the parts and
+**The plate summary.** Three lines of
+text sit under the header, the same on every step, the Parts step included, and updated at once: the parts and
 instances ("1 part · 1 instance"), then the filament and the profile ("PETG ·
 Structural") followed, while there are changes, by a pill that counts them ("+2 changes").
 A filament or profile name too long for the line is cut with an ellipsis, never wrapped,
@@ -453,7 +456,7 @@ It opens the **help overlay**, a dialog over the panel that shows the **help tex
 screen the user is on: each of the five steps, advanced settings, and each screen of the
 configuration area. Eighteen help texts cover every screen, and a fast test fails when a screen
 the wizard registers has none. A question or a conflict shown on a screen takes its screen's
-help text; the printer details, the Onshape group menu and the pages before signing in have
+help text; the printer details and the pages before signing in have
 none of their own, and with one of them open the icon shows the step's. A help text is about
 one screenful: a title, at most 140 words saying what the screen is for, the few things a user
 does there and the one thing that most often goes wrong, and one link at the bottom, "Read more:"
@@ -506,9 +509,9 @@ The screens below are written with these words.
 | **Notification** | A card at the top of a step, under the plate summary, closed with × | Something that happened and is on no row: a part that was not added, sending cancelled, work resumed. It belongs to its step and goes when the user leaves the step or as soon as it stops being true |
 | **Message** | A block in the body of a step: one sentence of what happened, one of what to do, and its buttons. Red when it holds the user on the step, amber when it is a caution, grey when it only informs, green when something was done. Every red message of the Parts step sits at the top of the step, under its title, and stays in sight there while the list of parts scrolls under it. On the Layout step, what holds Next is said at the top by its status line, one red line in the same style above the view, and the red messages with their buttons sit under the view, so that the view never moves on the page; a red message already showing stays in place while another comes or goes; a red message for something that happened once (a part that was not added) closes with ×, as a notification does, and closing it with the keyboard leaves the keyboard on the step. A part's name that is one long word wraps inside the box rather than running past its edge | Too many instances or different parts, a problem on the plate, a slice that failed, a printer that cannot take a send, a sign-in that could not be made |
 | **Card** | A white bordered box that holds a state for as long as it lasts | Slicing progress, the progress of the user's print, a busy printer |
-| **Joined box** | A small box that opens joined to the header element or icon it belongs to. Each has its own name, and the guide uses that name | The printer details, the change details, the colour key, and the group details that only a user in several groups sees |
+| **Joined box** | A small box that opens joined to the header element or icon it belongs to. Each has its own name, and the guide uses that name | The printer details, the change details and the colour key |
 | **Line** | One short sentence in a fixed place | A consequence the user cannot see; the panel line under the tabs |
-| **Confirmation** | The panel asking once more before something is lost: a small box joined to the control that was pressed, holding the question in one or two sentences and two buttons, the one that goes ahead and the one that keeps things as they are. Escape or a click elsewhere keeps things as they are | Remove all parts and changing the current group when there is work to lose, Reset all, Stop following, Unpair |
+| **Confirmation** | The panel asking once more before something is lost: a small box joined to the control that was pressed, holding the question in one or two sentences and two buttons, the one that goes ahead and the one that keeps things as they are. Escape or a click elsewhere keeps things as they are | Remove all parts, Reset all, Stop following, Unpair |
 
 The word **Details**, with a capital, is kept for one thing only: the folded part of a
 message, which the user opens by the word "Details" to read more.
@@ -879,36 +882,38 @@ signs in
 ([What the browser keeps](#what-the-browser-keeps-and-why-it-is-the-record)). The front
 server's part, ending the sign-in, is in [its guide](../front/README.md#signing-out).
 
-## The current group
+<a id="the-current-group"></a><a id="a-user-in-several-groups-outside-onshape"></a>
 
-A user in one group, which is nearly every user, has nothing to manage. The header's
-second line names the configuration in use, in plain words: "Config: 6238 (Popcorn
-Penguins)", by the name of the Onshape company or classroom, or by the user's own name
-for a user who belongs to none. For this user the name is plain text: there is no list
-of groups, no box of details about the group, no "Signed in as" and nothing to choose.
+## The configuration in use
 
-**Inside Onshape the group follows the document, where the user belongs to it.** When
-the panel opens, before it takes up a stored plate, the page asks who the user is,
-naming the company of the document the user has open. When the user is in that company,
-it is the current group. Otherwise (a document shared from another company, a public
-one, or one in no company) the current group is the one a tab would open in: the group
-of the tab's own plate while the user still has it, else the user's last choice, else
-the first of their groups. No choice is offered inside the panel, even to a user in
-several groups. A user who has just been added to an Onshape company has nothing to
-press: naming a company the sign-in does not list makes the front server read the
-user's groups again, once
-([the front server's guide](../front/README.md#groups-and-the-current-group)). That
-costs one call to Onshape, out of a yearly allowance, so when the user turns out not to
-be in the company the browser remembers it for a day and does not name that company
-again until then.
+A user has one configuration for each Onshape company or classroom they belong to, and one of
+their own, **Only me**. The page shows the printers of all of them together, in every document
+and in a browser tab alike. The user chooses a printer, never a configuration: the
+configuration in use is the one the chosen printer, or the chosen printer type for download,
+belongs to, and the filaments and profiles on offer are that configuration's. Neither the
+document open in Onshape nor the company it belongs to chooses anything. With no printer
+anywhere the configuration in use is Only me, or the one that lists the first printer type for
+download.
 
-**The configuration is always one the wizard can use.** A group that has changed nothing
-gets the built-in default, so a new group can slice without setting anything up. Every
-profile of the built-in default slices with supports on. Differences a group saved that
+A user with one configuration never reads its name on a step. With several, the names stand as
+headings: over each configuration's printers in the Printer menu and the printer details, and at
+the top of the open Filament and Profile menus.
+
+**Another printer, the same parts.** When the printer chosen belongs to another configuration, the
+parts and their layout stay, and the page looks in that configuration for the filament and the
+profile by the names the user had chosen. What it finds stays chosen, with the user's own changes
+to settings. What it does not find is replaced, and one line on the Settings step says so until
+the user's next choice: "Home P1P has no Structural profile for PETG. Standard is chosen.", or
+"Home P1P has no PLA set up. PETG and Structural are chosen." While the other configuration is being
+read, the Filament and Profile menus show the names chosen and do not open, and leaving the step is held,
+"Settings first: the filaments and profiles of the printer are being read."
+
+**The configuration is always one the wizard can use.** A configuration nobody has changed is
+the built-in default, so a new user can slice without setting anything up. Every
+profile of the built-in default slices with supports on. Saved differences that
 cannot be used are never the wizard's to handle: the front server serves the built-in
 default alone in their place, leaves the saved file untouched and writes an error to its log
-([the front server's guide](../front/README.md#the-configuration)). The header always names
-the group ("Config: 6238 (Popcorn Penguins)"), whatever the configuration holds. The steps say
+([the front server's guide](../front/README.md#the-configuration)). The steps say
 nothing of differences that could not be used; the configuration area says it at the top of
 each section: "The saved configuration of 6238 (Popcorn Penguins) cannot be used." and
 "PenguinSlicer uses its default until a change is saved here."
@@ -916,13 +921,13 @@ each section: "The saved configuration of 6238 (Popcorn Penguins) cannot be used
 **When the configuration is read again.** The page reads the configuration again whenever
 the user moves between steps, when the user comes back to the page from another tab or
 window, when the Filament or Profile menu opens (at most once a second), and when the
-configuration area closes or saves. So a change another user of the group makes reaches the
+configuration area closes or saves. So a change another user of the configuration makes reaches the
 page without a reload, and the user's own save is in use at once. A read
 that finds the configuration unchanged changes nothing. If the chosen filament or profile is
 gone from the new configuration, another takes its place and a notification in amber says
 which, in the wizard's own words: "PETG-CF is no longer in the configuration." or "Draft is
 no longer offered for PETG.", then "The parts now use PETG · Structural." A filament or
-profile the group renamed keeps the user's choice and changes, since the page follows it by
+profile renamed in the configuration keeps the user's choice and changes, since the page follows it by
 an identifier the configuration keeps, not by its name. Every part of the configuration, the
 printers, the printer types for download, the filaments with their profiles and the history, is
 edited in the configuration area ([The configuration area](#the-configuration-area)).
@@ -946,47 +951,26 @@ the page ignores a configuration from a front server older than one it has alrea
 from, so a filament the newer release adds never comes and goes; an answer the page cannot
 read yet, from a front server older than the page, is asked again quietly.
 
-### A user in several groups, outside Onshape
+### A configuration the user no longer has
 
-Choosing a group is only ever seen here: in a browser tab, by a user who belongs to more
-than one group. For that user the name on the header's second line is a button. A click
-opens the **group details** joined to it: the user's groups, one to a row, the current
-one checked. A click on another makes it the current group; a click elsewhere, Escape or
-the name again closes the group details. The choice is kept in the browser's storage
-until the user changes it, and it is the group a newly opened tab starts in. The change
-is made in one tab: another open tab goes on with its own group and its own plate. The
-tab opens the page again in the new group, a moment's navigation, so that the new group's
-configuration and printer are read as at any opening; nothing is lost by it, since the
-plate has just been emptied.
-
-**Changing the current group clears everything:** the parts, the layout, the settings
-and the slice, since all of them were made for the other group's configuration and
-printer. When there is work to lose, the wizard asks first, in a confirmation: "Change to
-FRC 1678? Your parts, layout and settings are cleared." A plate already sent goes on
-printing at its own printer, and the printer-status icon now shows the new group's
-printer.
-
-**A group the user no longer belongs to.** If the front server refuses the stored group
-(the user has left that company), the page takes the first of the user's groups, with an
-empty plate as after any change of group, and says so in a notification: the front
-server's sentence that the user is not in that group ("You are no longer in 6238 (Popcorn
-Penguins)."), then the wizard's own of what it did, "PenguinSlicer now uses FRC 1678's
-configuration and printer." The same is said when the page opens and finds that the group
-it was working in is no longer among the user's, as after signing in again once the user
-has left that company: the page asks the front server about that group once, and shows
-the front server's sentence with its own.
+If the front server refuses the configuration in use, because the user has left that Onshape
+company, the page reads the user's configurations and printers again and goes on with the
+parts as they are. The printer is gone from the list, so another is chosen by the rule for
+new parts, and the page says so as it does for any printer that is gone: "Shop H2S is no longer
+among your printers. The parts are now laid out for Home P1P." Nothing is cleared and the page
+does not open again. A plate found in the browser's storage for such a configuration is taken up
+in the same way.
 
 ### To be confirmed inside Onshape, in phase 4
 
-Two things about signing in and the group can only be confirmed with real Onshape. Each
+Two things about signing in can only be confirmed with real Onshape. Each
 is built on a belief, works in a lesser way if the belief is wrong, and is recorded in
 the server's log at the first use, so that the log shows which way it went.
 
-- **Whether Onshape tells a panel who the user is and which company they are working
-  in.** It is known to give the document and the element. Without the user, the page has
+- **Whether Onshape tells a panel who the user is.** It is known to give the document and the
+  element. Without the user, the page has
   nothing that tells it a different person is now signed in to Onshape, and PenguinSlicer
-  follows that person only when the sign-in is next made. Without the company, the
-  current group is the one a tab would open in.
+  follows that person only when the sign-in is next made.
 - **Whether the trip to Onshape can be made inside the panel without the user seeing
   it.** PenguinCAM, the Popcorn Penguins' CNC wizard, does not manage it: it shows a
   "Connect" button and signs in through a small window that closes itself. That is what
@@ -1278,11 +1262,16 @@ Each plate is laid out and sliced for its own **target**, a printer or a printer
 nozzle, and the plate's size is that printer type's. Only supported printers are offered. A new
 plate starts on the first of these that holds:
 
-1. the printer the user last sent to in this Onshape group, while it is still listed;
-2. the first printer that is connected, by name;
-3. the first printer, by name;
-4. the first printer type for download PenguinSlicer still offers, in the configuration's order;
-5. the built-in default's printer type, the H2S with its 0.6 mm High Flow nozzle.
+1. the **last printer**, the one the user last sent to, while it is still listed. The front server
+   keeps it for the user, so it is the same in every document, browser and computer;
+2. the first printer that is connected, in the order of the user's configurations and then by name;
+3. the first printer, in the same order;
+4. the first printer type for download PenguinSlicer still offers, in the same order of
+   configurations and then in the configuration's own;
+5. the built-in default's printer type, the H2S with its 0.6 mm High Flow nozzle, in Only me.
+
+The configuration in use is that of the target chosen so. When the list of printers is slow to come or
+refused, the page goes on without it, so that laying out, slicing and downloading still work.
 
 The nozzle chosen starts as the printer's fitted nozzle when PenguinSlicer slices for it, else
 the first of its listed nozzles that PenguinSlicer slices for, else the first nozzle
@@ -1300,8 +1289,8 @@ the old nozzle is no longer offered for the plate, and the parts are sliced agai
 one. A plate kept in the
 browser from before this rule keeps its nozzle as it is. A plate's target holds while its
 printer is listed and supported, or while its printer type is offered and either listed under
-For download or the Onshape group has no supported printer; so a printer type chosen before
-the group had a printer gives way to the first printer once one is added, saying nothing. When
+For download or the user has no supported printer; so a printer type chosen before
+the user had a printer gives way to the first printer once one is added, saying nothing. When
 the target was removed, the plate moves to the rule's next and says who removed it. A plate
 whose filament does not fit its new printer type moves to the first filament that fits, but
 never on the Send step: "PETG-CF cannot be printed on a Bambu Lab A1." and "The parts now use
@@ -1494,7 +1483,7 @@ again more coarsely by itself is for phase 4's design.
 ## The Settings step
 
 The step is for the common case, which must stay short: most prints use one filament and
-one of a few profiles. It has Filament, Printer, Nozzle and Profile, four quick changes and one
+one of a few profiles. It has Printer, Nozzle, Filament and Profile, four quick changes and one
 button.
 
 **Filament and Profile.** The Filament menu offers the configuration's filaments by name,
@@ -1511,27 +1500,32 @@ filaments by name puts G-Flex PETG first, and the start did not move with it. If
 Structural profile is gone, or cannot be printed on the printer, the start is PETG's first
 profile that can, or else the first filament by name that can.
 
-**Filament, Printer and Nozzle** (built in stage 2 of
-[the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
-Thu 2026-12-17). The four fields come in the order Filament, Printer, Nozzle, Profile.
-Filament, Printer and Nozzle are menus of rows, each row with a line under its name; Profile
+**Printer, Nozzle and Filament.** The four fields come in the order Printer, Nozzle, Filament,
+Profile, since the filaments and profiles on offer follow the printer.
+Printer, Nozzle and Filament are menus of rows, each row with a line under its name; Profile
 stays a plain dropdown menu.
 
-- **Printer** lists the Onshape group's supported printers by name, each with its state
-  ("Free", "Printing 61%, Sam Rivera", "Not connected", "Nozzle not known") and its fitted
-  nozzle ("Has a 0.6 mm High Flow nozzle."), then, under "For download", each printer type for
-  download by its model. With one printer and nothing for download it is a plain line. With no
+<a id="the-printer-menu"></a>
+
+- **Printer** lists every supported printer of the user's, by name, each with its state and the
+  nozzle it reports: "Free · 0.6 mm High Flow nozzle", "Printing, 42% · 0.4 mm standard nozzle", "Not
+  connected". A user with several configurations sees each one's name as a heading over its
+  printers; with one there is no such heading. The printer types for download follow: with one
+  configuration under the heading "For download", with several under the heading of the
+  configuration that lists them, after its printers, each with the line "For download". With one printer and
+  nothing for download the field is a plain line. With no
   supported printer the field is called **Printer type** and lists every printer type
-  PenguinSlicer slices for, under "For a download. This Onshape group has no printer yet." or
-  "For a download. PenguinSlicer cannot send to this Onshape group's printers yet." A printer
-  the plate's filament cannot be printed on is greyed, "Not for PETG". Choosing one sets the
-  plate's target and its usual nozzle ([Which printer a plate is for](#which-printer-a-plate-is-for)).
+  PenguinSlicer slices for, under "For a download. You have no printer yet." or
+  "For a download. PenguinSlicer cannot send to your printers yet." No printer
+  is greyed for the filament chosen, since the filament follows the printer. Choosing one sets the
+  plate's target and its usual nozzle ([Which printer a plate is for](#which-printer-a-plate-is-for)),
+  and with them the configuration in use ([The configuration in use](#the-configuration-in-use)).
 - **Nozzle** lists the printer's nozzles, the fitted one marked "on Shop H2S now" (green) or
   "last reported by Shop H2S" (grey, not connected), with "Shop H2S has not reported its nozzle
   yet." when it has not; for a printer type, the sizes and flows PenguinSlicer slices for.
 - **Filament** greys a filament that cannot be printed on the printer type and nozzle, "Not for
   this printer", and one the catalog has lost, "Can no longer be sliced". If none fits, "None
-  of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the
+  of the filaments in this configuration fits Shop H2S. Add one with Add a filament in the
   configuration." and Next is off.
 - **A quiet grey line under Profile** names the Orca print settings taken, "Print settings:
   Orca's 0.24mm Balanced Quality @BBL H2S 0.6 nozzle, with Structural's changes.", and says when Orca has
@@ -2327,7 +2321,7 @@ How fast it must be, and how that is to be proved, is in
 **When the configuration changes after the slice,** the result keeps its sliced file and ends,
 after its figures, with "The configuration changed after these parts were sliced." and Slice
 again, as the Send step does
-([The current group](#the-current-group), "A plate that is sliced keeps its sliced file").
+([The configuration in use](#the-configuration-in-use), "A plate that is sliced keeps its sliced file").
 
 ### A sliced plate that expires
 
@@ -2461,9 +2455,8 @@ on Thu 2026-12-17, from
 and joined with the real servers against two simulated printers: a second printer added from
 the page and sent to while the first prints.
 
-The card's Printer row is a menu of rows, the same rows as the Settings step's Printer, with "Has
-a 0.4 mm standard nozzle, not the 0.6 mm High Flow chosen." under a printer whose fitted nozzle
-is not the one chosen; with one printer it is plain text. Under it stand "Nozzle chosen: 0.6 mm
+The card's Printer row is a menu of rows, the same menu as the Settings step's Printer, with the
+printers of every configuration; with one printer it is plain text. Under it stand "Nozzle chosen: 0.6 mm
 High Flow" and, for a connected printer, "On Shop H2S now: …" (amber when it differs) or, for one
 not connected, "Last reported by Shop H2S: …". The chosen printer is the plate's target, and
 everything on the step describes it: the print card, the last print's ending, a printer that
@@ -2471,12 +2464,17 @@ cannot be connected to, and Print from.
 
 **Choosing another printer** keeps the nozzle chosen and works out once what the change means:
 
-- the same printer type and nozzle as the sliced plate: the sliced plate goes to it as it is;
+- the same printer type and nozzle as the sliced plate: the sliced plate goes to it as it is,
+  whichever configuration the printer is of;
 - a printer type without the nozzle chosen: "A Bambu Lab A1 has no High Flow nozzle. Choose a
   nozzle for Bench A1 on the Settings step." with **Change settings** and **Go back to Shop
   H2S**; nothing is sliced, and the plate keeps its target until Change settings is pressed;
 - a profile that printer type cannot take: the Settings step's amber line, with **Change
   settings**;
+- a printer whose configuration does not have the filament or the profile chosen, when the parts must
+  be sliced again: "Home P1P has no Structural profile for PETG. Choose a profile on the Settings
+  step.", or "Home P1P has no PLA set up. Choose a filament on the Settings step.", with **Change
+  settings** and Go back;
 - instances that do not fit the other plate as laid out: "1 of 1 instances do not fit on Bambu
   Lab X1 Carbon (256 × 256 mm) as they are laid out." with **Lay out for Bench X1**, which opens
   the Layout step ([What is on the step](#what-is-on-the-step));
@@ -2497,8 +2495,8 @@ PenguinSlicer slices for the fitted one; and "Shop H2S does not report its nozzl
 that it has a 0.6 mm High Flow nozzle." (grey, Send on).
 
 **A printer that is printing,** chosen: "Shop H2S can take a new print once this one ends.
-PenguinSlicer does not queue prints." When another supported printer is free and takes the
-plate as it is: "Bench H2S is free and can print these parts as they are laid out." with
+PenguinSlicer does not queue prints." When another supported printer, of any configuration, is free
+and takes the plate as it is: "Bench H2S is free and can print these parts as they are laid out." with
 **Choose Bench H2S**. A user's print on one printer keeps Send off on that printer only: the
 same user may send another plate to another printer at once.
 
@@ -2509,19 +2507,20 @@ section for its model; Send stays on), the plate-clear line, then the nozzle's g
 one printer connector, the plate-clear line names the printer connector after the printer.
 
 **With no supported printer**, under "Sliced file cannot be sent directly to printer.", the step
-says "This Onshape group has no printer yet." and "To add one, press No printer at the top of
-the panel.", or "PenguinSlicer cannot send to this Onshape group's printers yet." and "Each
+says "You have no printer yet." and "To add one, press No printer at the top of
+the panel.", or "PenguinSlicer cannot send to your printers yet." and "Each
 printer's line in the configuration says why."; Download stays.
 
 **When the plate's printer was removed** after it was sliced: "Alex Chen removed Shop H2S. Bench
 H2S is chosen in its place."
 
-A send names the printer; once accepted, that printer is remembered in the browser as the
-user's last printer in this Onshape group, where the next new plate starts. The page writes a
+A send names the printer and its configuration; once accepted, that printer is the
+user's last printer, where the next new plate starts, in any document and on any computer. A print
+being followed goes on being followed when another printer is chosen, and its card names the
+printer it runs on. The page writes a
 line to the log for each change of printer and what it led to. Sliced plates for several
 printer types are held only while the page is open, and a return to a printer type sliced
-before slices again. The print card after Send does not name which printer it follows when there
-are several; that is open ([Which printer a print card names](#which-printer-a-print-card-names)).
+before slices again.
 
 ### After Send
 
@@ -2680,7 +2679,7 @@ header and not on the Send step alone.
 | Waiting (amber) | The print waits for a person at the printer |
 | Not connected (grey) | The connector has not been heard from for two minutes; or the connector answers but cannot connect to the printer. The word was "Offline" until the design of a printer that cannot be connected to, which found it false in three of its nine cases (a printer that rejected the access code, accepted a login or answers pings is not offline). It is longer than the mockup's word and fits the header at the narrowest width, 320 pixels. A screen reader hears "PenguinSlicer is not connected to Bambu Lab H2S." and the case's first sentence |
 | A grey dot and "?" | PenguinSlicer does not recognise the status the printer is reporting, so nobody can tell whether it is free |
-| No printer (grey) | The current group has no printer paired |
+| No printer (grey) | The user has no printer in any configuration |
 | A grey dot and "…" | A printer is paired and nothing has been heard from it yet: for a few seconds after the front server restarts, for a few seconds after pairing, and while the wizard's own page shows that a sign-in could not be made ([Signing in](#signing-in)) |
 
 The word and the dot say only what the printer can do now. How the printer's last print
@@ -2752,7 +2751,8 @@ left out when it is not known.
 Built in stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)
 on Thu 2026-12-17, from
 [the printer-status icon](../docs/specs/2026-12-15-several-printers-design-details.md#the-printer-status-icon)
-of the several-printers design. The icon counts the Onshape group's supported printers only. A
+of the several-printers design. The icon counts the supported printers of all the user's
+configurations. A
 supported printer whose nozzle is not known reads "Nozzle not known", grey, and is never counted
 free, since a plate cannot be checked against it.
 
@@ -2763,16 +2763,16 @@ free, since a plate cannot be checked against it.
   connected", grey, when none is connected. The badge is that of the first printer whose last
   ending is news to this user. A screen reader hears "2 of 3 printers are free.", one sentence
   for each printer that is not free, then the badge's news.
-- **The printer details** are titled "Printers", one row a supported printer by name, with its
-  dot, its word, one line (who sent the print going and the time left, else "Printer connector:
+- **The printer details** are titled "Printers", one row a supported printer by name, under a
+  heading for each configuration when the user has several, with its dot, its word, one line (who sent the print going and the time left, else "Printer connector:
   Shop") and its badge. A row opens that printer's details as above, with "‹ Printers" to go
   back, under a second line "Bambu Lab H2S with a 0.6 mm High Flow nozzle · Printer connector:
   Shop · Serial number ending 7Q2X", which shows no IP address. They hold no pairing form, no
   Unpair, no Stop following and no fields to change the access code or the IP address: those are
   in the configuration area.
 - **With no supported printer**, "How to pair a printer" opens Add a printer connector in the
-  configuration area, under "PenguinSlicer cannot send to this Onshape group's printers yet."
-  when the group has printers PenguinSlicer cannot send to.
+  configuration area, under "PenguinSlicer cannot send to your printers yet."
+  when the user has printers PenguinSlicer cannot send to.
 - **While the configuration area is open**, the icon and its details sit in its band, as they
   do over advanced settings.
 
@@ -3049,7 +3049,7 @@ there are no permissions inside a group.
 A page that has lost what it had in memory (a refresh, a closed and reopened panel, a
 laptop opened after lunch) loses nothing of the user's work, because the work is in
 the browser's storage. A refreshed tab reads its own plate from there; a newly opened
-tab or panel takes up the user's most recently used plate of its current group, if it
+tab or panel takes up the user's most recently used plate, of whichever configuration, if it
 was used less than 12 hours ago and no other open tab holds it, and otherwise starts
 with an empty plate
 ([What the browser keeps](#what-the-browser-keeps-and-why-it-is-the-record)). The page
@@ -3171,9 +3171,8 @@ storage, up to a full plate for each tab, and it is accepted. What a stored plat
 | The group the plate was made in, and the user it belongs to | The same |
 | From stage 2, the plate's target (a printer, with its name and model, or a printer type) and the nozzle chosen, so a plate taken up again knows its size before the printers are read, with whether that nozzle is still only preselected, so that it goes on following the printer after a reload | The same |
 
-Beside the plates the storage keeps three small choices of the user's: how STL files are
-read, for a user in several groups outside Onshape the current group, and, from stage 2, the
-printer the user last sent to in each Onshape group, where a new plate starts. It also keeps,
+Beside the plates the storage keeps one small choice of the user's: how STL files are
+read. The last printer is kept by the front server, not here. The storage also keeps,
 for the news window (12 hours), the printer's endings whose badge this browser has drawn and
 those the user has seen, each for its group and printer, so that seeing an ending in one tab
 takes its badge away in every tab ([The last print's ending](#the-last-prints-ending)); a
@@ -3181,7 +3180,7 @@ different user signing in clears them with the plates.
 
 **Which plate a tab shows.** A tab keeps its plate through a refresh and through the
 page reloading itself. A newly opened tab, or a panel opened again, shows the user's most
-recently used plate of its current group, if that plate was used less than 12 hours ago
+recently used plate, of whichever configuration, if that plate was used less than 12 hours ago
 and no other open tab holds it; otherwise it starts with an empty plate. So a user who
 closes the panel and opens it again finds their plate, and a user who opens a second tab
 beside the first gets a new plate there. The tabs know which plates are held through a
@@ -3190,8 +3189,7 @@ never holds a plate for ever.
 
 **When a plate is dropped.** A plate in the browser's storage that no tab holds and that
 has not been used for 12 hours is dropped; a plate that an open tab holds is not dropped
-under it. A plate is also dropped when the user presses Remove all parts in its tab or changes
-the current group, and every plate is cleared when a different user signs in at the
+under it. A plate is also dropped when the user presses Remove all parts in its tab, and every plate is cleared when a different user signs in at the
 browser ([Signing in](#signing-in)), the plates other open tabs are showing included,
 since they are the previous user's work. A stored plate the page cannot read, one that
 is damaged or was written wrongly, is dropped rather than opened, unless a tab is showing
@@ -3536,12 +3534,11 @@ The wizard talks to nothing else, so this is everything it needs from outside. T
 requests are fixed in [their contract](../contracts/wizard-front-server.md), which is
 written in full. In words:
 
-- **Who the user is, and their groups,** to tie the stored work to its user, to name the
-  configuration in use and, for a user in several groups outside Onshape, to offer the
-  others; a way to make the trip to Onshape and come back to the same step; outside
+- **Who the user is, their configurations by name, and their last printer,** to tie the stored
+  work to its user, to head the menus and to start a new plate; a way to make the trip to Onshape and come back to the same step; outside
   Onshape, a way to sign out. The front server reads a user's groups again itself, so
   the wizard never asks for that.
-- **The current group's configuration,** whole and always usable: the built-in default with
+- **The configuration in use,** whole and always usable: the built-in default with
   the group's differences laid over it, with the group's name and a mark that tells the page
   whether anything changed since its last read, each time the page reads it. Where the saved
   differences cannot be used the front server serves the built-in default alone in their
@@ -3580,7 +3577,7 @@ written in full. In words:
   and unpair.
 - **From stage 2 of the plan before other Onshape groups:** a save of the configuration
   that refuses a save made on an older read, and tells who saved last and when; a check of a
-  profile's changes against a printer type and nozzle; the Onshape group's printers list, with
+  profile's changes against a printer type and nozzle; the list of the printers of all the user's configurations, and the printer types for download of each, with
   its printer connectors, the additions in hand and the printers removed, each printer with its
   model's standing, its nozzles and, for a sliced plate, whether it can take it; to pair, rename
   and remove a printer connector; to add, change and remove a printer; a printer's serial number,
@@ -3618,7 +3615,7 @@ to.
 |---|---|---|
 | Outside Onshape, a sign-in with Onshape that lasts thirty days from its last use; inside the panel, the Connect button with its small window and a sign-in that lasts as long as Onshape's | The front server, phases 3 and 4 | [Signing in](#signing-in) |
 | Signing out, outside Onshape | The front server, phase 3 | [Sign-out](#sign-out) |
-| A user's groups read again from Onshape by the front server itself: at every sign-in with Onshape, and inside the panel when a document's company is one the sign-in does not list | The front server, phases 3 and 4 | [The current group](#the-current-group) |
+| A user's groups read again from Onshape by the front server itself: at every sign-in with Onshape, and again after 30 days | The front server | [The configuration in use](#the-configuration-in-use) |
 | The printer's own name, sent by the connector when the printer is paired | Printer delivery, phase 5 | [The printer-status icon](#the-printer-status-icon) |
 | A request to stop following accepted only from the sender of the print | Printer delivery, phase 5 | [A print that has gone quiet](#a-print-that-has-gone-quiet) |
 | Whether Onshape tells a panel the user and the company | The Onshape integration, phase 4 | [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
@@ -3791,7 +3788,7 @@ guide holds in both, with these differences.
 | A part's units | The switch beside the upload area | The units of the Part Studio or Assembly |
 | Where to mend a broken part | "your CAD program" | "Onshape" |
 | Sign-in | Lasts thirty days from its last use; a trip to Onshape and back in the tab when it is missing; a Sign out link | One click on Connect the first time in a browser, with a small window that closes itself; after that it lasts as long as the user is signed in to Onshape and is not felt; no Sign out link |
-| The group | The user's one group; a user in several chooses | The company of the document the user has open, when the user is in it; otherwise the group a tab would open in; never chosen |
+| The configuration in use | That of the printer chosen | The same: the document the user has open chooses nothing |
 | The browser's storage | Shared by every tab at the same address, each tab with its own plate in it | Kept apart by Chrome from the tabs', although the address is the same; each Onshape tab with its own plate in it |
 | Width | Whatever the window gives | Whatever the user drags the panel to, from 320 px |
 | The History's Put back from a file and Download | The browser's file chooser and its download | The same, believed and not yet tried in real Onshape; each press of Put back from a file writes a line to the server's log saying how it ended, and a user whose chooser does not open puts the file back from a browser tab ([The History](#the-history)) |
@@ -3930,7 +3927,7 @@ that failed ([Who writes the sentences of a failure](#who-writes-the-sentences-o
 | What happened | Where it shows | Described under |
 |---|---|---|
 | A part cannot be used, or is over a limit | A notification on the Parts step | [A part that cannot be used](#a-part-that-cannot-be-used), [The limits on a plate](#the-limits-on-a-plate) |
-| The group's saved configuration cannot be read | Nowhere as a failure: the default is served, and the header names it | [The current group](#the-current-group) |
+| A saved configuration cannot be read | Nowhere on the steps: the default is served, and the configuration area says so | [The configuration in use](#the-configuration-in-use) |
 | The front server is slow or cannot be reached, or a progress stream is lost | The panel line, on every step | [When the server is slow](#when-the-server-is-slow-or-cannot-be-reached) |
 | An instance does not fit | The status line and red messages on the Layout step | [The placement rules](#the-placement-rules-and-what-each-problem-says) |
 | A slice waits, waits while the slicer restarts, is refused for lack of room, fails, runs too long, runs out of memory or would give a sliced file over 50 MB | The Preview step | [Slicing](#slicing), [When a slice fails](#when-a-slice-fails) |
@@ -4032,8 +4029,7 @@ row, which belongs to an item that is still open.
 | Screen or state | Where it is described |
 |---|---|
 | A sign-in that could not be made, the page after Sign out, and the Connect button inside Onshape's panel | [Signing in](#signing-in), [To be confirmed inside Onshape, in phase 4](#to-be-confirmed-inside-onshape-in-phase-4) |
-| The header naming the group's configuration, and a filament or profile gone when the configuration is read again | [The current group](#the-current-group) |
-| For a user in several groups outside Onshape: the group details, changing the current group, and a group the user no longer belongs to | [A user in several groups, outside Onshape](#a-user-in-several-groups-outside-onshape) |
+| A filament or profile gone when the configuration is read again, and a configuration the user no longer has | [The configuration in use](#the-configuration-in-use) |
 | The switch that says how STL files are read, and the Remove all parts button | [The Parts step](#the-parts-step) |
 | The slicing card without a Cancel button | [Slicing](#slicing) |
 | A sliced plate that expires, with the page open or found expired on return | [A sliced plate that expires](#a-sliced-plate-that-expires), [Coming back to running work](#coming-back-to-running-work) |
@@ -4052,7 +4048,7 @@ row, which belongs to an item that is still open.
 | A part the browser refuses to store | [What the browser keeps](#what-the-browser-keeps-and-why-it-is-the-record) |
 | The Send step in one column with one style of message, the card of the last print with sending again below it, and the estimate of a print's time left (the owner's testing of Sat 2026-12-05) | [The Send step](#the-send-step), [After Send](#after-send) |
 | A printer that cannot be connected to: the heading's second line, the case's text with "What to do" as a numbered list, the two fields of a change opened by quiet links in the pairing form's look, the grey troubleshooting details, the followed printer's notice and the Send step's four lines | [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to) |
-| The line "The configuration changed after these parts were sliced." with Slice again, on the Preview step's result and the Send step (stage 3 before other Onshape groups) | [The current group](#the-current-group) |
+| The line "The configuration changed after these parts were sliced." with Slice again, on the Preview step's result and the Send step (stage 3 before other Onshape groups) | [The configuration in use](#the-configuration-in-use) |
 | Advanced settings' Filament tab with its states, Save as profile's dialog, and a profile holding a lost setting refused before the slice (stage 3; the later mockup draws the area's screens, not these) | [Advanced settings](#advanced-settings) |
 | Still open to the owner, with its recommendation built: the printer-status icon and the printer details after a print is no longer followed | [After a print is no longer followed](#after-a-print-is-no-longer-followed) |
 
@@ -4085,7 +4081,7 @@ a new one. The 3D library is kept with the wizard's code, a newer release than t
 mockup's, published in the form the page loads as it is.
 
 On the page, the panel as a whole is built and matches the mockup at each width: the
-header with the configuration's name and its reload glyph, the step tabs as circles below
+header, the step tabs as circles below
 480 px and named from 480 px, the rule that a click on a later tab goes there only when
 every step before it allows it (and the line under the tabs saying which step holds it and
 why), the plate summary with its pill and the change details, Back and Next, the six ways
@@ -4093,9 +4089,8 @@ of telling, and the panel's own tooltip. Every request goes through one place, w
 what the front server needs to every request and retries as
 [When the server is slow](#when-the-server-is-slow-or-cannot-be-reached) says, with the
 line under the tabs counting down. When the page opens it asks who the user is, finds the
-tab's plate in the browser's storage, and reads the configuration of the current group and
-the list of settings; the header names the configuration in use, and the reload glyph reads
-it again, saying which filament or profile was replaced when the chosen one has gone. The
+tab's plate in the browser's storage, reads the printers, and then the configuration in use and
+the list of settings, saying at a later reading which filament or profile was replaced when the chosen one has gone. The
 browser's storage keeps a plate for each tab, through a refresh, with a lock the browser
 releases when a tab closes so that the next tab takes up the plate; it drops a plate nobody
 has used for 12 hours, clears every plate for a different user, and reports a refused or
@@ -4321,8 +4316,8 @@ joined suite runs it over the real chain (the last item below). Built:
   delivery names, even if the details are closed and opened again. An answer to a pairing that
   says it worked but whose printer the page cannot read is taken as a success only once the
   printer's status shows a printer; otherwise the page says the service's words. An
-  answer that arrives after the user changed group is about the other group's printer, so the page
-  shows nothing of it and asks for the current group's printer instead; only a wait for too many
+  answer that arrives once another configuration is in use is about that other configuration's printer, so the page
+  shows nothing of it; only a wait for too many
   tries is kept, since that limit is the user's own.
 - **The Send step with a printer**, as [The Send step](#the-send-step) and
   [When Send is not offered](#when-send-is-not-offered) describe it: the printer's name on the
@@ -4433,13 +4428,9 @@ against a stand-in for Onshape; it has not yet met real Onshape. A page whose re
 at a quiet moment, which now also waits while a box, a menu or a question is open over the panel;
 a page that comes back from the trip still refused shows the message with Sign in with Onshape in
 place of the step and does not leave again by itself. Sign out sits under Back and Next on every
-step. A user in several groups has the configuration's name as a button that opens the group
-details; changing the group asks first when there is work to lose and then opens the page again in
-the new group with an empty plate, which is a moment's navigation. A group the user no longer
-belongs to, whether a request is refused for it or the page finds it gone when it opens, is
-replaced by the first of the user's groups and said in a notification. Where the page runs is one
-piece of its own that says how the trip is made, whether there is a Sign out link and how the
-current group is chosen, so that the page in Onshape's panel in phase 4 changes those three
+step. Where the page runs is one
+piece of its own that says how the trip is made and whether there is a Sign out link, so that the
+page in Onshape's panel in phase 4 changes those two
 things and nothing else. Both stand-ins for the front server now refuse a request that changes
 something without the wizard's mark, as the front server does from this phase, so every test shows
 the page sends it. Whether progress reaches the page unheld through the hosts is measured by a
@@ -4463,8 +4454,6 @@ What a user sees that changed:
   Filament menu shows no colour, since the configuration no longer holds one.
 - **A new plate still starts on PETG · Structural,** as it did before, though G-Flex PETG now
   comes first in the list.
-- **The header always names the group** ("Config: 6238 (Popcorn Penguins)"), never
-  "PenguinSlicer default".
 - **The configuration is read again** at every move between steps, when the user comes back
   to the page and when the Filament or Profile menu opens (at most once a second); a filament
   or profile that went says so, ending "The parts now use PETG · Structural."
@@ -4509,10 +4498,9 @@ added from the page and sent to while the first prints. Shipped Sat 2026-12-19. 
 
 What reaches a printer is unproven at the H2S and on any printer but the simulated one. Not built
 yet: keeping a plate's sliced files for other printer types beyond the page's memory, and
-showing one again on return to its printer type. Three behaviours are open:
-[Saving while the slice service cannot be reached](#saving-while-the-slice-service-cannot-be-reached),
-[Choosing a printer type of another plate size at the Send step](#choosing-a-printer-type-of-another-plate-size-at-the-send-step)
-and [Which printer a print card names](#which-printer-a-print-card-names).
+showing one again on return to its printer type. Two behaviours are open:
+[Saving while the slice service cannot be reached](#saving-while-the-slice-service-cannot-be-reached)
+and [Choosing a printer type of another plate size at the Send step](#choosing-a-printer-type-of-another-plate-size-at-the-send-step).
 
 Of stage 3 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md),
 which brings the screens that edit filaments and profiles and the History, the page's part is
@@ -4531,7 +4519,7 @@ joined with the real front server. Shipped Sun 2026-12-20. What a user sees:
   holding a setting PenguinSlicer no longer has refused before the slice
   ([Advanced settings](#advanced-settings)).
 - **A sliced plate keeps its sliced file when the configuration changes,** with the line and
-  Slice again on the Preview and Send steps ([The current group](#the-current-group)).
+  Slice again on the Preview and Send steps ([The configuration in use](#the-configuration-in-use)).
 
 What stays believed: the file chooser and Download inside real Onshape's panel. The page's line
 for Put back from a file records the chooser's first use, and another records each press of a
@@ -4551,16 +4539,30 @@ place; and the command that takes the documentation's pictures
 believed: the overlay and its new tab inside real Onshape's panel, which the help lines show at
 their first use there.
 
+Of [the printer choice](../docs/plans/2027-01-01-printer-choice-plan.md), the five steps, the header
+and the printer details are built, tested against stand-ins for the front server and not yet joined
+with the real one:
+
+- **The printers of every configuration in one menu,** on the Settings and Send steps and in the
+  printer details, and the filaments and profiles that follow the printer chosen
+  ([The configuration in use](#the-configuration-in-use)).
+- **A new plate starts on the last printer,** kept by the front server
+  ([Which printer a plate is for](#which-printer-a-plate-is-for)).
+- **The gear on the top line, and the plate summary on every step** ([The header](#the-header)).
+- **A send and a print that is followed** name their own printer and its configuration
+  ([Choosing the printer at the Send step](#choosing-the-printer-at-the-send-step)).
+
 | Phase | What of the wizard is built |
 |---|---|
-| 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header naming the configuration in use, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
-| 3, hosted | Signing in with Onshape by the page's own trip, Sign out, choosing a group for a user in several, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
-| 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's, and the group that follows the document. After the first use in real Onshape (Sun 2026-12-06), built against the fakes: the one policy for retrying with Try now and Stop, three tries for a request that costs a call to Onshape, the sign-in checked when the panel opens, Connect centred in place of a step, a repeat click that costs nothing, and an arriving row that says it is waiting |
+| 2, one machine | The page opened directly in a browser, signed in by the front server's development identity through the page's own sign-in trip. The stored work tied to its user, every stored plate cleared for a different user. The panel, the header, and all five steps: parts from binary STL files, with the switch that says how they are read, and Remove all parts; the Settings step and advanced settings; the Layout step with laying on a face, auto-orient, Arrange and the placement check; the Preview step with slicing, every slice failure and the layer preview; the Send step with Download as its one button. The workers. The browser's storage with a plate for each tab, sending each part once, coming back, progress streams, retrying, and reloading for a new version. The wizard's reports about itself. The mark on every request that changes something (checked by the front server from phase 3) |
+| 3, hosted | Signing in with Onshape by the page's own trip, Sign out, and the message in place of the step for a page that comes back from a trip still not signed in. A trip that fails at Onshape ends on the front server's plain page, not the wizard's |
+| 4, inside Onshape | The page in Onshape's panel, with parts picked in Onshape and their units, its storage kept apart from a tab's, the Connect button with its small window and the sign-in that follows Onshape's. After the first use in real Onshape (Sun 2026-12-06), built against the fakes: the one policy for retrying with Try now and Stop, three tries for a request that costs a call to Onshape, the sign-in checked when the panel opens, Connect centred in place of a step, a repeat click that costs nothing, and an arriving row that says it is waiting |
 | 5, the real printer | The printer-status icon and the printer details; pairing and unpairing; Send, the print card (also for a print the user did not send), Cancel sending, Stop following; the card of the last print on the Send step and the last-print note elsewhere; the estimate of a print's time left; coming back to the Send step. The paired printer's name on the Layout step's line of figures was replaced in stage 2 |
-| Before other Onshape groups, stage 1 | The configuration read in its new form and worked out from Orca's catalog for the H2S with its 0.6 mm High Flow nozzle, read again at every step move, on coming back to the page and when a menu opens; filaments by name with no colour; a new plate on PETG · Structural; the header always naming the group; the choice kept through a rename |
+| Before other Onshape groups, stage 1 | The configuration read in its new form and worked out from Orca's catalog for the H2S with its 0.6 mm High Flow nozzle, read again at every step move, on coming back to the page and when a menu opens; filaments by name with no colour; a new plate on PETG · Structural; the choice kept through a rename |
 | Before other Onshape groups, stage 2 | The gear and the configuration area with the Printers section and For download; the printers list; each plate's own target and nozzle chosen; the Settings step's Printer and Nozzle with the check of the profile; the Layout step's sizes and the move around the centre; the Send step's printer choice; the icon and its details for several printers. Not built: sliced files for other printer types kept beyond the page's memory |
 | Before other Onshape groups, stage 3 | A section for each filament with its profiles and its name, Remove this filament, Add a filament from the catalog; a profile's screen with its advanced settings, Add a profile and Remove this profile; the History with Download, Put back and Put back from a file, and the page's line for the file chooser; advanced settings' Filament tab and Save as profile; a profile holding a lost setting refused before the slice; a sliced plate keeping its sliced file when the configuration changes, with Slice again |
 | The user documentation | The help icon on every screen and the help overlay with eighteen help texts, its help lines, every link to a documentation page in one place, and the command that takes the documentation's pictures |
+| The printer choice | One Printer menu over every configuration, with filaments and profiles that follow the printer; the last printer as the start of a new plate; the gear on the top line; the plate summary on every step; sends and followed prints that name their printer's configuration |
 
 ## What is undecided or unmeasured
 
@@ -4766,22 +4768,6 @@ first depends on timing. Go back puts everything back.
 **Recommended:** move the parts only on the press, as the design says, as a piece of work of its
 own ([its backlog entry](../docs/plans/penguin-slicer-plan.md#a-change-of-plate-size-at-the-send-step)).
 Not known: how often a group's printers differ in plate size.
-
-#### Which printer a print card names
-
-**What it is.** After Send, the print card follows the user's print. With several printers the
-card does not say which printer the print is on.
-
-**What is built.** The card follows the print on the printer chosen when it was sent and
-names no printer; the printer-status icon's details name it with its row.
-
-| Option | What a user sees | What it costs |
-|---|---|---|
-| Keep it as built | A card with no printer's name | Nothing. A user who sent to two printers cannot tell the cards' printers apart on the card |
-| Name the printer on the card | "Printing on Shop H2S" or the like | A sentence and the card's look, which no mockup drew |
-
-**Recommended:** name the printer on the card when the Onshape group has more than one. Not
-known: how often one user follows prints on two printers at once.
 
 ### Unmeasured
 

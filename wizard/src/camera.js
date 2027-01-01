@@ -30,20 +30,22 @@ export function takenLine(takenAt, now, offsetMin) {
   return minutes >= 1 ? CAMERA_TAKEN_AGO(time, hoursMinutes(minutes)) : CAMERA_TAKEN(time);
 }
 
-// createCamera({api, clock, decoder, notShown}):
+// createCamera({api, clock, decoder, notShown, configurationFor}): `configurationFor(printerId)` the
+// configuration the printer is in, which its requests name (the one in use when it gives none).
 //   takePicture(printerId, {signal}) resolves to
 //     {ok: true, id, url, takenAt, light}: the picture's id, an address the browser has already
 //       decoded as an image, so an <img> given it shows the picture, when it was taken in the page's own milliseconds, and `light` (`as_it_was`, `turned_on` or `off`); or
 //     {ok: false, report: {message, remedy}}, with no id: a picture that arrived and cannot be shown
 //       is one of these, so an id is never held for a picture nobody could see. It never throws.
 //   notShown({printer, picture, reason}) is told a picture that arrived and could not be shown.
-export function createCamera({ api, clock, decoder, notShown = () => {} }) {
+export function createCamera({ api, clock, decoder, notShown = () => {}, configurationFor = () => undefined }) {
   async function fetchPicture(printerId, signal) {
     const path = `/api/printer/printers/${encodeURIComponent(printerId)}/pictures`;
-    const asked = await api.post(path, { signal });
+    const group = configurationFor(printerId);
+    const asked = await api.post(path, { signal, group });
     if (!asked.ok) return asked;
     for (;;) {
-      const got = await api.get(`${path}/${encodeURIComponent(asked.body.picture)}`, { signal });
+      const got = await api.get(`${path}/${encodeURIComponent(asked.body.picture)}`, { signal, group });
       // 202: still being taken; the front server held the request, so it is asked again at once
       if (!got.ok || got.status !== 202) return got;
     }

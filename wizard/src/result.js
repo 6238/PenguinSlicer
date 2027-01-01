@@ -13,6 +13,7 @@
 // beside `sliced`; and the line "The configuration changed after these parts were sliced." with
 // Slice again (`changed()`), shown on the result and on the Send step while a newer configuration
 // waits (the store's `configurationWaiting`).
+import { configurationComing } from './configurations.js';
 import { EXPIRED_CODE, STILL_HERE_NOTICE, clockText, isDetails } from './slicing.js';
 import * as R from './result-sentences.js';
 import { CONFIG_CHANGED_AFTER_SLICE, badAnswer } from './sentences.js';
@@ -111,8 +112,11 @@ export function createResult({ api, slicing, store, panel, geometry, save, takeW
     // {text, action, run}, run() taking the configuration waiting (Slice again: a plate the newer
     // configuration changes is then no longer the sliced plate, and slicing.js slices it again,
     // from the Send step on the Preview step); null with no sliced plate or nothing waiting.
+    // The configuration of another printer chosen on the Send step waits without this line: nothing
+    // changed after the slice, and the parts go to that printer as they are.
     changed() {
-      if (!done() || !store.get().configurationWaiting) return null;
+      const { configurationWaiting: mark } = store.get();
+      if (!done() || !mark || configurationComing(store.get())) return null;
       return { text: CONFIG_CHANGED_AFTER_SLICE, action: SLICE_AGAIN, run: () => takeWaiting() };
     },
 

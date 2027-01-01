@@ -75,25 +75,29 @@ const catalogRow = (catalogPrinters, type) => (Array.isArray(catalogPrinters)
   : null);
 const printerTarget = (p) => ({ printer: p.id, name: p.name });
 
-// targetFor({printers, downloadPrinters, lastPrinter, catalogPrinters}): a new plate's target, the
-// first that holds, every printer that is not supported skipped at every step: (1) `lastPrinter`
-// (the printer id of the user's last accepted send in this Onshape group) when it is still listed;
-// (2) the first connected printer by name; (3) the first printer by name; (4) the first printer
-// type for download the catalog offers, in the configuration's order; (5) BUILT_IN_TARGET.
-// {printer: <id>, name} or {printer_type: {printer, nozzle_flow}}.
-export function targetFor({ printers = [], downloadPrinters = [], lastPrinter = null, catalogPrinters = [] } = {}) {
-  const usable = (Array.isArray(printers) ? printers : []).filter((p) => supported(p, catalogPrinters)).sort(byName);
-  const last = lastPrinter ? usable.find((p) => p.id === lastPrinter) : null;
-  if (last) return printerTarget(last);
-  const connected = usable.find((p) => isConnected(p));
-  if (connected) return printerTarget(connected);
-  if (usable.length) return printerTarget(usable[0]);
-  const download = (Array.isArray(downloadPrinters) ? downloadPrinters : []).find((type) => {
-    const row = type && catalogRow(catalogPrinters, type);
+// targetFor({configurations, printers, downloadPrinters, lastPrinters, catalogPrinters}): where new
+// parts start, {target, group}, `group` the id of the target's configuration. The first that holds,
+// every printer that is not supported skipped at every step: (1) the first of `lastPrinters` (the
+// printer of the user's last accepted send; from a browser's own records of before, one for each
+// configuration) still listed; (2) the first connected printer, in the configurations' order and by
+// name; (3) the first printer, in the same order; (4) the first printer type for download the
+// catalog offers, in the configurations' order and each one's own; (5) BUILT_IN_TARGET, in the
+// first configuration. The target is {printer: <id>, name} or {printer_type: {printer, nozzle_flow}}.
+export function targetFor({ configurations = [], printers = [], downloadPrinters = [], lastPrinters = [], catalogPrinters = [] } = {}) {
+  const place = (item) => { const at = configurations.findIndex((c) => c.id === item.configuration); return at === -1 ? configurations.length : at; };
+  const inOrder = (a, b) => place(a) - place(b);
+  const starts = (target, group) => ({ target, group: group ?? configurations[0]?.id ?? null });
+  const usable = (Array.isArray(printers) ? printers : []).filter((p) => supported(p, catalogPrinters))
+    .sort((a, b) => inOrder(a, b) || byName(a, b));
+  const last = lastPrinters.map((id) => usable.find((p) => p.id === id)).find(Boolean);
+  const printer = last ?? usable.find((p) => isConnected(p)) ?? usable[0];
+  if (printer) return starts(printerTarget(printer), printer.configuration);
+  const download = (Array.isArray(downloadPrinters) ? [...downloadPrinters] : []).filter(Boolean).sort(inOrder).find((type) => {
+    const row = catalogRow(catalogPrinters, type);
     return row && row.offered !== false;
   });
-  if (download) return { printer_type: { printer: download.printer, nozzle_flow: download.nozzle_flow } };
-  return BUILT_IN_TARGET;
+  if (download) return starts({ printer_type: { printer: download.printer, nozzle_flow: download.nozzle_flow } }, download.configuration);
+  return starts(BUILT_IN_TARGET);
 }
 
 const asStandard = (nozzle) => ({ diameter_mm: nozzle.diameter_mm, flow: nozzle.flow ?? 'standard' });

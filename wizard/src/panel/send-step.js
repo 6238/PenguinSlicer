@@ -144,15 +144,12 @@ export function createSendStep(section, { slicing, result, store, root, sending 
   // The printer choice's menu, made once and kept, so that a row under the pointer or the focus on
   // the menu outlives each answer of the printers list.
   const pick = createPickMenu({ id: 'send-printer-choice', label: T.PRINTER_ROW, onPick: (key) => { if (sending) sending.choosePrinter(key); } });
-  const pickRows = (rows) => rows.map((r) => (r.heading ? r : {
-    key: r.key, label: r.label, state: r.state, stateCls: r.stateClass, line: r.line, disabled: r.disabled, title: r.title,
-  }));
   // The Printer row's content: the menu, or the plain name, then the nozzle's lines.
   function printerRow(choice) {
     const parts = [];
     if (choice.single) parts.push(el('span', 'big', choice.label ?? ''));
     else {
-      pick.set(pickRows(choice.rows), choice.chosen);
+      pick.set(choice.rows, choice.chosen);
       parts.push(pick.node);
     }
     if (choice.nozzleLines.length) {
@@ -398,7 +395,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       if (v.message && !said) rows[v.kind === 'nozzle' ? 'refusal' : 'state'].push(stateMessage(v.message));
       if (v.line) {
         // (a fact, so a message of the family with the blue edge, never a grey line of its own)
-        const fact = message({ kind: 'info', what: v.line });
+        const fact = message({ kind: 'info', what: v.line, todo: v.lineTodo });
         fact.classList.add('printer-line');
         rows.state.push(fact);
       }

@@ -218,9 +218,12 @@ class Wizard:
         server of phase 2 answers to the page's one ask for the printer's status: the answer that
         hides the icon, not a problem of the page. Likewise the 404 a front server of before stage
         2 answers to the page's first ask for the printers list (GET /api/printers), after which
-        the page reads GET /api/printer as built and asks the list no more."""
+        the page reads GET /api/printer as built and asks the list no more; and the 404 either
+        answers to GET /api/configurations, which neither knows."""
         url = (message.location or {}).get("url", "")
         path = urllib.parse.urlsplit(url).path
+        if path == "/api/configurations":
+            return self.server.before or self.server.printers_before
         if path == "/api/printers":
             return self.server.printer is None or self.server.before or self.server.printers_before
         return self.server.printer is None and path == "/api/printer"

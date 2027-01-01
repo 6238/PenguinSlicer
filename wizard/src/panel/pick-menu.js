@@ -12,9 +12,10 @@
 // arrows move between the rows that can be picked, Enter or Space picks.
 import { el } from './telling.js';
 
-// createPickMenu({id, label, onPick}) is {node, button, set(rows, chosen), isOpen(), close()}: `rows`
-// as settings-choice.js gives them, `chosen` the chosen row's key; `onPick(key)` is told a row other
-// than the chosen one was picked.
+// createPickMenu({id, label, onPick}) is {node, button, set(rows, chosen, {waits}), isOpen(), close()}:
+// `rows` as settings-choice.js gives them, `chosen` the chosen row's key, `waits` while the menu is not
+// to open (its rows are still to come); `onPick(key)` is told a row other than the chosen one was
+// picked. A row's `closed`, {state, stateCls}, is a state the button alone shows (the Send step's).
 export function createPickMenu({ id, label, onPick }) {
   const node = el('div', 'pick');
   const button = el('button', 'pick-btn');
@@ -71,7 +72,9 @@ export function createPickMenu({ id, label, onPick }) {
   const passive = (span) => { span.style.pointerEvents = 'none'; return span; };
 
   let drawn = null;
-  function set(newRows, newChosen) {
+  function set(newRows, newChosen, { waits = false } = {}) {
+    button.disabled = waits;
+    if (waits) close();
     // drawn again only when something changed, so that an open list keeps its focus
     const now = JSON.stringify([newRows, newChosen]);
     if (now === drawn) return;
@@ -80,7 +83,8 @@ export function createPickMenu({ id, label, onPick }) {
     chosen = newChosen;
     const current = rows.find((r) => r.key !== undefined && r.key === chosen) ?? rows.find((r) => r.key !== undefined) ?? null;
     button.replaceChildren(passive(el('span', 'pick-label', current ? current.label : '')));
-    if (current && current.state) button.append(passive(stateNode(current)));
+    const closed = current && (current.closed ?? current);
+    if (closed && closed.state) button.append(passive(stateNode(closed)));
     button.append(passive(el('span', 'pick-chev')));
     button.setAttribute('aria-label', current ? `${label}: ${current.label}` : label);
     list.replaceChildren(...rows.map((r) => {

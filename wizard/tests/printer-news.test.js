@@ -81,7 +81,7 @@ async function tab(b, { user = 'u1', lines = [], where = { group: 'g1', printer:
     openRecords: () => b.records.open(), locks: b.locks.forTab(`t${Math.random()}`), tab: new FakeTab(), clock: b.clock,
     newId: () => { n += 1; return `plate-${n}-${Math.random()}`; }, report: () => {},
   });
-  await storage.begin({ user, groups: [{ id: 'g1', name: 'Group' }] });
+  await storage.begin({ user, configurations: [{ id: 'g1', name: 'Group' }] });
   const seen = createSeenEndings({
     storage, clock: b.clock, line: (what, fields) => lines.push({ what, ...fields }), where: () => where,
   });

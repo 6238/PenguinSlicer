@@ -13,13 +13,14 @@ import { openWizard } from '../src/opening.js';
 import { createStore } from '../src/state.js';
 import { createStorage } from '../src/storage.js';
 import { FakeClock, settle } from './fakes/clock.js';
-import { FakeFrontServer, VERSION, builtInDefaultAnswer, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, VERSION, builtInDefaultAnswer, choosingExample, steps } from './fakes/front_server.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 
-const ME = example('wizard-front/me.json');
+const ME = choosingExample('wizard-front/me.json');
+const waits = (revision) => ({ revision, default_version: newer(revision).default_version, configuration: ME.configurations[0].id, missing: null, ids: null, catalog_filament: null });
 
 function newer(revision) {
-  const body = builtInDefaultAnswer(ME.groups[0].name);
+  const body = builtInDefaultAnswer(ME.configurations[0].name);
   body.configuration.filaments.push({ id: 'x7m2k9qa', name: 'Teal PLA', catalog_filament: 'Generic PLA', profiles: [{ id: 'q2w8e4rt', name: 'Standard', purpose: 'everyday parts', layers: 'medium', overrides: {}, filament_overrides: {} }] });
   return { ...body, revision };
 }
@@ -45,7 +46,7 @@ test('a newer configuration waits while the rule says so, and Slice again (takeW
   page.server.script('GET', '/api/configuration', steps.answer(200, newer('r2')), steps.answer(200, newer('r2')));
   await page.panel.reload();
   assert.equal(names(page.store).includes('Teal PLA'), false);
-  assert.deepEqual(page.store.get().configurationWaiting, { revision: 'r2', default_version: newer('r2').default_version });
+  assert.deepEqual(page.store.get().configurationWaiting, waits('r2'));
   let told = 0;
   page.store.subscribe(() => { told += 1; });
   await page.panel.reload();
@@ -79,7 +80,7 @@ test('the user\'s own save is taken at once, even behind a read already in fligh
   const own = page.panel.reload({ ownSave: true });
   page.server.made('GET', '/api/configuration').at(-1).held.release(steps.answer(200, newer('r2')));
   await first;
-  assert.deepEqual(page.store.get().configurationWaiting, { revision: 'r2', default_version: newer('r2').default_version }, 'the read begun before the save waits');
+  assert.deepEqual(page.store.get().configurationWaiting, waits('r2'), 'the read begun before the save waits');
   await own;
   assert.equal(page.store.get().configurationWaiting, null);
   assert.ok(names(page.store).includes('Teal PLA'));

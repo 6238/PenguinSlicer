@@ -41,7 +41,7 @@ async function openPage(b = browser(), { configuration = DEFAULT, table = TABLE,
   const reports = [];
   const storage = createStorage({ openRecords: () => b.records.open(), locks: b.locks.forTab('A'), tab: b.tab, clock: b.clock, newId: b.newId, report: (what, f) => reports.push({ what, ...f }) });
   const settings = createSettings({ store, storage });
-  const { plate, group } = await storage.begin({ user: ME.user.id, groups: ME.groups });
+  const { plate, group } = await storage.begin({ user: ME.user.id, configurations: ME.groups });
   const stored = plate.settings;
   const f = filament ?? stored.filament ?? configuration.filaments[0].name;
   const fil = configuration.filaments.find((x) => x.name === f) ?? configuration.filaments[0];

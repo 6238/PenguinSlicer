@@ -21,6 +21,10 @@ export const severalConfigurations = (configurations) => (configurations || []).
 // in `configuration`; one from a front server of before names none and is of the one asked.
 export const configurationOf = (item, asked) => item.configuration ?? asked;
 
+// Whether the store still holds another configuration than the one in use: a printer of another
+// configuration was chosen and that one's filaments and profiles have not been taken yet.
+export const configurationComing = (state) => state.configurationOf != null && state.configurationOf !== state.group;
+
 const LISTS = ['printers', 'connectors', 'additions', 'removed'];
 
 // The printers list (GET /api/printers) of one configuration alone, out of the list over every

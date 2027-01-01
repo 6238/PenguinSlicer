@@ -75,7 +75,7 @@ test('the picture shown stays, with its time, when the warning changes, when an 
   assert.equal(t.picture().shown.id, 'c2');
 });
 
-test('a picture is of its own print: another print\'s card starts without one, and a change of group drops it', async () => {
+test('a picture is of its own print: another print\'s card starts without one', async () => {
   const t = await setUp(BED);
   await t.take(picture(t));
   await showing(t, BED, (p) => Object.assign(p.current, { print: 'j00000002', delivery: 'j00000002' }));
@@ -84,15 +84,13 @@ test('a picture is of its own print: another print\'s card starts without one, a
   assert.equal(t.picture().shown, null, 'another printer');
   await showing(t, BED);
   assert.equal(t.picture().shown.id, 'c1');
-  t.printing.picture.clear();
-  assert.equal(t.picture().shown, null);
 });
 
 test('a picture on its way when it is put away is not shown', async () => {
   const camera = fakeCamera();
   const t = await setUp(BED, { camera });
   const asked = t.printing.picture.take(t.picture().of);
-  t.printing.picture.clear();
+  t.printing.picture.close();
   camera.give(picture(t));
   assert.deepEqual(await asked, { ok: false });
   assert.equal(t.picture().shown, null);

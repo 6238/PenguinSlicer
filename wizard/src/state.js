@@ -1,16 +1,28 @@
-// What the panel shows, in one place: the step, who the user is and the current group, the
-// configuration and its name, the table of settings, the plate summary's figures. Each change is
+// What the panel shows, in one place: the step, who the user is, the configuration in use and its
+// name, the table of settings, the plate summary's figures. Each change is
 // told to every listener at once, so that every part of the panel is drawn from the same state.
 // It lives in the page's memory only: the record of the user's work is the browser's storage
 // (storage.js), which opening.js keeps in step with it.
 //   step          'parts', 'settings', 'layout', 'preview' or 'send'
 //   user          {id, name} from /api/me, or null before it is read
-//   groups        the user's groups from /api/me, [] before it is read
-//   group         the current group's id, or null before /api/me is read
+//   groups        the user's Onshape groups from /api/me, [] before it is read
+//   configurations every configuration of the user's, [{id, name}] in the front server's order
+//                 (configurations.js), [] before /api/me is read
+//   lastPrinters  the printer ids new parts start on, the first still listed: that of the user's
+//                 last accepted send, or, until the front server has one, this browser's own records
+//                 of before (opening.js)
+//   group         the id of the configuration in use, that of the plate's target (plate-target.js
+//                 keeps the two together), or null before /api/me is read. It may change at any time
 //   plateId       the tab's plate's plate_id, or null before the storage is opened
 //   configuration the configuration document from /api/configuration, or null
+//   configurationOf the id of the configuration `configuration` is of, or null: another than
+//                 `group` while the one in use is read, or waits beside the sliced parts
+//                 (configurations.js's configurationComing)
 //   configSource  its `source`, 'group' or 'default', or null
-//   configName    the configuration's `name`, shown after "Config: ", or null
+//   configName    the configuration's `name`, or null
+//   downloadPrinters the printer types for download of every configuration, [{printer, nozzle_flow,
+//                 configuration}], from GET /api/configurations; null before it is read and against
+//                 a front server of before
 //   configurationFor the printer type and nozzle ({printer, nozzle_flow}) the configuration is
 //                 worked out for (opening.js), which slicing.js holds against `plate.sliceFor`
 //   settingsTable the table of settings from /api/settings-table, or null
@@ -25,11 +37,14 @@
 //                 default, following the target printer's report until the user picks one), the
 //                 printer type and nozzle sliced for, and a target that went ({name, by}),
 //                 which plate-target.js keeps in step with the stored plate (a step that changes
-//                 the target writes {target, nozzle, targetGone: null} here); and the Send
-//                 step's (sending.js), in memory only: laidOutFor ({name, fromName, from: {target,
-//                 nozzle}}, the Layout step's line after Lay out for, until a sliced file is
-//                 made) and heldTarget (a printer chosen whose printer type lacks the nozzle
-//                 chosen, held until Change settings, which the summary names)
+//                 the target writes {target, nozzle, targetGone: null} here, and `group` beside
+//                 `plate`); replaced ({name, filament, profile, now: {filament, profile}} or null,
+//                 in memory only), what the configuration just taken with the printer `name` did
+//                 not have and what was chosen in its place, until the next choice (opening.js);
+//                 and the Send step's (sending.js), in memory only: laidOutFor ({name, fromName,
+//                 from: {target, nozzle, group}}, the Layout step's line after Lay out for, until a
+//                 sliced file is made) and heldTarget (a printer chosen whose printer type lacks the
+//                 nozzle chosen, held until Change settings, which the summary names)
 //   advanced      whether advanced settings is open, over the Settings step (settings.js)
 //   layoutProblem the Layout step's first problem, which holds Next, or null
 //   layoutChecking whether the plate's instances wait for their first check (the stored plate's,
@@ -40,16 +55,17 @@
 //                 waitsForSlice reads it beside `sliced`)
 //   expired       whether the plate's sliced file has expired, the expired message shown in place of
 //                 the result and of Send (slicing.js)
-//   printerStatus the current group's printer as GET /api/printer last gave it (printer.js), from
+//   printerStatus the plate's printer as GET /api/printer last gave it (printer.js), from
 //                 phase 5: null before the first answer; else {offered, printer, answeredAt}, offered
 //                 false when the front server has no printer requests (phase 2: no icon), printer
 //                 the printer object or null when none could be shown (the grey dot and "…"),
 //                 answeredAt the moment the answer arrived, on the page's clock. Not the `printer`
 //                 above, which is the configuration's printer model from the catalog
-//   printers      the current Onshape group's printers list as GET /api/printers last gave it
-//                 (several printers; printer.js's createPrintersList fills it): null before the
+//   printers      the printers list over every configuration of the user's as GET /api/printers last
+//                 gave it (printer.js's createPrintersList fills it): null before the
 //                 first answer; else {printers, connectors, additions, removed, answeredAt, slice,
-//                 before}, the first four the answer's lists as given (printers by the page's
+//                 before}, the first four the answer's lists as given, each item with its
+//                 `configuration` (printers by the page's
 //                 rules: kept until two answers lack one, dropped at once when listed under
 //                 `removed` or refused delivery.printer_was_removed), answeredAt the moment the
 //                 answer arrived, on the page's clock, slice the sliced plate it was asked with
@@ -70,8 +86,11 @@
 //                 text reads it (help/screen-help-choice.js)
 //   screenHelpOpen whether the help overlay is open (help/screen-help-overlay.js); reloading.js
 //                 waits while it is true
-//   configurationWaiting  a newer configuration read and not taken, {revision, default_version}, or
-//                 null (stage 3, the editing design's "A plate that is open"): opening.js holds it
+//   configurationWaiting  a newer configuration, or that of another printer just chosen, read and not
+//                 taken, {revision, default_version, configuration, missing, ids,
+//                 catalog_filament}, `configuration` its id, or null; for another printer's, what of
+//                 the plate's filament and profile it does not have (`missing`, configuration.js's
+//                 missingFrom), its ids of them and the catalog filament of its filament (stage 3, the editing design's "A plate that is open"): opening.js holds it
 //                 back while configuration.js's waitsForSlice says so (unit 3W5 fills that rule),
 //                 and takes it with takeWaiting()
 export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null, slice: null, before: false });
@@ -81,9 +100,13 @@ export function createStore() {
     step: 'parts',
     user: null,
     groups: [],
+    configurations: [],
+    lastPrinters: [],
     group: null,
     plateId: null,
     configuration: null,
+    configurationOf: null,
+    downloadPrinters: null,
     configSource: null,
     configName: null,
     configurationFor: null,

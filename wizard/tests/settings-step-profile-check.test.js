@@ -125,7 +125,7 @@ test('with no api the step asks nothing and holds nothing for a change', () => {
 test('no filament that fits holds Next with its sentence', () => {
   const p = page({ changes: {} });
   p.store.set({ catalogEntries: { ...ENTRIES, filaments: [{ alias: 'Generic PETG', profiles: [{ name: 'g', fits: [H2S] }] }] } });
-  assert.equal(p.store.get().settingsHeld, "None of this Onshape group's filaments fits Shop A1. Add one with Add a filament in the configuration.");
+  assert.equal(p.store.get().settingsHeld, "None of the filaments in this configuration fits Shop A1. Add one with Add a filament in the configuration.");
 });
 
 test('catalog_lost_shown is written once a page load and Onshape group; printer_type_none once a printer, nozzle and reason', () => {

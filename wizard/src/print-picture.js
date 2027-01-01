@@ -40,7 +40,6 @@ export function pictureParts(state, { print, printer, waits, now, offsetMin }) {
 //   take(of)  a picture for the print and printer named; the one shown stands until it has come
 //   gone(id)  the picture shown can no longer be seen: it goes, and the card says so
 //   close()   the picture put away, or what is said of one that failed
-//   clear()   the same with nothing told (a change of group)
 export function createPrintPicture({ takePicture, tell }) {
   if (typeof takePicture !== 'function') throw new TypeError('createPrintPicture needs camera.js\'s takePicture');
   const state = { picture: null };
@@ -71,6 +70,5 @@ export function createPrintPicture({ takePicture, tell }) {
       state.picture = null;
       tell();
     },
-    clear() { state.picture = null; },
   };
 }

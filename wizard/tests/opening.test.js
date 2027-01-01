@@ -1,4 +1,4 @@
-// The page opening (src/opening.js; wizard/README-details.md, "The current group", "The
+// The page opening (src/opening.js; wizard/README-details.md, "The configuration in use", "The
 // configuration and the table of settings" and "What the browser keeps"): GET /api/me, then the
 // tab's plate from the browser's storage, then GET /api/configuration?shape=new for the current
 // group and the catalog entries for it, with GET /api/settings-table?format=2 asked beside them;
@@ -18,14 +18,15 @@ import { createStorage } from '../src/storage.js';
 import * as sentences from '../src/sentences.js';
 import { FakeClock, settle } from './fakes/clock.js';
 import {
-  FakeFrontServer, builtInDefaultAnswer, catalogEntriesFor, errorReport, example, settingsTable2, steps,
+  FakeFrontServer, builtInDefaultAnswer, catalogEntriesFor, choosingExample, errorReport, example, settingsTable2, steps,
 } from './fakes/front_server.js';
+import * as choosing from './fakes/choosing-page.js';
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 
-const ME = example('wizard-front/me.json');
+const ME = choosingExample('wizard-front/me.json');
 const NEW = example('wizard-front/configuration-new.json');
-const FIRST_GROUP = ME.groups[0].id;
-const GROUP_NAME = ME.groups[0].name;
+const FIRST_GROUP = ME.configurations[0].id;
+const GROUP_NAME = ME.configurations[0].name;
 const TABLE_2 = settingsTable2();
 
 // A shape=new answer: the built-in default with no differences, edited by `edit` and given
@@ -82,8 +83,8 @@ test('the page asks who the user is and the table of settings at once, then the 
   assert.deepEqual(apiRequests(b.server), ['GET /api/settings-table?format=2', 'GET /api/me']);
   b.server.requests[1].held.release();
   assert.equal((await opening).opened, true);
-  assert.deepEqual(apiRequests(b.server), ['GET /api/settings-table?format=2', 'GET /api/me', 'GET /api/configuration?shape=new', 'POST /api/catalog/entries']);
-  const [table, me, configuration, entries] = b.server.requests;
+  assert.deepEqual(apiRequests(b.server), ['GET /api/settings-table?format=2', 'GET /api/me', 'GET /api/configurations', 'GET /api/configuration?shape=new', 'POST /api/catalog/entries']);
+  const [table, me, , configuration, entries] = b.server.requests;
   assert.equal(me.headers['x-penguinslicer-group'], undefined);
   assert.equal(table.headers['x-penguinslicer-group'], undefined);
   assert.equal(configuration.headers['x-penguinslicer-group'], FIRST_GROUP);
@@ -412,4 +413,54 @@ test('the sentences of a choice gone are the wizard\'s own', () => {
   // "plate" is not the user's word for the user's work (contracts/error-report.md, Rules)
   assert.equal(sentences.CONFIG_NOW_USES('PETG', 'Standard'), 'The parts now use PETG · Standard.');
   assert.equal(sentences.PART_NOT_SAVED, 'This part could not be saved in this browser, so a refresh will lose it.');
+});
+
+// ---- where a page opens, among several configurations (tests/fakes/choosing-page.js)
+
+test('the last printer in another configuration: new parts start on it, and only its configuration is read', async () => {
+  const b = choosing.browser();
+  const page = await choosing.openPage(b);
+  assert.deepEqual(choosing.chosen(page), ['Shop H2S', choosing.POPCORN.id, 'PETG', 'Structural']);
+  assert.deepEqual(b.server.made('GET', '/api/configuration').map((r) => r.headers['x-penguinslicer-group']), [choosing.POPCORN.id]);
+  assert.deepEqual(page.store.get().downloadPrinters.map((d) => d.configuration), [choosing.POPCORN.id]);
+  assert.equal(page.store.get().configurations.length, 3);
+});
+
+test('a plate of any configuration is the one a new tab takes up, on its own printer', async () => {
+  const b = choosing.browser();
+  const first = await choosing.openPage(b);
+  await first.storage.addPart({ sha256: 'aa', units: 'mm', name: 'Bracket' }, new ArrayBuffer(84));
+  first.store.set(choosing.choosing(choosing.HOME));
+  await first.opened.workedOut();
+  await first.storage.written();
+  b.locks.closeTab('A');
+  const later = await choosing.openPage(b, { name: 'B' });
+  assert.equal(later.store.get().plateId, first.store.get().plateId);
+  assert.deepEqual(choosing.chosen(later).slice(0, 2), ['Home H2S', choosing.ONLY_ME.id]);
+});
+
+test('the list does not come: the page opens without it, and a last printer in another configuration is taken when it does', async () => {
+  const b = choosing.browser();
+  b.server.script('GET', '/api/printers',...Array.from({ length: 12 }, () => steps.drop()));
+  const page = await choosing.openPage(b, { wait: false });
+  let opened = null;
+  page.opening.then((o) => { opened = o; });
+  for (let i = 0; i < 60 && !opened; i += 1) { b.clock.advance(1000); await settle(); }
+  assert.equal(opened?.opened, true);
+  assert.equal(page.store.get().group, choosing.ONLY_ME.id);
+  assert.ok(page.store.get().configuration);
+  for (let i = 0; i < 600 && page.store.get().group !== choosing.POPCORN.id; i += 1) { b.clock.advance(1000); await settle(); }
+  await opened.workedOut();
+  assert.deepEqual(choosing.chosen(page).slice(0, 2), ['Shop H2S', choosing.POPCORN.id]);
+  assert.equal(page.store.get().configurationOf, choosing.POPCORN.id);
+});
+
+test('a front server of before: the groups are the configurations, the list is the one configuration\'s, and the page opens', async () => {
+  const b = choosing.browser();
+  b.server.serveAsChoosingBefore();
+  const page = await choosing.openPage(b);
+  assert.deepEqual(page.store.get().configurations, ME.groups);
+  assert.equal(page.store.get().group, ME.groups[0].id);
+  assert.ok(page.store.get().printers.printers.every((p) => p.configuration === ME.groups[0].id));
+  assert.ok(page.store.get().configuration);
 });

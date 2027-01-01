@@ -22,16 +22,23 @@ const QUIET_CODES = new Set([
 // The refusals a front server older than the page gives, during a deploy's overlap, to what only
 // the page's own release takes (the review of the whole of stage 1, finding 4): the catalog's
 // entries, a route it lacks, and a submit carrying the configuration's ids, which it passes
-// unchanged to the slice service of now, deployed first, which refuses them. Each is retried
-// quietly until the page's own front server answers; from a front server as new as the page, each
-// is its caller's to show.
+// unchanged to the slice service of now, deployed first, which refuses them. From choosing a
+// printer: any request naming a configuration the cookie of before does not hold (Only me among
+// them), a printer connector moved to another configuration, and a send naming the printer's
+// configuration for a sliced file made under another. Each is retried quietly until the page's own
+// front server answers; from a front server as new as the page, each is its caller's to show.
 const OLDER_REFUSALS = new Map([
   ['POST /api/catalog/entries', 'front.no_such_request'],
   ['POST /api/slices', 'slice.bad_plate_configuration'],
+  ['POST /api/printer/deliveries', 'front.slice_unknown'],
 ]);
+const CONNECTOR_CHANGE = /^PATCH \/api\/printer\/connectors\/[^/]+$/;
 
 export function isOlderServersRefusal(method, path, report) {
-  return OLDER_REFUSALS.get(`${method} ${path.split('?')[0]}`) === report.code;
+  if (report.code === 'front.group_not_allowed') return true;
+  const request = `${method} ${path.split('?')[0]}`;
+  if (report.code === 'front.bad_request' && CONNECTOR_CHANGE.test(request)) return true;
+  return OLDER_REFUSALS.get(request) === report.code;
 }
 
 // Whether an error report is one the page retries by itself, quietly (the contract's list).
@@ -53,16 +60,14 @@ export const SPENDS_NO_CALL = new Set(['front.too_many_requests', 'onshape.still
 // length, with nothing sent and nothing that wakes it sooner, since a call before then is not made.
 export const ASKED_TO_WAIT = 'onshape.asked_too_often';
 
-// Whether one attempt of the request can spend a call to Onshape: a pick (POST /api/onshape/parts),
-// GET /api/me from Onshape's panel (X-PenguinSlicer-In: onshape), for which the front server may
-// renew the tokens at Onshape's token address, and GET /api/me naming a company
-// (X-PenguinSlicer-Onshape-Company), which the front server reads from Onshape when the user's
-// groups lack it. `headers` are the attempt's own.
+// Whether one attempt of the request can spend a call to Onshape: a pick (POST /api/onshape/parts)
+// and GET /api/me from Onshape's panel (X-PenguinSlicer-In: onshape), for which the front server may
+// renew the tokens at Onshape's token address. `headers` are the attempt's own.
 export function spendsOnshapeCall(method, path, headers) {
   const route = path.split('?')[0];
   if (method === 'POST' && route === '/api/onshape/parts') return true;
   return method === 'GET' && route === '/api/me'
-    && Boolean(headers && (headers['X-PenguinSlicer-Onshape-Company'] || headers['X-PenguinSlicer-In'] === 'onshape'));
+    && Boolean(headers && headers['X-PenguinSlicer-In'] === 'onshape');
 }
 
 // The first wait: RETRY_FIRST_WAIT_S, unless the page's tag `penguinslicer-retry-first-wait-s`

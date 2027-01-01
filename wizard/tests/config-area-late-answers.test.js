@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 
 import { createConfigArea } from '../src/config/area.js';
 import { createSectionRegistry } from '../src/config/sections.js';
-import { createGroupDetails } from '../src/panel/group-details.js';
 import { TRY_AGAIN } from '../src/sentences.js';
 import { createStore } from '../src/state.js';
 import { installDocument } from './fakes/dom.js';
@@ -294,27 +293,6 @@ test('a refusal belongs to the Onshape group it was made for', async () => {
   page.store.set({ group: 'g-1' });
   await page.area.open();
   assert.equal(page.field().textContent, 'PETG');
-});
-
-test('a change of Onshape group, which opens the page again, names a form kept beyond the closing', async (t) => {
-  globalThis.window = { addEventListener() {}, removeEventListener() {} };
-  t.after(() => { delete globalThis.window; });
-  const page = await closedWhileSaving();
-  page.puts[0].answer(REFUSED);
-  await settled();
-  page.store.set({ groups: [{ id: 'g-1', name: 'One' }, { id: 'g-2', name: 'Two' }] });
-  const asked = [];
-  const changed = [];
-  createGroupDetails(page.root, {
-    store: page.store, notSaved: () => page.area.notSaved(),
-    groups: { offered: () => true, hasWork: () => false, change: async (id) => { changed.push(id); return true; } },
-    confirm: async (_, spec) => { asked.push(spec.question); return false; },
-  });
-  page.root.querySelector('#group-name').click();
-  find(page.root.querySelector('#group-pop'), (n) => n.tagName === 'BUTTON' && n.getAttribute('aria-checked') === 'false').click();
-  await settled();
-  assert.deepEqual(asked, ['printers has changes that are not saved. Change to Two? Your parts, layout and settings are cleared.']);
-  assert.deepEqual(changed, []);
 });
 
 test('a screen\'s own save refused after Close is told in its words', async () => {

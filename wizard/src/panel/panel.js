@@ -1,18 +1,20 @@
 // The panel as a whole (wizard/README-details.md, "The panel as a whole"), drawn into the
-// markup of index.html, which is the mockup's from #wizard down: the header (the name, the
-// configuration line with its gear, which the configuration area binds, the step tabs, the panel
-// line), the plate summary
+// markup of index.html, which is the mockup's from #wizard down: the header (the name,
+// the help icon, the gear, which the configuration area binds, and the printer-status icon; the step
+// tabs, the panel line), the plate summary
 // and its change details, the notifications, each step's body, and Back and Next. Every part is
 // drawn from the store, so the panel shows one state.
 import { createPanelLine } from './panel-line.js';
 import { STEPS, heldBy, stepIndex } from './steps.js';
 import { summaryModel } from './summary.js';
+import { configurationComing } from '../configurations.js';
 import { contextOf } from '../plate-target.js';
 import { card, confirmation, el, joinedBox, line, message, notification } from './telling.js';
 import { bindTooltips } from './tooltips.js';
 import { MAX_INSTANCES } from '../geometry/constants.js';
 import { INSTANCES_HELD } from '../sentences.js';
 import { CHECKING_HELD } from '../layout-sentences.js';
+import { CONFIGURATION_COMING_HELD } from '../sentences/settings-sentences.js';
 
 // Why a step cannot be left, in the words of the panel line after "<Step> first: ", or null.
 // The steps' own rules come with their steps; these are the ones the panel knows already.
@@ -24,6 +26,8 @@ export function whyNotLeave(step, state) {
     if (plate.parts === 0 && arriving === 0) return 'add a part.';
     if (plate.instances + (plate.arrivingInstances ?? 0) > MAX_INSTANCES) return INSTANCES_HELD(MAX_INSTANCES);
   }
+  // another printer's filaments and profiles on their way: the Settings step waits for them
+  if (step === 'settings' && configurationComing(state)) return CONFIGURATION_COMING_HELD;
   // the Settings step's word that the parts cannot be sliced for the printer (unit 2W3,
   // settings-step.js): a change refused for the printer type and nozzle, or no filament that fits
   if (step === 'settings' && state.settingsHeld) return state.settingsHeld;
@@ -117,8 +121,6 @@ export function createPanel(root, { api, clock, store }) {
 
   // ---- drawing
   function drawHeader(state) {
-    $('#config-status').hidden = !state.configName;
-    $('#config-name').textContent = state.configName ?? '';
     const current = stepIndex(state.step);
     tabs.forEach((tab, i) => {
       tab.classList.toggle('active', i === current);
@@ -142,22 +144,20 @@ export function createPanel(root, { api, clock, store }) {
   function drawSummary(state) {
     const box = $('#wiz-summary');
     const ctx = contextOf(state);
-    const model = state.plate.filament && state.plate.profile ? summaryModel(state.step, state.plate, ctx)
-      : summaryModel(state.step, { ...state.plate, filament: '', profile: '' }, ctx);
+    const model = summaryModel(state.plate, ctx);
     box.replaceChildren();
-    box.hidden = model === null;
-    if (model === null) { if (changeDetails) changeDetails.close(); return; }
+    // the three lines keep their places from the moment the plate is taken up, so that nothing
+    // below them moves when the filament and the printer are known
+    box.hidden = !state.plateId;
     box.append(el('div', 'sum-line', model.first));
     const second = el('div', 'sum-line sum-set');
-    const text = el('span', 'sum-text', state.plate.filament ? model.second : '');
-    if (state.plate.filament) text.title = model.secondFull;
+    const text = el('span', 'sum-text', model.second ?? '');
+    if (model.second) text.title = model.secondFull;
     second.append(text);
     box.append(second);
-    if (model.third) {
-      const third = el('div', 'sum-line sum-target', model.third);
-      third.title = model.third;
-      box.append(third);
-    }
+    const third = el('div', 'sum-line sum-target', model.third ?? '');
+    if (model.third) third.title = model.third;
+    box.append(third);
     if (!model.pill) { if (changeDetails) changeDetails.close(); return; }
     const pill = el('button', 'chip adv chg-chip', model.pill.text);
     pill.type = 'button';

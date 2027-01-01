@@ -39,13 +39,12 @@
     <div class="brand-row">
       <div class="brand">PenguinSlicer</div>
       <button type="button" id="screen-help-open" class="screen-help-open" aria-haspopup="dialog" aria-controls="screen-help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/></svg></button>
+      <!-- the gear, moved with the printer-status icon to the top line of each screen over the panel -->
+      <button type="button" id="config-open" class="gear-btn" title="Configuration" aria-label="Configuration"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.9 1h2.2l.35 1.85 1.2.5 1.55-1.07 1.56 1.56-1.07 1.55.5 1.2L15 6.9v2.2l-1.85.35-.5 1.2 1.07 1.55-1.56 1.56-1.55-1.07-1.2.5L9.1 15H6.9l-.35-1.85-1.2-.5-1.55 1.07-1.56-1.56 1.07-1.55-.5-1.2L1 9.1V6.9l1.85-.35.5-1.2-1.07-1.55 1.56-1.56 1.55 1.07 1.2-.5zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/></svg></button>
       <button type="button" id="pstat" class="pstat s-pending" aria-expanded="false" aria-controls="pstat-pop" aria-label="The printer's status is not known yet">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1h8v4H4zM2 6h12a1 1 0 0 1 1 1v5h-3v3H4v-3H1V7a1 1 0 0 1 1-1zm3 6v2h6v-3H5zm8-4.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z"/></svg>
         <span class="pdot"></span><span class="ptext">…</span>
       </button>
-    </div>
-    <div class="config-info" id="config-info">
-      <p class="config-status" id="config-status" hidden><span class="cfg-label">Config: </span><span id="config-name" class="cfg-name"></span><button type="button" id="group-name" class="group-name" aria-haspopup="true" aria-expanded="false" aria-controls="group-pop" hidden></button><button type="button" id="config-open" class="gear-btn" title="Configuration" aria-label="Configuration"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.9 1h2.2l.35 1.85 1.2.5 1.55-1.07 1.56 1.56-1.07 1.55.5 1.2L15 6.9v2.2l-1.85.35-.5 1.2 1.07 1.55-1.56 1.56-1.55-1.07-1.2.5L9.1 15H6.9l-.35-1.85-1.2-.5-1.55 1.07-1.56-1.56 1.07-1.55-.5-1.2L1 9.1V6.9l1.85-.35.5-1.2-1.07-1.55 1.56-1.56 1.55 1.07 1.2-.5zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/></svg></button></p>
     </div>
     <ol id="stepbar" aria-label="Steps">
       <li data-step="parts" data-num="1" class="active" role="button" tabindex="0" title="1. Parts" aria-label="Step 1: Parts"><span class="sn">Parts</span></li>
@@ -57,11 +56,7 @@
     <!-- the panel line: why a click on a tab was held, or that the server is slow -->
     <p id="step-why" class="step-why" role="status" hidden></p>
     <!-- the printer details, the joined box that grows down from the icon -->
-    <div id="pstat-pop" class="pstat-pop" hidden></div>
-    <!-- the group details (phase 3), joined to the configuration's name for a user in several
-         groups outside Onshape: the user's groups, one to a row, the current one checked -->
-    <div id="group-pop" class="group-pop" hidden></div>
-  </header>
+    <div id="pstat-pop" class="pstat-pop" hidden></div>  </header>
 
   <main id="wiz-body">
     <div class="summary-wrap">

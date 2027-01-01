@@ -184,23 +184,13 @@ def test_a_full_plate_of_25_parts_of_7_5_mb_is_stored_and_back_after_a_refresh(p
 
 # ---- who the user is and the configuration
 
-def test_the_opening_asks_me_and_the_table_without_a_group_and_the_configuration_for_the_first_group(page, front_server):
+def test_the_opening_asks_me_and_the_table_without_a_group_and_with_no_printer_the_configuration_only_me(page, front_server):
     open_tab(page, front_server)
     sent = {p.split("?")[0]: h for (m, p, h) in front_server.request_headers if p.startswith("/api/")}
-    group = example("wizard-front/me.json")["groups"][0]["id"]
+    group = example("wizard-front/me.json")["user"]["id"]
     assert "x-penguinslicer-group" not in sent["/api/me"]
     assert "x-penguinslicer-group" not in sent["/api/settings-table"]
     assert sent["/api/configuration"]["x-penguinslicer-group"] == group
-
-
-def test_the_header_names_the_onshape_groups_configuration(page, front_server):
-    # always the Onshape group's name, never "PenguinSlicer default"
-    a = open_tab(page, front_server)
-    # one line on the screen; the browser's innerText puts each flex item of the line on its own
-    assert a.page.locator("#config-status").inner_text().replace("\n", "") == "Config: 6238 (Popcorn Penguins)"
-    front_server.configuration_new = new_answer(HAND, "6238 (Popcorn Penguins), renamed", "r-1")
-    a.reload()
-    assert a.page.locator("#config-name").inner_text() == "6238 (Popcorn Penguins), renamed"
 
 
 def test_a_read_of_the_configuration_says_which_choice_went(page, front_server):
@@ -215,6 +205,5 @@ def test_a_read_of_the_configuration_says_which_choice_went(page, front_server):
     assert len([p for p in front_server.requests if p.split("?")[0] == "/api/configuration"]) == asked + 1
     assert a.page.locator("#notices .n-what").inner_text() == "Black PETG is no longer in the configuration."
     assert a.page.locator("#notices .n-todo").inner_text() == "The parts now use PETG · Structural."
-    assert a.page.locator("#config-name").inner_text() == "6238 (Popcorn Penguins)"
     assert a.page.locator("#wiz-summary .sum-text").inner_text() == "PETG · Structural"
     assert a.problems == []
