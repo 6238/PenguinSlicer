@@ -35,7 +35,7 @@
                         "whole_report_every_s": 3, "reports": "whole"}},
     {"printer": "p8e04c6a1d93b257f", "name": "Garage P1S",
      "printer_family": {"standing": "believed", "start_address": "sdcard",
-                        "upload_folder": "sdcard/", "whole_report_every_s": 300,
+                        "upload_folder": "", "whole_report_every_s": 300,
                         "reports": "changes"}},
     {"printer": "p4d7a2c90e1f3b685", "name": "Back room", "printer_family": null}
   ],

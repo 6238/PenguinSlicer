@@ -3,9 +3,9 @@
 
 One table, MODEL_FAMILIES, keyed by family. Each family lists its models, each with its own
 standing and the mark of that standing, and the family's facts, each with its own mark. Every
-cell but the H2S's is believed: a calibration run on one model (the details, "How a model
-moves from believed to seen") corrects the family's facts and changes only that model's
-standing, as data, never the code below. Marks: **seen** (at the H2S, with when), **src**
+cell but the H2S's is believed, except what its mark says was seen: a calibration run on one
+model (the details, "How a model moves from believed to seen") corrects the family's facts and
+changes only that model's standing, as data, never the code below. Marks: **seen** (at a real printer, with when), **src**
 (Orca's source, believed for the printer), **post** (Bambu Lab's blog), **guide** (a
 third-party guide), **claim** (a community library or report).
 
@@ -19,6 +19,7 @@ model id ("O1S"), its short form ("H2S", the connector's) or the one form ("Bamb
 the printer record's and the printer object's).
 """
 
+import re
 import threading
 import weakref
 from typing import NamedTuple, Optional
@@ -47,7 +48,8 @@ class Fact(NamedTuple):
 #: The family's facts, each a Fact: how it reports (`whole` or `changes`; documentation, the
 #: connector's merge handles both), its idle stage (documentation: `printer_reading.NO_STAGE`
 #: reads -1 and 255 alike), whether it prints only from a storage card, the start's address
-#: (`store`, `ftp:///<name>`, or `sdcard`, `file:///sdcard/<name>`), the upload's folder, the
+#: (`store`, `ftp:///<name>`, or `sdcard`, `file:///sdcard/<name>`), the upload's folder from the
+#: file port's root (the two name the same file: `/sdcard` is that root), the
 #: least gap between two requests for a whole report, where the two switches are on its
 #: screen (for the guide page), the prefixes of its fault tables, and whether it answers the
 #: model question. None where not known.
@@ -57,6 +59,15 @@ FAMILY_FIELDS = ('reports', 'idle_stage', 'needs_storage_card', 'start_address',
 
 _POST = ('post Mon 2025-01-20: Developer Mode "for the X1, P1, A1, and A1 Mini"')
 _H2S_SEEN = 'seen Sat 2026-12-05: the first prints at the H2S'
+#: Where a printer that prints from its card keeps a file, and how a start names it there: the
+#: file port's root is the card, which the printer itself calls `/sdcard`. Orca's `ftp_folder`
+#: `sdcard/` is that second name and no folder of the file port. Read Fri 2027-01-01 in three
+#: programs used with these printers.
+_CARD_IS_THE_ROOT = ('claim: bambuddy, bambu-printer-manager and ha-bambulab name a file by its '
+                     'path from the root of the file port')
+_CARD_START = ('claim: ha-bambulab and bambu-printer-manager start these models with '
+               'file:///sdcard/ and the path from the root of the file port; bambuddy starts them '
+               'with ftp://')
 
 MODEL_FAMILIES = {
     'X1': {
@@ -82,14 +93,17 @@ MODEL_FAMILIES = {
     },
     'P1': {
         'models': {
-            'P1P': Fact('believed', f'{_POST}; firmware 01.08.02.00 (guide)'),
+            'P1P': Fact('believed', f'{_POST}; firmware 01.08.02.00 (guide); seen Thu '
+                                    '2026-12-31: connected, logged in to, its reports read and its '
+                                    'file port\'s root listed; no print yet'),
             'P1S': Fact('believed', f'{_POST}; firmware 01.08.02.00 (guide)'),
         },
-        'reports': Fact('changes', 'claim'),
+        'reports': Fact('changes', 'claim; that its reports are read, seen Thu 2026-12-31 at a P1P'),
         'idle_stage': Fact(255, 'claim'),
         'needs_storage_card': Fact(True, 'src: Orca 2.4.2 support_print_without_sd false'),
-        'start_address': Fact('sdcard', 'claim: the research note of Sat 2026-12-05'),
-        'upload_folder': Fact('sdcard/', 'src: Orca 2.4.2 ftp_folder'),
+        'start_address': Fact('sdcard', _CARD_START),
+        'upload_folder': Fact('', f'{_CARD_IS_THE_ROOT}; seen Thu 2026-12-31 at a P1P: no upload '
+                                  'to sdcard/ arrived'),
         'whole_report_every_s': Fact(300, 'claim: OpenBambuAPI\'s rule for a P1P'),
         'screen_place': Fact('Settings, then WLAN', 'guide'),
         'fault_prefixes': Fact((), 'src: Orca 2.4.2 resources/hms holds none; Bambu Lab\'s '
@@ -104,8 +118,8 @@ MODEL_FAMILIES = {
         'reports': Fact('changes', 'claim'),
         'idle_stage': Fact(255, 'claim'),
         'needs_storage_card': Fact(True, 'src: Orca 2.4.2 support_print_without_sd false'),
-        'start_address': Fact('sdcard', 'claim'),
-        'upload_folder': Fact('sdcard/', 'src: Orca 2.4.2 ftp_folder'),
+        'start_address': Fact('sdcard', _CARD_START),
+        'upload_folder': Fact('', _CARD_IS_THE_ROOT),
         'whole_report_every_s': Fact(300, 'claim: OpenBambuAPI\'s rule for a P1P'),
         'screen_place': Fact('Settings, then WLAN, then LAN-only Mode', 'guide'),
         'fault_prefixes': Fact((), 'src: Orca 2.4.2 resources/hms holds none; Bambu Lab\'s '
@@ -385,6 +399,40 @@ def start_refusal(answer) -> Optional[str]:
     if isinstance(result, str) and result.strip().lower() in FAILED_RESULTS \
             and isinstance(reason, str) and VERIFICATION_WORD in reason.lower():
         return 'delivery.start_refused_unverified'
+    return None
+
+
+def start_words(answer) -> Optional[str]:
+    """A printer's own answer to the start command, for the detail of a print that did not
+    start, or None when it gave none."""
+    if not isinstance(answer, dict) or answer.get('command') != 'project_file':
+        return None
+    said = [answer[key] for key in ('result', 'reason') if isinstance(answer.get(key), str)]
+    return f'the printer answered the start: {", ".join(said)}' if said else None
+
+
+# -- a refused upload ------------------------------------------------------------------------
+
+#: The file port's answer to an upload, as the two printer connectors quote it.
+_STORE_ANSWER = re.compile(r'(?:the printer answered: |execute function: |\breply )(\d{3})\b')
+#: The answers of an FTP server with no room (RFC 959), and its words for it.
+FULL_ANSWERS = frozenset({'452', '552'})
+FULL_WORDS = 'no space left'
+#: Its answers when it cannot make or write the file (claim, bambuddy: 550 from a P1S with no
+#: card in it, 553 with none, a full one or one not formatted; 451 is RFC 959's local error).
+REFUSED_ANSWERS = frozenset({'451', '550', '553'})
+
+
+def failure_variant(model, detail) -> Optional[str]:
+    """The sentence of a failed upload (errors.VARIANTS) by the printer's own answer in `detail`:
+    `storage_full` when it says it has no room, `storage_card` when a model that prints from a
+    card could not make the file; None when it says neither."""
+    answers = set(_STORE_ANSWER.findall(detail or ''))
+    if answers & FULL_ANSWERS or FULL_WORDS in (detail or '').lower():
+        return 'storage_full'
+    _name, family = _family_of(pr.listed_model(model))
+    if family is not None and family['needs_storage_card'].value and answers & REFUSED_ANSWERS:
+        return 'storage_card'
     return None
 
 

@@ -1173,7 +1173,7 @@ mod tests {
     }
 
     fn p1() -> Value {
-        json!({"standing": "believed", "start_address": "sdcard", "upload_folder": "sdcard/",
+        json!({"standing": "believed", "start_address": "sdcard", "upload_folder": "",
                "whole_report_every_s": 300, "reports": "changes"})
     }
 
@@ -1672,7 +1672,7 @@ mod tests {
     #[test]
     fn a_file_goes_into_the_folder_of_the_family_and_away_from_it() {
         for (named, folder) in [
-            (json!("sdcard/"), "sdcard/"),
+            (json!("models/"), "models/"),
             (json!(" /a/b "), "a/b/"),
             (json!("../x"), ""),
             (json!("c:"), ""),

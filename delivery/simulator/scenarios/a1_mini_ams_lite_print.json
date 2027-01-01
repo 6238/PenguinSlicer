@@ -5,7 +5,7 @@
   "believed": [
     "the AMS Lite is reported as an AMS unit under ams.ams, id 0, with four trays (src, Orca's use_ams_type f1 for the A1 family; the report's form believed)",
     "a start from AMS Lite slot 2 names ams_mapping [2], as an AMS's slot (claim)",
-    "the A1 family reports changes, starts from the card and holds the file under sdcard/, as the P1 (src, claim)",
+    "the A1 family reports changes, starts from the card and holds the file at the root of its file port, as the P1 (claim)",
     "the answer to get_version names the model 'Bambu Lab A1 mini' (claim)",
     "everything p1_changes_only_print believes"
   ],

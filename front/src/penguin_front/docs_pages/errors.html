@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="077b18cf9c06657a059a68a3e16c28cb703f005e8b4523d8091c32d6b4d1f688">
+<meta name="penguin-docs-inputs" content="01d9371d3b50b060ddc098c1ebdb32b50ab656a9132440a32b2ddce2d33f16ba">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -925,6 +925,14 @@ where it cannot tell whether a print started, it says so and leaves the decision
 <tr>
 <td class="cell-text">&quot;The printer could not store the file.&quot; with &quot;Check that a USB drive is in the printer and has room, then send the print again.&quot;</td>
 <td class="cell-text">A Prusa with its own PrusaLink has no USB drive in it, or the drive is full.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer could not store the file.&quot; with &quot;Check that a microSD card is in the printer and has room, then send the print again.&quot;</td>
+<td class="cell-text">A P1 or A1 printer did not take the file. It keeps files on its microSD card.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;The printer's storage is full.&quot; with &quot;Delete files from the printer, then send the print again.&quot;</td>
+<td class="cell-text">The printer answered that it has no room for the file.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector could not send the print to the printer.&quot; with &quot;Send the print again. If it fails twice, check the computer running the printer connector.&quot;</td>

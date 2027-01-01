@@ -24,7 +24,7 @@ SERIAL, ACCESS_CODE = "MADEUPSERIAL001", "12345678"
 FIRST_SEQUENCE = 100_000_000
 H2S = {"standing": "seen", "start_address": "store", "upload_folder": "",
        "whole_report_every_s": 3, "reports": "whole"}
-P1 = {"standing": "believed", "start_address": "sdcard", "upload_folder": "sdcard/",
+P1 = {"standing": "believed", "start_address": "sdcard", "upload_folder": "",
       "whole_report_every_s": 300, "reports": "changes"}
 
 

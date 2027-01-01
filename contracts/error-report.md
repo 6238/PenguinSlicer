@@ -233,7 +233,13 @@ Four codes have a second form for a Prusa, where the first names something of a 
 `delivery.upload_failed`, `delivery.start_timeout`, `delivery.address_invalid` and
 `delivery.model_cannot_be_sent_to`. `delivery.upload_failed` has two more for a Prusa with its own PrusaLink: one
 without a Raspberry Pi, and, when the printer answered 507, "The printer could not store the file." /
-"Check that a USB drive is in the printer and has room, then send the print again." No field of `delivery.username_invalid` and `delivery.password_invalid`
+"Check that a USB drive is in the printer and has room, then send the print again." For a Bambu Lab
+printer it has two more, by the printer's own answer: "The printer's storage is full." / "Delete files
+from the printer, then send the print again." when it answered that it has no room, and, when a model that
+prints only from a storage card could not make the file, "The printer could not store the file." / "Check
+that a microSD card is in the printer and has room, then send the print again."
+
+No field of `delivery.username_invalid` and `delivery.password_invalid`
 holds any part of the value, or its length.
 
 The codes of several printers and other Bambu Lab models, each one the user can act on, with

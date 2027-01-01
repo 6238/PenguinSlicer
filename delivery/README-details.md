@@ -1953,25 +1953,32 @@ uploaded or started).
 One table, `MODEL_FAMILIES`, keyed by family. Each family lists its models, each with its
 own standing and the mark of that standing, and the family's nine facts (`FAMILY_FIELDS`),
 each a `Fact(value, mark)`. A calibration run on one model corrects the family's facts and
-that model's standing, as data, never the code around them. Marks: **seen** (at the H2S,
-with when), **src** (Orca 2.4.2's files, believed for the printer), **post** (Bambu Lab's
+that model's standing, as data, never the code around them. Marks: **seen** (at a real
+printer, with when; the H2S but where another is named), **src** (Orca 2.4.2's files, believed for the printer), **post** (Bambu Lab's
 blog of Mon 2025-01-20 naming Developer Mode for the X1, P1, A1 and A1 Mini), **guide** (a
 third-party guide), **claim** (a community library or report).
 
 | Fact | X1 | P1 | A1 | P2S | H2 |
 |---|---|---|---|---|---|
-| models and standing | X1 Carbon, X1, X1E: `believed` (post; X1E: Orca's profile only) | P1P, P1S: `believed` (post) | A1, A1 mini: `believed` (post) | P2S: `slicing_only` (guide) | H2S: `seen` (Sat 2026-12-05 and Sun 2026-12-13) |
+| models and standing | X1 Carbon, X1, X1E: `believed` (post; X1E: Orca's profile only) | P1P, P1S: `believed` (post; a P1P's connection, login, reports and file port listing seen Thu 2026-12-31) | A1, A1 mini: `believed` (post) | P2S: `slicing_only` (guide) | H2S: `seen` (Sat 2026-12-05 and Sun 2026-12-13) |
 | `reports` | `whole` (claim) | `changes` (claim) | `changes` (claim) | not known | `whole` (seen) |
 | `idle_stage` | -1 (claim) | 255 (claim) | 255 (claim) | not known | -1 (seen) |
 | `needs_storage_card` | false (src) | true (src) | true (src) | false (src) | false (seen) |
 | `start_address` | `store` (weakly believed: src, posts disagree) | `sdcard` (claim) | `sdcard` (claim) | not known | `store` (seen) |
-| `upload_folder` | root (src) | `sdcard/` (src) | `sdcard/` (src) | not known | root (seen) |
+| `upload_folder` | root (src) | root (claim; seen Thu 2026-12-31 at a P1P: no upload to `sdcard/` arrived) | root (claim) | not known | root (seen) |
 | `whole_report_every_s` | 3 (src) | 300 (claim) | 300 (claim) | 300 (the safe figure) | 3 (src) |
 | `screen_place` | "Settings, then LAN Mode" (guide) | "Settings, then WLAN" (guide) | "Settings, then WLAN, then LAN-only Mode" (guide) | "Settings, then LAN Mode" (guide) | "Settings, then LAN Only" (seen) |
 | `fault_prefixes` | none (src) | none (src) | none (src) | 22E (claim, not opened) | 093 (believed) |
 | `answers_model_question` | yes (claim) | yes (claim) | yes (claim) | not known | yes (seen Sun 2026-12-13) |
 
-**Every cell but the H2S's is believed.** `idle_stage` and `reports` are documentation:
+**The upload's folder and the start's address name one file.** On a P1 or an A1 the root of the
+file port is the storage card, which the printer itself calls `/sdcard`: the file is put at the
+root as `<name>` and started as `file:///sdcard/<name>`. Three programs used with these printers,
+read Fri 2027-01-01, agree that the file goes to the root: bambuddy, bambu-printer-manager and
+ha-bambulab. The last two start it with `file:///sdcard/`, bambuddy with `ftp://`. Orca's
+`ftp_folder` `sdcard/` is the start's name for the card, not a folder of the file port.
+
+**Every cell but the H2S's is believed**, except what its mark says was seen. `idle_stage` and `reports` are documentation:
 `printer_reading.NO_STAGE` reads -1 and 255 as no stage for every model, and the connector's
 merge takes both forms. The models with two nozzles have no family row:
 `TWO_NOZZLE_MODELS` lists the H2D, H2D Pro and X2D, standing `two_nozzles`, neither read
@@ -2147,7 +2154,8 @@ report then decides. Its answer is kept for the job whose name it carried, only 
 `result` and `reason`, each cut to 80 characters, and passed on in the acknowledgement as
 `start_answer`.
 
-**The upload folder** is the family's `upload_folder`, normalised to `sdcard/` form; a
+**The upload folder** is the family's `upload_folder`, normalised to `models/` form, empty for the
+root of the file port; it is taken from every sync answer, so a corrected one needs no restart; a
 folder holding `..`, `\` or `:` is not followed. The upload, the listing that checks it and
 the removal of printed files all use it.
 
@@ -2666,7 +2674,7 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.start_without_instance` | A start gate request that named no connector process (only a connector not of this version can send one): refused, nothing granted | no |
 | `delivery.download_failed` | Three downloads failed, or the relay could not be reached for ten minutes (`GATE_WAIT_SECONDS`) of fetching | yes |
 | `delivery.download_corrupt` | Three downloads arrived with the wrong length or checksum | yes |
-| `delivery.upload_failed` | Three uploads did not leave the whole file on the printer; the sentence says the printer's storage may be full, the remedy to check that it has room and that LAN Only Mode and Developer Mode are on | yes |
+| `delivery.upload_failed` | Three uploads did not leave the whole file on the printer; the sentence says the printer's storage may be full, the remedy to check that it has room and that LAN Only Mode and Developer Mode are on. By the printer's own answer in the `detail` (`model_families.failure_variant`): `storage_full` for 452, 552 or "no space left"; `storage_card` for 451, 550 or 553 of a model that prints only from a storage card | yes |
 | `delivery.start_refused` | The printer refused the start command | yes |
 | `delivery.start_timeout` | Five minutes (`START_SETTLE_SECONDS`) of whole, fresh pictures after the start command never showed our print (time it was unreachable or quiet is not counted; an end left over from the previous print does not count as ours) | no |
 | `delivery.start_other_file` | The same, and the printer was printing a different file (named) | no |
@@ -5222,7 +5230,8 @@ of `group`, `user_key`, `delivery`, `connector` and `slice` it concerns, under t
   `not_paired`, `file_unknown`, `sliced_file_gone`).
 - `delivery_stage` for each change of a delivery job's state or stage, and the line that
   ends it, `delivery_ended`, with `to_printer_s` (from the send to the start command),
-  `printed_s` (from the start command to the end), `ended`, `code` and `size_bytes`
+  `printed_s` (from the start command to the end), `ended`, `code`, `detail` (of a failed one, what
+  the printer answered, its answer to the start included) and `size_bytes`
   ([its example](../contracts/examples/relay-caller/log-line-delivery-ended.json)); every
   line about a send carries the user key and the group.
 - `delivery_quiet` when a delivery job's report turns stale (the page's "No news from the
@@ -5565,9 +5574,15 @@ otherwise; a field of the wrong kind is dropped.
 | `job_ended` | info | The connector's own part of the delivery job is over, at its first acknowledgement: the print started (`ok` true, sent at the start's acknowledgement, seconds after the start and long before the print ends) or the job ended unstarted. The print's own end is the relay's `delivery_ended` line, not a report of the connector's | `delivery`, `ok` (bool), `code`, `stage` | no |
 | `print_stop_sent` | info | The connector acted on a print stop: its stop message sent to the printer, once ([The print stop](#the-print-stop)) | `print_stop`, `watch`, `delivery`, `published` (bool: whether the message left within the limit) | no |
 | `print_stop_held` | info | A print stop the relay gave was held back by the connector's rule; once for each print stop and reason | `print_stop`, `why` (`not_known`, `no_print`, `another_watch`, `not_started_here`), `delivery` | no |
-| `file_removed` | info | A file on the printer removed, found not there, or not confirmed removed: a delivery job's own file when it ends unstarted, or a file the relay named; or a name the relay named refused, not being of the connector's form ([Printed files removed from the printer](#printed-files-removed-from-the-printer-the-connectors-half)) | `delivery`, `outcome` (`removed`, `not_on_printer`, `unconfirmed`, `refused_name`), `detail` (the printer's answer) | no |
+| `file_removed` | info | A file on the printer removed, found not there, or not confirmed removed: a delivery job's own file when it ends unstarted, or a file the relay named; or a name the relay named refused, not being of the connector's form ([Printed files removed from the printer](#printed-files-removed-from-the-printer-the-connectors-half)) | `delivery`, `outcome` (`removed`, `not_on_printer`, `unconfirmed`, `refused_name`), `detail` (the printer's answer); the relay adds `tries` and `earlier_tries` ("A removal tried again", below) | no |
 | `note` | info | A line of the log file that no other event names ([The connector's screen and its log file](#the-connectors-screen-and-its-log-file)): each try, wait and step | `kind` (a word, the line's own name) and up to eight fields of the line's own, each a text, a number or a yes or no; a `delivery` must be a delivery job's id, anything else counted unknown | yes |
 | `error` | error | An exception the connector catches, and an error it reports (a token it cannot save, a note of a start it cannot write) | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the connector, `module:function:line`), `trace` (the frames inside the connector and the printer library, `module:function:line`, newest last, joined by ` > `, no values), `delivery` when one is concerned | yes |
+
+**A removal tried again:** the connector tries a file again after every sync that names it. The
+relay (`Intake._removal_said`) writes a `file_removed` line the first time an answer comes for a
+delivery job and at its 10th, 100th, … try, with `tries`; another answer is written at once, with
+`earlier_tries`, how often the one before it came. The counts are in memory, for the last 500
+delivery jobs (`MAX_REMOVALS`), so a restart of the front server starts them again.
 
 The table is `EVENTS` in both halves, and the fixture file `events.json` (below) holds the two
 to the same list. The fetch and the upload each start with no report of their own; their

@@ -48,7 +48,10 @@ are enough to find it. The record holds:
 - the ids of the documents and parts you clicked, and how many parts Onshape listed;
 - the kind and version of the browser and computer you use;
 - what your printer is doing while the printer connector runs: its state, how far the print is, its
-  fault codes, its nozzle and its filament types, with the last four characters of its serial number.
+  fault codes, its nozzle and its filament types, with the last four characters of its serial number;
+- when the printer connector cannot connect to your printer, send it a file, start a print or remove
+  a file, what the printer or the printer connector answered. File names, network addresses and
+  the [access code](glossary.md#access-code) are taken out first.
 
 For the Onshape group of the Popcorn Penguins, who run PenguinSlicer, the record and the reports of faults are
 kept in full. They also hold the names of people, parts and printers, what Onshape answered, and all
