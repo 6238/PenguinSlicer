@@ -58,10 +58,10 @@ pub struct Start {
 /// What an update of this run needs.
 pub struct Updating {
     pub own: Served,
-    pub program: PathBuf,
+    pub started: update::Started,
     pub waits: update::Waits,
-    /// The program that did not start in the place of this one.
-    pub not_started: Option<String>,
+    /// The code of a program that failed by itself before this run.
+    pub faulty: Option<String>,
 }
 
 /// How a run ended.
@@ -244,17 +244,17 @@ pub fn run(start: Start) -> Result<Ended, String> {
                 listen: Some(looking::announcements),
             }),
         });
-        let update = update.map(|Updating { own, program, waits, not_started }| {
+        let update = update.map(|Updating { own, started, waits, faulty }| {
             let (address, built) = (settings.backend_url.clone(), own.built.clone());
             UpdateWhenIdle::new(update_when_idle::Around {
                 own,
-                take: Arc::new(Taking { address, program, built, waits }),
+                take: Arc::new(Taking { address, started, built, waits }),
                 runner: runners.each_its_own("update"),
                 clock: clock.clone(),
                 chance: chance.clone(),
                 tell: tell.clone(),
                 timing: timing.clone(),
-                not_started,
+                faulty,
             })
         });
         let run_loop = RunLoop::new(Around {

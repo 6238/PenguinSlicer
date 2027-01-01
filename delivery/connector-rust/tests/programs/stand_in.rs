@@ -3,7 +3,12 @@
 
 use std::process::ExitCode;
 
-use penguinslicer_connector::{interrupt, swap, version};
+use penguinslicer_connector::{commands, interrupt, swap, version};
+
+/// What the connector's own code does and says in a trial.
+fn in_its_trial() {
+    commands::main(&std::env::args_os().skip(1).collect::<Vec<_>>());
+}
 
 fn main() -> ExitCode {
     let stands_in = std::env::var("STAND_IN").unwrap_or_default();
@@ -20,13 +25,15 @@ fn main() -> ExitCode {
                 // program that runs be removed, so it goes beside that file.
                 let file = std::env::current_exe().unwrap();
                 let with = std::path::PathBuf::from(std::env::var_os("SPOILED_WITH").unwrap());
-                println!("{}", version::words());
+                in_its_trial();
                 std::fs::rename(&file, with.with_extension("was")).unwrap();
                 std::fs::copy(with, &file).unwrap();
             }
             "ends with an error" => return ExitCode::from(3),
             "is another" => println!("{}", version::mark("ffffffffffff")),
-            _ => println!("{}", version::words()),
+            // As every program of before the trial.
+            "knows no trial" => println!("{}", version::words()),
+            _ => in_its_trial(),
         }
         return ExitCode::SUCCESS;
     }

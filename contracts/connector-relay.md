@@ -611,8 +611,12 @@ never put in the connector bucket. What the front server then answers is in
 - **The build time** is the time of the last commit on the first-parent line that changed the
   folder.
 - **Each program carries its mark,** the text `penguinslicer-connector code <code id>`, twice in the
-  Mac's. The command `version` prints it as its first line. An executable about to be replaced reads
-  that line from the new one, so its form never changes.
+  Mac's. The command `version` prints it as its first line, and `built <build time>` as its second.
+- **The trial.** An executable about to be replaced starts the new one with `version --trial` and the options it
+  was itself started with. The new one prints those two lines, then `settings read`, `settings not there` or
+  `settings not read`, then `PenguinSlicer answered` or `no answer from PenguinSlicer: <reason>`, and ends with
+  status 0. It writes nothing, and no line holds anything from the settings. These forms never change. A program of
+  before the trial prints the first two lines only, and is taken only as an earlier release served again.
 
 The front server serves one connector version
 ([the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable)). The
@@ -630,14 +634,16 @@ not.
   windows=3f9a1c2b7e04 2026-12-29T06:02:58Z`. The relay neither writes nor reads it. Its form never
   changes, since connectors already running read it. A reader takes its own system's part, ignores a part it
   does not know, and takes a part of any other form as if it were not there.
-- **When it is newer.** Only a program built later than the one that runs is taken. So two front servers,
+- **When it is newer.** Only a program of another code id that is built later than the one that runs is taken: by
+  the header, and then by the build time the downloaded program gives itself. So two front servers,
   one of them of before a deploy, never send a connector back and forth, and an earlier release put
   back reaches a connector at its next start, not while it runs.
 - **When it is taken.** At a moment of its own within ten minutes of hearing of it, so that a deploy is not
   followed by every connector's download at once, and only between two syncs, while the connector is paired and nothing
   a restart would cut is under way
   ([what counts](../delivery/connector-rust/README.md#the-update-while-it-runs)). It asks
-  `/connector/current` and downloads the program as at a start.
+  `/connector/current`, and downloads and tries the program as at a start. When that answer does not name the program
+  of the header, as while two front servers answer, it asks again ten minutes later.
 - **What the relay sees.** The `telemetry` report `connector_stopping` with `why` `signal`, then
   `connector_started` and a sync with another `boot` and the new code id, as after any restart. The first
   sync waits up to ten seconds for the printers' first word.

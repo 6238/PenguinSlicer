@@ -6,7 +6,6 @@
 //!
 //! The steps are the start's own (`update.rs`). Only the last, the start of the new program, ends the run.
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::json;
@@ -15,7 +14,7 @@ use crate::faults::carried;
 use crate::ports::{Chance, Clock, Runner, Tell};
 use crate::telemetry::{fields, round};
 use crate::timing::Timing;
-use crate::update::{self, InPlace, New, NotInPlace, SYSTEM, Waits};
+use crate::update::{self, InPlace, New, NoNew, NotInPlace, SYSTEM, Started, Waits};
 use crate::version;
 
 /// For each system, the program served: `linux=<code id> <build time>, mac=…, windows=…`.
@@ -45,8 +44,8 @@ impl Served {
 
 /// The two steps that change files.
 pub trait Take: Send + Sync {
-    /// Download the newer program, check it and try it.
-    fn fetch(&self) -> Result<New, String>;
+    /// Download this newer program, check it and try it.
+    fn fetch(&self, newer: &Served) -> Result<New, NoNew>;
     fn put_in_place(&self, new: &New) -> Result<InPlace, NotInPlace>;
     /// A program that was fetched is not wanted any more.
     fn drop_it(&self, new: &New);
@@ -55,19 +54,19 @@ pub trait Take: Send + Sync {
 /// Those of `update.rs`.
 pub struct Taking {
     pub address: String,
-    pub program: PathBuf,
+    pub started: Started,
     /// The build time of the program that runs.
     pub built: String,
     pub waits: Waits,
 }
 
 impl Take for Taking {
-    fn fetch(&self) -> Result<New, String> {
-        update::fetch_newer(&self.address, &self.program, &self.built, self.waits)
+    fn fetch(&self, newer: &Served) -> Result<New, NoNew> {
+        update::fetch_newer(&self.address, &self.started, (&newer.code, &self.built), self.waits)
     }
 
     fn put_in_place(&self, new: &New) -> Result<InPlace, NotInPlace> {
-        update::put_in_place(&self.program, &new.file)
+        update::put_in_place(&self.started.program, &new.file)
     }
 
     fn drop_it(&self, new: &New) {
@@ -84,8 +83,8 @@ pub struct Around {
     pub chance: Arc<dyn Chance>,
     pub tell: Arc<dyn Tell>,
     pub timing: Timing,
-    /// A program this computer did not start in the place of this one. It is not tried again in this run.
-    pub not_started: Option<String>,
+    /// A program that failed by itself before this run.
+    pub faulty: Option<String>,
 }
 
 pub struct UpdateWhenIdle {
@@ -104,6 +103,8 @@ struct State {
     in_place: Option<(String, InPlace)>,
     /// This program's file could not be put back: nothing more is tried.
     lost: bool,
+    /// The codes of those that failed by themselves, and are not tried again.
+    faulty: Vec<String>,
 }
 
 struct Newer {
@@ -114,12 +115,15 @@ struct Newer {
     retry_s: f64,
     /// Why it was put off, as last noted.
     put_off: Option<&'static str>,
+    /// It was not served when it was asked for.
+    gone: bool,
     failure_said: bool,
 }
 
 impl UpdateWhenIdle {
     pub fn new(around: Around) -> Arc<Self> {
-        Arc::new(Self { around, state: Mutex::default() })
+        let faulty = around.faulty.iter().cloned().collect();
+        Arc::new(Self { around, state: Mutex::new(State { faulty, ..State::default() }) })
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -141,16 +145,14 @@ impl UpdateWhenIdle {
     /// there is something to take.
     pub fn tick(self: &Arc<Self>, served: Option<Served>, busy: impl FnOnce() -> Option<&'static str>) {
         let own = &self.around.own;
-        let served = served.filter(|served| {
-            served.built > own.built && Some(&served.code) != self.around.not_started.as_ref()
-        });
+        let served = served.filter(|served| served.built > own.built && served.code != own.code);
         let now = self.around.clock.now();
-        let ready = {
+        let (newer, ready) = {
             let mut state = self.state();
             if state.fetching || state.lost || state.in_place.is_some() {
                 return;
             }
-            let Some(served) = served else {
+            let Some(served) = served.filter(|served| !state.faulty.contains(&served.code)) else {
                 state.newer = None;
                 return self.drop_ready(state);
             };
@@ -173,13 +175,13 @@ impl UpdateWhenIdle {
             }
             newer.put_off = None;
             state.fetching = state.ready.is_none();
-            state.ready.clone()
+            (served, state.ready.clone())
         };
         match ready {
             Some(new) => self.put_in_place(&new),
             None => {
                 let me = self.clone();
-                self.around.runner.run(Box::new(move || me.fetch()));
+                self.around.runner.run(Box::new(move || me.fetch(&newer)));
             }
         }
     }
@@ -195,8 +197,8 @@ impl UpdateWhenIdle {
     fn noticed(&self, mut state: MutexGuard<'_, State>, served: Served, now: f64) {
         let wait_s = self.around.timing.update_spread_seconds * self.around.chance.number().clamp(0.0, 1.0);
         let (own, code) = (&self.around.own, served.code.clone());
-        // One fetched meanwhile may be this very one, heard of before PenguinSlicer named it here.
-        let keeps = state.ready.as_ref().is_some_and(|ready| ready.built >= served.built);
+        // Any other than the one named now may have been withdrawn.
+        let keeps = state.ready.as_ref().is_some_and(|ready| ready.code == served.code);
         let text = format!(
             "a newer printer connector is there: code {code}, built {}; this one is {}. It is taken in \
              {wait_s:.0} s, once this one is idle",
@@ -209,6 +211,7 @@ impl UpdateWhenIdle {
             due: now + wait_s,
             retry_s: self.around.timing.update_retry_seconds,
             put_off: None,
+            gone: false,
             failure_said: false,
         });
         if keeps {
@@ -219,8 +222,9 @@ impl UpdateWhenIdle {
         self.around.tell.note("update_noticed", &text, fields(of));
     }
 
-    fn fetch(&self) {
-        let fetched = carried(|| self.around.take.fetch()).flatten();
+    fn fetch(&self, newer: &Served) {
+        let fetched = carried(|| self.around.take.fetch(newer));
+        let fetched = fetched.unwrap_or_else(|fault| Err(NoNew::Failed(fault)));
         {
             let mut state = self.state();
             state.fetching = false;
@@ -228,9 +232,41 @@ impl UpdateWhenIdle {
                 state.ready = Some(new.clone());
             }
         }
-        if let Err(reason) = fetched {
-            self.failed(&reason);
+        match fetched {
+            Ok(_) => {}
+            Err(NoNew::Gone(reason)) => self.gone(&reason),
+            Err(NoNew::Failed(reason)) => self.failed(&reason),
+            Err(NoNew::Faulty(reason)) => self.faulty(newer, &reason),
         }
+    }
+
+    /// Named, and not served. Two front servers may answer during a deploy, for less long than the wait now:
+    /// the first time is no failure.
+    fn gone(&self, reason: &str) {
+        let wait_s = self.around.timing.update_spread_seconds;
+        let now = self.around.clock.now();
+        let code = {
+            let mut state = self.state();
+            let Some(newer) = &mut state.newer else { return };
+            if newer.gone {
+                drop(state);
+                return self.failed(reason);
+            }
+            (newer.gone, newer.due) = (true, now + wait_s);
+            newer.served.code.clone()
+        };
+        let text = format!("a newer printer connector (code {code}) waits {wait_s:.0} s: {reason}");
+        let of = json!({"newer_code": code, "why": "not_served", "reason": reason});
+        self.around.tell.note("update_put_off", &text, fields(of));
+    }
+
+    /// It would fail again, so this run never tries it again.
+    fn faulty(&self, newer: &Served, reason: &str) {
+        let code = &newer.code;
+        self.state().faulty.push(code.clone());
+        self.around.tell.say(&update::not_updated_words(reason));
+        let text = format!("the update to code {code} failed: {reason}; it is not tried again");
+        self.around.tell.note("update_failed", &text, fields(json!({"to_code": code, "reason": reason})));
     }
 
     fn put_in_place(&self, new: &New) {
@@ -301,14 +337,14 @@ pub mod tests {
 
     /// Gives what the test says, and keeps what was done.
     pub struct FakeTake {
-        pub fetched: Mutex<Result<New, String>>,
+        pub fetched: Mutex<Result<New, NoNew>>,
         pub placed: Mutex<Result<(), NotInPlace>>,
         pub done: Mutex<Vec<String>>,
     }
 
     impl FakeTake {
         pub fn new(of: &Served) -> Arc<Self> {
-            let new = New { file: of.code.clone().into(), code: of.code.clone(), built: of.built.clone() };
+            let new = New { file: of.code.clone().into(), code: of.code.clone() };
             Arc::new(Self {
                 fetched: Mutex::new(Ok(new)),
                 placed: Mutex::new(Ok(())),
@@ -322,7 +358,7 @@ pub mod tests {
     }
 
     impl Take for FakeTake {
-        fn fetch(&self) -> Result<New, String> {
+        fn fetch(&self, _: &Served) -> Result<New, NoNew> {
             held(&self.done).push("fetch".into());
             held(&self.fetched).clone()
         }
@@ -347,7 +383,7 @@ pub mod tests {
             chance: FakeChance::new(&[0.5]),
             tell: tell.clone(),
             timing: Timing::default(),
-            not_started: None,
+            faulty: None,
         }
     }
 
@@ -416,9 +452,10 @@ pub mod tests {
 
     /// As two front servers give it while one takes the other's place, and after a release was put back.
     #[test]
-    fn one_that_is_not_built_later_is_never_taken() {
-        let of = updating(|around| around.not_started = Some(THIRD.into()));
-        for other in [None, Some(served(NEWER, 19)), Some(served(NEWER, 20)), Some(served(THIRD, 25))] {
+    fn one_that_is_not_built_later_or_is_this_very_one_or_failed_by_itself_is_never_taken() {
+        let of = updating(|around| around.faulty = Some(THIRD.into()));
+        let others = [served(NEWER, 19), served(NEWER, 20), served(OWN, 25), served(THIRD, 25)];
+        for other in [None].into_iter().chain(others.map(Some)) {
             assert!(of.tick(0.0, other.clone(), None).is_empty());
             assert!(of.tick(1e6, other, None).is_empty());
         }
@@ -446,7 +483,7 @@ pub mod tests {
     fn a_failure_is_said_once_and_tried_again_after_longer_and_longer() {
         let of = updating(|_| ());
         let newer = || Some(served(NEWER, 23));
-        *held(&of.take.fetched) = Err("no answer".into());
+        *held(&of.take.fetched) = Err(NoNew::Failed("no answer".into()));
         of.tick(0.0, newer(), None);
         assert_eq!(of.tick(300.0, newer(), None), ["fetch"]);
         for hours in [1.0, 2.0, 4.0, 8.0, 16.0, 24.0, 24.0] {
@@ -481,25 +518,63 @@ pub mod tests {
     }
 
     #[test]
-    fn a_fetched_one_gives_way_to_a_later_one_and_goes_when_it_is_withdrawn() {
+    fn one_that_fails_by_itself_is_said_once_and_never_tried_again() {
+        let of = updating(|_| ());
+        let newer = || Some(served(NEWER, 23));
+        *held(&of.take.fetched) = Err(NoNew::Faulty("cannot reach it".into()));
+        of.tick(0.0, newer(), None);
+        assert_eq!(of.tick(300.0, newer(), None), ["fetch"]);
+        // Also after another was named for a while.
+        for other in [newer(), None, Some(served(THIRD, 19)), newer(), newer()] {
+            assert!(of.tick(1e6, other, None).is_empty());
+        }
+        assert_eq!(of.tell.screen(), [update::not_updated_words("cannot reach it")]);
+        assert_eq!(of.noted("update_failed").len(), 1);
+        of.tick(0.0, Some(served(THIRD, 24)), None);
+        assert_eq!(of.tick(300.0, Some(served(THIRD, 24)), None), ["fetch"]);
+    }
+
+    #[test]
+    fn one_that_is_gone_for_a_moment_is_no_failure() {
+        let of = updating(|_| ());
+        let newer = || Some(served(NEWER, 23));
+        *held(&of.take.fetched) = Err(NoNew::Gone("another is there".into()));
+        of.tick(0.0, newer(), None);
+        assert_eq!(of.tick(300.0, newer(), None), ["fetch"]);
+        assert!(of.noted("update_failed").is_empty() && of.tell.screen().is_empty());
+        assert!(of.noted("update_put_off")[0].contains("not_served"));
+        assert!(of.tick(599.0, newer(), None).is_empty());
+        // No deploy takes so long: it is a failure like any other.
+        assert_eq!(of.tick(1.0, newer(), None), ["fetch"]);
+        assert_eq!(of.tell.screen(), [update::not_updated_words("another is there")]);
+        assert!(of.tick(3599.0, newer(), None).is_empty());
+    }
+
+    #[test]
+    fn a_fetched_one_is_kept_only_while_penguinslicer_names_it() {
         let of = updating(|_| ());
         let newer = |day| Some(served(NEWER, day));
-        of.tick(0.0, newer(23), None);
-        of.tick(300.0, newer(23), None);
-        // The last answer named the one before: what came is as new as the next answer says.
-        *held(&of.take.fetched) =
-            Ok(New { file: "x".into(), code: THIRD.into(), built: served(THIRD, 24).built });
-        assert_eq!(of.tick(1.0, newer(24), None), [format!("drop {NEWER}")]);
-        assert_eq!(of.tick(300.0, newer(24), None), ["fetch"]);
-        assert!(of.tick(1.0, Some(served(THIRD, 24)), None).is_empty());
-        assert_eq!(of.tick(1.0, None, None), [format!("drop {THIRD}")]);
+        let fetched = || {
+            of.tick(0.0, newer(23), None);
+            assert_eq!(of.tick(300.0, newer(23), None), ["fetch"]);
+        };
+        fetched();
+        assert_eq!(of.tick(1.0, None, None), [format!("drop {NEWER}")]);
+        fetched();
+        assert_eq!(of.tick(1.0, Some(served(THIRD, 24)), None), [format!("drop {NEWER}")]);
+        fetched();
+        // An earlier release was put back, also newer than this connector.
+        assert_eq!(of.tick(1.0, Some(served(THIRD, 21)), Some("printing")), [format!("drop {NEWER}")]);
+        fetched();
+        assert!(of.tick(1.0, newer(24), None).is_empty(), "the same one");
+        assert_eq!(of.tick(300.0, newer(24), None), [format!("place {NEWER}")]);
     }
 
     #[test]
     fn a_fault_in_the_fetch_is_a_failure_like_any_other() {
         struct Faulty;
         impl Take for Faulty {
-            fn fetch(&self) -> Result<New, String> {
+            fn fetch(&self, _: &Served) -> Result<New, NoNew> {
                 panic!("a fault")
             }
             fn put_in_place(&self, _: &New) -> Result<InPlace, NotInPlace> {

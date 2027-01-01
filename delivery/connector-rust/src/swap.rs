@@ -93,7 +93,14 @@ pub fn start(program: &Path, given: &[OsString]) -> io::Error {
     let mut command = Command::new(program);
     command.args(given).env(FROM_UPDATE, "1");
     match never_by_a_shell(&mut command) {
-        Ok(()) => command.exec(),
+        Ok(()) => {
+            let error = command.exec();
+            // Rust gave SIGPIPE back to the system for the new program. This one goes on, and a pipe whose
+            // reader is gone must not end it.
+            // SAFETY: to ignore a signal runs no code.
+            unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
+            error
+        }
         Err(error) => error,
     }
 }
@@ -212,6 +219,20 @@ mod tests {
 
     fn held(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn after_a_start_that_failed_a_closed_pipe_still_does_not_end_the_connector() {
+        let folder = Folder::new();
+        start(&folder.at("not there"), &[]);
+        // SAFETY: only asked what the signal does now.
+        let now = unsafe {
+            let mut now: libc::sigaction = std::mem::zeroed();
+            libc::sigaction(libc::SIGPIPE, std::ptr::null(), &mut now);
+            now.sa_sigaction
+        };
+        assert_eq!(now, libc::SIG_IGN);
     }
 
     #[test]

@@ -184,10 +184,10 @@ class ProgramCase(unittest.TestCase):
             self.interrupt(process)
         return process.wait(), said + process.stdout.read()
 
-    def read_until(self, process, words):
-        """What it says up to the line with `words`, or to its end."""
+    def read_until(self, process, *words):
+        """What it says up to the line with one of `words`, or to its end."""
         said = ""
-        while words not in said and (line := process.stdout.readline()):
+        while not any(one in said for one in words) and (line := process.stdout.readline()):
             said += line
         return said
 

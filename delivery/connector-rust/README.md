@@ -51,6 +51,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/abilities.rs` | What this connector says it can do |
 | `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
 | `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
+| `src/trial.rs` | What a new program does and says before it is put in place, and how the old one reads it |
 | `src/update_when_idle.rs` | The update of a connector that runs: hearing of a newer program, when to take it, and what a failure does. `RunLoop::busy` says what a restart would cut |
 | `src/interrupt.rs` | Ctrl-C and the system's word to end, before the connector runs and while it does |
 | `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
@@ -117,10 +118,23 @@ holds, each noted as `update_put_off` with its `why`:
 
 A file is removed from a printer on the main loop's own thread, which is also the one that updates, so none is ever cut.
 
-**When it fails,** the connector goes on as it is, says so once for each newer program, and tries again after an
-hour, then after twice as long each time, up to a day. A program that passes its trial and then does not start in the place
-of this one is taken out again, and is not tried again until the connector is restarted. One that starts and then ends by
-itself is not put back: the connector stays stopped, as after the update at a start.
+**The trial** (`src/trial.rs`), the same at a start: before the new program is put in place, the old one starts it once,
+beside itself. With its own code the new one reads the settings, writing nothing and taking no lock, and has one
+answer from PenguinSlicer. Only one that did both is put in place. When it had no answer, the old one asks PenguinSlicer
+itself: without an answer either, PenguinSlicer is away, and the update is tried again later. With one, the new program is
+tried once more, and then it fails by itself. An earlier release of before the trial, served again, is taken at a start
+by its code alone.
+
+**When it fails,** the connector goes on as it is, and says so once for each newer program:
+
+| What failed | What follows |
+|---|---|
+| The download, PenguinSlicer's answer, the disk, or a new program that did not answer in time | Tried again after an hour, then after twice as long each time, up to a day |
+| The new program by itself: in its trial, by a build time of its own that is not later, or when it does not start in the place of this one | Not tried again until the connector is restarted |
+| PenguinSlicer does not serve the program it named, as while a deploy has two front servers | Nothing is said, and it is asked for again after 10 minutes. The second time it is a failure as in the first row |
+
+A program that was fetched and waits for an idle moment is dropped when PenguinSlicer names another. One that
+starts and then ends by itself is not put back: the connector stays stopped, as after the update at a start.
 
 The log has `update_noticed`, `update_put_off`, `update_taken` and `update_failed`, with the codes and the reason.
 
@@ -136,10 +150,10 @@ The log has `update_noticed`, `update_put_off`, `update_taken` and `update_faile
 - **An answer never keeps the connector from starting.** Ten seconds of silence, two minutes for
   all of an update's questions and downloads, or one byte more than the size named end it.
 - **One start makes at most one update.** The new program is started with
-  `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing. While it runs it takes only a program built later than
-  itself ([the update while it runs](#the-update-while-it-runs)), so no chain of updates comes back to where it was.
-- **These never change their form,** since programs already downloaded read them: the first line
-  that `version` prints, `penguinslicer-connector code <code id>`; the answer of
+  `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing. While it runs it takes only a program of another code that
+  says itself it was built later ([the update while it runs](#the-update-while-it-runs)), so no chain of updates comes back to where it was.
+- **These never change their form,** since programs already downloaded read them: what `version` and
+  [the trial](../../contracts/connector-relay.md#a-connector-version) print; the answer of
   `/connector/current`; and the download addresses. That answer names a system whose program could not be built this
   time under `earlier`, with the code of its own that it is of, and the update takes it from there.
 - **A file is never written over.** The old program is renamed aside, and removed at the start
@@ -239,6 +253,7 @@ was seen: all of PrusaLink is read in its source or believed. What else is belie
 **Believed** of the program:
 
 - that the update while it runs works in a connector started at a sign-in, with no window;
+- that the trial has its answer over HTTPS: the tests' PenguinSlicer is on loopback, without it;
 - that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows 10;
 - what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
   at a new program is shorter than the 30 seconds it is given;

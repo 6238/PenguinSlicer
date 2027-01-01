@@ -14,9 +14,9 @@ use crate::settings::{self, NotRead, Settings};
 use crate::system::{SystemChance, SystemClock};
 use crate::timing::Timing;
 use crate::typed::Typed;
-use crate::update::{self, GoesOn, InPlace, NotStarted, Waits};
+use crate::update::{self, GoesOn, InPlace, NotStarted, Started, Waits};
 use crate::update_when_idle::Served;
-use crate::{interrupt, joined, limits, pair, pairing, settings_writer, status, swap, version};
+use crate::{interrupt, joined, limits, pair, pairing, settings_writer, status, swap, trial, version};
 
 /// The settings folder, beside the program, as either connector keeps it.
 const SETTINGS_FOLDER: &str = "printer-connector";
@@ -52,13 +52,18 @@ struct Asked {
 /// Run what was typed; the program's status.
 pub fn main(given: &[OsString]) -> u8 {
     let words: Vec<String> = given.iter().map(|word| word.to_string_lossy().into_owned()).collect();
-    let (command, options) = match words.split_first() {
+    let (command, mut options) = match words.split_first() {
         Some((first, options)) if !first.starts_with("--") || first == "--version" || first == "--help" => {
             (&**first, options)
         }
         _ => ("run", &words[..]),
     };
     let command: fn(Asked, &[OsString], PathBuf) -> u8 = match command {
+        // All else after `version` is ignored, by every program ever released.
+        "version" if options.first().is_some_and(|option| option == trial::OPTION) => {
+            options = &options[1..];
+            show_the_trial
+        }
         "version" | "--version" => {
             println!("{}", version::words());
             return 0;
@@ -169,6 +174,24 @@ fn for_another(settings: &Settings, asked: &Asked, home: &Path) -> Option<String
     })
 }
 
+/// PenguinSlicer's address for a start: the settings', else the one typed, else the built-in one.
+fn address_of(asked: &Asked, read: &Result<Settings, NotRead>) -> String {
+    let in_settings = read.as_ref().ok().map(|settings| &*settings.backend_url);
+    in_settings
+        .filter(|url| settings::is_address(url))
+        .or(asked.backend.as_deref())
+        .unwrap_or(settings::BUILT_IN_ADDRESS)
+        .to_owned()
+}
+
+/// The trial of this program by the one it is to replace.
+fn show_the_trial(asked: Asked, _: &[OsString], program: PathBuf) -> u8 {
+    let home = home_of(&asked, &program);
+    let answer = update::answers(&address_of(&asked, &settings::read(&home)));
+    println!("{}\n{}", version::words(), trial::words(&home, answer));
+    0
+}
+
 fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
     interrupt::listen();
     let home = home_of(&asked, &program);
@@ -182,30 +205,25 @@ fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
         Err(status) => return status,
     };
     swap::remove_leftovers(&program);
-    let in_settings = read.as_ref().ok().map(|settings| &*settings.backend_url);
-    let address = in_settings
-        .filter(|url| settings::is_address(url))
-        .or(asked.backend.as_deref())
-        .unwrap_or(settings::BUILT_IN_ADDRESS)
-        .to_owned();
+    let address = address_of(&asked, &read);
+    let started = Started { program, given: given.to_vec(), home };
     let from_update = std::env::var_os(swap::FROM_UPDATE).is_some();
     let went_on = if from_update {
         say("The printer connector is up to date.");
-        Some(GoesOn { lock, fetched: Some(Ok(())) })
+        Some(GoesOn { lock, fetched: Some(Ok(())), faulty: None })
     } else {
-        update::run(&address, &program, given, asked.waits, lock)
+        update::run(&address, &started, asked.waits, lock)
     };
     let Some(mut goes_on) = went_on else {
         say(RUN_TWICE);
         return FAILED;
     };
-    let (mut after_update, mut not_started) = (from_update, None);
+    let mut after_update = from_update;
     loop {
-        let (code, in_place, lock) =
-            match run_once(&asked, &home, &program, &address, goes_on, after_update, not_started) {
-                Ok(replaced) => replaced,
-                Err(status) => return status,
-            };
+        let (code, in_place, lock) = match run_once(&asked, &started, &address, goes_on, after_update) {
+            Ok(replaced) => replaced,
+            Err(status) => return status,
+        };
         interrupt::ends();
         if interrupt::asked() {
             return 0;
@@ -220,8 +238,8 @@ fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
             say(RUN_TWICE);
             return FAILED;
         };
-        goes_on = GoesOn { lock, fetched: Some(Err(reason)) };
-        (after_update, not_started) = (true, Some(code));
+        goes_on = GoesOn { lock, fetched: Some(Err(reason)), faulty: Some(code) };
+        after_update = true;
     }
 }
 
@@ -229,13 +247,12 @@ fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
 /// this one: its code, and the lock still held.
 fn run_once(
     asked: &Asked,
-    home: &Path,
-    program: &Path,
+    started: &Started,
     address: &str,
-    GoesOn { lock, fetched }: GoesOn,
+    GoesOn { lock, fetched, faulty }: GoesOn,
     after_update: bool,
-    not_started: Option<String>,
 ) -> Result<(String, InPlace, RunLock), u8> {
+    let (home, program) = (&*started.home, &*started.program);
     let stop = Stop::default();
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::new(stop.clone()));
     let typed = Typed::of(program);
@@ -257,9 +274,11 @@ fn run_once(
         say(&why);
         return Err(REFUSED);
     }
-    let update = Served::own().map(|own| {
-        let program = program.to_owned();
-        joined::Updating { own, program, waits: asked.waits, not_started }
+    let update = Served::own().map(|own| joined::Updating {
+        own,
+        started: started.clone(),
+        waits: asked.waits,
+        faulty,
     });
     let (home, timing) = (home.to_owned(), asked.timing.clone());
     match joined::run(joined::Start {

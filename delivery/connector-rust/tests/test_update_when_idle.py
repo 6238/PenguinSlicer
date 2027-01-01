@@ -3,6 +3,7 @@ loopback. Which moments are idle ones is in src/run_loop/tests/updates.rs, and e
 src/update_when_idle.rs. What only these show is that one process hands its window, what was typed, its
 pairing and its printer on to the next, and goes on itself when it cannot."""
 
+import json
 import os
 import unittest
 
@@ -83,14 +84,52 @@ class UpdateWhenIdle(ProgramCase):
         self.publish(OTHER, stand_in, LATER)
         self.server.wait_until(lambda: len(self.first_syncs()) == 2)
         # It is idle again, and does not take the same program a second time.
-        syncs = len(self.server.heard)
-        self.server.wait_until(lambda: [to for to, _ in self.server.heard[syncs:]].count("sync") > 5)
+        self.kept_idle()
         status, said = self.stop(process)
         self.assertEqual(status, 0, said)
         self.assertEqual((said.count(NOT_UPDATED), said.count(RUNS)), (1, 2), said)
         self.assertIn("the new one did not start", said)
         self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN, OWN], 1))
         self.assertEqual((self.files(), self.program.read_bytes()), ([NAME], self.installed))
+
+    def kept_idle(self):
+        """More syncs, each a moment at which an idle connector would take a newer program."""
+        syncs = len(self.server.heard)
+        self.server.wait_until(lambda: [to for to, _ in self.server.heard[syncs:]].count("sync") > 5)
+
+    def test_a_program_that_cannot_reach_penguinslicer_is_never_put_in_place(self):
+        """The real program, which has no answer from the PenguinSlicer that answers the one that runs."""
+        def current(request):
+            if f"/{OTHER} " in request.headers["User-Agent"]:
+                request.close_connection = True
+                request.connection.close()
+            else:
+                request.answer(json.dumps(self.server.current()).encode())
+
+        process = self.pair()
+        self.server.answers["/connector/current"] = current
+        self.publish(OTHER, connector, LATER)
+        before = self.read_until(process, NOT_UPDATED, UPDATING)
+        self.assertNotIn(UPDATING, before)
+        self.kept_idle()
+        status, said = self.stop(process)
+        said = before + said
+        self.assertEqual((status, said.count(NOT_UPDATED), said.count(UPDATING)), (0, 1, 0), said)
+        self.assertIn("the new one cannot reach PenguinSlicer", said)
+        self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN], 1))
+        self.assertEqual((self.files(), self.program.read_bytes()), ([NAME], self.installed))
+
+    def test_a_program_that_only_the_answer_calls_newer_is_not_taken(self):
+        process = self.pair()
+        self.serve(OTHER, connector(OTHER), LATER)  # built as the one that runs
+        self.server.let_go.set()
+        self.server.say()
+        before = self.read_until(process, NOT_UPDATED, UPDATING)
+        self.assertIn("is not newer than this one", before)
+        self.kept_idle()
+        self.assertEqual(self.stop(process)[0], 0)
+        self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN], 1))
+        self.assertEqual(self.files(), [NAME])
 
     @unittest.skipIf(WINDOWS or os.geteuid() == 0, "folder modes hold no one here")
     def test_a_file_that_cannot_be_replaced_leaves_the_connector_running(self):
