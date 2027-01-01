@@ -1249,9 +1249,10 @@ cannot know whether the command went never says it did, so the relay keeps answe
 5. Upload, judged by the size the printer lists for the file afterwards, not by the FTP
    reply. Three attempts (`UPLOAD_ATTEMPTS`) with the waits of [Retrying](#retrying), waiting for the printer between
    them; a failed upload's file is removed from the printer. A removal always sends the
-   delete for the name uploaded, and the log line comes from the printer's answer to it,
-   never from a listing: "removed" when it confirmed the delete, "was not on the printer"
-   when it answered that there is no such file, and otherwise a warning that the removal
+   delete for the name uploaded, and the log line comes from the printer's answer to it:
+   "removed" when it confirmed the delete, "was not on the printer" when it answered that
+   there is no such file, or answered 550 in other words and its listing shows so
+   ([A 550 in other words](#printed-files-removed-from-the-printer-the-connectors-half)), and otherwise a warning that the removal
    could not be confirmed, with the answer ("it answered: …"), or, when the printer gave
    no answer, with what happened ("no answer: timed out", "no connection: …").
 6. Wait for a free printer once more, as in step 3 (still cancellable), ask the printer
@@ -3135,12 +3136,24 @@ very name `_run_job` wrote; a job that ended before its upload names none.
   start names (a note that cannot be read removes nothing).
 - *The main loop,* `RunLoop._remove_named_file`, after each tick's sync: at most one removal a
   tick. A name not of the connector's form is refused and said once while named
-  (`file_removed`, `outcome` `refused_name`). The printer's answer to the delete decides:
+  (`file_removed`, `outcome` `refused_name`). The printer's answer to the delete decides,
+  with its listing after a 550 that does not say that the file is missing (next point):
   `removed` and `not_on_printer` are named in the sync body's `removed`, to a relay that lists
   `remove_files`, at every sync while the relay still names the file, so a sync lost to a
-  deploy loses nothing; `unconfirmed` is not, and the file is tried again at the next free
-  moment after the next sync answer names it again. Nothing is removed that no sync answer
-  named, and nothing is kept on disk.
+  deploy loses nothing. `unconfirmed` is not, and the file is tried again at a free moment
+  after the wait of the retry policy (`retrying.py`, up to 60 s), each file by itself; a file
+  not tried yet goes before one that failed. A file its own job removed (the last 50,
+  `MOST_GONE`) is named in `removed` once the relay names it, and not asked about again.
+  Nothing else is removed that no sync answer named, and nothing is kept on disk.
+- *A 550 in other words* (seen from a P1P on Fri 2027-01-01, for a file already removed): the
+  connector lists the upload folder, and the file is `not_on_printer` when the listing came
+  whole and no line could be it (`printer._is_not_listed`). It stays `unconfirmed` when a line
+  holds the job's id in any spelling, a name that is the beginning of the file's, or a short
+  name of DOS; when a line cannot be read, the listing is empty or did not come; and when the
+  file's name is not plain ASCII. `detail` is the printer's answer with the file's name
+  written `[file]`, then what the listing showed.
+- *Nothing waits for a removal* but a job that comes while one is under way, which starts at
+  its end. The Rust connector's update when idle does not wait for files still named.
 
 Why this is the connector's: "a file is never removed while it prints" is one of the three
 rules the design keeps in the connector; the relay chooses the names, the connector checks for
@@ -5645,7 +5658,7 @@ otherwise; a field of the wrong kind is dropped.
 | `note` | info | A line of the log file that no other event names ([The connector's screen and its log file](#the-connectors-screen-and-its-log-file)): each try, wait and step | `kind` (a word, the line's own name) and up to eight fields of the line's own, each a text, a number or a yes or no; a `delivery` must be a delivery job's id, anything else counted unknown | yes |
 | `error` | error | An exception the connector catches, and an error it reports (a token it cannot save, a note of a start it cannot write) | `doing` (`starting`, `pairing`, `syncing`, `connecting_printer`, `fetching`, `uploading`, `starting_print`, `watching_print`, `saving_settings`, `telemetry`, `other`), `kind` (the exception's class), `message`, `where` (the innermost frame inside the connector, `module:function:line`), `trace` (the frames inside the connector and the printer library, `module:function:line`, newest last, joined by ` > `, no values), `delivery` when one is concerned | yes |
 
-**A removal tried again:** the connector tries a file again after every sync that names it. The
+**A removal tried again:** the connector tries a file again by the retry policy while a sync names it. The
 relay (`Intake._removal_said`) writes a `file_removed` line the first time an answer comes for a
 delivery job and at its 10th, 100th, … try, with `tries`; another answer is written at once, with
 `earlier_tries`, how often the one before it came. The counts are in memory, for the last 500

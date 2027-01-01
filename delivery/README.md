@@ -1720,7 +1720,8 @@ when the name is one it writes itself, what it knows of the printer is whole and
 printer is not printing or waiting, no start of its own is unsettled, it is not sending
 another file, and the file is not the one its note of a start names. One file at most is
 removed at each look at the printer. A removal the printer does not confirm is tried again
-later; a file already gone counts as removed. The relay keeps a delivery job's record for a
+after growing waits, up to a minute, and holds up no other file; a file already gone, by the
+printer's answer or by its own listing, counts as removed. The relay keeps a delivery job's record for a
 day after its end, so a file not removed within that day is not named again and stays on the
 printer. That the printer lets a file be removed just after its print, and loses nothing by
 it, is believed and not yet seen.

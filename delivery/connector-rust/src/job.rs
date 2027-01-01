@@ -206,6 +206,7 @@ impl JobRun<'_> {
     /// Remove the job's file. The line says what the printer answered to that.
     fn remove(&self, name: &str) {
         let (outcome, answer) = self.run.link.delete(name);
+        self.run.own_file_removed(name, outcome);
         let text = match outcome {
             Removal::Removed => format!("removed {name} from the printer"),
             Removal::NotOnPrinter => format!("{name} was not on the printer"),

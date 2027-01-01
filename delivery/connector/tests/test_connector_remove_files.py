@@ -206,6 +206,51 @@ class TestAFreeMoment(RemovalCase):
         assert self.relay.bodies[-1]['removed'] == [OLD]
         assert self.said(f'could not confirm that {OLD} was removed')
 
+    def test_a_file_its_cancelled_job_removed_is_named_back_and_not_asked_about_again(self):
+        upload = self.printer.upload
+
+        def cancelled_meanwhile(*args, **kwargs):
+            self.loop._maybe_start_job(dict(JOB, cancel=True))
+            return upload(*args, **kwargs)
+
+        self.printer.upload = cancelled_meanwhile
+        self.relay.sync_job = dict(JOB)
+        self.tick()
+        assert self.printer.deleted == [SUFFIXED]
+        self.tick()                             # an answer that does not name it yet
+        self.relay.remove = [SUFFIXED]
+        self.tick()
+        self.tick()
+        assert self.printer.deleted == [SUFFIXED]
+        assert self.relay.bodies[-1]['removed'] == [SUFFIXED]
+
+    def test_a_file_that_cannot_be_removed_waits_by_the_retry_policy_and_keeps_no_other_waiting(self):
+        """The passes of the printer seen on Fri 2027-01-01, each with a sync answer."""
+        deleted = self.printer.deleted
+
+        def delete(name):
+            deleted.append(name)
+            return ((pr.UNCONFIRMED, '550 Delete operation failed.') if name == OLD
+                    else (pr.REMOVED, '250 Deleted.'))
+
+        def passes(count):
+            for _ in range(count):
+                self.clock.advance(2.8)
+                self.loop.last_sync_at = None
+                self.loop.tick()
+
+        self.printer.delete = delete
+        self.relay.remove = [OLD, OLDER]
+        passes(2)
+        assert sorted(deleted) == sorted([OLD, OLDER])
+        passes(20)
+        assert 5 <= deleted.count(OLD) <= 12
+        passes(200)
+        before = deleted.count(OLD)
+        passes(215)                             # at the longest wait, over ten minutes
+        assert 8 <= deleted.count(OLD) - before <= 12
+        assert deleted.count(OLDER) == 1
+
     def test_nothing_is_removed_that_no_sync_answer_named(self):
         for _ in range(5):
             self.tick()
@@ -333,10 +378,10 @@ class TestTheReport(RemovalCase):
         assert [f for kind, f in reports if kind == 'file_removed'] == [
             {'delivery': 'j5b20e7c4', 'outcome': 'unconfirmed',
              'detail': '550 Permission denied.'},
-            {'delivery': 'j5b20e7c4', 'outcome': 'not_on_printer',    # after the next sync
-             'detail': '550 No such file.'},
             {'delivery': 'j5b20e7c4', 'outcome': fr.REFUSED_NAME},
-            {'delivery': 'j0a1b2c3d', 'outcome': 'removed',
+            {'delivery': 'j0a1b2c3d', 'outcome': 'not_on_printer',
+             'detail': '550 No such file.'},
+            {'delivery': 'j5b20e7c4', 'outcome': 'removed',    # once the others had their turn
              'detail': '250 Delete operation successful.'}]
 
 

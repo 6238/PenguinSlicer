@@ -297,7 +297,9 @@ it finds that tray with no `tray_type` does it remove the file, start nothing an
 one a tick, and only when the name is exactly of the form it writes
 (`<safe name>-j<8 hex>.gcode.3mf`, no folder), what it knows of the printer is whole and
 fresh, the printer is idle, finished or in error, no start is unsettled, none of its delivery
-jobs is running, and the note of a start does not name that file.
+jobs is running, and the note of a start does not name that file. A file whose removal is not
+confirmed is tried again by the retry policy, and one that its own job removed is listed in
+`removed` without being tried again.
 
 The same job is handed out at every sync until it ends, so a connector restarted in the
 middle of a job takes it up again. A held sync is answered at once for a job sent to any of

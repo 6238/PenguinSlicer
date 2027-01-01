@@ -265,10 +265,16 @@ class TestAP1PrintOfChangesOnly(OtherModel):
             self.link.upload(self.sliced(), name)
         self.assertIn('553 Could not create file.', caught.exception.detail)
         self.assertEqual(failure_variant('P1P', caught.exception.detail), 'storage_card')
-        self.assertEqual(self.link.delete(name), (pr.UNCONFIRMED, '550 Delete operation failed.'))
+        # A folder it has not is listed as an empty one, which shows nothing.
+        self.assertEqual(self.link.delete(name), (
+            pr.UNCONFIRMED, '550 Delete operation failed.; its listing does not settle it'))
         self.link.take_family(FAMILIES['p1'])
         self.link.upload(self.sliced(), name)
         self.assertEqual(self.link.delete(name)[0], pr.REMOVED)
+        # Asked again, beside another file, as on Fri 2027-01-01.
+        self.link.upload(self.sliced(), 'other-j7e2b1d0.gcode.3mf')
+        self.assertEqual(self.link.delete(name), (
+            pr.NOT_ON_PRINTER, '550 Delete operation failed.; its listing does not hold it'))
 
 
 class TestAP1SlotEmptiedBeforeTheStart(OtherModel):
