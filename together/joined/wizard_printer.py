@@ -90,18 +90,20 @@ def pair_in_the_printers_section(w, front, connector, name="Shop", configuration
     return w.page.locator("#config [role=status]").all_inner_texts()
 
 
-def add_in_the_printers_section(w, front, connector_name, printer, name, kind=None):
+def add_in_the_printers_section(w, front, connector_name, printer, name, prusa=None):
     """Add a printer, as an administrator does it, on the printer connector `connector_name`:
     its name, and the serial number, IP address and access code read from the printer's screen
     (the simulated printer's, its address with its two ports), typed into the task's fields; the
-    printer connector checks them at the printer and the relay lists it. `kind`: the kind of printer
-    chosen first, whose fields `printer.fields()` gives; Bambu Lab otherwise. Ends back on the rows,
-    the printer listed; gives its id."""
+    printer connector checks them at the printer and the relay lists it. `prusa`: the model of a
+    Prusa, as the menu Model names it, chosen first with the maker, its fields given by
+    `printer.fields()`; a Bambu Lab printer otherwise. Ends back on the rows, the printer listed;
+    gives its id."""
     mark = front.running.mark()
     w.page.locator("#cfg-body .cfg-add", has_text=f"Add a printer to {connector_name}").click()
     w.page.wait_for_selector("#cfg-task-button")
-    if kind:
-        w.page.select_option("#cfg-body select", label=kind)
+    if prusa:
+        w.page.select_option("#cfg-body select[aria-label='Kind of printer']", label="Prusa")
+        w.page.select_option("#cfg-body select[aria-label='Model']", label=prusa)
     inputs = w.page.locator("#cfg-body input")
     for n, value in enumerate((name, *printer.fields())):
         inputs.nth(n).fill(value)

@@ -259,7 +259,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Kind of printer"
             },
             {
-              "text": ", choose Bambu Lab or your Prusa's model, then type a "
+              "text": ", choose Bambu Lab, or Prusa and its "
+            },
+            {
+              "bold": "Model"
+            },
+            {
+              "text": ". Then type a "
             },
             {
               "bold": "Name"
@@ -339,7 +345,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Set up a printer",
       "href": "/docs/set-up-a-printer#add-the-printer"
     },
-    "source": "97a2e061727604f1d7f75eba4607a17c62702b1f31c0a2dcfffeb2db10e27a95"
+    "source": "6cb23d45f42310102b20f65b93c8a72c730d17174bdfb91270126c7c4899d31a"
   },
   "config-add-profile": {
     "title": "Add a profile",

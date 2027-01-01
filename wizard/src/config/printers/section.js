@@ -24,7 +24,7 @@ import { createConnectorForm } from './connector-form.js';
 import { button, el, field, heading, input, message, note, openRow, pageLink, quiet, select } from './dom.js';
 import { createPairTask } from './pair-task.js';
 import { createPrinterForm, KEYS } from './printer-form.js';
-import { PRUSA_MODELS } from '../../printer-kind.js';
+import { PRUSA_MODELS, modelOfPrusa } from '../../printer-kind.js';
 import { isOnlyMe } from '../view.js';
 import { catalogPrintersOf, connectorAboutLine, connectorRows, connectorTitleLine, removeConnectorQuestion, removePrinterQuestion } from './printers-model.js';
 
@@ -374,8 +374,10 @@ export function createPrintersSection({ clock, printersList = null, offsetMin, f
     back(host);
     if (start.gone) { task.close(); toList(host, [P.GONE_CONNECTOR]); return null; }
     const body = host.body();
-    const kind = select([['bambu', P.BAMBU_LAB], ...PRUSA_MODELS.map((m) => [m, m])], start.choice, (v) => task.setKind(v));
+    const kind = select([['bambu', P.BAMBU_LAB], ['prusa', P.PRUSA]], start.kind, (v) => task.setKind(v), P.KIND_OF_PRINTER);
     const kindField = field(P.KIND_OF_PRINTER, kind);
+    const prusa = select([['', P.CHOOSE_A_MODEL], ...PRUSA_MODELS.map((m) => [m, modelOfPrusa(m)])], start.prusa ?? '', (v) => task.setPrusa(v), P.MODEL_OF_PRUSA);
+    const prusaField = field(P.MODEL_OF_PRUSA, prusa);
     const lan = el('p', 'cfg-note', `${P.LAN_ONLY} `);
     lan.append(pageLink(P.WHAT_THIS_CHANGES, LINKS.whatChanges));
     const where = el('p', 'cfg-note');
@@ -421,7 +423,7 @@ export function createPrintersSection({ clock, printersList = null, offsetMin, f
       askedKey = key;
       asked.replaceChildren(...(m.kind === 'bambu' ? [lan, where] : []), ...(m.lacks ? [] : m.keys.map((k) => fields[k])));
     }
-    body.replaceChildren(kindField, asked, lacks, said);
+    body.replaceChildren(kindField, prusaField, asked, lacks, said);
     let closed = false;
     let unsubscribe = () => {};
     const leave = (told) => { if (closed) return; closed = true; unsubscribe(); task.close(); toList(host, told); };
@@ -434,7 +436,8 @@ export function createPrintersSection({ clock, printersList = null, offsetMin, f
         host.title(P.ADD_PRINTER, P.ADD_PRINTER_LINE(titled), { names: [titled] });
       }
       kindField.hidden = !m.kinds;
-      kind.disabled = m.busy || m.waiting;
+      prusaField.hidden = m.kind !== 'prusa';
+      for (const menu of [kind, prusa]) menu.disabled = m.busy || m.waiting;
       for (const key of Object.keys(bad)) bad[key].textContent = m.problems[key] ?? '';
       drawAsked(m);
       drawLacks(m.lacks);

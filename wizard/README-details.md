@@ -6055,14 +6055,17 @@ Against a front server of now:
 
 **As built, a Prusa** (Tue 2026-12-29, [the contract's "Prusa printers"](../contracts/wizard-front-server.md),
 and the joined suite's `test_browser_prusa.py`). `src/printer-kind.js` holds what differs by kind: `kindOf(printer)` (no
-`kind` is `bambu`), `VALUE_KEYS`, `asSent` (a password is not trimmed), `PRUSA_MODELS` (the kinds a person chooses
-from, beside Bambu Lab), `hasRaspberryPi(model)` (the MK3S+ alone, whose texts name it), `addsPrusa(connector, model)` (the
+`kind` is `bambu`), `VALUE_KEYS`, `asSent` (a password is not trimmed), `PRUSA_MODELS` (the models a person chooses
+from), `modelOfPrusa(model)` (its name in that menu, without "Prusa"), `hasRaspberryPi(model)` (the MK3S+ alone, whose texts name it), `addsPrusa(connector, model)` (the
 word of `adds`, an unknown one `not_known`, null from a front server of before) and
 `lacksPrusa(texts, connector, word, model)`, the sentence with its link for each word but `yes`, from
 `CANNOT_ADD_PRUSA` or `CANNOT_USE_PRUSA`.
 
-- **Add a printer** (`add-printer-task.js`): `setKind`, `setConnector`, and the model's `kinds`,
-  `keys` and `lacks`. The task reads the printers list as it changes, so a printer connector that
+- **Add a printer** (`add-printer-task.js`): `setKind` (`bambu` or `prusa`, the menu Kind of printer),
+  `setPrusa` (a model of Prusa, the menu Model, drawn for a Prusa only), `setConnector`, and the task's
+  `kinds`, `prusa` (null until a model is chosen, when `canAdd` is false), `keys` and `lacks`. With no model
+  chosen `lacks` is told only when the printer connector can add none of `PRUSA_MODELS`, by the word of
+  `adds.prusa`, and its `others` are those that can add every one. The task reads the printers list as it changes, so a printer connector that
   can add one brings the fields. `kind` is sent for a Prusa only, and `model` for
   any but the MK3S+. A fitted nozzle that does not tell its flow is the listed one of its size (`defaultNozzle`,
   `nozzleField`).

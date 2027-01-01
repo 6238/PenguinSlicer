@@ -4,8 +4,9 @@
 // never in the browser's storage, until the result `applied` or the tab closes.
 //
 // The kind of printer is chosen only where the front server says of the printer connector whether it
-// can add a Prusa. While Prusa is chosen and it cannot, `lacks` says why in place of the fields, with
-// the Onshape group's printer connectors that can; the fields come once this one can.
+// can add a Prusa. A Prusa's model is chosen beside it and never for the user. While Prusa is chosen and
+// the printer connector cannot add that model, or no Prusa at all, `lacks` says why in place of the
+// fields, with the Onshape group's printer connectors that can; the fields come once this one can.
 //
 // At the press the page makes the addition id and sends it with the first request and every
 // repeat, so a lost answer, a lost request or a repeat reaches the same addition. A result other
@@ -16,12 +17,14 @@
 // module that makes every request. The result reaches the page in the printers list's `additions`.
 //
 // createAddPrinterTask({api, store, clock, connectorId, printersList, fill, random}):
-//   model()   {gone, connector, kinds, kind, choice, keys, lacks, fields, busy, waiting, problems, message,
-//             canAdd}: `kinds` whether the kind is chosen here, `choice` 'bambu' or a
-//             model of Prusa, `keys` the fields of the kind,
+//   model()   {gone, connector, kinds, kind, prusa, keys, lacks, fields, busy, waiting, problems, message,
+//             canAdd}: `kinds` whether the kind is chosen here, `prusa` the model of Prusa chosen last, or
+//             null, `keys` the fields of the kind,
 //             `lacks` null or {text, link, others: [{id, name}]}, `problems` a sentence for each field
 //   set(key, text), typed()
-//   setKind(choice), setConnector(id)   another kind or model, another printer connector, what was typed kept
+//   setKind(kind)     'bambu' or 'prusa'; what was typed and the model chosen are kept
+//   setPrusa(model)   a model of Prusa; anything else is none
+//   setConnector(id)  another printer connector, what was typed kept
 //   add()     resolves when the request is answered; the result comes later (onDone)
 //   onDone(listener)  told {lines} once the printer is added
 //   ended()   resolves once the last addition has its result: to null when it is added or dropped,
@@ -70,7 +73,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
   const listNow = () => store.get().printers;
   let connectorId = openedOn;
   let kind = 'bambu';
-  let prusa = FIRST_PRUSA;       // the model of Prusa chosen last
+  let prusa = null;              // the model of Prusa chosen last
   const connectorNow = () => (listNow()?.connectors ?? []).find((c) => c.id === connectorId) ?? null;
 
   const fields = Object.fromEntries(FIELDS.map((k) => [k, '']));
@@ -84,11 +87,16 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
 
   const trimmed = (key) => asSent(key, fields[key]);
   const keysNow = () => ['name', ...VALUE_KEYS[kind]];
+  // While no model is chosen: nothing of a printer connector that can add some Prusa, and of the others
+  // only those that can add every one, so that "can add it" is true whatever is chosen next.
   function lacks() {
     const connector = connectorNow();
-    const word = kind === 'prusa' && connector ? addsPrusa(connector, prusa) ?? 'not_known' : 'yes';
-    if (word === 'yes') return null;
-    const others = (listNow()?.connectors ?? []).filter((c) => c.id !== connectorId && addsPrusa(c, prusa) === 'yes').sort(byName);
+    if (kind !== 'prusa' || !connector) return null;
+    const adds = (c) => (model) => addsPrusa(c, model) === 'yes';
+    const models = prusa ? [prusa] : PRUSA_MODELS;
+    if (models.some(adds(connector))) return null;
+    const word = addsPrusa(connector, models[0]) ?? 'not_known';
+    const others = (listNow()?.connectors ?? []).filter((c) => c.id !== connectorId && models.every(adds(c))).sort(byName);
     return { ...lacksPrusa(P.CANNOT_ADD_PRUSA, connector, word, prusa), others: others.map((c) => ({ id: c.id, name: c.name })) };
   }
   function problems() {
@@ -101,7 +109,7 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
     }
     return out;
   }
-  const canAdd = () => !gone && !busy && !addition && !lacks() && keysNow().every((k) => trimmed(k))
+  const canAdd = () => !gone && !busy && !addition && (kind === 'bambu' || prusa !== null) && !lacks() && keysNow().every((k) => trimmed(k))
     && Object.values(problems()).every((p) => !p);
 
   // (a Bambu Lab printer's addition names no kind, and the first Prusa's no model, as a front server of
@@ -240,15 +248,20 @@ export function createAddPrinterTask({ api, store, clock, connectorId: openedOn,
     model() {
       const connector = connectorNow();
       return {
-        gone: gone || !connector, connector, kinds: addsPrusa(connector) !== null || kind === 'prusa', kind, choice: kind === 'prusa' ? prusa : kind, keys: keysNow(), lacks: lacks(), fields: { ...fields }, busy, waiting: Boolean(addition),
+        gone: gone || !connector, connector, kinds: addsPrusa(connector) !== null || kind === 'prusa', kind, prusa, keys: keysNow(), lacks: lacks(), fields: { ...fields }, busy, waiting: Boolean(addition),
         problems: problems(), message, canAdd: canAdd(),
       };
     },
     set(key, text) { if (FIELDS.includes(key)) { fields[key] = String(text ?? ''); tell(); } },
     setKind(next) {
-      if (addition || busy || (next !== 'bambu' && !PRUSA_MODELS.includes(next))) return;
-      if (next === 'bambu') kind = next;
-      else { kind = 'prusa'; prusa = next; }
+      if (addition || busy || !Object.hasOwn(VALUE_KEYS, next)) return;
+      kind = next;
+      message = null;
+      tell();
+    },
+    setPrusa(next) {
+      if (addition || busy) return;
+      prusa = PRUSA_MODELS.includes(next) ? next : null;
       message = null;
       tell();
     },
