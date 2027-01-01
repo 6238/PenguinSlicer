@@ -461,6 +461,27 @@ pub struct Uploaded {
     pub tls_version: Option<String>,
     /// The printer's own line for the file in its listing.
     pub listing: Option<String>,
+    pub spent: Spent,
+}
+
+impl Uploaded {
+    /// One of which no more is known than what became of it.
+    pub fn of(outcome: Result<String, UploadError>) -> Self {
+        Self { outcome, tls_version: None, listing: None, spent: Spent::default() }
+    }
+}
+
+/// Where the time of an upload went, in milliseconds. None for a part it did not come to, and of a Prusa's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Spent {
+    /// From the data connection to the last byte handed over.
+    pub send_ms: Option<u64>,
+    /// The end of the data connection's sending side.
+    pub close_ms: Option<u64>,
+    /// The wait for the printer's answer.
+    pub answer_ms: Option<u64>,
+    /// The listing, with the login of its own.
+    pub listing_ms: Option<u64>,
 }
 
 /// An upload that worked gives its note for the log. The size the printer lists decides.

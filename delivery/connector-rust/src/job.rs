@@ -739,6 +739,7 @@ impl JobRun<'_> {
             progress(0, size);
             let uploaded =
                 self.run.link.upload(file, name, &Watching { progress: &progress, cancelled: &cancelled });
+            let Spent { send_ms, close_ms, answer_ms, listing_ms } = uploaded.spent;
             let (sentence, detail) = match uploaded.outcome {
                 Ok(note) => {
                     self.note("uploaded", &format!("uploaded; {note}"), json!({}));
@@ -746,7 +747,8 @@ impl JobRun<'_> {
                     self.event(
                         "upload_done",
                         json!({"took_ms": took, "bytes": size, "attempts": attempt,
-                               "tls_version": uploaded.tls_version}),
+                               "tls_version": uploaded.tls_version, "send_ms": send_ms,
+                               "close_ms": close_ms, "answer_ms": answer_ms, "listing_ms": listing_ms}),
                     );
                     return Ok(());
                 }
@@ -758,7 +760,11 @@ impl JobRun<'_> {
                 Err(UploadError::Failed { sentence, detail }) => (one_line(&sentence), detail),
             };
             let detail = if detail.is_empty() { sentence.clone() } else { detail };
-            self.event("upload_failed", json!({"attempt": attempt, "reason": sentence, "detail": detail}));
+            self.event(
+                "upload_failed",
+                json!({"attempt": attempt, "reason": sentence, "detail": detail, "send_ms": send_ms,
+                       "close_ms": close_ms, "answer_ms": answer_ms, "listing_ms": listing_ms}),
+            );
             if attempt == UPLOAD_ATTEMPTS {
                 self.remove(name);
                 let detail = format!("{UPLOAD_ATTEMPTS} attempts; last: {detail}");
@@ -782,9 +788,13 @@ impl JobRun<'_> {
     /// first. A refusal ends the job here, so no start is ever granted for it.
     fn before_start(&self, name: &str, source: Option<Source>) -> Step {
         self.stage("waiting_for_printer", json!({}));
-        match self.run.link.before_start(source) {
+        match self.run.link.before_start(source, &|| self.cancelled() || self.is_stopping()) {
             BeforeStart::Ready => Ok(()),
-            BeforeStart::Stopping => Err(Ended::Stopped),
+            BeforeStart::Interrupted => {
+                self.remove(name);
+                self.check_stop()?;
+                self.end_cancelled(None)
+            }
             BeforeStart::Refused(refusal) => {
                 self.remove(name);
                 self.end(failure(refusal.code, refusal.reason, refusal.detail))

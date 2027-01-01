@@ -90,7 +90,7 @@ fn a_cancel_cuts_the_upload_while_it_runs() {
         world.answer(jobs(&[given]));
         world.tick(2.0);
         assert!((watching.cancelled)());
-        Uploaded { outcome: Err(UploadError::Cancelled), tls_version: None, listing: None }
+        Uploaded::of(Err(UploadError::Cancelled))
     });
     world.tick(1.0);
     assert_eq!((world.code().as_str(), world.starts()), ("delivery.cancelled", 0));
@@ -154,11 +154,32 @@ fn a_fetch_is_tried_three_times_and_silence_counts_as_none() {
 }
 
 #[test]
+fn each_report_of_an_upload_says_where_its_time_went() {
+    let world = with_job(|_| {});
+    let tries = Mutex::new(0);
+    world.machine().port.on_upload(move |upload, _| {
+        let mut tries = lock(&tries);
+        *tries += 1;
+        let error = || UploadError::Failed { sentence: "it hung up".into(), detail: String::new() };
+        let (outcome, close_ms) =
+            if *tries == 1 { (Err(error()), None) } else { (Ok(upload.name.into()), Some(1)) };
+        let spent = Spent { send_ms: Some(900), close_ms, answer_ms: Some(20), listing_ms: Some(300) };
+        Uploaded { spent, ..Uploaded::of(outcome) }
+    });
+    world.tick(1.0);
+    for (kind, close_ms) in [("upload_failed", json!(null)), ("upload_done", json!(1))] {
+        let [said] = &world.tell.noted(kind)[..] else { panic!("{kind}") };
+        let spent = ["send_ms", "close_ms", "answer_ms", "listing_ms"].map(|name| said[name].clone());
+        assert_eq!(spent, [json!(900), close_ms, json!(20), json!(300)]);
+    }
+}
+
+#[test]
 fn an_upload_is_tried_three_times_and_what_is_left_of_it_is_removed() {
     let world = with_job(|_| {});
     world.machine().port.on_upload(|_, _| {
         let error = UploadError::Failed { sentence: "the printer hung up".into(), detail: String::new() };
-        Uploaded { outcome: Err(error), tls_version: None, listing: None }
+        Uploaded::of(Err(error))
     });
     world.tick(1.0);
     let asked = world.machine().port.asked();
@@ -412,7 +433,7 @@ fn each_stage_is_told_to_penguinslicer_while_it_lasts() {
     world.machine().port.on_upload(move |upload, watching| {
         (watching.progress)(6, 13);
         me.upgrade().unwrap().tick(1.0);
-        Uploaded { outcome: Ok(upload.name.into()), tls_version: None, listing: None }
+        Uploaded::of(Ok(upload.name.into()))
     });
     world.tick(1.0);
     let told: Vec<_> =

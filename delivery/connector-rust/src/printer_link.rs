@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 
 use crate::ports::{
     Chance, Clock, Command, Fields, Moment, Place, PrinterEvent, PrinterPort, Removal, Sent, Source,
-    StartAddress, Stop, Tell, Upload, Uploaded, WarningAnswer, Watching,
+    StartAddress, Tell, Upload, Uploaded, WarningAnswer, Watching,
 };
 use crate::print_names::job_in_name;
 use crate::printer_report::{self, Merged, Report, carries_main_state};
@@ -268,14 +268,14 @@ fn source_refusal(report: &Report, source: Option<Source>) -> Option<Refusal> {
 pub enum BeforeStart {
     Ready,
     Refused(Refusal),
-    /// The connector is stopping, and nothing was found.
-    Stopping,
+    /// The job was cancelled or the connector is stopping, and nothing was found.
+    Interrupted,
 }
 
 // -- the gap between whole reports -------------------------------------------------------------
 
-/// At most one request for a whole report in `every_s` seconds. One that comes sooner is held, and
-/// goes at the first `tick` after the gap. Many held are one.
+/// At most one request for a whole report in `every_s` seconds, but for a start's, which goes at once. Any
+/// other that comes sooner is held, and goes at the first `tick` after the gap. Many held are one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WholeReportGate {
     pub every_s: f64,
@@ -303,10 +303,15 @@ impl WholeReportGate {
     pub fn tick(&mut self, now: f64) -> bool {
         let goes = self.held && self.last.is_none_or(|last| now - last >= self.every_s);
         if goes {
-            self.last = Some(now);
-            self.held = false;
+            self.goes(now);
         }
         goes
+    }
+
+    /// A request goes now, whatever the gap. The gap begins anew, and one that was held is this one.
+    pub fn goes(&mut self, now: f64) {
+        self.last = Some(now);
+        self.held = false;
     }
 }
 
@@ -448,7 +453,6 @@ impl Hears for Unheard {}
 pub struct Around {
     pub port: Arc<dyn PrinterPort>,
     pub clock: Arc<dyn Clock>,
-    pub stop: Stop,
     pub chance: Arc<dyn Chance>,
     pub tell: Arc<dyn Tell>,
     pub hears: Arc<dyn Hears>,
@@ -523,10 +527,23 @@ impl Inside {
     fn tick(&mut self, now: f64) -> bool {
         let goes = self.connected && self.gate.tick(now);
         if goes {
-            self.asks += 1;
-            self.main_states_at_ask = self.main_states;
+            self.count_ask();
         }
         goes
+    }
+
+    /// Whether a start's request goes now: at once, unless there is no connection.
+    fn ask_for_start(&mut self, now: f64) -> bool {
+        if self.connected {
+            self.gate.goes(now);
+            self.count_ask();
+        }
+        self.connected
+    }
+
+    fn count_ask(&mut self) {
+        self.asks += 1;
+        self.main_states_at_ask = self.main_states;
     }
 
     fn next_sequence(&mut self) -> u64 {
@@ -921,9 +938,10 @@ impl PrinterLink {
     }
 
     /// Whether a job that names `source` may go on to its start, asked before the start gate. A printer
-    /// that sends its whole report each time may. Any other is asked for one, and the slot is looked for
-    /// in what came after that, since a slot may have been emptied after the user chose it.
-    pub fn before_start(&self, source: Option<Source>) -> BeforeStart {
+    /// that sends its whole report each time may. Any other is asked for one, once and whatever the gap, and
+    /// the slot is looked for in what came after that, since a slot may have been emptied after the user
+    /// chose it. `interrupted` ends the wait.
+    pub fn before_start(&self, source: Option<Source>, interrupted: &dyn Fn() -> bool) -> BeforeStart {
         let asks = {
             let state = self.state();
             if state.family.as_ref().is_none_or(|family| family.reports_whole) {
@@ -931,19 +949,23 @@ impl PrinterLink {
             }
             state.asks
         };
-        self.whole_report();
         let waited = self.around.printer_wait_s;
         let deadline = self.around.clock.now() + waited;
         loop {
-            {
-                let state = self.state();
+            let goes = {
+                let mut state = self.state();
                 if state.asks > asks && state.main_states > state.main_states_at_ask {
                     let refusal = source_refusal(state.merged.report(), source);
                     return refusal.map_or(BeforeStart::Ready, BeforeStart::Refused);
                 }
+                // Once. With no connection, as soon as there is one.
+                state.asks == asks && state.ask_for_start(self.around.clock.now())
+            };
+            if goes {
+                self.around.port.ask_report();
             }
-            if self.around.stop.asked() {
-                return BeforeStart::Stopping;
+            if interrupted() {
+                return BeforeStart::Interrupted;
             }
             let now = self.around.clock.now();
             if now >= deadline {
@@ -1102,7 +1124,7 @@ mod tests {
 
     use super::*;
     use crate::fakes::{Asked, FakeChance, FakeClock, FakePort, FakeTell, Folder, Told};
-    use crate::ports::{ConnectReason, Ports};
+    use crate::ports::{ConnectReason, Ports, Spent};
 
     const NAME: &str = "part-j8f3a2c1.gcode.3mf";
     const CODE: &str = "secret-code-1";
@@ -1132,18 +1154,15 @@ mod tests {
         port: Arc<FakePort>,
         tell: Arc<FakeTell>,
         heard: Arc<Heard>,
-        stop: Stop,
         link: Arc<PrinterLink>,
     }
 
     fn kit() -> Kit {
         let clock = FakeClock::new();
         let (port, tell, heard) = (FakePort::new(), FakeTell::new(&clock), Arc::new(Heard::default()));
-        let stop = Stop::default();
         let around = Around {
             port: port.clone(),
             clock: clock.clone(),
-            stop: stop.clone(),
             chance: FakeChance::new(&[0.5]),
             tell: tell.clone(),
             hears: heard.clone(),
@@ -1158,7 +1177,7 @@ mod tests {
             ..Place::default()
         };
         let link = PrinterLink::new(around, place, None, None);
-        Kit { clock, port, tell, heard, stop, link }
+        Kit { clock, port, tell, heard, link }
     }
 
     /// A link that is connected, and of a printer of this family.
@@ -1499,7 +1518,8 @@ mod tests {
 
     const SLOT_1: Option<Source> = Some(Source::Ams { unit: 0, slot: 1 });
 
-    /// The word before a start for a printer that says `answer` to each request, and how long it took.
+    /// The word before a start for a printer that says `answer` to each request, and how long it took. It
+    /// connected just now, so the gap has just begun.
     fn before_start(
         family: Option<Value>,
         answer: Option<Value>,
@@ -1507,6 +1527,11 @@ mod tests {
     ) -> (BeforeStart, f64) {
         let kit = connected(None);
         kit.link.take_family(family.as_ref());
+        let word = word_before_start(&kit, answer, source);
+        (word, kit.clock.slept().iter().sum())
+    }
+
+    fn word_before_start(kit: &Kit, answer: Option<Value>, source: Option<Source>) -> BeforeStart {
         // One that came on its own before the request is not the answer to it.
         kit.prints(slots(json!("0"), json!([{"id": "1", "tray_type": "PLA"}])));
         let port = kit.port.clone();
@@ -1518,8 +1543,7 @@ mod tests {
                 port.reports(&json!({ "print": answer }));
             }
         });
-        let word = kit.link.before_start(source);
-        (word, kit.clock.slept().iter().sum())
+        kit.link.before_start(source, &|| false)
     }
 
     fn refused(word: BeforeStart) -> (&'static str, String) {
@@ -1531,7 +1555,11 @@ mod tests {
     fn a_printer_that_reports_whole_is_ready_at_once() {
         assert_eq!(before_start(Some(h2s()), None, SLOT_1), (BeforeStart::Ready, 0.0));
         let kit = connected(None);
-        assert_eq!(kit.link.before_start(SLOT_1), BeforeStart::Ready, "and one of no family named");
+        assert_eq!(
+            kit.link.before_start(SLOT_1, &|| false),
+            BeforeStart::Ready,
+            "and one of no family named"
+        );
     }
 
     #[test]
@@ -1539,7 +1567,7 @@ mod tests {
         let trays = |kind: &str| Some(slots(json!("0"), json!([{"id": "1", "tray_type": kind}])));
         let (word, waited) = before_start(Some(p1()), trays("PLA"), SLOT_1);
         assert_eq!(word, BeforeStart::Ready);
-        assert!(waited >= 300.0, "the gap was waited for");
+        assert!(waited <= 1.0, "the gap was waited for: {waited}");
         let (code, detail) = refused(before_start(Some(p1()), trays(""), SLOT_1).0);
         assert_eq!(code, "delivery.filament_source_empty");
         assert!(detail.starts_with("AMS unit 0 slot 1 has no material"), "{detail}");
@@ -1561,12 +1589,47 @@ mod tests {
     }
 
     #[test]
-    fn a_stop_ends_the_wait_before_a_start() {
+    fn an_interrupted_wait_before_a_start_ends_at_its_next_look() {
         let kit = connected(Some(p1()));
-        let stop = kit.stop.clone();
-        kit.clock.in_sleep(move |_| stop.ask());
-        assert_eq!(kit.link.before_start(None), BeforeStart::Stopping);
-        assert_eq!(kit.clock.slept().len(), 1);
+        let clock = kit.clock.clone();
+        let word = kit.link.before_start(None, &move || clock.slept().len() == 3);
+        assert_eq!((word, kit.clock.slept()), (BeforeStart::Interrupted, vec![1.0; 3]));
+        assert_eq!(kit.asks(), 2, "the connection's, and one for the start");
+    }
+
+    #[test]
+    fn the_gap_begins_anew_at_a_starts_request_and_every_other_keeps_to_it() {
+        let kit = connected(Some(p1()));
+        kit.clock.advance(100.0);
+        // Held, and then the start's own stands for it.
+        kit.link.whole_report();
+        assert_eq!(kit.asks(), 1);
+        assert_eq!(word_before_start(&kit, Some(json!({"gcode_state": "IDLE"})), None), BeforeStart::Ready);
+        assert_eq!(kit.asks(), 2);
+        kit.clock.advance(250.0);
+        kit.link.picture();
+        assert_eq!(kit.asks(), 2);
+        kit.link.whole_report();
+        kit.clock.advance(48.0);
+        kit.link.picture();
+        assert_eq!(kit.asks(), 2, "299 s after the start's");
+        kit.clock.advance(1.0);
+        kit.link.picture();
+        assert_eq!(kit.asks(), 3);
+    }
+
+    #[test]
+    fn a_start_while_the_connection_is_lost_asks_as_soon_as_it_is_back() {
+        let kit = connected(Some(p1()));
+        kit.loses();
+        let (port, clock) = (kit.port.clone(), kit.clock.clone());
+        kit.clock.in_sleep(move |_| match clock.slept().len() {
+            5 => port.says(PrinterEvent::Connected { tls_version: None }),
+            7 => port.reports(&json!({"print": {"gcode_state": "IDLE"}})),
+            _ => {}
+        });
+        assert_eq!(kit.link.before_start(None, &|| false), BeforeStart::Ready);
+        assert_eq!((kit.clock.slept().len(), kit.asks()), (7, 2));
     }
 
     // -- what is sent ---------------------------------------------------------------------------------
@@ -1711,6 +1774,7 @@ mod tests {
             outcome: Ok("sent".into()),
             tls_version: None,
             listing: Some(entry.clone()),
+            spent: Spent::default(),
         });
         let file = folder.path().join(NAME);
         kit.link.upload(&file, NAME, &Watching { progress: &|_, _| {}, cancelled: &|| false });

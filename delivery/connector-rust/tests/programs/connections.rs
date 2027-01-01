@@ -180,7 +180,8 @@ impl Program {
         };
         json!({
             "note": note, "failed": failed, "detail": detail, "tls_version": uploaded.tls_version,
-            "listing": uploaded.listing, "sent": sent.into_inner(),
+            "listing": uploaded.listing, "spent": [uploaded.spent.send_ms, uploaded.spent.close_ms,
+                uploaded.spent.answer_ms, uploaded.spent.listing_ms], "sent": sent.into_inner(),
         })
     }
 

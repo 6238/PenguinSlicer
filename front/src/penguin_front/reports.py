@@ -53,7 +53,7 @@ WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_cont
         "layout_failed", "page_failed", "loop_guard_tripped", "printer_case_shown",
         "last_ending_badge_shown", "last_ending_seen", "source_chosen", "printer_chosen",
         "catalog_lost_shown", "printer_type_none", "config_file_chosen",
-        "config_history_downloaded", "camera_picture_not_shown",
+        "config_history_downloaded", "camera_picture_not_shown", "slicer_presets_read",
         "screen_help_opened", "screen_help_link_followed")
 #: The help overlay's two lines (contracts/wizard-front-server.md, "The user documentation",
 #: "The page's help lines"): a help text opened, with whether the page is in
@@ -62,7 +62,7 @@ WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_cont
 #: `SCREEN_HELP_LINES_PER_USER_PER_HOUR` for a user), never on the reports'.
 SCREEN_HELP_OPENED, SCREEN_HELP_LINK_FOLLOWED = "screen_help_opened", "screen_help_link_followed"
 SCREEN_HELP_LINES = (SCREEN_HELP_OPENED, SCREEN_HELP_LINK_FOLLOWED)
-#: A page load sends each line at most once per help id: 36 for its 18 help texts (*proposed*).
+#: A page load sends each line at most once per help id: 38 for its 19 help texts (*proposed*).
 SCREEN_HELP_LINES_PER_PAGE_PER_HOUR = 40
 #: Five pages' worth, whatever pages one user names (*proposed*).
 SCREEN_HELP_LINES_PER_USER_PER_HOUR = 200
@@ -92,6 +92,21 @@ PRINTER_ID = re.compile(r"p[0-9a-f]{16}")
 CAMERA_PICTURE_NOT_SHOWN = "camera_picture_not_shown"
 CAMERA_PICTURE_ID = re.compile(r"i[0-9a-f]{16}")
 NOT_SHOWN_REASONS = ("browser", "format", "damaged")
+#: The page's line when files of Bambu Studio or Orca Slicer were read for the import
+#: (contracts/wizard-front-server.md, "The page's line when presets are read"): counts, the
+#: program and the names of settings not taken, never a file's or a preset's name.
+SLICER_PRESETS_READ = "slicer_presets_read"
+SLICER_PROGRAMS = ("bambu_studio", "orca_slicer")
+SLICER_COUNTS = {
+    "file_kinds": ("json", "zip", "bbscfg", "bbsflmt", "orca_printer", "orca_filament", "other"),
+    "file_faults": ("kind", "unreadable", "damaged", "locked", "too_large", "empty"),
+    "presets": ("process", "filament", "printer", "other"),
+    "offered": ("process", "filament"),
+    "refused": ("printer", "parent", "no_parent", "not_a_preset"),
+}
+SLICER_VERSION = re.compile(r"\d{1,3}(?:\.\d{1,3}){1,3}", re.ASCII)
+SETTING_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+MAX_SETTINGS_NOT_TAKEN = 100
 CHOSEN_WHERE = ("settings", "send")
 CHOSEN_OUTCOMES = ("same_slice", "slice_again", "lay_out", "change_settings", "kept_slice",
                    "download_only", "redrawn", "wait_for_swap", "slice_instead")
@@ -142,6 +157,8 @@ WHAT_KINDS = {
     "config_file_chosen": KIND_NOTE, "config_history_downloaded": KIND_NOTE,
     # a camera picture the browser could not show
     CAMERA_PICTURE_NOT_SHOWN: KIND_NOTE,
+    # the import from Bambu Studio or Orca Slicer
+    SLICER_PRESETS_READ: KIND_NOTE,
     # the help overlay's lines
     "screen_help_opened": KIND_NOTE, "screen_help_link_followed": KIND_NOTE,
 }
@@ -313,6 +330,32 @@ def _docs_page(value):
     return value if isinstance(value, str) and DOCS_PAGE.fullmatch(value) else _Bad
 
 
+def _counts(allowed):
+    """An object of whole numbers from 1, each under a word of `allowed`."""
+    def check(value):
+        fine = isinstance(value, dict) and all(
+            word in allowed and isinstance(n, int) and not isinstance(n, bool) and 0 < n < 10 ** 6
+            for word, n in value.items())
+        return value if fine else _Bad
+    return check
+
+
+def _slicer_version_or_null(value):
+    fine = value is None or (isinstance(value, str) and SLICER_VERSION.fullmatch(value))
+    return value if fine else _Bad
+
+
+def _count(value):
+    fine = isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 10 ** 6
+    return value if fine else _Bad
+
+
+def _setting_names(value):
+    fine = isinstance(value, list) and len(value) <= MAX_SETTINGS_NOT_TAKEN and all(
+        isinstance(name, str) and SETTING_NAME.fullmatch(name) for name in value)
+    return value if fine else _Bad
+
+
 def _one_of_or_null(allowed):
     check = _one_of(allowed)
     return lambda value: None if value is None else check(value)
@@ -359,6 +402,15 @@ FIELDS = {
         ("printer", _printer_id, ("with", CAMERA_PICTURE_NOT_SHOWN)),
         ("picture", _camera_picture_id, ("with", CAMERA_PICTURE_NOT_SHOWN)),
         ("reason", _one_of(NOT_SHOWN_REASONS), ("with", CAMERA_PICTURE_NOT_SHOWN)),
+        ("file_kinds", _counts(SLICER_COUNTS["file_kinds"]), ("with", SLICER_PRESETS_READ)),
+        ("file_faults", _counts(SLICER_COUNTS["file_faults"]), ("with", SLICER_PRESETS_READ)),
+        ("program", _one_of_or_null(SLICER_PROGRAMS), ("with", SLICER_PRESETS_READ)),
+        ("program_version", _slicer_version_or_null, ("with", SLICER_PRESETS_READ)),
+        ("presets", _counts(SLICER_COUNTS["presets"]), ("with", SLICER_PRESETS_READ)),
+        ("offered", _counts(SLICER_COUNTS["offered"]), ("with", SLICER_PRESETS_READ)),
+        ("refused", _counts(SLICER_COUNTS["refused"]), ("with", SLICER_PRESETS_READ)),
+        ("not_taken", _setting_names, ("with", SLICER_PRESETS_READ)),
+        ("not_taken_unknown", _count, ("with", SLICER_PRESETS_READ)),
         ("help", _help_id, ("with", SCREEN_HELP_OPENED)),
         ("in_onshape", _flag, ("with", SCREEN_HELP_OPENED)),
         ("help", _help_id, ("with", SCREEN_HELP_LINK_FOLLOWED)),

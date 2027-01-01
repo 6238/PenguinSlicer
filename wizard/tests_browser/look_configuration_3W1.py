@@ -2,7 +2,8 @@
 filament's section, with one printer, Remove this filament's question, Remove off for the only
 filament, a filament whose catalog filament is lost, and Add a filament's search before and after
 ticking. Its rows of config_screens_stage3.py, each (name, the mockup's picture's name or None, what
-it shows, reach)."""
+it shows, reach). And the import from Bambu Studio or Orca Slicer, whose rows are Add a filament's."""
+from tests_browser import slicer_presets
 
 LOST = {"format": 2, "filaments": {"added": [{
     "id": "k3v9q2ma", "name": "Black PPA", "catalog_filament": "Bambu PPA-CF",
@@ -65,6 +66,18 @@ def search_ticked(w, width):
         w.page.locator("#cfg-body .cfg-result", has_text=alias).locator("input").check()
 
 
+def slicer_import(w, width):
+    section(w, width, "slicer_import")
+    slicer_presets.answer_import(w.server)
+    slicer_presets.choose(w.page, slicer_presets.good_files())
+
+
+def slicer_import_refused(w, width):
+    section(w, width, "slicer_import")
+    slicer_presets.answer_import(w.server)
+    slicer_presets.choose(w.page, slicer_presets.refused_files())
+
+
 SCREENS = [
     ("filament", "several-filament", "A filament's section: its profiles' rows, Add a profile, This filament", filament),
     ("filament-one", "one-filament", "A filament's section with one printer", filament_one),
@@ -73,4 +86,6 @@ SCREENS = [
     ("filament-lost", None, "A filament whose catalog filament is lost", filament_lost),
     ("search", "several-search", "Add a filament: the count line, the search box and the three menus", search),
     ("search-ticked", None, "Add a filament with two filaments ticked, Add on", search_ticked),
+    ("slicer-import", None, "Import from Bambu Studio or Orca Slicer: a filament and two process presets", slicer_import),
+    ("slicer-import-refused", None, "the same with presets and files that cannot be added", slicer_import_refused),
 ]

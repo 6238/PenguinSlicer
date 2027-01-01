@@ -82,6 +82,8 @@ of several printers in [What the wizard reports about itself](#what-the-wizard-r
 `single` and `PATCH` in [What every request carries](#what-every-request-carries); and the stored
 plate's target and `lastPrinter` in [What the browser keeps](#what-the-browser-keeps). The page
 slices for the plate's own printer type and nozzle.
+Of [the import's build](#the-imports-build), built Fri 2027-01-01:
+[Import from Bambu Studio or Orca Slicer](#import-from-bambu-studio-or-orca-slicer).
 Of stage 3, the screens that edit filaments, profiles and the history are built (Sun 2026-12-20)
 against the fake front servers and the fake host, the History's save, Download and Put back from
 a file joined with the real front server, as item 26 under
@@ -1847,7 +1849,7 @@ front servers and the fake host; its browser suite run on the merged branch), fr
 [the configuration button and the area](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#the-configuration-button-and-the-area)
 and [Reading and saving](../docs/specs/2026-12-15-editing-a-groups-configuration-design-details.md#reading-and-saving).
 Its sections are the Printers section (stage 2), then stage 3's (Sun 2026-12-20): one section
-for each filament, Add a filament and the History.
+for each filament, Add a filament, Import from Bambu Studio or Orca Slicer (Fri 2027-01-01) and the History.
 
 ### The gear, the band and the sections
 
@@ -2331,6 +2333,37 @@ counted and saved into `filament_overrides`, at 320 and 640 px with no sideways 
 keeping the form; Add a profile; Remove this profile); the look list `look_configuration_3W3.py`.
 The advanced settings' drawing is tested in Chromium alone, since its rows need a real document;
 the rows of the Settings step have no Node coverage, as before the lift.
+
+### Import from Bambu Studio or Orca Slicer
+
+**As built** (Fri 2027-01-01), from [its design](../docs/specs/2027-01-01-slicer-import-design.md), which
+holds every rule and the test of each guarantee. The section `slicer_import` (`add: true`, screen
+`presets`, `leave: IMPORT_LEAVE`) is registered by `stage-3.js` after Add a filament. Its modules are in
+`src/config/slicer-import/`, each with its interface in its head:
+
+| Module | What it holds |
+|---|---|
+| `preset-files.js` | The files: kinds, the zip directory, unpacking by `DecompressionStream`, the limits `MAX_ENTRIES` (1,000 an archive), `MAX_UNPACKED_BYTES` (32 MB in all) and `MAX_PRESET_BYTES` (1 MB), the faults |
+| `preset-text.js` | One preset read into a `Map` |
+| `preset-names.js` | The names and values of other versions, as today's |
+| `outside-names.js` | The names outside the table of settings: records, labels, defaults, and why each is not taken (`outsideReason`) |
+| `preset-values.js` | The changes of a profile and of a filament, and what is not taken |
+| `import-reading.js` | What each preset is based on, through `POST /api/catalog/entries` with `process_names` and `GET /api/filament-values`; Bambu Studio's own names of parents (`BAMBU_MODELS`); the table read again when a complete preset needs the defaults and the page's table has none |
+| `import-plan.js` | The choices and the one save |
+| `slicer-import.js` | The screen, `css/slicer-import.css`, and the page line's fields |
+
+Files are read, and the requests made, once for each choice of files; an answer that comes after
+another choice, or after the screen closed, is dropped. An error nobody foresaw ends the reading with
+`IMPORT_NOT_READ` and goes to `reportError`, which the page's reports write as `page_failed`. A row names
+at most `LABELS_SHOWN` (30) settings of one reason, then how many more. The save's spec has the hook `refused(report)`
+(`saving.js`), which turns the front server's `422` into a sentence naming the preset and its setting.
+An Orca upgrade may rename settings: `tests/slicer-import-outside.test.js` fails when the slice service
+classifies a name as not offered or programmatic that `outside-names.js` lacks, and
+`slice/tests/test_slicer_import_examples.py` when the contract's examples are no longer the real answers.
+
+Tests: `tests/slicer-import*.test.js`, over the made-up presets of
+`contracts/examples/slicer-import/`; `tests_browser/test_config_slicer_import.py`, one real zip file;
+`tests_browser/slicer_presets.py` makes the files for it, the look list and the documentation's picture.
 
 ### The History
 
@@ -6814,6 +6847,9 @@ refused, none is sent again this page load. When each is written: [Filament, Pri
 Nozzle](#filament-printer-and-nozzle) and [The printer choice](#the-printer-choice). Tests:
 `tests/reports.test.js` (two tests against the contract's examples).
 
+**The import's page line**, `slicer_presets_read`, through `reports.pageLine` under the same rules,
+once for each choice of files read ([Import from Bambu Studio or Orca Slicer](#import-from-bambu-studio-or-orca-slicer)).
+
 **The page line of stage 3**, `config_file_chosen` (`chooser`, `file_bytes`, `file_read`), also
 through `reports.pageLine`, written once a press of Put back from a file ends
 ([The History](#the-history)). A refusal ends that line alone for the page load, never the lines
@@ -6860,7 +6896,7 @@ writes, component `wizard`, is routed by its `what`'s kind (`reports.WHAT_KINDS`
 | `part_not_drawable`, `storage_refused`, `storage_cleared`, `drawing_context_lost` | Can act on | Log line `user_failure`, warning |
 | `layout_failed`, `page_failed` | The service's | Error `Page failed: <what> on the <step> step (page)`, fingerprint `[page, <what>, <step>]` |
 | `loop_guard_tripped` | Its own row | Error `Loop guard tripped: <step> (page)`, fingerprint `[page, loop_guard_tripped, <step>]` |
-| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, `camera_picture_not_shown`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, from stage 3 `config_file_chosen`, and from the user documentation `screen_help_opened` and `screen_help_link_followed` | A note | Nothing |
+| `printer_case_shown`, `last_ending_badge_shown`, `last_ending_seen`, `source_chosen`, `camera_picture_not_shown`, from stage 2 `printer_chosen`, `catalog_lost_shown`, `printer_type_none`, from stage 3 `config_file_chosen`, from the import `slicer_presets_read`, and from the user documentation `screen_help_opened` and `screen_help_link_followed` | A note | Nothing |
 
 A `drawing_report` sends nothing, nor do the page's lines in Onshape's panel
 (`POST /api/onshape/lines`). An error carries the report's fields after the front server's gate:
@@ -7761,6 +7797,13 @@ the configuration changes. It changes no front server route; its one new shape i
     profile check, each held by the front server's suite to the contract's examples, from which the
     fakes are made. A date alone in a file's `at` through the real servers is unshown, since a new
     Onshape group's history holds no entry of PenguinSlicer's own to download.
+
+### The import's build
+
+[The import from Bambu Studio or Orca Slicer](../docs/specs/2027-01-01-slicer-import-design.md), built
+Fri 2027-01-01 against the fake front servers, whose answers for it are the real slice service's
+([Import from Bambu Studio or Orca Slicer](#import-from-bambu-studio-or-orca-slicer)). Believed: the
+file chooser inside real Onshape's panel, and a print with an imported profile.
 
 ### The printer choice's build
 

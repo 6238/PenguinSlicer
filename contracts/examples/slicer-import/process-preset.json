@@ -1,0 +1,19 @@
+{
+    "from": "User",
+    "inherits": "0.20mm High Quality @BBL H2S",
+    "is_custom_defined": "0",
+    "name": "Strong bracket",
+    "print_settings_id": "Strong bracket",
+    "version": "2.4.0.5",
+    "layer_height": "0.21",
+    "outer_wall_line_width": "0.5",
+    "wall_loops": "5",
+    "sparse_infill_density": "40%",
+    "sparse_infill_pattern": "gyroid",
+    "inner_wall_speed": ["90", "140"],
+    "print_extruder_id": ["1", "1"],
+    "print_extruder_variant": ["Direct Drive Standard", "Direct Drive High Flow"],
+    "enable_height_slowdown": ["1", "1"],
+    "post_process": ["/made/up/script.py"],
+    "notes": "A made-up note"
+}

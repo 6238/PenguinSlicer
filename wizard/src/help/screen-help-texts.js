@@ -1061,6 +1061,93 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
     },
     "source": "ffaaa6e135b577c794eccf825290e6317ea17cded6904a319317431569b3d785"
   },
+  "config-slicer-import": {
+    "title": "Import your presets",
+    "screens": [
+      "config:slicer_import/presets"
+    ],
+    "blocks": [
+      {
+        "p": [
+          {
+            "text": "Here you add filament and process presets you made in Bambu Studio or Orca Slicer to the configuration named in the bar. To export them, open the File menu in either program, then Export, then Export Preset Bundle."
+          }
+        ]
+      },
+      {
+        "ul": [
+          [
+            {
+              "text": "Press "
+            },
+            {
+              "bold": "Choose files"
+            },
+            {
+              "text": " and pick the files you exported."
+            }
+          ],
+          [
+            {
+              "text": "Clear the tick of each preset you do not want, and change any "
+            },
+            {
+              "bold": "Name"
+            },
+            {
+              "text": "."
+            }
+          ],
+          [
+            {
+              "text": "For each profile, choose the "
+            },
+            {
+              "bold": "Filament"
+            },
+            {
+              "text": " it goes under."
+            }
+          ],
+          [
+            {
+              "text": "Press "
+            },
+            {
+              "bold": "Add"
+            },
+            {
+              "text": "."
+            }
+          ]
+        ]
+      },
+      {
+        "p": [
+          {
+            "text": "A filament preset becomes a filament, and a process preset becomes a profile. Each row names the changed settings that are not taken, and why. Under "
+          },
+          {
+            "bold": "Cannot be added"
+          },
+          {
+            "text": " are the presets PenguinSlicer cannot use. To undo an import, press "
+          },
+          {
+            "bold": "Put back"
+          },
+          {
+            "text": " in the History."
+          }
+        ]
+      }
+    ],
+    "link": {
+      "text": "Read more: Filaments and profiles in the configuration area",
+      "href": "/docs/filaments-section#import-from-bambu-studio-or-orca-slicer"
+    },
+    "source": "786cbe17e6441996ab9f60cf3a4daabc0ae3ac3c14cf40352f4873113a7f66fa"
+  },
   "step-layout": {
     "title": "The Layout step",
     "screens": [

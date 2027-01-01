@@ -3257,10 +3257,9 @@ service's passed byte for byte with its status; `503` `front.slice_unreachable` 
 not answer.
 
 - **`POST /api/catalog/entries`** acts for no Onshape group. The page's body is passed on as it
-  came, but for `process_names`, the front server's own field (its conversion of format 1 asks
-  the slice service by it): a body holding it is written again without it (`json.dumps`), any
-  other is passed byte for byte. A body over `MAX_ENTRIES_REQUEST_BYTES` (65,536, *proposed*,
-  far above the slice service's own bounds for the route, about 16 kB), or that is not a JSON
+  came, byte for byte, `process_names` among it (the page's import of presets asks Orca print
+  settings by name). A body over `MAX_ENTRIES_REQUEST_BYTES` (65,536, *proposed*,
+  far above the slice service's own bounds for the route, about 35 kB), or that is not a JSON
   object as `answers.json_body` reads it (not JSON, nested too deep, NaN, a number too large),
   is `400` `front.bad_request` before the slice service is asked, so a body the front server
   parsed one way never reaches a parser that might read it another.
@@ -3271,7 +3270,7 @@ not answer.
 An Onshape group header sent with a request that acts for no Onshape group is ignored
 ([Groups and the current group](#groups-and-the-current-group)). Tests:
 `tests/test_catalog_routes.py` (each route passed through unchanged, gzip or plain, signed in,
-the Onshape group as each row says, unreachable, `process_names` removed, hostile bodies).
+the Onshape group as each row says, unreachable, hostile bodies).
 
 ### Routes kept for pages of before
 
@@ -5636,6 +5635,14 @@ the record of whether the browser's file chooser opens inside real Onshape's pan
 decision 8). A front server of before stage 3 refuses it `400` during a deploy's overlap, and the
 page drops that line alone. Test: `tests/test_reports_config_file.py`, against the contract's
 example, and the kinds table in `tests/test_reports.py`.
+
+**The import's line** (`reports.SLICER_PRESETS_READ`, the same rules): `slicer_presets_read`, written once
+the page has read the files of an import from Bambu Studio or Orca Slicer, with exactly the fields of
+[its contract](../contracts/wizard-front-server.md#the-pages-line-when-presets-are-read): counts under
+fixed names, the program, a version of figures and points, names of settings in the form of one, and
+how many names the page did not know. Anything else is `400`; the page sends only names PenguinSlicer
+itself knows, so no text of a user's file passes. A note, which sends nothing to Sentry. Test:
+`tests/test_reports_slicer_presets.py`.
 
 **The History's Download** (`reports.CONFIG_HISTORY_DOWNLOADED`, the same rules):
 `config_history_downloaded`, written once a press of an entry's Download, with exactly `entry`

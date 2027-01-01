@@ -56,7 +56,7 @@ sys.path.insert(0, str(ROOT / "contracts" / "scripts"))
 from check_docs import NEVER_USED_RE  # noqa: E402  the documentation check's rule 1, never copied
 from check_user_words import CONTRACTION_RE, GROUP_RE, NOT_THE_CONNECTORS_WORDS_RE, RETIRED_PHRASES_RE  # noqa: E402
 
-from tests_browser import docs_scene  # noqa: E402
+from tests_browser import docs_scene, slicer_presets  # noqa: E402
 
 PICTURES_JSON = ROOT / "docs" / "user" / "pictures.json"
 PICTURES_DIR = ROOT / "front" / "src" / "penguin_front" / "docs_pages" / "assets" / "pictures"
@@ -920,6 +920,12 @@ def reach_add_filament_search(scene, open_page):
         .evaluate("e => e.scrollIntoView({block: 'start'})")
 
 
+def reach_slicer_import(scene, open_page):
+    panel = open_page()
+    area(panel, "slicer_import")
+    slicer_presets.choose(panel.page, slicer_presets.good_files())
+
+
 def profile_screen(panel, filament="dpetg", profile="dpetgstruct"):
     area(panel, f"filament_{filament}")
     panel.page.click(f"#cfg-body .cfg-row[data-profile='{profile}']")
@@ -1036,6 +1042,7 @@ REACHES = {
     "for_download": reach_for_download,
     "filament_section": reach_filament_section,
     "add_filament_search": reach_add_filament_search,
+    "slicer_import": reach_slicer_import,
     "profile_screen": reach_profile_screen,
     "profile_lost_setting": reach_profile_lost_setting,
     "profile_advanced": reach_profile_advanced,

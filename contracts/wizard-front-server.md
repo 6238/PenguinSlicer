@@ -2803,7 +2803,7 @@ meets a front server without the routes it calls.
 | `POST` | `/api/profiles/check` | The slice service's check of one profile with the plate's changes, for one printer type and nozzle (the Settings step) | checked | safe |
 | `GET` | `/api/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values, passed through from the slice service | checked | safe |
 | `GET` | `/api/settings-table?format=2` | The table of settings in format 2, passed through | none | safe |
-| `POST` | `/api/catalog/entries` | The catalog's entries for a configuration, passed through without `process_names` | none | safe |
+| `POST` | `/api/catalog/entries` | The catalog's entries for a configuration, or for presets being imported (`process_names`), passed through | none | safe |
 | `GET` | `/api/catalog/offered` | The offered catalog filaments, passed through | none | safe |
 
 `POST /api/configuration/file-preview` and `POST /api/profiles/check` are counted with the
@@ -3030,6 +3030,24 @@ nothing to Sentry.
 A body whose `entry` is not of that form is `400 front.bad_request`. A front server that does not
 know the line refuses it with that `400` during a deploy's overlap, and the page then drops that
 line alone for the page's load.
+
+### The page's line when presets are read
+
+The import from Bambu Studio or Orca Slicer
+([its design](../docs/specs/2027-01-01-slicer-import-design.md)) reads the user's files in the page
+and sends none of them. So that a problem met in the field can be understood, the page writes
+`slicer_presets_read` through `POST /api/reports/failure` once for each choice of files, when they
+are read. It carries counts, the program and the names of settings, and never a file's name, a
+preset's name, a value, a note, a path or an account. A note: the front server writes it to the log
+and sends nothing to Sentry.
+
+| `what` | Fields | Example |
+|---|---|---|
+| `slicer_presets_read` | `file_kinds` (how many files of each kind: `json`, `zip`, `bbscfg`, `bbsflmt`, `orca_printer`, `orca_filament`, `other`), `file_faults` (how many files were not read, by why: `kind`, `unreadable`, `damaged`, `locked`, `too_large`, `empty`), `program` (`bambu_studio` or `orca_slicer` when the kinds of file tell, else `null`), `program_version` (two to four numbers with points, from the first preset that has one, else `null`), `presets` (how many presets were found: `process`, `filament`, `printer`, `other`), `offered` (how many the user could add: `process`, `filament`), `refused` (how many could not be added, by why: `printer`, `parent`, `no_parent`, `not_a_preset`), `not_taken` (at most 100 names of changed settings not taken, each of `a`–`z`, `0`–`9` and `_`, at most 64 characters, and each a name PenguinSlicer itself knows: one of the table of settings or of the page's list of Orca's other settings), `not_taken_unknown` (how many other names were not taken, a whole number from 0: a name only the file holds could be anything, so it is never sent). A count of none is left out of the objects of counts | [report-failure-slicer-presets-read.json](examples/wizard-front/report-failure-slicer-presets-read.json) |
+
+A field that holds anything else is `400 front.bad_request`. A front server that does not know the
+line refuses it with that `400` during a deploy's overlap, and the page then drops that line alone
+for the page's load.
 
 ### The codes of format 2, the history and the catalog
 

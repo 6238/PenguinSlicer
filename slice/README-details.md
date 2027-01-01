@@ -2098,7 +2098,7 @@ route registered for a path): with no `format` or `format=1`, the kept copy's by
 (`settings_table.load_format_1`); with `format=2`
 ([the contract](../contracts/slice-http-interface.md#the-wider-catalog-and-profiles)), the
 format 2 table (`catalog.format_2_table`: the stored `settings` and `filament_settings`
-without their `default`, and `catalog.printers`, every printer type and nozzle sorted by name
+as they are, `default` among their fields, and `catalog.printers`, every printer type and nozzle sorted by name
 then flow, standard first, each with `name`, `nozzle_flow`, `model`, `nozzle_diameter_mm`,
 `usable_area`, `usable_height`, `default_process` and `offered`), made compact once per
 process at the start (`catalog_routes.served`); any other format `400 slice.bad_request`
@@ -2415,8 +2415,8 @@ catalog filament, held for pages of before) and `profiles` sorted by name, each 
 `fits`; `layers`, keyed by printer profile, the row of the table of layers of each printer
 type and nozzle held; `processes`, every set those rows name, sorted, each `name`,
 `layer_height`, `fits` and `standard_speeds_on_high_flow`; `named_processes`, the same for
-each of `process_names` the catalog holds (the front server's own field, for the conversion
-of a format 1 configuration; the front server removes it from the page's request);
+each of `process_names` the catalog holds (asked by the front server's conversion of a format 1
+configuration and by the page's import of presets);
 `process_values` for both; and `lost`, the `printers`, `filaments` and `processes` asked that
 the catalog does not hold. A name asked twice is answered once.
 

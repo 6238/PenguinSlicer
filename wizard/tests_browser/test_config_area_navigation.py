@@ -201,7 +201,7 @@ def test_below_480_px_the_menu_of_sections_opens_from_the_band_and_closes_on_a_c
     assert w.page.locator("#cfg-menu").is_hidden()
     assert w.page.locator("#config").is_visible(), "Escape closes the menu of sections only"
     w.page.click("#cfg-menu-btn")
-    w.page.click("#cfg-body", position={"x": 100, "y": 300})
+    w.page.click("#cfg-body", position={"x": 290, "y": 300})      # at the right of the menu
     assert w.page.locator("#cfg-menu").is_hidden()
     go_to(w, 320, "made_up")
     assert w.page.locator("#cfg-menu").is_hidden()
@@ -441,6 +441,10 @@ def stage_2_holds_rules_1_to_5(w, width, name, kind):
 # panel is then drawn at each width: the area lays itself out by its own width (container queries),
 # so one reach shows every width, and the reach by the band's menu below 480 px is its unit's tests'.
 
+#: The screens that are a section's own, its first.
+OWN_SCREENS = ("filament", "search", "presets", "entries")
+
+
 def stage_3_screens():
     """Each stage 3 screen in the area: (name, reach, kind, screen, state); kind is the section's
     own screen (`first`), an item, a task, or a question in place of the foot."""
@@ -455,7 +459,7 @@ def stage_3_screens():
         screen_id, _, state = screen.partition(":")
         if state == "remove":
             kind = "question"
-        elif screen_id in ("filament", "search", "entries"):
+        elif screen_id in OWN_SCREENS:
             kind = "first"
         elif screen_id == "add_profile":
             kind = "task"
@@ -482,7 +486,7 @@ def test_every_stage_3_screen_holds_the_six_rules(page, printer_server, name, re
 def holds_the_six_rules(w, width, name, kind, screen, state):
     at = f"{name} at {width} px"
     advanced = screen == "profile_advanced"
-    own = screen in ("filament", "search", "entries")      # a section's own screen
+    own = screen in OWN_SCREENS
     # rule 1: one band, under the line "PenguinSlicer", with Close
     assert w.page.locator("#cfg-band").count() == 1, at
     assert w.page.locator("#cfg-close").is_visible(), at

@@ -22,6 +22,7 @@ export * from './sentences/filaments-sentences.js';
 export * from './sentences/advanced-sentences.js';
 export * from './sentences/profiles-sentences.js';
 export * from './sentences/history-sentences.js';
+export * from './sentences/import-sentences.js';
 export * from './sentences/open-plate-sentences.js';
 // the help icon and the help overlay (the user documentation's design)
 export * from './sentences/screen-help-sentences.js';

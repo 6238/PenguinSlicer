@@ -481,12 +481,10 @@ def _filament_answer(catalog, name, fits):
 
 
 def format_2_table(catalog, stored):
-    """The table of settings in format 2 from the stored table's data: its settings without
-    their `default`, its filament settings, and the catalog's printer types and nozzles."""
+    """The table of settings in format 2 from the stored table's data: its settings and its
+    filament settings as they are stored, and the catalog's printer types and nozzles."""
     return {"format": 2, "orca_version": stored.get("orca_version", catalog.orca_version),
-            "settings": [{k: v for k, v in entry.items() if k != "default"} for entry in stored["settings"]],
-            "filament_settings": [{k: v for k, v in entry.items() if k != "default"}
-                                  for entry in stored.get("filament_settings", [])],
+            "settings": stored["settings"], "filament_settings": stored.get("filament_settings", []),
             "catalog": {"printers": table_printers(catalog)}}
 
 

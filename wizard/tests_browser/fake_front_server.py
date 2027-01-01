@@ -322,19 +322,25 @@ def catalog_entries_for(request):
                      "filaments": [a for a in asked if a not in known]}}
 
 
+def configuration_name(group, otherwise=None):
+    """The name of the configuration a request asks for in its header, as the front server answers it."""
+    named = [c["name"] for c in choosing_example("wizard-front/me.json")["configurations"] if c["id"] == group]
+    return named[0] if named else otherwise
+
+
 def stage1_answer(method, path, configuration_unusable=False, body=b"", group=None, configuration_new=None):
     """The answers of stage 1 of the plan before other Onshape groups, as the Node fake gives them
     (its tests/fakes/front_server.js says why these defaults), or None for any other request.
-    `configuration_new`, when a test sets it, is the shape=new answer of every read."""
+    `configuration_new`, when a test sets it, is the shape=new answer of every read, under the name of
+    the configuration asked."""
     route = path.split("?")[0]
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
     if method == "GET" and route == "/api/configuration" and query.get("shape") == ["new"]:
         if configuration_new is not None:
-            return 200, configuration_new
+            return 200, {**configuration_new, "name": configuration_name(group, configuration_new.get("name"))}
         if configuration_unusable:
             return 200, example("wizard-front/configuration-unusable.json")
-        named = [c["name"] for c in choosing_example("wizard-front/me.json")["configurations"] if c["id"] == group]
-        return 200, built_in_default_answer(named[0] if named else None)
+        return 200, built_in_default_answer(configuration_name(group))
     if method == "GET" and route == "/api/settings-table" and query.get("format") == ["2"]:
         return 200, settings_table_2()
     if method == "POST" and route == "/api/catalog/entries":
@@ -385,13 +391,14 @@ def _kept_refusal(status, body):
     return front_refusal(body["code"])
 
 
-def stage3_answer(server, method, path, body):
+def stage3_answer(server, method, path, body, group=None):
     """The answer of a stage 3 request, or None for any other."""
     route = path.split("?")[0]
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
     kept = server.kept
     if kept and method == "GET" and route == "/api/configuration" and query.get("shape") == ["new"]:
-        return 200, kept.answer()
+        answer = kept.answer()
+        return 200, {**answer, "name": configuration_name(group, answer["name"])}
     if kept and method == "PUT" and route == "/api/configuration":
         status, answer = kept.save(parsed(body))
         return (200, answer) if status == 200 else _kept_refusal(status, answer)
@@ -838,7 +845,7 @@ class FakeFrontServer:
                             scripted = (CONFIGURATION_REFUSALS[refusal], example(f"wizard-front/{refusal}")) \
                                 if refusal in CONFIGURATION_REFUSALS else front_refusal(refusal)
                         else:
-                            scripted = stage3_answer(server, method, self.path, body)
+                            scripted = stage3_answer(server, method, self.path, body, self.headers.get("X-PenguinSlicer-Group"))
                 if scripted is None and not server.before:
                     scripted = stage1_answer(method, self.path, server.configuration_unusable, body,
                                              self.headers.get("X-PenguinSlicer-Group"), server.configuration_new)
