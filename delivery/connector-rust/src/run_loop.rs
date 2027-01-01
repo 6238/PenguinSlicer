@@ -36,6 +36,7 @@ use crate::system::fault_of;
 use crate::telemetry::{Telemetry, fields, round};
 use crate::telling::PrinterTell;
 use crate::timing::Timing;
+use crate::update_when_idle::UpdateWhenIdle;
 use crate::watches::{LoopWatch, RelayWatch, relay_reason};
 use crate::{last_connection, retrying};
 
@@ -118,6 +119,10 @@ pub struct Around {
     pub telemetry: Option<Arc<Telemetry>>,
     pub messages: Option<Arc<PrinterMessages>>,
     pub pictures: Option<CameraPictures>,
+    /// None for a program that is not updated while it runs.
+    pub update: Option<Arc<UpdateWhenIdle>>,
+    /// This run goes on where the one before it left off, for an update.
+    pub after_update: bool,
 }
 
 pub struct RunLoop {
@@ -154,6 +159,8 @@ struct State {
     quiet_until: Option<f64>,
     last_sync_at: Option<f64>,
     last_idle_log_at: Option<f64>,
+    /// After an update: how long the first sync waits for the printers' first word.
+    first_word_until: Option<f64>,
 
     /// The pairing code on offer. Never written to the settings file.
     code: String,
@@ -283,6 +290,9 @@ impl RunLoop {
                     quiet_until: None,
                     last_sync_at: None,
                     last_idle_log_at: None,
+                    first_word_until: around
+                        .after_update
+                        .then(|| around.clock.now() + around.timing.first_word_seconds),
                     code: settings.pairing_code.clone(),
                     used_code: None,
                     code_first_at: None,
@@ -858,6 +868,14 @@ impl RunLoop {
         let runs = self.runs();
         let changed: Vec<_> = runs.iter().map(|run| run.look()).collect();
         let changed = changed.contains(&true);
+        let first_word_until = self.state().first_word_until;
+        if let Some(until) = first_word_until {
+            let waits = |run: &Arc<PrinterRun>| run.seen_state() == Some(PrinterState::Unreachable);
+            if self.now() < until && runs.iter().any(waits) {
+                return;
+            }
+            self.state().first_word_until = None;
+        }
         let quiet_until = self.state().quiet_until;
         if let Some(until) = quiet_until {
             // The wait after a deploy holds back every sync but one with a printer's news, which ends it.
@@ -868,6 +886,11 @@ impl RunLoop {
             (state.quiet_until, state.last_sync_at) = (None, None);
         }
         let due = self.sync_due(&runs, changed);
+        let held = self.state().held_in_flight;
+        // PenguinSlicer has heard all there is, and no answer is on its way that could bring work.
+        if !matches!(due, Due::Now) && !held && self.updates() {
+            return;
+        }
         if matches!(due, Due::No) {
             return;
         }
@@ -879,6 +902,31 @@ impl RunLoop {
             (Some(runner), Due::Held) => self.begin_held(&**runner, body, carried),
             _ => self.post_sync(body, carried, false),
         }
+    }
+
+    // -- the update ----------------------------------------------------------------------------------
+
+    /// Take a newer program when this connector is idle. True once it is in the place of this one, and the
+    /// run ends.
+    fn updates(&self) -> bool {
+        let Some(update) = &self.around.update else { return false };
+        let served = self.shared.relay.served().clone();
+        update.tick(served, || self.busy());
+        update.is_in_place()
+    }
+
+    /// Why a restart now would cut something, in a word; None when the connector is idle.
+    fn busy(&self) -> Option<&'static str> {
+        let pictures = self.around.pictures.as_ref().is_some_and(|pictures| !pictures.is_idle());
+        let of_all = [
+            ("delivery", !self.state().pending.is_empty()),
+            ("addition", !self.additions.is_idle()),
+            ("picture", pictures),
+            ("settings_not_saved", self.around.writer.in_memory_only()),
+        ];
+        let of_all = of_all.into_iter().find_map(|(why, holds)| holds.then_some(why));
+        let of_a_printer = self.runs().iter().find_map(|run| run.busy());
+        of_a_printer.or(of_all)
     }
 
     /// Post an idle connector's sync, which PenguinSlicer may keep until a job arrives.
@@ -1368,11 +1416,18 @@ impl RunLoop {
         of_a_job.unwrap_or(if self.shared.relay.token().is_empty() { "pairing" } else { "syncing" })
     }
 
-    /// Pass after pass until `stop`. A fault in one is told, and the next comes after a wait.
+    fn is_replaced(&self) -> bool {
+        self.around.update.as_ref().is_some_and(|update| update.is_in_place())
+    }
+
+    /// Pass after pass until `stop`, or until a newer program is in the place of this one. A fault in one is told, and the next comes after a wait.
     pub fn run_forever(&self) {
         while !self.around.stop.asked() {
             if let Err(panic) = catch_unwind(AssertUnwindSafe(|| self.tick())) {
                 self.broke(self.doing(), &fault_of(&*panic));
+            }
+            if self.is_replaced() {
+                return;
             }
             let look = self.loop_watch.before();
             let tick = self.around.timing.tick_seconds;

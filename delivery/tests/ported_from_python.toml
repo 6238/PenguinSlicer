@@ -31,7 +31,9 @@ rust = [
 differs = """
 The lock is taken and the update made before the settings are read. `pair` holds the lock while it writes. The
 report of a stop says `signal` for Ctrl-C too, where Python says `keyboard`. A panic is told with its module and
-line alone. `status` says "There are no settings at" where there are none: `tests/test_program.py`, `tests/test_whole.py`"""
+line alone. `status` says "There are no settings at" where there are none: `tests/test_program.py`, `tests/test_whole.py`.
+Only the Rust one takes a newer version while it runs; the Python one is the way back and stays as it is:
+`src/update_when_idle.rs`, `src/run_loop/tests/updates.rs`, `tests/test_update_when_idle.py`"""
 
 ["penguin_delivery_connector/abilities.py"]
 hash = "f0ac10c9ae2caeb1488d39cc8a11cf6e364d8513"

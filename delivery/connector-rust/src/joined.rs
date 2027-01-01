@@ -33,7 +33,9 @@ use crate::telemetry::{Sender, Telemetry, fields, round};
 use crate::telling::Teller;
 use crate::timing::Timing;
 use crate::typed::Typed;
-use crate::{camera_reader, computer, looking, screen, version};
+use crate::update::InPlace;
+use crate::update_when_idle::{self, Served, Taking, UpdateWhenIdle};
+use crate::{camera_reader, computer, looking, screen, update, version};
 
 /// What a run is started with.
 pub struct Start {
@@ -47,6 +49,26 @@ pub struct Start {
     pub clock: Arc<dyn Clock>,
     /// What Ctrl-C asks.
     pub stop: Stop,
+    /// This program in its file, for the update while it runs. None when it has no code id.
+    pub update: Option<Updating>,
+    /// This run goes on where the one before it left off, for an update.
+    pub after_update: bool,
+}
+
+/// What an update of this run needs.
+pub struct Updating {
+    pub own: Served,
+    pub program: PathBuf,
+    pub waits: update::Waits,
+    /// The program that did not start in the place of this one.
+    pub not_started: Option<String>,
+}
+
+/// How a run ended.
+pub enum Ended {
+    Stopped,
+    /// The program of this code id is in the place of this one, and is to start.
+    Replaced(String, InPlace),
 }
 
 /// A printer as a person knows it: by its name, else its model, else its address.
@@ -79,9 +101,10 @@ pub fn boot(chance: &dyn Chance) -> String {
     chance.hex16()[..8].to_owned()
 }
 
-/// Run until `stop` is asked. An error is why it could not begin.
-pub fn run(start: Start) -> Result<(), String> {
-    let Start { home, mut settings, timing, typed, fetched, clock, stop } = start;
+/// Run until `stop` is asked, or a newer program takes the place of this one. An error is why it could not
+/// begin.
+pub fn run(start: Start) -> Result<Ended, String> {
+    let Start { home, mut settings, timing, typed, fetched, clock, stop, update, after_update } = start;
     let began = clock.now();
     let chance: Arc<dyn Chance> = Arc::new(SystemChance);
     let http: Arc<dyn Http> = Arc::new(Https::new(&settings.backend_url));
@@ -221,6 +244,19 @@ pub fn run(start: Start) -> Result<(), String> {
                 listen: Some(looking::announcements),
             }),
         });
+        let update = update.map(|Updating { own, program, waits, not_started }| {
+            let (address, built) = (settings.backend_url.clone(), own.built.clone());
+            UpdateWhenIdle::new(update_when_idle::Around {
+                own,
+                take: Arc::new(Taking { address, program, built, waits }),
+                runner: runners.each_its_own("update"),
+                clock: clock.clone(),
+                chance: chance.clone(),
+                tell: tell.clone(),
+                timing: timing.clone(),
+                not_started,
+            })
+        });
         let run_loop = RunLoop::new(Around {
             home: home.clone(),
             writer,
@@ -243,17 +279,23 @@ pub fn run(start: Start) -> Result<(), String> {
             telemetry: Some(telemetry.clone()),
             messages: Some(messages.clone()),
             pictures: Some(pictures),
+            update: update.clone(),
+            after_update,
         });
         let _ = its_loop.set(Arc::downgrade(&run_loop));
         run_loop.connect();
-        run_loop
+        (run_loop, update)
     }));
-    let run_loop = made.map_err(|panic| failed(fault_of(&*panic)))?;
+    let (run_loop, update) = made.map_err(|panic| failed(fault_of(&*panic)))?;
     run_loop.run_forever();
     run_loop.stop();
     run_loop.shutdown();
+    // For an update too: PenguinSlicer knows no other word for a stop on purpose, and the note before
+    // it says which program comes.
     stopped("signal");
-    Ok(())
+    Ok(update
+        .and_then(|update| update.taken())
+        .map_or(Ended::Stopped, |(code, new)| Ended::Replaced(code, new)))
 }
 
 #[cfg(test)]

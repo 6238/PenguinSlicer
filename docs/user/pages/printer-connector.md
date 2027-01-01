@@ -142,8 +142,9 @@ the printer.
 ### It brings itself up to date at each start
 
 Each time it starts, the printer connector asks PenguinSlicer whether there is a newer version. If
-there is one for that kind of computer, it downloads it, puts it in its own place and carries on. So to
-update it, stop it and start it again. There is no installer. A new version does not always come out for
+there is one for that kind of computer, it downloads it, puts it in its own place and carries on. It does the
+same while it runs, once it has nothing to do, and its window says that it starts again. To update it
+sooner, stop it and start it again. There is no installer. A new version does not always come out for
 Windows, Mac and Linux at the same time.
 
 When that does not work, it says why in one line that begins

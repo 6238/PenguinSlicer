@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="5b3d9df725d9b8f240ea55cf8f36a868872c2750ea6906c5ffcdba41c6a49784">
+<meta name="penguin-docs-inputs" content="7b7b7713b8501b6c378003d296d3c89a99392f7c471e98cc435be646820df68e">
 <title>5. Keep the printer connector running · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -295,7 +295,8 @@ the gear and choose <strong>Printers</strong>. If the printer connector itself i
 <a href="/docs/set-up-a-printer#add-the-printer">Add the printer</a> on page 2 says. The <strong>Printers</strong> section
 then lists the printer under its printer connector.</p>
 <h2 id="bringing-the-printer-connector-up-to-date">Bringing the printer connector up to date</h2>
-<p>There is nothing to install: the printer connector brings itself up to date each time it starts.
+<p>There is nothing to install: the printer connector brings itself up to date each time it starts,
+and while it runs.
 It asks PenguinSlicer whether there is a newer version, and if there is, it downloads it, takes it
 into use and carries on. So when PenguinSlicer says the printer connector is out of date, or that
 it needs a restart to take PenguinSlicer's update,
@@ -309,9 +310,9 @@ Bambu Lab printers as before.</p>
 <p>When the new version cannot be downloaded, the printer connector says so in one line that begins
 <code>Could not update the printer connector</code>, and runs the version already on the computer. So a
 printer connector that was working keeps working.</p>
-<p>Because the new version arrives with each start, a printer connector that has been running for
-weeks runs the version of the day it started. A restart now and then, after PenguinSlicer has
-been updated, keeps it current.</p>
+<p>A printer connector that keeps running also takes a new version by itself. It waits until it has nothing
+to do and none of its printers is printing, then starts again in the same window. An older printer
+connector does this only after you have restarted it once.</p>
 <h2 id="after-the-computer-restarts">After the computer restarts</h2>
 <p>Nothing starts the printer connector after the computer restarts, or after the person who
 started it signs out, unless someone set the computer up to do it. Until someone starts it again,

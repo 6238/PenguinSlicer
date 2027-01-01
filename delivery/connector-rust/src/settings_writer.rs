@@ -187,6 +187,7 @@ struct Held {
     next: u64,
     /// The ids forgotten in this run. Whatever arrives late, none is written again.
     forgotten: BTreeSet<String>,
+    in_memory_only: bool,
 }
 
 impl Held {
@@ -234,7 +235,8 @@ impl SettingsWriter {
         settings: Settings,
         save: impl Fn(&Settings) -> io::Result<()> + Send + Sync + 'static,
     ) -> Self {
-        let mut held = Held { settings, keys: vec![], next: 0, forgotten: BTreeSet::new() };
+        let mut held =
+            Held { settings, keys: vec![], next: 0, forgotten: BTreeSet::new(), in_memory_only: false };
         held.keys = (0..held.settings.printers.len()).map(|_| held.new_key()).collect();
         Self { save: Box::new(save), held: Mutex::new(held) }
     }
@@ -244,8 +246,15 @@ impl SettingsWriter {
     }
 
     /// Written with the lock held, so that the last change is the last written.
-    fn written<T>(&self, held: &Held, result: T) -> Changed<T> {
-        Changed { result, saved: (self.save)(&held.settings) }
+    fn written<T>(&self, held: &mut Held, result: T) -> Changed<T> {
+        let saved = (self.save)(&held.settings);
+        held.in_memory_only = saved.is_err();
+        Changed { result, saved }
+    }
+
+    /// Whether the last change could not be written, so that the next start would not know it.
+    pub fn in_memory_only(&self) -> bool {
+        self.held().in_memory_only
     }
 
     /// The settings as they are now.
@@ -278,7 +287,7 @@ impl SettingsWriter {
     pub fn set_token(&self, token: &str) -> Changed<()> {
         let mut held = self.held();
         held.settings.token = token.to_owned();
-        self.written(&held, ())
+        self.written(&mut held, ())
     }
 
     /// A pairing code's token came. `kept` is what the answer says of the printers held. None when it
@@ -313,7 +322,7 @@ impl SettingsWriter {
             true
         });
         let ids = held.forget(gone);
-        self.written(&held, ids)
+        self.written(&mut held, ids)
     }
 
     /// PenguinSlicer said that the pairing of that time was removed: its printers go, and the token.
@@ -326,7 +335,7 @@ impl SettingsWriter {
         });
         held.settings.token.clear();
         let ids = held.forget(gone);
-        self.written(&held, ids)
+        self.written(&mut held, ids)
     }
 
     /// An addition's printer, collected under `token`. None when it is not written: its id was
@@ -350,7 +359,7 @@ impl SettingsWriter {
         let (key, pairing) = (held.new_key(), held.paired_at());
         held.settings.printers.push(Printer { pairing, unknown: false, ..printer });
         held.keys.push(key);
-        self.written(&held, Some(key))
+        self.written(&mut held, Some(key))
     }
 
     /// PenguinSlicer answered under this pairing, and gives nothing about a Prusa of an earlier one, which no
@@ -360,7 +369,7 @@ impl SettingsWriter {
         if held.retain(|printer| !(printer.unknown && printer.is_prusa())).is_empty() {
             return Changed::not(());
         }
-        self.written(&held, ())
+        self.written(&mut held, ())
     }
 
     /// PenguinSlicer says to forget the printer of that id. Whether one was held under it.
@@ -370,7 +379,7 @@ impl SettingsWriter {
         if held.retain(|printer| id.is_empty() || printer.printer != id).is_empty() {
             return Changed::not(false);
         }
-        self.written(&held, true)
+        self.written(&mut held, true)
     }
 
     /// Change a printer still held: its address, access code, name, model or id. False when it is
@@ -383,7 +392,7 @@ impl SettingsWriter {
         if held.settings.printers[place] == before {
             return Changed::not(true);
         }
-        self.written(&held, true)
+        self.written(&mut held, true)
     }
 }
 

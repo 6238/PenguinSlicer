@@ -340,6 +340,11 @@ impl Looking {
         [self.outage().version(), self.changes.version(), self.state().version]
     }
 
+    /// No look at the network is under way, and no connection change in hand.
+    pub fn is_idle(&self) -> bool {
+        !self.state().busy && !self.changes.in_hand()
+    }
+
     /// None of it holds the printer's address or its serial number.
     pub fn keys(&self, unreachable: bool) -> Keys {
         let now = self.around.clock.now();

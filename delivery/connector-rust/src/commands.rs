@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::joined::Ended;
 use crate::ports::{Clock, Stop};
 use crate::run_lock::{NotTaken, RunLock};
 use crate::screen::{say, show};
@@ -13,7 +14,8 @@ use crate::settings::{self, NotRead, Settings};
 use crate::system::{SystemChance, SystemClock};
 use crate::timing::Timing;
 use crate::typed::Typed;
-use crate::update::{self, GoesOn, Waits};
+use crate::update::{self, GoesOn, InPlace, NotStarted, Waits};
+use crate::update_when_idle::Served;
 use crate::{interrupt, joined, limits, pair, pairing, settings_writer, status, swap, version};
 
 /// The settings folder, beside the program, as either connector keeps it.
@@ -186,33 +188,61 @@ fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
         .or(asked.backend.as_deref())
         .unwrap_or(settings::BUILT_IN_ADDRESS)
         .to_owned();
-    let went_on = if std::env::var_os(swap::FROM_UPDATE).is_some() {
+    let from_update = std::env::var_os(swap::FROM_UPDATE).is_some();
+    let went_on = if from_update {
         say("The printer connector is up to date.");
         Some(GoesOn { lock, fetched: Some(Ok(())) })
     } else {
         update::run(&address, &program, given, asked.waits, lock)
     };
-    let Some(GoesOn { lock, fetched }) = went_on else {
+    let Some(mut goes_on) = went_on else {
         say(RUN_TWICE);
         return FAILED;
     };
+    let (mut after_update, mut not_started) = (from_update, None);
+    loop {
+        let (code, in_place, lock) =
+            match run_once(&asked, &home, &program, &address, goes_on, after_update, not_started) {
+                Ok(replaced) => replaced,
+                Err(status) => return status,
+            };
+        interrupt::ends();
+        if interrupt::asked() {
+            return 0;
+        }
+        say("The printer connector is updating itself to a new version. It starts again at once.");
+        let NotStarted { lock, reason, lost } = in_place.start(given, lock);
+        say(&match &lost {
+            Some(at) => update::lost_words(at),
+            None => update::not_updated_words(&reason),
+        });
+        let Some(lock) = lock else {
+            say(RUN_TWICE);
+            return FAILED;
+        };
+        goes_on = GoesOn { lock, fetched: Some(Err(reason)) };
+        (after_update, not_started) = (true, Some(code));
+    }
+}
 
+/// Run until the connector stops, its status then the error, or until a newer program is in the place of
+/// this one: its code, and the lock still held.
+fn run_once(
+    asked: &Asked,
+    home: &Path,
+    program: &Path,
+    address: &str,
+    GoesOn { lock, fetched }: GoesOn,
+    after_update: bool,
+    not_started: Option<String>,
+) -> Result<(String, InPlace, RunLock), u8> {
     let stop = Stop::default();
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::new(stop.clone()));
-    let typed = Typed::of(&program);
+    let typed = Typed::of(program);
     interrupt::asks(&stop);
-    let (settings, lock) = match settings_to_run(
-        &home,
-        &address,
-        &typed,
-        asked.timing.settings_look_seconds,
-        &*clock,
-        &stop,
-        lock,
-    ) {
-        Ok(Some(found)) => found,
-        Ok(None) => return 0,
-        Err(status) => return status,
+    let look_s = asked.timing.settings_look_seconds;
+    let Some((settings, lock)) = settings_to_run(home, address, &typed, look_s, &*clock, &stop, lock)? else {
+        return Err(0);
     };
     if !settings::is_address(&settings.backend_url) {
         say(&format!(
@@ -221,20 +251,33 @@ fn run(asked: Asked, given: &[OsString], program: PathBuf) -> u8 {
             home.join(settings::FILE).display(),
             typed.say("pair")
         ));
-        return REFUSED;
+        return Err(REFUSED);
     }
-    if let Some(why) = for_another(&settings, &asked, &home) {
+    if let Some(why) = for_another(&settings, asked, home) {
         say(&why);
-        return REFUSED;
+        return Err(REFUSED);
     }
-    let started = joined::Start { home, settings, timing: asked.timing, typed, fetched, clock, stop };
-    let ended = joined::run(started);
-    drop(lock);
-    match ended {
-        Ok(()) => 0,
+    let update = Served::own().map(|own| {
+        let program = program.to_owned();
+        joined::Updating { own, program, waits: asked.waits, not_started }
+    });
+    let (home, timing) = (home.to_owned(), asked.timing.clone());
+    match joined::run(joined::Start {
+        home,
+        settings,
+        timing,
+        typed,
+        fetched,
+        clock,
+        stop,
+        update,
+        after_update,
+    }) {
+        Ok(Ended::Replaced(code, in_place)) => Ok((code, in_place, lock)),
+        Ok(Ended::Stopped) => Err(0),
         Err(why) => {
             say(&format!("error: {why}"));
-            FAILED
+            Err(FAILED)
         }
     }
 }

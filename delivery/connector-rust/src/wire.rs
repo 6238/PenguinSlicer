@@ -445,6 +445,8 @@ fn open(wire: &Arc<Wire>, message: &Value) -> Connector {
         telemetry: reports.clone(),
         messages,
         pictures: None,
+        update: None,
+        after_update: false,
         home: home.clone(),
     });
     if reports.is_some() {

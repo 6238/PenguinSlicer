@@ -2876,7 +2876,8 @@ to be rewritten later as a single executable, which changes how it is installed.
   computer that fetches and runs new code, which is a security design of its own.
 
 **The single executable is built** since Wed 2026-12-23: the same printer connector rewritten in Rust,
-for Mac, Windows and Linux, with nothing to install beside it. It brings itself up to date at each start.
+for Mac, Windows and Linux, with nothing to install beside it. It brings itself up to date at each start,
+and while it runs once it has nothing to do.
 [Its own page](connector-rust/README.md) says how. It printed at the H2S on Mon 2026-12-28.
 
 Recommendation: record and show the version, keep the refusal as a rule that is built

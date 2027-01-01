@@ -26,6 +26,7 @@ SYSTEM = "windows" if WINDOWS else "mac" if MAC else "linux"
 NAME = "penguinslicer-connector" + EXE
 STAMP = b"penguinslicer-connector code "
 OWN, OTHER, THIRD = "0123456789ab", "ba9876543210", "aaaabbbbcccc"
+BUILT = "2026-12-23T16:00:00Z"
 #: No wait of a program for the network, a printer or another program has a limit here, but the short ones
 #: a test gives where it is the limit that must pass (src/limits.rs): a busy computer decides no test. Nor
 #: has a wait of a test's own: tests/run.py ends one that is stuck.
@@ -38,7 +39,7 @@ RUNS = "is running for PenguinSlicer at"
 NOT_UPDATED = "Could not update the printer connector"
 
 
-def program(which, code=OWN, *, built="2026-12-23T16:00:00Z"):
+def program(which, code=OWN, *, built=BUILT):
     """The bytes of a built program with this code id and build time in its stamp."""
     data = (Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / (which + EXE)).read_bytes()
     (at,) = [m.start() for m in re.finditer(re.escape(STAMP) + b".{12} built ", data)]
@@ -46,12 +47,12 @@ def program(which, code=OWN, *, built="2026-12-23T16:00:00Z"):
     return data[:at] + stamp + data[at + len(stamp):]
 
 
-def connector(code=OWN):
-    return program("penguinslicer-connector", code)
+def connector(code=OWN, built=BUILT):
+    return program("penguinslicer-connector", code, built=built)
 
 
-def stand_in(code=OTHER):
-    return program("stand-in-program", code)
+def stand_in(code=OTHER, built=BUILT):
+    return program("stand-in-program", code, built=built)
 
 
 def install(path, data):
@@ -71,7 +72,7 @@ class PenguinSlicer(http.server.ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.asked, self.answers = [], {}
-        self.program = self.code = None
+        self.program = self.code = self.built = None
         self.let_go = threading.Event()
         threading.Thread(target=self.serve_forever, kwargs={"poll_interval": 0.01},
                          daemon=True).start()
@@ -80,13 +81,13 @@ class PenguinSlicer(http.server.ThreadingHTTPServer):
     def address(self):
         return f"http://127.0.0.1:{self.server_address[1]}"
 
-    def serve(self, code, data):
-        self.code, self.program = code, data
+    def serve(self, code, data, built=BUILT):
+        self.code, self.program, self.built = code, data, built
 
     def current(self, **changed):
         file = {"size": len(self.program), "sha256": hashlib.sha256(self.program).hexdigest(),
                 **changed}
-        return {"code": self.code, "built": "2026-12-23T16:00:00Z", "files": {SYSTEM: file}}
+        return {"code": self.code, "built": self.built, "files": {SYSTEM: file}}
 
     def end(self):
         self.let_go.set()
@@ -155,8 +156,8 @@ class ProgramCase(unittest.TestCase):
         finally:
             path.unlink()
 
-    def serve(self, code, data):
-        self.server.serve(code, self.signed(data))
+    def serve(self, code, data, built=BUILT):
+        self.server.serve(code, self.signed(data), built)
 
     def environment(self, **more):
         kept = {k: v for k, v in os.environ.items()

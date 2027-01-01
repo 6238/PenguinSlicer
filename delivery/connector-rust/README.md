@@ -51,6 +51,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/abilities.rs` | What this connector says it can do |
 | `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
 | `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
+| `src/update_when_idle.rs` | The update of a connector that runs: hearing of a newer program, when to take it, and what a failure does. `RunLoop::busy` says what a restart would cut |
 | `src/interrupt.rs` | Ctrl-C and the system's word to end, before the connector runs and while it does |
 | `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
 | `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
@@ -92,6 +93,37 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 - **The password goes only into the digest's hash.** Neither it nor an `Authorization` header is in a line, a
   report or a message; `tests/test_whole.py` looks through all of them.
 
+## The update while it runs
+
+PenguinSlicer names the program it serves in every answer
+([the contract](../../contracts/connector-relay.md#the-update-of-a-connector-that-runs)), so the connector asks
+nothing more to hear of a newer one. It takes it after a wait drawn from 0 to 10 minutes, in the steps of the update at a
+start: download, check, try, rename, start. On a Mac and on Linux the new program takes over the process; on Windows the
+old one starts it in the same window and waits for it to end.
+
+**It is idle** when it is paired, PenguinSlicer answers, no sync is on its way, nothing is untold, and none of these
+holds, each noted as `update_put_off` with its `why`:
+
+| `why` | What goes on |
+|---|---|
+| `delivery` | A delivery job waits, runs or is being cancelled, or its result is not yet with PenguinSlicer |
+| `start` | The printer has not yet shown whether it took a start |
+| `warning_answer` | An answer to a warning or a stop waits, or its result is not yet with PenguinSlicer |
+| `printing` | The printer's last word was neither idle, finished nor failed, also when it has been silent since, or how a print ended is untold |
+| `connection` | The connector looks for a printer on the network, or tries a changed address or access code |
+| `addition` | A printer is being added or checked |
+| `picture` | A picture is being taken, or the light put back |
+| `settings_not_saved` | The settings could not be written, so a restart would lose them |
+
+A file is removed from a printer on the main loop's own thread, which is also the one that updates, so none is ever cut.
+
+**When it fails,** the connector goes on as it is, says so once for each newer program, and tries again after an
+hour, then after twice as long each time, up to a day. A program that passes its trial and then does not start in the place
+of this one is taken out again, and is not tried again until the connector is restarted. One that starts and then ends by
+itself is not put back: the connector stays stopped, as after the update at a start.
+
+The log has `update_noticed`, `update_put_off`, `update_taken` and `update_failed`, with the codes and the reason.
+
 ## Rules the code keeps
 
 - **The update is the one part a later connector version cannot mend** in a program that is already
@@ -104,7 +136,8 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 - **An answer never keeps the connector from starting.** Ten seconds of silence, two minutes for
   all of an update's questions and downloads, or one byte more than the size named end it.
 - **One start makes at most one update.** The new program is started with
-  `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing.
+  `PENGUIN_CONNECTOR_FROM_UPDATE` set, and asks nothing. While it runs it takes only a program built later than
+  itself ([the update while it runs](#the-update-while-it-runs)), so no chain of updates comes back to where it was.
 - **These never change their form,** since programs already downloaded read them: the first line
   that `version` prints, `penguinslicer-connector code <code id>`; the answer of
   `/connector/current`; and the download addresses. That answer names a system whose program could not be built this
@@ -201,6 +234,9 @@ was seen: all of PrusaLink is read in its source or believed. What else is belie
 
 **Believed** of the program:
 
+- that the update while it runs works on Windows and on a Mac, also in a connector started at a sign-in: it was run
+  on Linux alone, on Fri 2027-01-01. On Windows each such update leaves one waiting process, and the file set aside, until
+  the connector is next stopped and started;
 - that the Mac file runs on Apple's Intel computers and on macOS 11, and the Windows file on Windows 10;
 - what a browser, Gatekeeper, SmartScreen or a virus scanner does with the file, and that any look they take
   at a new program is shorter than the 30 seconds it is given;

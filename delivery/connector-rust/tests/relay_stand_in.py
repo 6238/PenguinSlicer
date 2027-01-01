@@ -8,7 +8,7 @@ import hashlib
 import json
 import threading
 
-from programs import PenguinSlicer, _Handler
+from programs import SYSTEM, PenguinSlicer, _Handler
 
 GROUP, PAIRED_AT = "0123456789abcdef01234567", "2026-12-23T16:00:00Z"
 ABILITIES = ("camera_picture,connection_change,connection_value_access_code,connection_value_address,"
@@ -146,5 +146,9 @@ class _Relay(_Handler):
         self.answer(json.dumps(answer).encode(), status, **{"Content-Type": "application/json"})
 
     def answer(self, body, status=200, length=None, **headers):
-        """Every answer names the abilities, the sliced file's too."""
+        """Every answer names the abilities, the sliced file's too, and the program served, once there is
+        one."""
+        server = self.server
+        if server.code:
+            headers["X-PenguinSlicer-Connector"] = f"{SYSTEM}={server.code} {server.built}"
         super().answer(body, status, length, **headers, **{"X-PenguinSlicer-Abilities": ABILITIES})

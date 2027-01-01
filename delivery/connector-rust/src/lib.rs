@@ -15,6 +15,7 @@ pub mod status;
 pub mod swap;
 pub mod typed;
 pub mod update;
+pub mod update_when_idle;
 pub mod version;
 #[cfg(feature = "test-build")]
 pub mod wire;
