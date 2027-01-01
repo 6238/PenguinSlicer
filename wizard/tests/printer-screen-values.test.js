@@ -215,7 +215,7 @@ test('refusals of the PATCH: a taken name under the name, a removed printer clos
   taken.server.refusePrinters('PATCH', /printers\/p/, 'printer-name-taken.json');
   taken.form.setName('Bench H2S');
   assert.equal((await taken.form.save()).ok, false);
-  assert.equal(taken.form.model().nameProblem, 'Another printer of this Onshape group is named Garage H2S. Choose another name.');
+  assert.equal(taken.form.model().nameProblem, 'The configuration already has a printer named Garage H2S. Choose another name.');
 
   const removed = await setUp();
   removed.server.refusePrinters('PATCH', /printers\/p/, 'printer-was-removed.json');

@@ -235,7 +235,7 @@ test('a printer removed by another user before the save: said where the user is,
   page.requests[0].answer({ ok: false, status: 404, report: { ...REPORT, code: 'delivery.printer_unknown' } });
   await settled();
   assert.equal(page.notices.length, 1);
-  assert.match(page.notices[0].what, /This printer is no longer in this Onshape group\./);
+  assert.match(page.notices[0].what, /This printer is no longer in the configuration\./);
   assert.equal(page.notices[0].action, undefined);
   assert.equal(page.store.get().configDirty, false);
 });

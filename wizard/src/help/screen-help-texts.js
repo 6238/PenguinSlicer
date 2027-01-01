@@ -375,7 +375,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "What it is for"
             },
             {
-              "text": ", such as brackets that carry a load. Other users see it when they point at the profile on the Settings step."
+              "text": ", such as brackets that carry a load. It shows when you point at the profile on the Settings step."
             }
           ],
           [
@@ -414,7 +414,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Add a filament and make your own profile",
       "href": "/docs/filaments-and-profiles#make-a-profile"
     },
-    "source": "ad68eed17d6f154043ecc4f56e966feb17bbba6394eb22b707f33e36d3248007"
+    "source": "861cb40ae2e8f2245bbd585b235e881165bccc20e08f77d6a314d2c339035e01"
   },
   "config-connector": {
     "title": "A printer connector",
@@ -892,7 +892,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "What it is for"
             },
             {
-              "text": ". Other users see what it is for when they choose a profile."
+              "text": ". What it is for shows when you choose a profile."
             }
           ],
           [
@@ -966,7 +966,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Filaments and profiles in the configuration area",
       "href": "/docs/filaments-section#a-profiles-screen"
     },
-    "source": "1fcb88db6a22a59e092eb92a3829bba3b3a13731164c2da47c424cb94d5dd621"
+    "source": "fb6334d3842b805999c3e7be145cf1a029bbcff58baf47415effcc7f6db61399"
   },
   "config-profile-advanced": {
     "title": "A profile's advanced settings",

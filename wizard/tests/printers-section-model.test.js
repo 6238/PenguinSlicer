@@ -147,8 +147,8 @@ test('a name: empty, too long, a control, format or direction character, taken b
   assert.equal(problem('x'.repeat(41)), 'A name has 1 to 40 characters.');
   assert.equal(problem(` ${'x'.repeat(40)} `), null);
   for (const c of ['\u0007', '‎', '‮', ' ']) assert.equal(problem(`Shop${c}H2S`), 'A name cannot hold that character.', JSON.stringify(c));
-  assert.equal(problem(' shop p1s '), 'Another printer of this Onshape group is named shop p1s.');
-  assert.equal(problem('GARAGE H2S'), 'Another printer of this Onshape group is named GARAGE H2S.');
+  assert.equal(problem(' shop p1s '), 'The configuration already has a printer named shop p1s.');
+  assert.equal(problem('GARAGE H2S'), 'The configuration already has a printer named GARAGE H2S.');
   assert.equal(problem('Shop H2S'), null);
 });
 

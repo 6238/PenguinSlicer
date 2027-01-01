@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="4b09deb40ac37f9fa1ee8a20156dfad00d1f9ca1aa76236a912f8730f063081d">
+<meta name="penguin-docs-inputs" content="5777671497fee8aeaec576f059b9eb518c50587846c7d138ba9272124825b9ea">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -332,7 +332,7 @@ type.</p>
 <td class="cell-text">Another user removed the filament while you worked. Your changes are kept, so choose another filament and save again.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Save again to add your change to theirs, or leave without saving.&quot; or &quot;Save again to replace their change with yours, or leave without saving.&quot;</td>
+<td class="cell-text">&quot;Save again to add your change to it, or leave without saving.&quot; or &quot;Save again to replace that change with yours, or leave without saving.&quot;</td>
 <td class="cell-text">Another user saved the profile while you were changing it. The first line of the message says who and when.</td>
 </tr>
 </tbody>
@@ -754,7 +754,7 @@ Send will do.</p>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">&quot;No printer is paired with this Onshape group yet.&quot; with &quot;Pair a printer in the printer details, then send the print again.&quot;</td>
+<td class="cell-text">&quot;The configuration has no printer yet.&quot; with &quot;Pair a printer in the printer details, then send the print again.&quot;</td>
 <td class="cell-text">Add a printer first: see <a href="/docs/set-up-a-printer">Set up a printer</a>.</td>
 </tr>
 <tr>
@@ -810,7 +810,7 @@ Send will do.</p>
 <td class="cell-text">Send stays off for up to a minute.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;This Onshape group has several printers, and this page did not say which.&quot; with &quot;Reload the page to choose a printer.&quot;</td>
+<td class="cell-text">&quot;The configuration has several printers, and this page did not say which.&quot; with &quot;Reload the page to choose a printer.&quot;</td>
 <td class="cell-text">The page was open since before PenguinSlicer was updated for several printers. Reload it.</td>
 </tr>
 <tr>
@@ -1331,11 +1331,11 @@ until a newly paired printer connector reports for the first time.</p>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">&quot;Alex Chen saved a change at 4:32 pm, after you opened this screen.&quot; with &quot;Save again to add your change to theirs, or Revert to see theirs.&quot; (amber)</td>
+<td class="cell-text">&quot;Alex Chen saved a change at 4:32 pm, after you opened this screen.&quot; with &quot;Save again to add your change to it, or Revert to see it.&quot; (amber)</td>
 <td class="cell-text">Another user saved a change elsewhere first. Press <strong>Save again</strong> or <strong>Revert</strong>. See <a href="/docs/configuration-area#when-another-user-saved-first">When another user saved first</a>.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Alex Chen changed PETG at 4:32 pm, after you opened this screen.&quot; with &quot;Save again to replace their change with yours, or Revert to see theirs.&quot; (amber)</td>
+<td class="cell-text">&quot;Alex Chen changed PETG at 4:32 pm, after you opened this screen.&quot; with &quot;Save again to replace that change with yours, or Revert to see it.&quot; (amber)</td>
 <td class="cell-text">Another user changed the same thing first.</td>
 </tr>
 <tr>
@@ -1343,11 +1343,11 @@ until a newly paired printer connector reports for the first time.</p>
 <td class="cell-text">Another user removed what you were changing.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Another user of Quillmont Makers saved a change after you opened this screen.&quot;</td>
+<td class="cell-text">&quot;Another change was saved after you opened this screen.&quot;</td>
 <td class="cell-text">The same, when PenguinSlicer cannot say who.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;Someone else changed the configuration before this change was saved, so it was not saved.&quot; with &quot;Reload the configuration and make the change again.&quot;</td>
+<td class="cell-text">&quot;The configuration changed before this change was saved, so it was not saved.&quot; with &quot;Reload the configuration and make the change again.&quot;</td>
 <td class="cell-text">The same, on a page that cannot show who.</td>
 </tr>
 <tr>
@@ -1378,8 +1378,9 @@ until a newly paired printer connector reports for the first time.</p>
 </table>
 </div>
 <h3 id="printers-and-printer-connectors">Printers and printer connectors</h3>
-<p>These sentences say this Onshape group for Only me too. They mean the
-<a href="/docs/configuration-area#the-configuration-shown">configuration shown</a>.</p>
+<p>In these sentences, the configuration is the
+<a href="/docs/configuration-area#the-configuration-shown">configuration shown</a>, or the one you are moving a
+printer connector to.</p>
 <div class="table-wrap">
 <table>
 <colgroup><col class="w55"><col class="w45"></colgroup>
@@ -1391,7 +1392,7 @@ until a newly paired printer connector reports for the first time.</p>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">&quot;Another printer connector of this Onshape group is named Shop.&quot; or &quot;Another printer of this Onshape group is named Shop H2S.&quot; with &quot;Choose another name.&quot;</td>
+<td class="cell-text">&quot;The configuration already has a printer connector named Shop.&quot; or &quot;The configuration already has a printer named Shop H2S.&quot; with &quot;Choose another name.&quot;</td>
 <td class="cell-text">Names are unique in a configuration.</td>
 </tr>
 <tr>
@@ -1407,7 +1408,7 @@ until a newly paired printer connector reports for the first time.</p>
 <td class="cell-text">The pairing code was mistyped or has run out.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;This Onshape group already has 20 printer connectors.&quot; with &quot;Remove one before pairing another.&quot;</td>
+<td class="cell-text">&quot;The configuration already has 20 printer connectors.&quot; with &quot;Remove one before pairing another.&quot;</td>
 <td class="cell-text">Remove a printer connector first.</td>
 </tr>
 <tr>
@@ -1419,7 +1420,7 @@ until a newly paired printer connector reports for the first time.</p>
 <td class="cell-text">A printer can be added only while its printer connector runs.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;This printer connector is no longer in this Onshape group.&quot; or &quot;This printer is no longer in this Onshape group.&quot;</td>
+<td class="cell-text">&quot;This printer connector is no longer in the configuration.&quot; or &quot;This printer is no longer in the configuration.&quot;</td>
 <td class="cell-text">Another user removed it, or moved it to another configuration. Look at the list of printers again.</td>
 </tr>
 <tr>
@@ -1751,8 +1752,8 @@ sentences, your CAD program means Onshape.</p>
 <td class="cell-text">Nothing is needed from you.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;You are not in that Onshape group.&quot; with &quot;Choose one of your own Onshape groups and try again.&quot;</td>
-<td class="cell-text">The page asked for a configuration that is not yours. Reload the page: it then shows the printers you can use now.</td>
+<td class="cell-text">&quot;That configuration is not one of yours.&quot; with &quot;Reload the page, then try again.&quot;</td>
+<td class="cell-text">You may have left its Onshape group. Once reloaded, the page shows the printers you can use now.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your browser blocked the sign-in window.&quot; with &quot;Allow pop-ups for Onshape in your browser and press Connect again.&quot;</td>

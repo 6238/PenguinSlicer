@@ -110,7 +110,7 @@ until the first upgrade of Orca the catalog does not change.
   a document can be placed for any group as it is.
 - **Read whole and written whole.** A write is conditional: it succeeds only if the
   document has not changed since the version the edit started from, and the second of two
-  edits at once is told that someone else changed the configuration and to reload; nothing
+  edits at once is told that the configuration changed and to reload; nothing
   is merged. Every edit writes a log line with the user's name and what changed.
 - **A format number.** Like every record kept in the state bucket, the document carries
   the number of its format ([the contracts](README.md)). A front server reads every format

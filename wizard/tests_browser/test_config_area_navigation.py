@@ -191,6 +191,8 @@ def test_below_480_px_the_menu_of_sections_opens_from_the_band_and_closes_on_a_c
     w.page.click("#cfg-menu-btn")
     assert w.page.locator("#cfg-menu").is_visible()
     assert w.page.get_attribute("#cfg-menu-btn", "aria-expanded") == "true"
+    # the pointer is on the button: its white text stays on the blue band, a little lighter
+    assert w.page.eval_on_selector("#cfg-menu-btn", "b => getComputedStyle(b).backgroundColor") == "rgba(255, 255, 255, 0.2)"
     # Printers first and the test's made-up section last; stage 3's real sections (a filament's,
     # Add a filament, History), registered after Printers by the page, stand between as they are built
     listed = w.page.locator("#cfg-menu button").all_inner_texts()
@@ -623,7 +625,7 @@ def test_another_user_saved_first_the_task_keeps_its_choice_with_save_again_and_
     w.page.click("#cfg-task-button")
     w.page.wait_for_selector("#cfg-body .cfg-said .msg.warn")
     assert w.page.locator("#cfg-body .cfg-said .what").inner_text().startswith("Alex Chen saved a change at ")
-    assert w.page.locator("#cfg-body .cfg-said .todo").inner_text() == "Save again to add your change to theirs, or Revert to see theirs."
+    assert w.page.locator("#cfg-body .cfg-said .todo").inner_text() == "Save again to add your change to it, or Revert to see it."
     assert foot_buttons(w) == ["Save again", "Revert"]
     w.page.click("#cfg-body .cfg-foot-place .pri")
     w.page.wait_for_selector("#cfg-body .msg.ok")

@@ -182,7 +182,7 @@ test('a file of this Onshape group: the preview, its question with Put back, the
   assert.deepEqual(bodyOf(preview), { differences: OWN.differences, from_file: { group: GROUP, entry: OWN.entry } });
   assert.deepEqual(texts(box(p.host)).filter((t) => t.length > 12), [
     `${NAME} holds the configuration of 6238 (Popcorn Penguins) after Alex Chen's change of Tue Dec 15, 3:32 pm: the filaments Black PETG, G-Flex PETG and PLA, with 5 profiles.`,
-    'Put back this Onshape group\'s changes as they were in this file? Put back undoes later changes. The History keeps them.',
+    'Put back this configuration\'s changes as they were in this file? Put back undoes later changes. The History keeps them.',
   ]);
   assert.equal(p.lines.at(-1).file_read, 'configuration');
   press(control(box(p.host), 'Put back'));
@@ -193,7 +193,7 @@ test('a file of this Onshape group: the preview, its question with Put back, the
   assert.deepEqual(body.differences, OWN.differences);
   assert.equal(body.based_on, 'r1');
   assert.equal('put_back' in body, false);
-  assert.deepEqual(p.host.told, [{ kind: 'ok', text: `Put back this Onshape group's changes from the file ${NAME}.` }]);
+  assert.deepEqual(p.host.told, [{ kind: 'ok', text: `Put back this configuration's changes from the file ${NAME}.` }]);
   assert.deepEqual(p.reloads, [{ ownSave: true }]);
   assert.equal(texts(box(p.host)).length, 0);
 });
@@ -208,7 +208,7 @@ test('another Onshape group\'s file asks to Replace, and its save names that Ons
   press(control(box(p.host), 'Replace'));
   await settle();
   assert.equal(bodyOf(p.server.made('PUT', '/api/configuration')[0]).from_file.group, 'northside0000');
-  assert.deepEqual(p.host.told, [{ kind: 'ok', text: 'Replaced this Onshape group\'s filaments and profiles with those of Northside Makers, from the file penguinslicer-northside-2026-12-10.json.' }]);
+  assert.deepEqual(p.host.told, [{ kind: 'ok', text: 'Replaced this configuration\'s filaments and profiles with those of Northside Makers, from the file penguinslicer-northside-2026-12-10.json.' }]);
 });
 
 test('one filament with one profile reads in the singular', async () => {

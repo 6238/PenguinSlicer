@@ -64,7 +64,7 @@ def test_a_taken_name_and_too_many_connectors_are_refused():
     bench.offer(code='C7NRE0H8', connector='d' + '1' * 16)
     answer = bench.relay.pair_connector(SAM, 'C7NRE0H8', ' SHOP ')
     assert (answer.status, answer.body['code']) == (409, 'delivery.connector_name_taken')
-    assert answer.body['message'] == 'Another printer connector of this Onshape group is named SHOP.'
+    assert answer.body['message'] == 'The configuration already has a printer connector named SHOP.'
     answer = bench.relay.pair_connector(SAM, 'C7NRE0H8', '')
     assert (answer.status, answer.body['code']) == (422, 'delivery.name_invalid')
 

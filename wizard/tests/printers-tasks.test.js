@@ -38,7 +38,7 @@ test('a printer connector\'s rename: one PATCH of its name, the green line, a ta
   const form = createConnectorForm({ api, store, connectorId: SHOP.id, printersList });
   assert.deepEqual(form.model().printers.map((p) => p.name), ['Garage P2S', 'Shop H2S']);
   form.setName('alex\'s HOUSE');
-  assert.equal(form.model().nameProblem, 'Another printer connector of this Onshape group is named alex\'s HOUSE.');
+  assert.equal(form.model().nameProblem, 'The configuration already has a printer connector named alex\'s HOUSE.');
   assert.equal(form.valid(), false);
   form.setName(' Workshop ');
   server.script('PATCH', /connectors\/d/, steps.answer(200, { connector: SHOP.id, name: 'Workshop', revision: 5 }));
@@ -82,7 +82,7 @@ test('Add a printer connector: Pair off until a code and a free name, then one P
   assert.equal(task.model().canPair, false);
   task.setCode(' 7K2-9QX ');
   task.setName('Shop');
-  assert.equal(task.model().nameProblem, 'Another printer connector of this Onshape group is named Shop.');
+  assert.equal(task.model().nameProblem, 'The configuration already has a printer connector named Shop.');
   assert.equal(task.model().canPair, false);
   task.setName(' Garage ');
   assert.equal(task.model().canPair, true);
@@ -173,7 +173,7 @@ test('Add a printer: off until every field is good, the addition id made at the 
   assert.equal(task.model().problems.serial, 'A serial number has 8 to 32 letters and digits.');
   assert.equal(task.model().canAdd, false);
   fill(task, { name: 'garage h2s' });
-  assert.equal(task.model().problems.name, 'Another printer of this Onshape group is named garage h2s.');
+  assert.equal(task.model().problems.name, 'The configuration already has a printer named garage h2s.');
   fill(task, { address: ' 192.0.2.77 ' });
   assert.equal(task.model().canAdd, true);
   await task.add();

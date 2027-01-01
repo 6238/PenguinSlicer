@@ -34,6 +34,6 @@ def test_an_entrys_file_is_downloaded_from_history_and_put_back_from_the_file(wi
     chooser.value.set_files([{"name": name, "mimeType": "application/json", "buffer": body}])
     page.wait_for_selector("#cfg-body .cfg-fromfile [data-act=yes]")
     page.click("#cfg-body .cfg-fromfile [data-act=yes]")
-    page.wait_for_selector(f"#config .cfg-top .msg:has-text(\"Put back this Onshape group's changes from the file {name}.\")")
+    page.wait_for_selector(f"#config .cfg-top .msg:has-text(\"Put back this configuration's changes from the file {name}.\")")
     page.wait_for_selector("#cfg-body .cfg-entry >> text=from the file")
     assert w.problems == []

@@ -79,7 +79,7 @@ nozzles, with one **Save** for all of them.
 [printer details](glossary.md#printer-details). It has 1 to 40 characters and may not be another printer's name in the same
 configuration. Under the field, a name that breaks a rule is refused with one of:
 
-- "Another printer of this Onshape group is named Shop H2S." with "Choose another name."
+- "The configuration already has a printer named Shop H2S." with "Choose another name."
 - "A name has 1 to 40 characters."
 - "A name cannot be empty."
 - "A name cannot hold that character."
@@ -205,7 +205,7 @@ printer never stops a print. After the removal the list says "Removed the printe
 printer connector forgets the printer's access code, or its username and password.
 
 If another user removes the printer while you have its screen open, the screen says "This printer
-is no longer in this Onshape group."
+is no longer in the configuration."
 
 ## A printer connector's screen
 
@@ -223,8 +223,8 @@ the line under it gives its status, such as Printer connector · Online. Below t
   [move it to another configuration](printers-section.md#moving-a-printer-connector-to-another-configuration).
   It is there when you have more than one configuration.
 - **Name**, to rename it, with the same rules as a printer's name. A name another
-  printer connector has is refused with "Another printer connector of this Onshape group is named
-  Shop."
+  printer connector has is refused with "The configuration already has a printer connector
+  named Shop."
 - **Moving this printer connector to another computer**, which links to the steps in
   [Keep the printer connector running](run-the-printer-connector.md#moving-the-printer-connector-to-another-computer).
 
@@ -281,8 +281,8 @@ What can go wrong:
 - "No printer connector is showing that code right now." with "Check the code and try again in a
   moment." The pairing code was mistyped or has run out, or the printer connector has stopped. Look
   at its window for the pairing code it shows now.
-- "Another printer connector of this Onshape group is named Shop." with "Choose another name."
-- "This Onshape group already has 20 printer connectors." with "Remove one before pairing another."
+- "The configuration already has a printer connector named Shop." with "Choose another name."
+- "The configuration already has 20 printer connectors." with "Remove one before pairing another."
 
 ## Add a printer
 

@@ -167,7 +167,7 @@ def test_a_taken_name_is_refused_counting_adding_records(bench):
     add(bench)
     answer = add(bench, name=' garage h2s ', addition='c' + 'f' * 16)
     assert (answer.status, answer.body['code']) == (409, 'delivery.printer_name_taken')
-    assert answer.body['message'] == 'Another printer of this Onshape group is named garage h2s.'
+    assert answer.body['message'] == 'The configuration already has a printer named garage h2s.'
 
 
 @pytest.mark.parametrize('field, value, code', [

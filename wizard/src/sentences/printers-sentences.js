@@ -52,8 +52,8 @@ export const CONNECTOR_AWAY = (status) => ` (${status})`;
 export const SERIAL_ENDING_PART = (end) => `Serial number ending ${end}`;
 export const PRINTERS_JOIN = ' · ';
 export const PRINTERS_NAME = 'Name';
-export const PRINTER_NAME_TAKEN = (name) => `Another printer of this Onshape group is named ${name}.`;
-export const CONNECTOR_NAME_TAKEN = (name) => `Another printer connector of this Onshape group is named ${name}.`;
+export const PRINTER_NAME_TAKEN = (name) => `The configuration already has a printer named ${name}.`;
+export const CONNECTOR_NAME_TAKEN = (name) => `The configuration already has a printer connector named ${name}.`;
 export const CHOOSE_ANOTHER_NAME = 'Choose another name.';
 export const NAME_TOO_LONG = 'A name has 1 to 40 characters.';
 export const NAME_EMPTY = 'A name cannot be empty.';
@@ -120,8 +120,8 @@ export const CONNECTOR_THE_PRINT_KEEPS_GOING = (printer) => `The print on ${prin
 export const PRINTER_REMOVED = (name) => `Removed the printer ${name}.`;
 export const CONNECTOR_REMOVED = (name) => `Removed the printer connector ${name}.`;
 // (the build's) a printer or a printer connector removed by another user while its screen is open
-export const GONE_PRINTER = 'This printer is no longer in this Onshape group.';
-export const GONE_CONNECTOR = 'This printer connector is no longer in this Onshape group.';
+export const GONE_PRINTER = 'This printer is no longer in the configuration.';
+export const GONE_CONNECTOR = 'This printer connector is no longer in the configuration.';
 
 // ---- a printer connector's screen
 export const CONNECTOR_CONFIGURATION = 'Configuration';

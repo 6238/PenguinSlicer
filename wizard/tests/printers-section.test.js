@@ -158,7 +158,7 @@ test('a printer removed by another user while its screen is open: back to the li
   const { section, host, store } = setUp();
   host.draw(section, 'printer', { id: byName('Shop H2S').id });
   store.set({ printers: { ...LIST, printers: LIST.printers.filter((p) => p.name !== 'Shop H2S') } });
-  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer is no longer in this Onshape group.'] } });
+  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer is no longer in the configuration.'] } });
 });
 
 test('a printer connector\'s screen: its lines, its printers, the guide link, its rename and its removal\'s question', async () => {
@@ -239,8 +239,8 @@ test('moving a printer connector: one request with what changed, then the list o
 test('moving a printer connector: each refusal shown, what was chosen kept', async () => {
   for (const [code, status, message, remedy] of [
     ['front.group_not_allowed', 403, 'PenguinSlicer could not use that Onshape group.', 'Choose another.'],
-    ['delivery.connector_name_taken', 409, 'Another printer connector of this Onshape group is named Shop.', 'Choose another name.'],
-    ['delivery.printer_name_taken', 409, 'Another printer of this Onshape group is named Shop H2S.', 'Choose another name.'],
+    ['delivery.connector_name_taken', 409, 'The configuration already has a printer connector named Shop.', 'Choose another name.'],
+    ['delivery.printer_name_taken', 409, 'The configuration already has a printer named Shop H2S.', 'Choose another name.'],
     ['delivery.too_many_connectors', 409, 'There are 20 printer connectors.', 'Remove one.'],
   ]) {
     const { host, server, patches } = setUpMove();
@@ -257,7 +257,7 @@ test('moving a printer connector: each refusal shown, what was chosen kept', asy
   server.refusePrinters('PATCH', /connectors\/d/, 'printer-connector-unknown.json');
   choose(host, OTHER);
   await host.pressSave();
-  assert.deepEqual(host.opened.at(-1).params.told, ['This printer connector is no longer in this Onshape group.']);
+  assert.deepEqual(host.opened.at(-1).params.told, ['This printer connector is no longer in the configuration.']);
 });
 
 test('Add a printer connector: its two steps, Pair off until typed, paired back to the list with its line', async () => {
@@ -311,5 +311,5 @@ test('Add a printer: the sentence on the two modes and its links, the four field
 test('Add a printer for a printer connector no longer listed goes back to the list', () => {
   const { section, host } = setUp();
   host.draw(section, 'add', { connector: 'd0000000000000000' });
-  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer connector is no longer in this Onshape group.'] } });
+  assert.deepEqual(host.opened.at(-1), { section: 'printers', screen: 'list', params: { told: ['This printer connector is no longer in the configuration.'] } });
 });

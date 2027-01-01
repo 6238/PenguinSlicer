@@ -46,7 +46,7 @@ test('something else changed: who saved and when, with Save again and Revert', (
   const after = readOf('r2', { format: 2, saved: by('Alex Chen', '2026-12-15T16:32:00Z'), filaments: { changed: [{ id: 'dpla', name: 'Tough PLA' }] } });
   assert.deepEqual(conflictOf({ before, after, item: petg, itemName: 'PETG', onItem: true, nowMs: NOW, offsetMin: 0 }), {
     kind: 'other', what: 'Alex Chen saved a change at 4:32 pm, after you opened this screen.',
-    todo: 'Save again to add your change to theirs, or Revert to see theirs.', again: true,
+    todo: 'Save again to add your change to it, or Revert to see it.', again: true,
   });
 });
 
@@ -55,7 +55,7 @@ test('the same item changed: their change is named, and Save again replaces it',
   const after = readOf('r2', { format: 2, saved: by('Alex Chen', '2026-12-15T16:32:00Z'), filaments: { changed: [{ id: 'dpetg', name: 'Blue PETG' }] } });
   assert.deepEqual(conflictOf({ before, after, item: petg, itemName: 'PETG', onItem: false, nowMs: NOW, offsetMin: 0 }), {
     kind: 'same', what: 'Alex Chen changed PETG at 4:32 pm, after you opened this screen.',
-    todo: 'Save again to replace their change with yours, or Revert to see theirs.', again: true,
+    todo: 'Save again to replace that change with yours, or Revert to see it.', again: true,
   });
 });
 
@@ -72,7 +72,7 @@ test('a newer document placed by hand, without `saved`, names no one', () => {
   const before = readOf('r1', null);
   const after = readOf('r2', { format: 2, filaments: { changed: [{ id: 'dpla', name: 'Tough PLA' }] } });
   const got = conflictOf({ before, after, item: null, itemName: null, onItem: true, nowMs: NOW, offsetMin: 0 });
-  assert.equal(got.what, 'Another user of 6238 (Popcorn Penguins) saved a change after you opened this screen.');
+  assert.equal(got.what, 'Another change was saved after you opened this screen.');
   assert.equal(got.again, true);
 });
 

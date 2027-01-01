@@ -5,7 +5,7 @@ screens: config:filament/profile
 
 Here you change one profile of a filament: its name, what it is for, its layers and the settings it changes.
 
-- Type the **Name** and **What it is for**. Other users see what it is for when they choose a profile.
+- Type the **Name** and **What it is for**. What it is for shows when you choose a profile.
 - Choose the **Layers**: Thin, Medium or Thick. Thin layers give the truest outlines and take longest. Thick layers suit a quick check.
 - Press **Edit advanced settings** to change settings, with a value for each nozzle flow where that matters. **What it changes** lists them.
 - Press **Save**.

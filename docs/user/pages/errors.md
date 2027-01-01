@@ -125,7 +125,7 @@ type.
 | "280 °C is outside the 230 to 260 °C that Generic PETG recommends." | A caution only: the value is allowed, but it is outside the filament maker's range. |
 | "PETG already has a profile named Strong. Choose another name." | Save as profile needs a name no other profile of that filament has. |
 | "PETG is no longer in the configuration, so the profile cannot be saved." with "Your changes stay in advanced settings." | Another user removed the filament while you worked. Your changes are kept, so choose another filament and save again. |
-| "Save again to add your change to theirs, or leave without saving." or "Save again to replace their change with yours, or leave without saving." | Another user saved the profile while you were changing it. The first line of the message says who and when. |
+| "Save again to add your change to it, or leave without saving." or "Save again to replace that change with yours, or leave without saving." | Another user saved the profile while you were changing it. The first line of the message says who and when. |
 
 ## The Layout step
 
@@ -282,7 +282,7 @@ Nothing was sent. Your sliced file stays ready, and Download still works.
 
 | What you see | What it means and what to do |
 |---|---|
-| "No printer is paired with this Onshape group yet." with "Pair a printer in the printer details, then send the print again." | Add a printer first: see [Set up a printer](set-up-a-printer.md). |
+| "The configuration has no printer yet." with "Pair a printer in the printer details, then send the print again." | Add a printer first: see [Set up a printer](set-up-a-printer.md). |
 | "The printer connector has not connected to PenguinSlicer yet." with "Check that the printer connector is running and that its computer is on and online." | The printer connector was paired but has not run since. Start it. |
 | "The printer has not reported its status yet." with "Wait a moment, then send the print again." | The printer connector is running but has no report from the printer yet. |
 | "The printer connector has been offline for 7 minutes." with "Check that the computer running the printer connector is on and online, then send the print again." | See [Not connected](errors.md#not-connected). |
@@ -296,7 +296,7 @@ Nothing was sent. Your sliced file stays ready, and Download still works.
 | "The slot chosen to print from holds no spool." with "Load a spool into that slot or choose another filament source, then send the print again." | The [filament source](glossary.md#filament-source) you chose is empty. |
 | "The printer connector cannot start a print from the filament source chosen." with "Choose another filament source, then send the print again." | An older printer connector, or a unit it cannot name. |
 | "Too many questions reached PenguinSlicer in a short time." with "Wait a minute, then try again." | Send stays off for up to a minute. |
-| "This Onshape group has several printers, and this page did not say which." with "Reload the page to choose a printer." | The page was open since before PenguinSlicer was updated for several printers. Reload it. |
+| "The configuration has several printers, and this page did not say which." with "Reload the page to choose a printer." | The page was open since before PenguinSlicer was updated for several printers. Reload it. |
 | "Shop H2S has not told PenguinSlicer which Bambu Lab model it is." with "Choose another printer." | PenguinSlicer sends only to a printer whose model it knows. See the table under [Warnings in amber](errors.md#warnings-in-amber). |
 | "These parts were sliced for a Bambu Lab H2S, and Lab P1S is a Bambu Lab P1S." with "Slice them again for Lab P1S, then send." | Choosing the printer on the Send step slices again for its type. |
 | "Lab P1S has no storage card in it." with "Put a microSD card in the printer, then send again." | P1 and A1 printers print from a microSD card. |
@@ -490,11 +490,11 @@ until a newly paired printer connector reports for the first time.
 
 | What you see | What it means and what to do |
 |---|---|
-| "Alex Chen saved a change at 4:32 pm, after you opened this screen." with "Save again to add your change to theirs, or Revert to see theirs." (amber) | Another user saved a change elsewhere first. Press **Save again** or **Revert**. See [When another user saved first](configuration-area.md#when-another-user-saved-first). |
-| "Alex Chen changed PETG at 4:32 pm, after you opened this screen." with "Save again to replace their change with yours, or Revert to see theirs." (amber) | Another user changed the same thing first. |
+| "Alex Chen saved a change at 4:32 pm, after you opened this screen." with "Save again to add your change to it, or Revert to see it." (amber) | Another user saved a change elsewhere first. Press **Save again** or **Revert**. See [When another user saved first](configuration-area.md#when-another-user-saved-first). |
+| "Alex Chen changed PETG at 4:32 pm, after you opened this screen." with "Save again to replace that change with yours, or Revert to see it." (amber) | Another user changed the same thing first. |
 | "Alex Chen removed Bambu Lab X1 Carbon at 4:32 pm, after you opened this screen." with "Your change is not saved. The button at the top goes back." or "Your change is not saved. Choose another section." | Another user removed what you were changing. |
-| "Another user of Quillmont Makers saved a change after you opened this screen." | The same, when PenguinSlicer cannot say who. |
-| "Someone else changed the configuration before this change was saved, so it was not saved." with "Reload the configuration and make the change again." | The same, on a page that cannot show who. |
+| "Another change was saved after you opened this screen." | The same, when PenguinSlicer cannot say who. |
+| "The configuration changed before this change was saved, so it was not saved." with "Reload the configuration and make the change again." | The same, on a page that cannot show who. |
 | "Shop H2S has changes that are not saved.", "Leave Add a printer? What you typed is not kept." or "Leave Add a filament? What you ticked is not kept." | You are leaving a screen with changes you have not saved. Save them first, or leave and lose them. |
 | "The saved configuration of Quillmont Makers cannot be used." with "PenguinSlicer uses its default until a change is saved here." (amber) | PenguinSlicer uses its [built-in default](glossary.md#built-in-default) until someone saves a change. See [A configuration that cannot be used](configuration-area.md#a-configuration-that-cannot-be-used). |
 | "Alex Chen saved a change at 4:32 pm, after you opened the History." | The History you see is out of date. Look at it again before you put a save back. |
@@ -504,19 +504,20 @@ until a newly paired printer connector reports for the first time.
 
 ### Printers and printer connectors
 
-These sentences say this Onshape group for Only me too. They mean the
-[configuration shown](configuration-area.md#the-configuration-shown).
+In these sentences, the configuration is the
+[configuration shown](configuration-area.md#the-configuration-shown), or the one you are moving a
+printer connector to.
 
 | What you see | What it means and what to do |
 |---|---|
-| "Another printer connector of this Onshape group is named Shop." or "Another printer of this Onshape group is named Shop H2S." with "Choose another name." | Names are unique in a configuration. |
+| "The configuration already has a printer connector named Shop." or "The configuration already has a printer named Shop H2S." with "Choose another name." | Names are unique in a configuration. |
 | "A name has 1 to 40 characters.", "A name cannot be empty." or "A name cannot hold that character." | Type a shorter name, a name, or the name without that character. |
 | "A serial number has 8 to 32 letters and digits." with "Copy it again from the printer's screen." | Read the serial number again on the printer's touchscreen. |
 | "No printer connector is showing that code right now." with "Check the code and try again in a moment." | The pairing code was mistyped or has run out. |
-| "This Onshape group already has 20 printer connectors." with "Remove one before pairing another." | Remove a printer connector first. |
+| "The configuration already has 20 printer connectors." with "Remove one before pairing another." | Remove a printer connector first. |
 | "The printer connector Shop already serves 10 printers." with "Remove one before adding another." | Remove one of its printers first. |
 | "The printer connector Shop is offline." with "Start it, then press Add printer again." | A printer can be added only while its printer connector runs. |
-| "This printer connector is no longer in this Onshape group." or "This printer is no longer in this Onshape group." | Another user removed it, or moved it to another configuration. Look at the list of printers again. |
+| "This printer connector is no longer in the configuration." or "This printer is no longer in the configuration." | Another user removed it, or moved it to another configuration. Look at the list of printers again. |
 | "PenguinSlicer is being updated. Open this screen again in a minute." | Open the Printers section again in a minute. |
 | "Shop H2S and Lab H2S are both Bambu Lab H2S printers with serial numbers ending 4F2A. If they are one printer, remove one of them." | One printer was added twice, under two printer connectors. |
 | "Shop did not answer." with "Try again in a moment." | Asking the printer connector for a printer's values took too long. Press **Try again**. |
@@ -619,7 +620,7 @@ sentences, your CAD program means Onshape.
 | "Your CAD program did not answer when PenguinSlicer asked who you are." with "Wait a moment, then sign in again." | Onshape was slow or down. |
 | "Onshape asked PenguinSlicer to wait." with "Sign in again after 3:45 pm." | Onshape limits how fast PenguinSlicer may ask it. Signing in works again from the time shown, in your time zone. |
 | "Your sign-in is being renewed." with "It is tried again by itself in a moment." | Nothing is needed from you. |
-| "You are not in that Onshape group." with "Choose one of your own Onshape groups and try again." | The page asked for a configuration that is not yours. Reload the page: it then shows the printers you can use now. |
+| "That configuration is not one of yours." with "Reload the page, then try again." | You may have left its Onshape group. Once reloaded, the page shows the printers you can use now. |
 | "Your browser blocked the sign-in window." with "Allow pop-ups for Onshape in your browser and press Connect again." | Inside Onshape, **Connect** opens a small window, which the browser stopped. |
 | "PenguinSlicer did not answer." with "Wait a moment, then press Connect again." | After the small window closed, PenguinSlicer could not say who signed in. |
 | "Your browser keeps this panel signed out." with "Press Connect again, and press Allow if your browser asks." | Some browsers let a panel inside Onshape use your sign-in only when you allow it. See [Connect in Safari, Firefox and Brave](signing-in.md#connect-in-safari-firefox-and-brave). |

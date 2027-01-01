@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="ac1ad9133c2dfe34dc765424a122a37b5cc4c463a06c9fcd3bfe7911f9bfc8de">
+<meta name="penguin-docs-inputs" content="4a1f24539940892196e3b094f8a9008ad4a8c0742621670af358fca08f9e4030">
 <title>The configuration area and the History · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -105,7 +105,7 @@ History, and whatever you add goes into it. To add a printer for yourself alone,
 first.</p>
 <p>If you belong to no Onshape group, Only me is your one configuration, and its name is plain text.</p>
 <h2 id="the-band-and-the-sections">The band and the sections</h2>
-<p><img src="/docs/assets/config-area-320.1b372a721502.png" alt="The configuration area in a narrow panel, its menu of sections open" width="320" height="640"></p>
+<p><img src="/docs/assets/config-area-320.b5ef6f04bb81.png" alt="The configuration area in a narrow panel, its menu of sections open" width="320" height="640"></p>
 <p>A long name in the band is cut short, and its tooltip shows it whole. In a narrow panel the band has a
 second row, which holds the menu of sections and <strong>Close</strong>.</p>
 <p>The sections are:</p>
@@ -163,25 +163,25 @@ shows the screen as you left it, with what you typed. This also holds for adding
 removing printers and <a href="/docs/glossary#printer-connector">printer connectors</a>.</p>
 <p>What you typed is kept only while the page is open.</p>
 <h2 id="when-another-user-saved-first">When another user saved first</h2>
-<p><img src="/docs/assets/config-conflict.f8df50f6c063.png" alt="Another user saved first: the amber message, Save again and Revert" width="480" height="640"></p>
+<p><img src="/docs/assets/config-conflict.abb7617d41df.png" alt="Another user saved first: the amber message, Save again and Revert" width="480" height="640"></p>
 <p>Two people can open the same screen and both make changes. PenguinSlicer does not let the second
 save quietly undo the first. When another user saved after you opened the screen, PenguinSlicer
 refuses your save, reads the newer configuration and says what happened in amber above the buttons.
 There are three cases.</p>
 <p>Another user changed something else: &quot;Alex Chen saved a change at 4:32 pm, after you opened this
-screen.&quot; with &quot;Save again to add your change to theirs, or Revert to see theirs.&quot; Press
+screen.&quot; with &quot;Save again to add your change to it, or Revert to see it.&quot; Press
 <strong>Save again</strong> to keep both changes, or <strong>Revert</strong> to drop yours and see the configuration as it
 is now.</p>
 <p>Another user changed the same thing: &quot;Alex Chen changed PETG at 4:32 pm, after you opened this
-screen.&quot; with &quot;Save again to replace their change with yours, or Revert to see theirs.&quot; Save again
+screen.&quot; with &quot;Save again to replace that change with yours, or Revert to see it.&quot; Save again
 puts your version in place of theirs; Revert keeps theirs.</p>
 <p>Another user removed it: &quot;Alex Chen removed Bambu Lab X1 Carbon at 4:32 pm, after you opened this
 screen.&quot; with &quot;Your change is not saved. The button at the top goes back.&quot; There is nothing left to
 save your change to, so there are no buttons. When a whole section was removed, the second sentence
 reads &quot;Your change is not saved. Choose another section.&quot;</p>
 <p>A save made on another day gives the day as well as the time, such as Tue Dec 15, 4:32 pm. When
-PenguinSlicer does not know who made the other save, the message reads, for example, &quot;Another user
-of Quillmont Makers saved a change after you opened this screen.&quot;</p>
+PenguinSlicer does not know who made the other save, the message reads &quot;Another change was
+saved after you opened this screen.&quot;</p>
 <p>Sometimes the newer configuration leaves no room for your change, for example when another user's
 new filaments brought the configuration to its limit of 20. Then there is no Save again: the
 message says what happened, the screen's own button stays off, and its tooltip says why.</p>
@@ -234,12 +234,12 @@ the changes people saved and leaves PenguinSlicer's updates in place.</p>
 <p>If another user saves while the question is open, it comes again, under a line such as &quot;Alex Chen
 saved a change at 4:32 pm, after you opened the History.&quot;</p>
 <h3 id="put-back-from-a-file">Put back from a file</h3>
-<p><img src="/docs/assets/history-file-question.8d735cd4bb35.png" alt="The question of Put back from a file" width="480" height="640"></p>
+<p><img src="/docs/assets/history-file-question.0c983186d8d5.png" alt="The question of Put back from a file" width="480" height="640"></p>
 <p><strong>Put back from a file</strong>, at the top of the History, opens your browser's file chooser. Choose a file
 that Download saved earlier. PenguinSlicer reads it, checks it with its server, says what it holds
 (its configuration, who made the change and when, its filaments and how many profiles), and asks:</p>
 <ul>
-<li>For a file of the configuration shown: &quot;Put back this Onshape group's changes as they were in this
+<li>For a file of the configuration shown: &quot;Put back this configuration's changes as they were in this
 file? Put back undoes later changes. The History keeps them.&quot; with <strong>Put back</strong>.</li>
 <li>For a file of another configuration: &quot;Replace the filaments and profiles of Quillmont Makers with
 those in this file? Printers stay as they are. The History keeps what is replaced.&quot; with

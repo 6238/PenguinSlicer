@@ -1961,12 +1961,12 @@ for each filament, Add a filament and the History.
 - **When another user saved first** (`409 front.configuration_changed`): the area reads again and
   `conflictOf` composes one of three amber messages from the newer read's `saved` and from
   comparing the item, by its picker, in the two merged configurations: "<who> saved a change at
-  <when>, after you opened this screen." with "Save again to add your change to theirs, or Revert to
-  see theirs."; "<who> changed <item> at <when>, …" with "Save again to replace their change with
+  <when>, after you opened this screen." with "Save again to add your change to it, or Revert to
+  see it."; "<who> changed <item> at <when>, …" with "Save again to replace that change with
   yours, …"; "<who> removed <item> at <when>, …" with "Your change is not saved. The button at the
   top goes back." on an item or a task, or "… Choose another section." on a section's own form, and
-  no buttons. A document with no `saved` gives "Another user of <name> saved a change after you
-  opened this screen.". `savedWhen` writes "4:32 pm" on the same day and "Tue Dec 15, 4:32 pm"
+  no buttons. A document with no `saved` gives "Another change was saved after you opened
+  this screen.". `savedWhen` writes "4:32 pm" on the same day and "Tue Dec 15, 4:32 pm"
   on another, in the browser's time zone. Save again is a new press on the newer read; Revert
   draws the screen again from it. On a screen with a form, Save again and Revert replace the
   foot's buttons; on one with none (For download's row) they stand inside the message.
@@ -1974,7 +1974,7 @@ for each filament, Add a filament and the History.
   filaments after another user's save) has the outcome `held` (`area.js`): no Save again, and
   the form keeps its own foot (`form.js`), its button off with the form's `buttonOff()` as the
   button's title, beside the conflict's sentence with no remedy, since "Save again to add your
-  change to theirs" would be untrue (unit 3J, choice 3). At every conflict the list of sections is
+  change to it" would be untrue (unit 3J, choice 3). At every conflict the list of sections is
   drawn again from the newer read at once, and a save's `line` may be a function of the read it
   applies to, so the green line after Save again names the item as the newer read has it (a
   filament's rename and a profile's save do; the stage 3 review's N10).
@@ -6093,7 +6093,7 @@ and opens nothing in the panel ([When Send is not offered](#when-send-is-not-off
 |---|---|
 | `201` with the printer, `state` `not_heard_from` | The form goes; a notification: "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it."; the icon shows the grey dot and "…" until the connector first reports, within a few seconds; meanwhile this tab asks `GET /api/printer` every `PAIRED_POLL_S`, for `PAIRED_POLL_FOR_S` at most ([The printer, from phase 5](#the-printer-from-phase-5), "As built, the printer's status") |
 | `404` `delivery.pairing_code_unknown`, printer delivery's one report for every wrong code | At once, in red under the field, its sentence: "No printer connector is showing that code right now. Check the code and try again in a moment." |
-| `409` `delivery.already_paired` | In red under the field, its sentence: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code."; the page asks `GET /api/printer`, which shows the printer paired by the other page |
+| `409` `delivery.already_paired` | In red under the field, its sentence: "The configuration already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code."; the page asks `GET /api/printer`, which shows the printer paired by the other page |
 | `429` `delivery.rate_limited`, with `Retry-After` | The field and the button off for the `Retry-After` seconds, with printer delivery's sentence: "Too many wrong codes. Wait a minute, then try again." |
 | A wrong-code answer to a pairing the page had sent before | The page asks `GET /api/printer`; if the group now has a printer paired, it shows the success |
 

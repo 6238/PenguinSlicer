@@ -2532,7 +2532,7 @@ These are the front server's own.
 | Onshape did not answer during a sign-in | The same, saying that Onshape did not answer | Try again |
 | Onshape asked PenguinSlicer to wait during a sign-in | The same, saying so, with the time, in the user's own time zone, from which signing in works again | Sign in again then |
 | The browser keeps the cookie from Onshape's panel and refuses to give it | In the panel: "Your browser does not let PenguinSlicer sign in inside Onshape.", with a link that opens PenguinSlicer in its own tab | Use the tab, or allow cookies from other sites for Onshape |
-| The request names no Onshape group, or one the user is not in | "You are not in that Onshape group." and "Choose one of your own Onshape groups and try again." The page then takes the first of the user's Onshape groups by itself and says so | Outside Onshape, choose another Onshape group in the header |
+| The request names no Onshape group, or one the user is not in | "That configuration is not one of yours." and "Reload the page, then try again.", when the page could not move by itself to a printer the user can still use | Reload the page |
 | A changing request without the wizard's mark | Nothing, in honest use; this is the refusal of another site's attempt | Nothing |
 | Another user saved the configuration first | That another user saved first, and what they changed | Make the change again |
 | The Onshape group's saved configuration cannot be used | No error. The wizard works with the built-in default, with a sentence saying why the saved one could not be used | Whoever wrote the document reads what is wrong there and in the log; the next save replaces it |

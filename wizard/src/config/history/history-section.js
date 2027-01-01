@@ -203,7 +203,7 @@ export function createHistorySection(deps = {}) {
       const saved = read && read.differences && read.differences.saved;
       const who = saved && saved.by && typeof saved.by.name === 'string' && saved.by.name ? saved.by.name : null;
       const atMs = saved && typeof saved.at === 'string' ? Date.parse(saved.at) : NaN;
-      if (who === null || !Number.isFinite(atMs)) return HISTORY_SAVED_AFTER_OPENED_UNKNOWN(read ? read.name : '');
+      if (who === null || !Number.isFinite(atMs)) return HISTORY_SAVED_AFTER_OPENED_UNKNOWN;
       return HISTORY_SAVED_AFTER_OPENED(who, savedWhen(atMs, now(), offsetMin));
     }
 

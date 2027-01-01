@@ -140,7 +140,7 @@ test('the group already has a printer: the sentence in red under the field, and 
   server.setPrinter(file('printer-free.json'));
   const before = asks(server);
   await pairing.pair('b6mq dn77');
-  assert.equal(pairing.model().error, 'This Onshape group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code.');
+  assert.equal(pairing.model().error, 'The configuration already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code.');
   await clock.advance(0);
   assert.equal(asks(server), before + 1);
   assert.equal(store.get().printerStatus.printer.state, 'free');

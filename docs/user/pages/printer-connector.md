@@ -350,7 +350,7 @@ the same folder, and says so.
 
 - One printer connector serves at most 10 printers. Adding an eleventh is refused with "The printer
   connector Shop already serves 10 printers."
-- A configuration holds at most 20 printer connectors: "This Onshape group already has 20 printer
+- A configuration holds at most 20 printer connectors: "The configuration already has 20 printer
   connectors."
 - A printer belongs to one printer connector. To move a printer to another printer connector, remove
   it and add it again there.

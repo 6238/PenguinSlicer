@@ -6857,9 +6857,10 @@ has a test that produces it on purpose. The front server passes the slice servic
 (`slice.*`) and, from phase 5, printer delivery's (`delivery.*`) reports unchanged, with the
 status the component gave, `slice.stopping` among them. Its own sentences say "your CAD
 program", never "Onshape" alone, since a sentence written on a server cannot know whether the
-page is inside Onshape; "Onshape group" is the one use of the word they make
-(`front.group_not_allowed`: "You are not in that Onshape group." / "Choose one of your own
-Onshape groups and try again."), and a sentence never says "group" without it.
+page is inside Onshape; "Onshape group" is the one use of the word allowed, and a sentence
+never says "group" without it. A sentence about a configuration, which may be Only me, says
+"configuration" (`front.group_not_allowed`: "That configuration is not one of yours." /
+"Reload the page, then try again.").
 
 **Two kinds, and nothing of the inside** (the owner's feedback on the phase 2 review, item
 21; [Two kinds of failure](../contracts/error-report.md#two-kinds-of-failure)). Each code is

@@ -128,12 +128,12 @@ refuses your save, reads the newer configuration and says what happened in amber
 There are three cases.
 
 Another user changed something else: "Alex Chen saved a change at 4:32 pm, after you opened this
-screen." with "Save again to add your change to theirs, or Revert to see theirs." Press
+screen." with "Save again to add your change to it, or Revert to see it." Press
 **Save again** to keep both changes, or **Revert** to drop yours and see the configuration as it
 is now.
 
 Another user changed the same thing: "Alex Chen changed PETG at 4:32 pm, after you opened this
-screen." with "Save again to replace their change with yours, or Revert to see theirs." Save again
+screen." with "Save again to replace that change with yours, or Revert to see it." Save again
 puts your version in place of theirs; Revert keeps theirs.
 
 Another user removed it: "Alex Chen removed Bambu Lab X1 Carbon at 4:32 pm, after you opened this
@@ -142,8 +142,8 @@ save your change to, so there are no buttons. When a whole section was removed, 
 reads "Your change is not saved. Choose another section."
 
 A save made on another day gives the day as well as the time, such as Tue Dec 15, 4:32 pm. When
-PenguinSlicer does not know who made the other save, the message reads, for example, "Another user
-of Quillmont Makers saved a change after you opened this screen."
+PenguinSlicer does not know who made the other save, the message reads "Another change was
+saved after you opened this screen."
 
 Sometimes the newer configuration leaves no room for your change, for example when another user's
 new filaments brought the configuration to its limit of 20. Then there is no Save again: the
@@ -220,7 +220,7 @@ saved a change at 4:32 pm, after you opened the History."
 that Download saved earlier. PenguinSlicer reads it, checks it with its server, says what it holds
 (its configuration, who made the change and when, its filaments and how many profiles), and asks:
 
-- For a file of the configuration shown: "Put back this Onshape group's changes as they were in this
+- For a file of the configuration shown: "Put back this configuration's changes as they were in this
   file? Put back undoes later changes. The History keeps them." with **Put back**.
 - For a file of another configuration: "Replace the filaments and profiles of Quillmont Makers with
   those in this file? Printers stay as they are. The History keeps what is replaced." with

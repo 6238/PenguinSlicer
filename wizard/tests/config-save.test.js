@@ -135,7 +135,7 @@ test('a 422 from a screen is shown as a failure of the service, with the front s
 
 test('any other refusal is shown in its own words', async () => {
   const p = page();
-  p.server.script('PUT', '/api/configuration', steps.report({ code: 'front.group_not_allowed', message: 'You are not in that Onshape group.', remedy: 'Choose one of your own Onshape groups.', retryable: false, detail: '' }));
+  p.server.script('PUT', '/api/configuration', steps.report({ code: 'front.group_not_allowed', message: 'That configuration is not one of yours.', remedy: 'Reload the page, then try again.', retryable: false, detail: '' }));
   const outcome = await p.saving.save({ group: GROUP, read: readWith(), apply: addX1, line: X1_LINE });
-  assert.deepEqual(outcome, { kind: 'failed', what: 'You are not in that Onshape group.', todo: 'Choose one of your own Onshape groups.', details: null });
+  assert.deepEqual(outcome, { kind: 'failed', what: 'That configuration is not one of yours.', todo: 'Reload the page, then try again.', details: null });
 });

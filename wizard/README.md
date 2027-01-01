@@ -1026,13 +1026,13 @@ under For download."), and the page takes the new configuration at once.
 and their profiles, and the History's Put back; a printer's own changes are written as they
 come, the last one standing) is refused and the area reads the configuration again, then says what happened in
 amber above the foot: "Alex Chen saved a change at 4:32 pm, after you opened this screen." with
-"Save again to add your change to theirs, or Revert to see theirs."; "Alex Chen changed PETG at
-4:32 pm, after you opened this screen." with "Save again to replace their change with yours, or
-Revert to see theirs."; or, when the item was removed, "Alex Chen removed Bambu Lab X1 Carbon at
+"Save again to add your change to it, or Revert to see it."; "Alex Chen changed PETG at
+4:32 pm, after you opened this screen." with "Save again to replace that change with yours, or
+Revert to see it."; or, when the item was removed, "Alex Chen removed Bambu Lab X1 Carbon at
 4:32 pm, after you opened this screen." and "Your change is not
 saved. The button at the top goes back.", with no buttons. A save made on another day gives its
-day ("Tue Dec 15, 4:32 pm"), and one whose author is not known reads "Another user of 6238
-(Popcorn Penguins) saved a change after you opened this screen." When the newer configuration
+day ("Tue Dec 15, 4:32 pm"), and one whose author is not known reads "Another change was
+saved after you opened this screen." When the newer configuration
 leaves no room for the change (another user's filaments bring the configuration to its 20, say),
 there is no Save again: the message says what happened, the form's own button stays off, and
 its tooltip says why. A save the server refuses as
@@ -1239,7 +1239,7 @@ the printer connector Shop.", "And 3 more changes.", a change the page cannot na
   named for the Onshape group and the day, then says "Saved penguinslicer-…-2026-12-15.json to
   this computer." under the entry.
 - **Put back** stands on every save's entry but the newest, and never on PenguinSlicer's or a
-  printer's. It asks in place, under the entry: "Put back this Onshape group's changes as they
+  printer's. It asks in place, under the entry: "Put back this configuration's changes as they
   were after Alex Chen's save of Tue Dec 15, 4:32 pm? Put back undoes later changes. The History
   keeps them.", with "PenguinSlicer's own changes since then stay." when PenguinSlicer's own
   configuration has moved since. When another user saved meanwhile, the question comes again
@@ -3037,7 +3037,7 @@ What happens when a code is typed into the form:
 | The code is one a connector is showing | The form goes. A notification says "Paired with Shop H2S. Everyone in 6238 (Popcorn Penguins) can now send to it." The icon shows a grey dot and "…" until the connector first reports, within a few seconds (it offers its code every six), and then the printer's state. Meanwhile the page that paired asks for the printer's state every second, for half a minute at most, so the state shows within a second of the connector's report; other pages ask every ten seconds as always |
 | No connector is showing that code | At once, in red under the field, printer delivery's sentence, of this kind: "No printer connector is showing that code right now. Check the code and try again in a moment." Every wrong code gets this one answer, whether it was mistyped, has run out or was already used, so that a guesser learns nothing from the answer. It is also the answer for a right code typed in the few seconds after the front server restarts, before the connector offers again, which is why it says "in a moment" |
 | Too many wrong codes from this user | The field and the button are off, with printer delivery's sentence, of this kind: "Too many wrong codes. Wait a minute, then try again." The wait it names follows from printer delivery's limit, built at ten wrong codes a minute for each user |
-| The group already has a printer paired | In red under the field, printer delivery's sentence, of this kind: "This group already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." The form is offered only when no printer is paired, so a user meets this only when another page paired one a moment before |
+| The group already has a printer paired | In red under the field, printer delivery's sentence, of this kind: "The configuration already has a printer paired, Shop H2S. Unpair Shop H2S in the printer details first, then type the new code." The form is offered only when no printer is paired, so a user meets this only when another page paired one a moment before |
 
 **Unpairing.** At the bottom of the printer details, and nowhere else, whenever a printer
 is paired, is a quiet link, **Unpair this printer**. It asks in a confirmation: "Unpair Shop H2S? Nobody

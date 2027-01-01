@@ -58,8 +58,8 @@ export const ADVANCED_SAVED_NEW = (name, filament, group) => (group === null
 export const ADVANCED_SAVED_REPLACED = (profile) => `Saved the new settings of ${profile}.`;
 // When another user saved first, in the dialog: Save again, or leave without saving (the mockup's
 // save-as-conflict; the configuration area's own say Revert, which the dialog does not have).
-export const ADVANCED_CONFLICT_OTHER_TODO = 'Save again to add your change to theirs, or leave without saving.';
-export const ADVANCED_CONFLICT_SAME_TODO = 'Save again to replace their change with yours, or leave without saving.';
+export const ADVANCED_CONFLICT_OTHER_TODO = 'Save again to add your change to it, or leave without saving.';
+export const ADVANCED_CONFLICT_SAME_TODO = 'Save again to replace that change with yours, or leave without saving.';
 // The filament gone under the dialog: nothing can be saved.
 export const ADVANCED_FILAMENT_GONE = (filament) => `${filament} is no longer in the configuration, so the profile cannot be saved.`;
 export const ADVANCED_CHANGES_KEPT = 'Your changes stay in advanced settings.';

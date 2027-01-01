@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="1084e3a8d2e246a9fa4bf6d7bc4fd766def6abe25644e2c0a4c962b77fdb1a1e">
+<meta name="penguin-docs-inputs" content="641d8c51394d2ef1ddd83334c81cbe3fff4b84d03fda0ae8c73cb916f59a3f3c">
 <title>Printers, printer connectors and nozzles in the configuration area · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -134,7 +134,7 @@ nozzles, with one <strong>Save</strong> for all of them.</p>
 <a href="/docs/glossary#printer-details">printer details</a>. It has 1 to 40 characters and may not be another printer's name in the same
 configuration. Under the field, a name that breaks a rule is refused with one of:</p>
 <ul>
-<li>&quot;Another printer of this Onshape group is named Shop H2S.&quot; with &quot;Choose another name.&quot;</li>
+<li>&quot;The configuration already has a printer named Shop H2S.&quot; with &quot;Choose another name.&quot;</li>
 <li>&quot;A name has 1 to 40 characters.&quot;</li>
 <li>&quot;A name cannot be empty.&quot;</li>
 <li>&quot;A name cannot hold that character.&quot;</li>
@@ -248,7 +248,7 @@ example, &quot;Sam Rivera's print on it keeps printing, but PenguinSlicer stops 
 printer never stops a print. After the removal the list says &quot;Removed the printer Shop H2S.&quot; and the
 printer connector forgets the printer's access code, or its username and password.</p>
 <p>If another user removes the printer while you have its screen open, the screen says &quot;This printer
-is no longer in this Onshape group.&quot;</p>
+is no longer in the configuration.&quot;</p>
 <h2 id="a-printer-connectors-screen">A printer connector's screen</h2>
 <p><img src="/docs/assets/connector-screen.7ae87d646439.png" alt="The printer connector's screen in the configuration area" width="480" height="640"></p>
 <p>Choose a printer connector in the list to open its screen in the configuration area. This is not
@@ -263,8 +263,8 @@ Mac or Runs on a Linux computer.</li>
 <a href="/docs/printers-section#moving-a-printer-connector-to-another-configuration">move it to another configuration</a>.
 It is there when you have more than one configuration.</li>
 <li><strong>Name</strong>, to rename it, with the same rules as a printer's name. A name another
-printer connector has is refused with &quot;Another printer connector of this Onshape group is named
-Shop.&quot;</li>
+printer connector has is refused with &quot;The configuration already has a printer connector
+named Shop.&quot;</li>
 <li><strong>Moving this printer connector to another computer</strong>, which links to the steps in
 <a href="/docs/run-the-printer-connector#moving-the-printer-connector-to-another-computer">Keep the printer connector running</a>.</li>
 </ul>
@@ -314,8 +314,8 @@ printer connector Shop is paired. Add its printers next.&quot;</p>
 <li>&quot;No printer connector is showing that code right now.&quot; with &quot;Check the code and try again in a
 moment.&quot; The pairing code was mistyped or has run out, or the printer connector has stopped. Look
 at its window for the pairing code it shows now.</li>
-<li>&quot;Another printer connector of this Onshape group is named Shop.&quot; with &quot;Choose another name.&quot;</li>
-<li>&quot;This Onshape group already has 20 printer connectors.&quot; with &quot;Remove one before pairing another.&quot;</li>
+<li>&quot;The configuration already has a printer connector named Shop.&quot; with &quot;Choose another name.&quot;</li>
+<li>&quot;The configuration already has 20 printer connectors.&quot; with &quot;Remove one before pairing another.&quot;</li>
 </ul>
 <h2 id="add-a-printer">Add a printer</h2>
 <p><strong>Add a printer</strong> adds a printer to one printer connector. Each printer connector's row in the list

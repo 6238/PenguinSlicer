@@ -107,7 +107,7 @@ that carry more load than Structural is meant for.
 1. In the configuration area, choose the filament, here PETG.
 2. In its section, press **Add a profile**.
 3. Under **Name**, type a short name. Sam types Strong.
-4. Under **What it is for**, describe the parts it suits, in a few words. Other users read this
+4. Under **What it is for**, describe the parts it suits, in a few words. It shows
    as the profile's tooltip on the Settings step.
 5. Under **Start from**, choose the profile to copy. Sam keeps Structural.
 6. Press **Add profile**.
@@ -189,7 +189,7 @@ on where they are:
   now use instead, such as "The parts now use PETG · Structural."
 - If they were editing the same screen, their save is refused and the screen says, in amber,
   who saved first and when, with **Save again** and **Revert**: "Save again to add your change to
-  theirs, or Revert to see theirs."
+  it, or Revert to see it."
 
 ## Put back an earlier save
 
@@ -203,7 +203,7 @@ Every save is kept in the History, so a change that went wrong can be undone, by
 
 ![The History with four entries](picture:history-entries)
 
-A green line then says what was put back, such as "Put back this Onshape group's
+A green line then says what was put back, such as "Put back this configuration's
 changes as they were on Tue Dec 15, 4:32 pm." Put back is itself a save, so it can be undone the
 same way. The History keeps the newest 100 saves.
 

@@ -47,7 +47,7 @@ class Code:
 CODES = {
     # -- refused before any delivery job exists ------------------------------------------
     'delivery.not_paired': Code(
-        'No printer is paired with this Onshape group yet.',
+        'The configuration has no printer yet.',
         'Pair a printer in the printer details, then send the print again.', False, 'send'),
     'delivery.connector_never_reported': Code(
         'The printer connector has not connected to PenguinSlicer yet.',
@@ -170,7 +170,7 @@ CODES = {
         'No printer connector is showing that code right now.',
         'Check the code and try again in a moment.', True),
     'delivery.already_paired': Code(
-        'This Onshape group already has a printer paired[, {name}].',
+        'The configuration already has a printer paired[, {name}].',
         'Unpair[ {name}| it] in the printer details first, then type the new code.', False),
     'delivery.unpair_while_printing': Code(
         '[{name}|The printer] is printing a plate that PenguinSlicer is following, so it '
@@ -180,7 +180,7 @@ CODES = {
     # The sentences are the design's (docs/specs/2026-12-07-printer-unreachable-design.md,
     # "How the messages are written"). No detail names the value or its length.
     'delivery.printer_unknown': Code(
-        'This printer is no longer in this Onshape group.',
+        'This printer is no longer in the configuration.',
         'Choose another printer.', False),
     'delivery.connection_change_unavailable': Code(
         'This printer connector is too old to take changes from this page.',
@@ -210,12 +210,12 @@ CODES = {
     # things fail"), landed as data by unit 2A; 2R raises them. A code with several
     # sentences names the default here and the others in VARIANTS.
     'delivery.connector_name_taken': Code(
-        '[Another printer connector of this Onshape group is named {name}.|Another printer '
-        'connector of this Onshape group has that name.]',
+        '[The configuration already has a printer connector named {name}.|The configuration '
+        'already has a printer connector with that name.]',
         'Choose another name.', False),
     'delivery.printer_name_taken': Code(
-        '[Another printer of this Onshape group is named {name}.|Another printer of this '
-        'Onshape group has that name.]',
+        '[The configuration already has a printer named {name}.|The configuration already has '
+        'a printer with that name.]',
         'Choose another name.', False),
     'delivery.name_invalid': Code(
         'A name has 1 to 40 characters.', 'Type a shorter name.', False),
@@ -223,7 +223,7 @@ CODES = {
         'A serial number has 8 to 32 letters and digits.',
         'Copy it again from the printer\'s screen.', False),
     'delivery.connector_unknown': Code(
-        'This printer connector is no longer in this Onshape group.',
+        'This printer connector is no longer in the configuration.',
         'Look at the list of printers again.', False),
     'delivery.connector_offline': Code(
         'The printer connector[ {name}] is offline.',
@@ -267,10 +267,10 @@ CODES = {
         'The printer connector[ {name}] already serves 10 printers.',
         'Remove one before adding another.', False),
     'delivery.too_many_connectors': Code(
-        'This Onshape group already has 20 printer connectors.',
+        'The configuration already has 20 printer connectors.',
         'Remove one before pairing another.', False),
     'delivery.printer_not_named': Code(
-        'This Onshape group has several printers, and this page did not say which.',
+        'The configuration has several printers, and this page did not say which.',
         'Reload the page to choose a printer.', False),
     'delivery.connector_needs_restart': Code(
         'The print did not start, because the printer connector needs a restart to take '

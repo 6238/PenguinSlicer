@@ -183,8 +183,8 @@ for example, "Saved Strong for PETG. Everyone in Quillmont Makers can now choose
 "Saved the new settings of Structural." Your parts then use the saved profile, with no changes left.
 
 If another user saved a change to the configuration after the dialog opened, nothing is saved yet.
-The dialog says who saved and when, then "Save again to add your change to theirs, or leave without
-saving." (or, when they changed the same profile, "Save again to replace their change with yours, or
+The dialog says who saved and when, then "Save again to add your change to it, or leave without
+saving." (or, when they changed the same profile, "Save again to replace that change with yours, or
 leave without saving."), with **Save again** and **Leave without saving**.
 
 If the filament itself was removed meanwhile, the dialog says "PETG is no longer in the configuration,

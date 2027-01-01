@@ -150,7 +150,7 @@ def test_save_as_profile_after_another_users_save_offers_save_again_and_leave_wi
     page.click("#adv-save-go")
     page.wait_for_selector("#adv-save-dialog .msg.warn")
     assert page.locator("#adv-save-dialog .msg.warn .todo").inner_text() == (
-        "Save again to add your change to theirs, or leave without saving.")
+        "Save again to add your change to it, or leave without saving.")
     assert page.locator("#adv-save-dialog .msg.warn button").all_inner_texts() == ["Save again", "Leave without saving"]
     page.click("#adv-save-dialog .msg.warn button:has-text('Save again')")
     page.wait_for_selector("#advanced .msg.ok")

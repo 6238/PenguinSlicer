@@ -39,6 +39,7 @@
 #wizard .cfg-close { grid-area: close; font: inherit; color: #0b2a4a; background: #fff; border: 0; border-radius: 6px; padding: 4px 12px; cursor: pointer; }
 #wizard .cfg-close:hover { background: #e7f0fe; }
 #wizard .cfg-b.cfg-menu-btn { font-size: var(--text-title); line-height: var(--lh-title); font-weight: var(--weight-strong); color: #fff; background: none; border: 0; border-radius: 6px; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#wizard .cfg-b.cfg-menu-btn:hover:not(:disabled) { background: #ffffff33; }
 #wizard .cfg-b.cfg-back { color: #1d63d8; background: #fff; border: 1px solid #9cc8ea; border-radius: 6px; padding: 4px 12px; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
 #wizard .cfg-b.cfg-back:hover { background: #f1f7ff; }
 #wizard .cfg-caret { flex: none; display: inline-block; width: 16px; height: 10px; margin-left: 8px; vertical-align: 0;

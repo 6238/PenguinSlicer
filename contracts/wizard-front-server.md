@@ -3287,7 +3287,7 @@ profile catalog's details called the last `printer_profile_none` in Sentry's row
 | `delivery.too_many_connectors` | `409` | Pair, past 20 in the Onshape group | false | Shown | `printer-too-many-connectors.json` |
 | `delivery.printer_not_named` | `409` | A send without `printer` with several printers | false | Shown | `printer-send-printer-not-named.json` |
 | `delivery.connector_needs_restart` | (a delivery job's final report) | A job not started when its connector synced without `several_printers` | false | The print card | `printer-delivery-connector-needs-restart.json` |
-| `delivery.printer_unknown` | `404` | "This printer is no longer in this Onshape group." / "Choose another printer."; also on the send and the rename | false | Shown | — |
+| `delivery.printer_unknown` | `404` | "This printer is no longer in the configuration." / "Choose another printer."; also on the send and the rename | false | Shown | — |
 | `delivery.model_cannot_be_sent_to` | `409` | A send or `for_plate` for a standing that refuses; `detail` names it | false | Send off, the line | `printer-send-model-cannot-be-sent-to.json` |
 | `delivery.plate_for_another_model` | `409` | The plate's `printer_model` and the printer's model differ | false | Send off, the line | `printer-send-plate-for-another-model.json` |
 | `delivery.storage_card_missing` | `409` | A model that needs a storage card reports none | false | Send off, the line | `printer-send-storage-card-missing.json` |

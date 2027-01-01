@@ -252,11 +252,11 @@ keeps reading them from a front server of before.
 
 | Code | Kind | Note |
 |---|---|---|
-| `delivery.connector_name_taken` | Can act on | "Another printer connector of this Onshape group is named <name>." / "Choose another name." |
-| `delivery.printer_name_taken` | Can act on | "Another printer of this Onshape group is named <name>." / "Choose another name." |
+| `delivery.connector_name_taken` | Can act on | "The configuration already has a printer connector named <name>." / "Choose another name." |
+| `delivery.printer_name_taken` | Can act on | "The configuration already has a printer named <name>." / "Choose another name." |
 | `delivery.name_invalid` | Can act on | By the rule broken, named in the `detail`: "A name has 1 to 40 characters." / "Type a shorter name."; "A name cannot be empty." / "Type a name."; "A name cannot hold that character." / "Type the name again without it." |
 | `delivery.serial_invalid` | Can act on | "A serial number has 8 to 32 letters and digits." / "Copy it again from the printer's screen." No field holds any part of the typed value |
-| `delivery.connector_unknown` | Can act on | "This printer connector is no longer in this Onshape group." / "Look at the list of printers again." |
+| `delivery.connector_unknown` | Can act on | "This printer connector is no longer in the configuration." / "Look at the list of printers again." |
 | `delivery.connector_offline` | Can act on | "The printer connector <name> is offline." / "Start it, then press Add printer again." `retryable` true. For a camera picture the second is "Start it, then take the picture again." |
 | `delivery.nozzles_invalid` | Can act on | "A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for." / "Look at the list of nozzles again." |
 | `delivery.values_no_answer` | Can act on | "<connector name> did not answer." / "Try again in a moment." `retryable` true |
@@ -270,10 +270,10 @@ keeps reading them from a front server of before.
 | `delivery.stop_after_removal` | Can act on | A print stop's `error`, its state `lapsed`: "<remover> removed <name> before the stop reached it." / "Stop the print on the printer's screen." |
 | `delivery.printer_was_removed` | Can act on | "<remover> removed <name>." / "Choose another printer, then send." (a rename or an addition: "Look at the list of printers again."); `where.printer` names the printer |
 | `delivery.too_many_printers` | Can act on | "The printer connector <name> already serves 10 printers." / "Remove one before adding another." |
-| `delivery.too_many_connectors` | Can act on | "This Onshape group already has 20 printer connectors." / "Remove one before pairing another." |
-| `delivery.printer_not_named` | Can act on | "This Onshape group has several printers, and this page did not say which." / "Reload the page to choose a printer." |
+| `delivery.too_many_connectors` | Can act on | "The configuration already has 20 printer connectors." / "Remove one before pairing another." |
+| `delivery.printer_not_named` | Can act on | "The configuration has several printers, and this page did not say which." / "Reload the page to choose a printer." |
 | `delivery.connector_needs_restart` | Can act on | A delivery job's final report: "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." / "Restart the printer connector on its computer, then send again."; and the three values asked of a printer connector that cannot be asked (`409`, at once): "The printer connector <connector name> needs a restart to take PenguinSlicer's update." / "Restart it on its computer, then try again."; and a camera picture asked of one started before it could take pictures (`409`): "The printer connector <connector name> needs a restart before it can take pictures." with the same remedy |
-| `delivery.printer_unknown` | Can act on | "This printer is no longer in this Onshape group." / "Choose another printer." |
+| `delivery.printer_unknown` | Can act on | "This printer is no longer in the configuration." / "Choose another printer." |
 | `delivery.model_cannot_be_sent_to` | Can act on | By the `detail`: `model_not_known` "<name> has not told PenguinSlicer which Bambu Lab model it is."; `model_disagrees` "PenguinSlicer cannot tell which Bambu Lab model <name> is."; `two_nozzles` "PenguinSlicer cannot slice for or send to a printer with two nozzles yet."; `slicing_only` "PenguinSlicer cannot send to a <model> yet."; `not_in_catalog` "PenguinSlicer does not slice for a <model> yet."; each with "Choose another printer." |
 | `delivery.plate_for_another_model` | Can act on | "These parts were sliced for a <model sliced for>, and <name> is a <model>." / "Slice them again for <name>, then send." |
 | `delivery.storage_card_missing` | Can act on | "<name> has no storage card in it." / "Put a microSD card in the printer, then send again." |
@@ -392,8 +392,9 @@ itself, by these codes, so each is never renamed once released
   [the backlog](../docs/plans/penguin-slicer-plan.md#plate-in-the-users-words). A new
   sentence does not say it.
 - **"Onshape group", never "group" alone.** The users who share a configuration and a printer
-  are an Onshape group in every sentence a user reads ("No printer is paired with this
-  Onshape group yet.").
+  are an Onshape group in every sentence a user reads. A sentence that can also show for the
+  user's own configuration, Only me, names the configuration instead, and no other user ("The
+  configuration has no printer yet.").
 - **A name stands as it is, never in quotation marks.** A printer's, a printer connector's or
   a part's name is written plainly ("Unpair Shop H2S in the printer details first"), with no
   straight or typographic quotation marks around it or any other words.
