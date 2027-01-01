@@ -58,6 +58,9 @@ const PAGE_LINES = {
   // a camera picture that arrived and could not be shown (contracts/wizard-front-server.md, "The
   // page's line when a camera picture cannot be shown"): its id and why, nothing of the picture
   camera_picture_not_shown: ['printer', 'picture', 'reason'],
+  // files chosen for the import from Bambu Studio or Orca Slicer, read ("The page's line when presets
+  // are read"): counts and names of settings, nothing else of a file
+  slicer_presets_read: ['file_kinds', 'file_faults', 'program', 'program_version', 'presets', 'offered', 'refused', 'not_taken'],
 };
 // The help lines (the documentation's details, "The help lines"; contracts/wizard-front-server.md,
 // "The user documentation"): each with its own fields, of the forms the contract gives
@@ -138,7 +141,7 @@ export function createReports({ api, clock, page, step, environment, signedIn = 
   const refusedLines = new Set();
   const groupOf = (what) => {
     if (what in SCREEN_HELP_LINES) return 'screen help';
-    return ['config_file_chosen', 'config_history_downloaded', 'camera_picture_not_shown'].includes(what) ? what : 'several printers';
+    return ['config_file_chosen', 'config_history_downloaded', 'camera_picture_not_shown', 'slicer_presets_read'].includes(what) ? what : 'several printers';
   };
   // the help lines' own budget: the moments of those sent in the last minute
   const helpSentAt = [];

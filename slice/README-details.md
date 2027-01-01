@@ -2399,8 +2399,8 @@ catalog filament, held for pages of before) and `profiles` sorted by name, each 
 `fits`; `layers`, keyed by printer profile, the row of the table of layers of each printer
 type and nozzle held; `processes`, every set those rows name, sorted, each `name`,
 `layer_height`, `fits` and `standard_speeds_on_high_flow`; `named_processes`, the same for
-each of `process_names` the catalog holds (the front server's own field, for the conversion
-of a format 1 configuration; the front server removes it from the page's request);
+each of `process_names` the catalog holds (asked by the front server's conversion of a format 1
+configuration and by the page's import of presets);
 `process_values` for both; and `lost`, the `printers`, `filaments` and `processes` asked that
 the catalog does not hold. A name asked twice is answered once.
 

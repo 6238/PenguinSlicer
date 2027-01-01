@@ -94,7 +94,9 @@
 //                              'profile_advanced'  a profile's advanced settings, params {profile} (3W3)
 //   Add a filament           'add_filament', screen 'search' (3W1)
 //   History                  'history', screen 'entries' (3W4)
-export const STAGE_3_SECTIONS = Object.freeze({ filaments: 'filaments', addFilament: 'add_filament', history: 'history' });
+//   Import from …            'slicer_import', screen 'presets' (src/config/slicer-import/)
+export const STAGE_3_SECTIONS = Object.freeze({ filaments: 'filaments', addFilament: 'add_filament', slicerImport: 'slicer_import', history: 'history' });
+export const SLICER_IMPORT_SCREENS = Object.freeze({ presets: 'presets' });
 export const FILAMENT_SCREENS = Object.freeze({ section: 'filament', profile: 'profile', addProfile: 'add_profile', profileAdvanced: 'profile_advanced' });
 export const ADD_FILAMENT_SCREENS = Object.freeze({ search: 'search' });
 export const HISTORY_SCREENS = Object.freeze({ entries: 'entries' });

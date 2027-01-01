@@ -538,7 +538,7 @@ examples are in [Examples](#examples); the format 2 table's is
 | Method | Path | For |
 |---|---|---|
 | `GET` | `/settings-table?format=2` | The [table of settings in format 2](settings-table.md#format-2), compressed when accepted as format 1 is. Without `format` (or with `format=1`), format 1 as above, from the kept copy. Any other `format` is `400 slice.bad_request` |
-| `POST` | `/catalog/entries` | The catalog's entries for one configuration: its catalog filaments, the table of layers' rows of its printer types and nozzles, their Orca print settings with their values; and, for the front server's conversion of a format 1 configuration, Orca print settings asked by name |
+| `POST` | `/catalog/entries` | The catalog's entries for one configuration: its catalog filaments, the table of layers' rows of its printer types and nozzles, their Orca print settings with their values; and Orca print settings asked by name |
 | `GET` | `/catalog/offered` | Every offered catalog filament, for Add a filament |
 | `GET` | `/filament-values?alias=&printer=&nozzle_flow=` | One catalog filament's values for one printer type and nozzle, for advanced settings' Filament tab |
 | `POST` | `/profiles/check` | The one check of profiles' changes, at a save (no printer) and for the Settings step (one printer type and nozzle) |
@@ -552,9 +552,9 @@ left out meaning none. Bounds, the route's own and above the configuration's lim
 many printer types and nozzles as the catalog holds (107 at Orca 2.4.2, the figure the build
 writes), at most 100 aliases, at most 100 names in `process_names`, each name at most 120
 characters; past them, a field not listed or a value of the wrong type is `400
-slice.bad_request`. `process_names` is the front server's own, sent only by its conversion of a
-format 1 configuration; the front server removes it from a page's request before passing that
-on. A name past these bounds is never sent: the conversion reads it as lost.
+slice.bad_request`. `process_names` is sent by the front server's conversion of a format 1
+configuration, and by the page's import of presets for the Orca print settings a preset is
+based on. A name past these bounds is never sent: both read it as lost.
 
 **Answer** `200` ([catalog-entries.json](examples/slice-http/catalog-entries.json)):
 
