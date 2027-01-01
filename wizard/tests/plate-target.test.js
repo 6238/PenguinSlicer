@@ -143,6 +143,13 @@ test('a plate\'s printer type is of its own configuration: for download in anoth
   assert.deepEqual([lost.target.printer, lost.group, lost.gone], ['p1', 'me', { name: 'Bambu Lab X1 Carbon', by: null }]);
 });
 
+test('with no printer anywhere, a printer type goes with a configuration the user no longer has', () => {
+  const a1 = { printer: 'Bambu Lab A1 0.4 nozzle', nozzle_flow: 'standard' };
+  const at = { configurations: TWO, catalogPrinters: CATALOG, downloadPrinters: [{ ...a1, configuration: 'b' }], group: 'c', stored: { target: X1C } };
+  const lost = settleTarget({ ...at, lost: true });
+  assert.deepEqual([lost.target, lost.group, lost.gone], [{ printer_type: a1 }, 'b', { name: 'Bambu Lab X1 Carbon', by: null }]);
+});
+
 test('a printer type moved off because the Onshape group now has a printer is no gone target; one no longer offered is', () => {
   const printers = [printer('p1', 'Shop H2S')];
   assert.equal(settleTarget({ stored: { target: X1C }, printers, catalogPrinters: CATALOG }).gone, null);

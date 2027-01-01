@@ -271,13 +271,15 @@ class Moving:
     @staticmethod
     def follow(group_id, read, on_the_way=lambda group_id, record: None):
         """`(group, record)` of the first record that is not `moved`, from the one `read(group)`
-        gives for `group_id`; never the same record twice."""
+        gives for `group_id`. A record that leads back to one already read is a move back whose
+        first write alone may have been made: that one is read again, once, after `on_the_way`,
+        and is the answer whatever it says."""
         seen = set()
         while True:
+            back = group_id in seen
             seen.add(group_id)
             record = read(group_id)
-            if record is None or record.get('state') != 'moved' \
-                    or record['moved']['to'] in seen:
+            if back or record is None or record.get('state') != 'moved':
                 return group_id, record
             on_the_way(group_id, record)
             group_id = record['moved']['to']

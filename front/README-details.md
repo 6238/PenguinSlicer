@@ -3570,7 +3570,9 @@ writes or gathers before the line is printed, kept for the log bucket or given t
 
 **Whose line it is:** the `group` the line names; else, for the front server's own lines and the
 page's, the Onshape group in use in the request (`group_in_use`); else none. A `sign_in` line, which
-names every Onshape group of the user, is whole only when each of them is kept in full. The slice
+names every Onshape group of the user, is whole only when each of them is kept in full; so is the
+`onshape_answer` line of the step `groups`, Onshape's list of them, which is also reduced when its
+body cannot be read as such a list (`_lists_groups_in_full`). The slice
 service's lines come reduced already or marked `in_full`
 ([the contract](../contracts/slice-http-interface.md#the-record-of-a-group)); the front server
 asks for that with `X-Penguin-Log`. A line of no known Onshape group is reduced, Onshape's answers during a

@@ -353,6 +353,28 @@ def test_a_request_finishes_a_cut_move_or_is_503():
     assert after.printer_record()['state'] == 'ended'
 
 
+@pytest.mark.parametrize('route', ['sync', 'ping'])
+def test_a_request_finishes_a_cut_move_back_or_is_503(route):
+    """The token names the configuration it goes back to, whose record still says `moved`."""
+    store = CutStore()
+    bench = made(store)
+    assert move(bench).status == 200                   # the connector off: it keeps its token
+    store.writes_left = 1
+    assert move(bench, ALEX_AT_HOME, GROUP).status == 200
+    after = restarted(bench)
+
+    def asked():
+        return after.sync() if route == 'sync' else after.client.get(
+            '/printer/connector/ping', headers=after.headers())
+
+    answer = asked()
+    assert (answer.status_code, answer.get_json()) == (503, {'error': 'store unavailable'})
+    store.writes_left = None
+    assert asked().status_code == 200
+    assert after.connector_record()['state'] == 'paired'
+    assert after.printer_record()['state'] == 'added'
+
+
 def test_another_move_or_pairing_first_finishes_the_one_before():
     store = CutStore()
     bench = made(store)

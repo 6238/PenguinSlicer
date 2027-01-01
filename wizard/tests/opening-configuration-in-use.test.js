@@ -130,6 +130,26 @@ test('answers that cross: the one for the configuration no longer in use is drop
   assert.equal(page.store.get().configurationOf, POPCORN.id);
 });
 
+test('answers that cross at the catalog entries: a configuration no longer in use is never taken', async () => {
+  const b = browser();
+  b.server.configurationBodies[ONLY_ME.id] = answerOf(ONLY_ME.name, only('PLA'));
+  const page = await openPage(b);
+  const taken = [];
+  page.store.subscribe((state, before) => { if (state.configurationOf !== before.configurationOf) taken.push(state.configurationOf); });
+  b.server.script('POST', '/api/catalog/entries', steps.hold());
+  page.store.set(choosing(HOME));
+  await settle();
+  const entries = b.server.made('POST', '/api/catalog/entries').at(-1);
+  page.store.set(choosing(SHOP));
+  await settle();
+  entries.held.release();
+  await page.opened.workedOut();
+  await settle();
+  assert.deepEqual(taken, []);
+  assert.deepEqual(chosen(page), ['Shop H2S', POPCORN.id, 'PETG', 'Structural']);
+  assert.equal(page.store.get().configurationOf, POPCORN.id);
+});
+
 test('another printer of the same configuration reads nothing of a configuration again', async () => {
   const b = browser();
   const page = await openPage(b);

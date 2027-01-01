@@ -4191,10 +4191,12 @@ that fails after the one write leaves the answer `200` and is a `record_write_fa
 pairing of it, which is `503` while it cannot.
 
 **A token** is read by `place(connector, group, paired_at)`: from the record of the
-configuration it names, through each `moved` one, never the same twice, to the first that is not;
+configuration it names, through each `moved` one, to the first that is not;
 first in memory, then, before a no, each read again from the store. An unfinished move on the
 way has its first three steps made (`first_steps=True`); a store that does not take them is
-`503`, never `403`. Every route then acts in the configuration reached. A token that names
+`503`, never `403`. A `moved` record that leads back to one already read is a move back; that one is
+then read once more, since the first steps just made may have written it `paired`, and it is the
+last one read. Every route then acts in the configuration reached. A token that names
 another configuration than that one is answered, at the sync, with a new one (`key_used`, line
 `token_reissued`).
 
