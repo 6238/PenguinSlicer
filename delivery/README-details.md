@@ -2133,18 +2133,21 @@ suite's small value holds for every family; a family named `null` returns it to 
 never dropped; many become one. Requests from the library's thread are published without
 waiting; the library's own is sent at the connector's next tick. The connection check, run by
 `status` in a process of its own, has a gate of its own that lets its one request go at once.
+One request does not wait for the gap: the one before a start, below. It goes at once, the gap
+begins anew at it, and a held request is taken as this one.
 
 **Before the start** (`PrinterLink.before_start(job)`, asked once by the run loop after the
 upload and before the start gate, in the stage `waiting_for_printer`): for a printer whose
-family reports `changes`, or is named `null`, one whole report is asked through the gate and
-the job waits, looking every second, at most `BEFORE_START_WAIT_SECONDS` (600, equal to
+family reports `changes`, or is named `null`, one whole report is asked, once and at once
+whatever the time since the last (with no connection, as soon as there is one), and the job waits, looking every second, at most `BEFORE_START_WAIT_SECONDS` (600, equal to
 `PRINTER_WAIT_SECONDS`), for a report with the main state that arrived after the request. None:
 the job ends unstarted with `delivery.printer_unreachable_at_start` (without minutes). The
 chosen source is checked against it (`printer.source_refusal`): a slot shown empty is
 `delivery.filament_source_empty`, a slot not listed `delivery.filament_source_gone`. A refusal
 removes the file and ends the job unstarted. A link never told its family (a relay without
-`several_printers`, or the H2S's family) is ready at once. The wait sees no cancel; a cancel
-asked meanwhile ends the job at the start gate.
+`several_printers`, or the H2S's family) is ready at once. A cancel, or a stop of the
+connector, ends the wait at its next look: the file is removed, and the job ends cancelled or,
+at a stop, is left for the next run.
 
 **The start** is the connector's own message on the library's command topic, as the stop is
 (`printer.start_message`): field for field the start the H2S took on Sat 2026-12-05 (its echo
@@ -5630,8 +5633,8 @@ otherwise; a field of the wrong kind is dropped.
 | `job_received` | info | A sync's answer hands it a delivery job | `delivery`, `size_bytes` | no |
 | `fetch_done` | info | The sliced file fetched and checked | `delivery`, `took_ms`, `bytes`, `attempts` | no |
 | `fetch_failed` | warning | One attempt at the fetch fails, answered or not | `delivery`, `attempt`, `reason`, `detail` | no |
-| `upload_done` | info | The file uploaded and its size seen on the printer | `delivery`, `took_ms`, `bytes`, `attempts`, `tls_version` | no |
-| `upload_failed` | warning | One attempt at the upload fails | `delivery`, `attempt`, `reason`, `detail` | no |
+| `upload_done` | info | The file uploaded and its size seen on the printer | `delivery`, `took_ms`, `bytes`, `attempts`, `tls_version`, and of that attempt `send_ms`, `close_ms`, `answer_ms`, `listing_ms` | no |
+| `upload_failed` | warning | One attempt at the upload fails | `delivery`, `attempt`, `reason`, `detail`, `send_ms`, `close_ms`, `answer_ms`, `listing_ms` | no |
 | `gate_answered` | info | The start gate answers, or cannot be reached (`unreachable`) | `delivery`, `outcome` (`start`, `cancelled`, `refused`, `unknown`, `unreachable`), `took_ms` | no |
 | `start_sent` | info | The start command is sent | `delivery`, `after_gate_ms` | no |
 | `first_status_after_start` | info | The first whole, fresh status document the printer sent after this process's start command | `delivery`, `after_ms`, `printer_state`, `shows_print` (bool), `stage_code` | no |
@@ -5651,7 +5654,10 @@ delivery jobs (`MAX_REMOVALS`), so a restart of the front server starts them aga
 The table is `EVENTS` in both halves, and the fixture file `events.json` (below) holds the two
 to the same list. The fetch and the upload each start with no report of their own; their
 `took_ms` says how long they took, and the `fetch_failed` and `upload_failed` of each attempt
-say what went wrong. An event not in this list, or a field not in its row, is dropped by the
+say what went wrong. An upload's four other times say where its attempt went: sending, to the
+last byte handed over; ending the data connection's sending side; waiting for the printer's
+answer; and the listing. A part not come to is left out, and a Prusa's upload has none.
+An event not in this list, or a field not in its row, is dropped by the
 relay and counted in one relay line `telemetry_unknown` (`connector`, `event`, `count`) at most
 once a minute for each connector, written at the connector's next request or the relay's next
 round. The `tls_version` of an upload is the version of the upload's own data connection
@@ -6314,9 +6320,13 @@ things the fakes could not: a deadlock in the connector's
 handling of the library's log, and that the library's upload loses the end of the file
 when the printer speaks TLS 1.3 (the client closes the data connection with the
 printer's session tickets unread, and the reset discards what the printer had not yet
-read). `printer.py` now sets the library's own `unwrap` option, which closes the data
-connection with a TLS shutdown first; under TLS 1.3 the whole file arrives at the first
-attempt. The size check stays the guard either way. The simulator speaks TLS 1.2 unless a
+read). `printer.py` sets the library's own `unwrap` option, which says the TLS close before
+the connection is closed; under TLS 1.3 the whole file arrives at the first
+attempt. The library's `unwrap` also waits for the printer's own TLS close, which a P1P is
+believed to give only once the connection ends (Fri 2027-01-01: about 60 s, the whole limit of
+a silence). So `printer._DataConnection` says the TLS close, ends the sending side alone, and
+closes the connection only after the printer's answer, as `Secure::finish` in the Rust
+connector does. The size check stays the guard either way. The simulator speaks TLS 1.2 unless a
 scenario says `"tls": "1.3"`; which the H2S speaks is on the
 [hardware checklist](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
 
@@ -7078,7 +7088,8 @@ FTPS alike.
 5. To go back, run the command with the old version.
 
 **Patches.** None is kept, and none is needed: the one gap found (uploads losing their end
-under TLS 1.3) is closed by the library's own `unwrap` option, set in `printer.py`.
+under TLS 1.3) is closed by the library's own `unwrap` option, set in `printer.py`, with the
+connection's `unwrap` and `close` replaced there by ones that do not wait for the printer.
 Applying patches is therefore not built; the command stops with a message if a patch
 appears under `connector/patches/bambulabs_api/`, so the first patch must come with the step
 that applies it.

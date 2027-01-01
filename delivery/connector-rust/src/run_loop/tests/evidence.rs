@@ -62,7 +62,7 @@ fn our_file_seen_going_is_acknowledged_and_never_started() {
         let world = me.upgrade().unwrap();
         world.machine().shows("RUNNING", OURS);
         world.reports();
-        Uploaded { outcome: Ok(upload.name.into()), tls_version: None, listing: None }
+        Uploaded::of(Ok(upload.name.into()))
     });
     world.tick(1.0);
     assert_eq!((world.code().as_str(), world.starts(), world.sent("start").len()), ("ok", 0, 0));
@@ -161,7 +161,7 @@ fn a_printer_lost_during_the_upload_is_waited_for_before_the_next_try() {
     world.machine().port.on_upload(move |upload, _| {
         *lock(&tries) += 1;
         if *lock(&tries) > 1 {
-            return Uploaded { outcome: Ok(upload.name.into()), tls_version: None, listing: None };
+            return Uploaded::of(Ok(upload.name.into()));
         }
         let world = me.upgrade().unwrap();
         world.machine().is_quiet();
@@ -171,7 +171,7 @@ fn a_printer_lost_during_the_upload_is_waited_for_before_the_next_try() {
             world.machine().port.says(PrinterEvent::Connected { tls_version: None });
         });
         let error = UploadError::Failed { sentence: "it hung up".into(), detail: String::new() };
-        Uploaded { outcome: Err(error), tls_version: None, listing: None }
+        Uploaded::of(Err(error))
     });
     let before = world.clock.now();
     world.tick(1.0);
@@ -191,7 +191,7 @@ fn a_model_that_reports_changes_is_asked_for_a_whole_report_before_the_gate() {
     let me = Arc::downgrade(&world);
     world.machine().port.on_upload(move |upload, _| {
         me.upgrade().unwrap().machine().is_quiet();
-        Uploaded { outcome: Ok(upload.name.into()), tls_version: None, listing: None }
+        Uploaded::of(Ok(upload.name.into()))
     });
     world.tick(1.0);
     assert_eq!((world.code().as_str(), world.starts()), ("delivery.printer_unreachable_at_start", 0));
@@ -235,7 +235,7 @@ fn a_stop_during_the_upload_or_a_wait_ends_the_job_with_nothing_left_on_the_prin
     world.machine().port.on_upload(move |_, watching| {
         me.upgrade().unwrap().run_loop.stop();
         assert!((watching.cancelled)());
-        Uploaded { outcome: Err(UploadError::Cancelled), tls_version: None, listing: None }
+        Uploaded::of(Err(UploadError::Cancelled))
     });
     world.tick(1.0);
     assert_eq!((world.acks().len(), world.starts()), (0, 0));

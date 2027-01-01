@@ -2405,16 +2405,21 @@ class PrinterRun:
     def _before_start(self, job, remote_name):
         """The link's word before the start gate (`before_start(job)`): None goes on; a
         refusal `{"code", "reason", "detail"}` removes the file and ends the job unstarted
-        with its code, before the gate is asked, so no start is ever granted for it."""
+        with its code, before the gate is asked, so no start is ever granted for it. A cancel or
+        a stop during its wait removes the file too, and ends the job as one or the other."""
         ask = getattr(self.printer, 'before_start', None)
         if ask is not None:
             # A family that reports changes waits here for a whole, fresh report (2N).
             self._stage(job['id'], 'waiting_for_printer')
-        refusal = ask(job) if ask is not None else None
+        job_id = job['id']
+        refusal = (ask(job, interrupted=lambda: self._interrupted(job_id))
+                   if ask is not None else None)
         if not refusal:
             return
-        job_id = job['id']
         self._remove_from_printer(job_id, remote_name)
+        if refusal is printer_module.INTERRUPTED:
+            self._check_stop()
+            self._end_cancelled(job_id)
         self._end(job_id, False, refusal.get('reason') or 'not started',
                   code=refusal.get('code') or 'delivery.job_failed',
                   detail=refusal.get('detail'))
@@ -2782,7 +2787,8 @@ class PrinterRun:
                 self._note('upload_done', delivery=job_id,
                            took_ms=int((self.clock() - began) * 1000),
                            bytes=self._size_of(dest), attempts=attempt,
-                           tls_version=tls if isinstance(tls, str) else None)
+                           tls_version=tls if isinstance(tls, str) else None,
+                           **self._upload_spent())
                 return
             except printer_module.UploadCancelled:
                 if self.stopping.is_set():
@@ -2792,7 +2798,7 @@ class PrinterRun:
             except (printer_module.UploadFailed, OSError) as e:
                 detail = getattr(e, 'detail', '') or self._one_line(repr(e))
                 self._note('upload_failed', delivery=job_id, attempt=attempt,
-                           reason=self._one_line(e), detail=detail)
+                           reason=self._one_line(e), detail=detail, **self._upload_spent())
                 if attempt == UPLOAD_ATTEMPTS:
                     self._remove_from_printer(job_id, remote_name)
                     self._end(job_id, False, self._one_line(e), code='delivery.upload_failed',
@@ -2807,6 +2813,9 @@ class PrinterRun:
                 self._stage(job_id, 'uploading', bytes_sent=0,
                             bytes_total=os.path.getsize(dest))
                 wait = retrying.next_wait(wait)
+
+    def _upload_spent(self):
+        return dict(getattr(self.printer, 'upload_spent', None) or {})
 
     def _gate(self, job_id, remote_name):
         """Ask the relay's start gate until it answers. A file is started only on its yes:

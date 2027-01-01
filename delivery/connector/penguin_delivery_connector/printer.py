@@ -35,7 +35,9 @@ import logging
 import os
 import random
 import re
+import select
 import socket
+import ssl
 import sys
 import threading
 import time
@@ -72,13 +74,15 @@ PUSHALL_MESSAGE = {'pushing': {'command': 'pushall'}}
 BEFORE_START_WAIT_SECONDS = 10 * 60.0
 #: How often that wait looks again, sending a request the gate held once its gap has ended.
 BEFORE_START_POLL_SECONDS = 1.0
+#: `before_start`'s word when its wait was interrupted: no refusal, and not ready.
+INTERRUPTED = object()
 
 
 class WholeReportGate:
     """The one gate every request for the printer's whole report goes through: at most one
-    request in `every_s` seconds on `clock` (the family's `whole_report_every_s`). A request
-    the gate holds is kept (`pending`) and sent by the next `tick` once the gap has ended,
-    never dropped; many held requests are one. `want()` holds a request without sending,
+    request in `every_s` seconds on `clock` (the family's `whole_report_every_s`), but for a
+    start's, which goes at once and counts as the last (`go`). A request the gate holds is
+    kept (`pending`) and sent by the next `tick` once the gap has ended, never dropped; many held requests are one. `want()` holds a request without sending,
     for a thread that must not send (the printer library's own). Thread-safe: the decision
     is taken under a lock and the send made outside it; a send that raises still counts."""
 
@@ -106,6 +110,13 @@ class WholeReportGate:
             self._last = self._clock()
             self.pending = False
             return True
+
+    def go(self, send):
+        """Send now whatever the gap, which begins anew; a held request is this one."""
+        with self._lock:
+            self._last = self._clock()
+            self.pending = False
+        self._send(send)
 
     def ask(self, send):
         """Send now when the gap allows, else hold the request. True when sent."""
@@ -493,6 +504,59 @@ class UploadCancelled(Exception):
 #: timeout of its own, so a stalled printer would otherwise hold the job for ever.
 UPLOAD_SOCKET_TIMEOUT = 60.0
 
+
+class _DataConnection:
+    """An upload's data connection, as the library opened it: how it is closed, and where its
+    time went (`spent`, PrinterLink.upload_spent).
+
+    The library's TLS close (its `unwrap` option) waits for the printer's own. A P1P was
+    believed, on Fri 2027-01-01, to answer it only once the connection ends, which took the
+    whole UPLOAD_SOCKET_TIMEOUT. So `unwrap` here says the TLS close and ends the sending side
+    alone. The library then closes the connection before it reads the printer's answer, and a
+    close with the printer's session tickets unread is a reset, which takes what the printer
+    has not read yet: so that close is put off to `ended`."""
+
+    def __init__(self, clock, spent):
+        self._clock, self._spent = clock, spent
+        self._conn = None
+        self._part, self._began = None, None
+
+    def opened(self, conn):
+        self._next('send_ms')
+        if isinstance(conn, ssl.SSLSocket):
+            self._conn = conn
+            conn.unwrap = self._finish
+
+    def ended(self):
+        """The library's upload is over, with the printer's answer or without."""
+        self._next(None)
+        if self._conn is not None:
+            ssl.SSLSocket.close(self._conn)
+
+    def _next(self, part):
+        now = self._clock()
+        if self._part is not None:
+            self._spent[self._part] = int((now - self._began) * 1000)
+        self._part, self._began = part, now
+
+    def _finish(self):
+        self._next('close_ms')
+        conn = self._conn
+        conn.close = lambda: None
+        conn.settimeout(0)
+        while True:
+            try:
+                ssl.SSLSocket.unwrap(conn)
+                break
+            except ssl.SSLWantReadError:
+                break                       # ours is said; the printer's is not waited for
+            except ssl.SSLWantWriteError:
+                if not select.select([], [conn], [], UPLOAD_SOCKET_TIMEOUT)[1]:
+                    raise TimeoutError('timed out') from None
+        socket.socket.shutdown(conn, socket.SHUT_WR)
+        self._next('answer_ms')
+
+
 _LIBRARY_LOGGER = 'bambulabs_api'
 # An FTP LIST line: permissions, links, owner, group, size, three date fields, the name.
 _LIST_RE = re.compile(r'^\S+\s+\d+\s+\S+\s+\S+\s+(?P<size>\d+)\s+\S+\s+\S+\s+\S+\s+(?P<name>.+)$')
@@ -656,6 +720,10 @@ class PrinterLink:
         self._printer = None
         #: The TLS version of the last upload's data connection, or None (not yet, or none).
         self.upload_tls_version = None
+        #: Where the time of the last upload went, in milliseconds: `send_ms` (to the last byte
+        #: handed over), `close_ms` (the end of the data connection's sending side), `answer_ms`
+        #: (the wait for the printer's answer) and `listing_ms`; a part not come to is left out.
+        self.upload_spent = {}
         self._clock = clock
         #: What the report's age is measured on (real_time.RealTime): a sleep counts.
         self._real_time = real_time or RealTime(clock)
@@ -672,6 +740,8 @@ class PrinterLink:
         # current connection to the printer began. None when the library offers no hooks
         # (a stand-in): then the merged picture alone decides.
         self._whole_since_connect = None
+        #: Whether the printer is connected, as the library's hooks say; True without them.
+        self._up = True
         #: Called with no arguments after each status document, on the library's thread.
         self.on_document = None
         #: Called with each fact about the connection, `(kind, **facts)`, on the library's
@@ -741,6 +811,7 @@ class PrinterLink:
                        detail=f'the printer refused the connection: {_one_line(code)}',
                        next_try_s=self._next_try_s())
             return
+        self._up = True
         self._tell('connected', tls_version=self._tls_version())
         self._ask_model()
         # The connection's request for a whole report, the connector's own through the gate
@@ -879,6 +950,7 @@ class PrinterLink:
                    next_try_s=self._next_try_s())
 
     def _disconnected(self, *args):
+        self._up = False
         code = args[4] if len(args) > 4 else None
         age = None if self._document_at is None else int(self._real_time.since(self._document_at))
         self._tell('lost', reason='other', last_document_age_s=age,
@@ -920,6 +992,7 @@ class PrinterLink:
         if client is not None and hasattr(client, 'on_connect_handler'):
             client.on_connect_handler = self._connected
             self._whole_since_connect = False
+            self._up = False
         if client is not None and hasattr(client, 'on_disconnect_handler'):
             client.on_disconnect_handler = self._disconnected
         # Each attempt and each failed one, from the MQTT library underneath (paho's
@@ -1111,26 +1184,28 @@ class PrinterLink:
         each snapshot, each request, each look of `before_start`)."""
         self._gate.tick(self._send_pushall)
 
-    def before_start(self, job):
+    def before_start(self, job, interrupted=lambda: False):
         """Whether the delivery job may go on to its start, asked once before the start gate:
         None when ready, else `{"code", "reason", "detail"}`, which ends the job unstarted.
 
         A printer whose family reports its whole report each time (the H2S) is ready, and so
         is one whose family no sync answer ever named (`family_named`: a relay of before, which
         knows only the H2S). Any other (a family that reports changes, or one named as not
-        known) is asked one whole report through the gate, and the job waits up to
-        `before_start_wait_s` for a report carrying the main state that arrived after the
-        request was sent; the chosen filament source is then checked against it
+        known) is asked one whole report, once and whatever the gate's gap (with no connection,
+        as soon as there is one), and the job waits up to `before_start_wait_s` for a report
+        carrying the main state that arrived after the request was sent; the chosen filament source is then checked against it
         (`source_refusal`), so a slot emptied by a change after the Send step read it ends the
-        job unstarted. The wait sees no cancel: one asked meanwhile ends the job at the start
-        gate, before any start."""
+        job unstarted. `interrupted()` ends the wait at its next look, with INTERRUPTED."""
         if not self.family_named or (isinstance(self.family, dict)
                                      and self.family.get('reports') == 'whole'):
             return None
         sends = self._sends
-        self.request_report()
         deadline = self._clock() + self.before_start_wait_s
         while not (self._sends > sends and self._main_state_seq > self._last_send_seq):
+            if self._sends == sends and self._up and self._printer is not None:
+                self._gate.go(self._send_pushall)
+            if interrupted():
+                return INTERRUPTED
             now = self._clock()
             if now >= deadline:
                 waited = self.before_start_wait_s
@@ -1261,13 +1336,15 @@ class PrinterLink:
         total = os.path.getsize(local_path)
         reader = _CountingReader(open(local_path, 'rb'), total, progress, cancelled)
         self.upload_tls_version = None
+        self.upload_spent = {}
         ftps = None
         try:
             ftps = printer.ftp_client.ftps
             ftps.timeout = UPLOAD_SOCKET_TIMEOUT
         except AttributeError:
             pass                                       # a stand-in without one
-        noting = self._note_data_tls(ftps)
+        data = _DataConnection(self._clock, self.upload_spent)
+        noting = self._follow_data(ftps, data)
         lines = _LIBRARY_LOG.start_capture()
         try:
             reply = printer.upload_file(reader, self._folder() + remote_name)
@@ -1279,13 +1356,16 @@ class PrinterLink:
                                detail='; '.join(lines)) from e
         finally:
             _LIBRARY_LOG.stop_capture()
+            data.ended()
             if noting:
                 vars(ftps).pop('ntransfercmd', None)
         if reader.was_cancelled:
             raise UploadCancelled('the delivery job was cancelled during the upload')
         said = '; '.join(lines)
         reply_ok = isinstance(reply, str) and reply.startswith('226')
+        began = self._clock()
         listed, entry = self._listed(remote_name)
+        self.upload_spent['listing_ms'] = int((self._clock() - began) * 1000)
         if entry is not None and self._believed():
             self._note('believed_model_listing',
                        f"the printer lists the file just sent: {_one_line(entry)}",
@@ -1304,8 +1384,8 @@ class PrinterLink:
                                detail=evidence)
         raise UploadFailed(f'the printer has {listed} of {total} bytes', detail=evidence)
 
-    def _note_data_tls(self, ftps):
-        """Keep, in `upload_tls_version`, the TLS version of the upload's data connection
+    def _follow_data(self, ftps, data):
+        """Hand the upload's data connection to `data` (_DataConnection), and keep, in `upload_tls_version`, the TLS version of the upload's data connection
         as the library opens it: ftplib's transfer opens it through `ntransfercmd`, which
         is wrapped on this one object for the upload (and unwrapped after), never in the
         library itself. One of the three things the plan names that can break delivery at
@@ -1321,6 +1401,7 @@ class PrinterLink:
                 self.upload_tls_version = version if isinstance(version, str) else None
             except Exception:                          # a plain socket has no version()
                 self.upload_tls_version = None
+            data.opened(conn)
             return conn, size
 
         ftps.ntransfercmd = ntransfercmd

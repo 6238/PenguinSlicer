@@ -371,18 +371,23 @@ impl Secure {
         })
     }
 
-    /// Say goodbye, as TLS does, and wait for the device's own. Without it the end of a file can
-    /// be lost.
-    pub fn goodbye(&self, left: Left) -> io::Result<()> {
-        {
-            let mut state = self.state();
-            if state.broken {
-                return Err(Unsent::Nothing.into());
-            }
-            state.tls.send_close_notify();
-            state.broken = true;
-            flush(&mut state.tls, &self.tcp, left)?;
+    /// Say goodbye, as TLS does, and end the sending side alone: what is on its way arrives, and the
+    /// device sees the end. The connection itself is ended by its drop, which loses what the device has not
+    /// read yet when something of the device's own is left unread.
+    pub fn finish(&self, left: Left) -> io::Result<()> {
+        let mut state = self.state();
+        if state.broken {
+            return Err(Unsent::Nothing.into());
         }
+        state.tls.send_close_notify();
+        state.broken = true;
+        flush(&mut state.tls, &self.tcp, left)?;
+        self.tcp.shutdown(Shutdown::Write)
+    }
+
+    /// The same, and wait for the device's own goodbye.
+    pub fn goodbye(&self, left: Left) -> io::Result<()> {
+        self.finish(left)?;
         while !self.receive(Some(left))?.is_empty() {}
         Ok(())
     }

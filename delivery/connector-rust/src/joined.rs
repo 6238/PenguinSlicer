@@ -232,7 +232,6 @@ pub fn run(start: Start) -> Result<Ended, String> {
                 })
             },
             clock: clock.clone(),
-            stop: stop.clone(),
             chance: chance.clone(),
             timing: timing.clone(),
             home: home.clone(),

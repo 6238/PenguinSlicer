@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use penguinslicer_connector::fakes::{Asked, FakeChance, FakeClock, FakePort, FakeTell, Told};
-use penguinslicer_connector::ports::{Place, Ports, PrinterEvent, Stop, WarningAnswer};
+use penguinslicer_connector::ports::{Place, Ports, PrinterEvent, WarningAnswer};
 use penguinslicer_connector::printer_link::{Around, PrinterLink, Unheard};
 use penguinslicer_connector::python_json;
 use serde_json::{Value, json};
@@ -16,7 +16,6 @@ fn main() {
     let around = Around {
         port: port.clone(),
         clock: clock.clone(),
-        stop: Stop::default(),
         chance: FakeChance::new(&[0.5]),
         tell: tell.clone(),
         hears: Arc::new(Unheard),
