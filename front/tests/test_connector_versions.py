@@ -149,6 +149,24 @@ def test_which_code_each_systems_program_is_of_is_known_and_said(tmp_path, clock
         EARLIER, EARLIER_BUILT)
 
 
+def test_every_answer_to_a_connector_names_the_program_served_for_each_system(tmp_path, clock):
+    def named(folder):
+        app = app_with(tmp_path, clock, folder)
+        relay = app.extensions["penguin_front"]["relay"]
+        relay.connector_answer = ("401 Unauthorized", [("X-PenguinSlicer-Connector", "its own")], b"")
+        refused = app.test_client().post("/printer/connector/sync")
+        relay.connector_answer = RuntimeError("a fault")
+        fault = app.test_client().post("/printer/connector/sync")
+        assert (refused.status_code, fault.status_code) == (401, 500)
+        assert "X-PenguinSlicer-Connector" not in app.test_client().get("/connector/mac").headers
+        return [answer.headers.getlist("X-PenguinSlicer-Connector") for answer in (refused, fault)]
+
+    # Read by every connector from then on: src/update_when_idle.rs, `Served::parse`.
+    line = f"linux={CODE} {BUILT}, mac={EARLIER} {EARLIER_BUILT}, windows={CODE} {BUILT}"
+    assert named(without_mac(tmp_path / "version")) == [[line], [line]]
+    assert named(None) == [[], []]
+
+
 def test_with_every_program_of_one_code_a_restart_brings_a_mac_the_new_one(tmp_path):
     version = load(make_version(tmp_path / "version"))
     assert version.restart_brings("macOS", EARLIER).code == CODE

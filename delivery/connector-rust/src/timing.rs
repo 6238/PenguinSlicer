@@ -67,6 +67,17 @@ timing! {
     request_seconds = 20.0, Wire;
     held_sync_seconds = 75.0, Wire;
 
+    // The update of a connector that runs.
+    /// The longest wait, drawn at random, between hearing of a newer program and taking it: every connector
+    /// hears of it in the same minute.
+    update_spread_seconds = 600.0, OptionOrZero;
+    /// Before the first new try of an update that failed, and the longest it grows to.
+    update_retry_seconds = 3600.0, Option;
+    update_retry_most_seconds = 86_400.0, Wire;
+    /// How long the first sync after an update waits for the printers' first word, so that none of them is
+    /// told as one that cannot be connected to.
+    first_word_seconds = 10.0, Option;
+
     // The main loop.
     /// Between two passes.
     tick_seconds = 1.0, Option;
@@ -219,6 +230,10 @@ mod tests {
             // A Prusa's, which the Python connector does not serve.
             "--prusa-look-seconds",
             "--prusa-printing-look-seconds",
+            // The update of one that runs, which the Python connector does not have.
+            "--update-spread-seconds",
+            "--update-retry-seconds",
+            "--first-word-seconds",
         ] {
             assert_eq!(timing.option(option, "0.25"), Some(Ok(())), "{option}");
         }

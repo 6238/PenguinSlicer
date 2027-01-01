@@ -13,6 +13,7 @@ mod prusas;
 mod sleeps;
 mod syncs;
 mod threads;
+mod updates;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -27,6 +28,8 @@ use crate::fakes::*;
 use crate::printer_link::{self, Unheard};
 use crate::settings::{Pairing, Settings};
 use crate::system::Threads;
+use crate::update_when_idle::SERVED_HEADER;
+use crate::update_when_idle::tests::{self as updating, FakeTake};
 
 pub const P1: &str = "p1111111111111111";
 pub const P2: &str = "p2222222222222222";
@@ -56,6 +59,8 @@ pub struct Relay {
     pub abilities: Option<String>,
     /// Answers of a route (its last word, `file` for the download) to be given first, in order.
     next: BTreeMap<&'static str, VecDeque<Reply>>,
+    /// The program it serves, as its header names it.
+    pub serves: Option<String>,
     /// A route that fails from now on.
     pub down: Option<&'static str>,
 }
@@ -102,6 +107,9 @@ pub struct Making {
     pub threads: Option<Arc<Threads>>,
     pub points: Arc<FakePoints>,
     pub looked: Arc<dyn Fn(&Picture) + Send + Sync>,
+    /// Updates itself by these steps.
+    pub take: Option<Arc<FakeTake>>,
+    pub after_update: bool,
 }
 
 pub fn printer(id: &str, serial: &str, name: &str) -> Printer {
@@ -140,6 +148,8 @@ impl Default for Making {
             threads: None,
             points: FakePoints::new(|_| Ok(())),
             looked: Arc::new(|_| {}),
+            take: None,
+            after_update: false,
         }
     }
 }
@@ -178,6 +188,7 @@ fn answered(relay: &Mutex<Relay>, request: &Request) -> Result<Answer, NoAnswer>
     };
     let abilities = relay.abilities.clone().unwrap_or_else(|| abilities::OURS.join(","));
     answer.headers.push((abilities::HEADER.into(), abilities));
+    answer.headers.extend(relay.serves.clone().map(|serves| (SERVED_HEADER.into(), serves)));
     Ok(answer)
 }
 
@@ -258,6 +269,8 @@ impl World {
             telemetry: None,
             messages: None,
             pictures: taken,
+            update: making.take.map(|take| UpdateWhenIdle::new(updating::around(&take, &clock, &tell))),
+            after_update: making.after_update,
         });
         its_loop.set(Arc::downgrade(&run_loop)).unwrap();
         let world = Arc::new(Self {

@@ -391,7 +391,8 @@ The connector reaches the relay at the front server's address (hosted, the hoste
 - **Routing.** The front server hands every request whose path begins `/printer/` to
   `relay.connector_app`, its method, path, query, headers and body unchanged, and sends back its
   answer unchanged but for the two headers it adds to every answer (`X-PenguinSlicer-Version`,
-  `Cache-Control: no-store`). No other path reaches it. Which routes exist under `/printer/`,
+  `Cache-Control: no-store`) and one it adds to these answers alone, `X-PenguinSlicer-Connector`
+  ([the program served](connector-relay.md#the-update-of-a-connector-that-runs)). No other path reaches it. Which routes exist under `/printer/`,
   their bodies and their answers are [the connector and the relay](connector-relay.md#the-routes);
   the front server needs to know none of them.
 - **No sign-in.** These requests carry no cookie. The front server applies to them none of its

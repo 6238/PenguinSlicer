@@ -232,7 +232,8 @@ then lists the printer under its printer connector.
 
 ## Bringing the printer connector up to date
 
-There is nothing to install: the printer connector brings itself up to date each time it starts.
+There is nothing to install: the printer connector brings itself up to date each time it starts,
+and while it runs.
 It asks PenguinSlicer whether there is a newer version, and if there is, it downloads it, takes it
 into use and carries on. So when PenguinSlicer says the printer connector is out of date, or that
 it needs a restart to take PenguinSlicer's update,
@@ -249,9 +250,9 @@ When the new version cannot be downloaded, the printer connector says so in one 
 `Could not update the printer connector`, and runs the version already on the computer. So a
 printer connector that was working keeps working.
 
-Because the new version arrives with each start, a printer connector that has been running for
-weeks runs the version of the day it started. A restart now and then, after PenguinSlicer has
-been updated, keeps it current.
+A printer connector that keeps running also takes a new version by itself. It waits until it has nothing
+to do and none of its printers is printing, then starts again in the same window. An older printer
+connector does this only after you have restarted it once.
 
 ## After the computer restarts
 

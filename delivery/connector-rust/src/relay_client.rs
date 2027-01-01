@@ -22,6 +22,7 @@ use crate::ports::{Answer, Fault, Fields, Http, NoAnswer, Request, WarningAnswer
 use crate::print_names::is_job_id;
 use crate::secrets::{Secret, Secrets};
 use crate::settings::{Pairing, Printer, is_id};
+use crate::update_when_idle::{SERVED_HEADER, Served};
 use crate::{python_json, version};
 
 /// The most entries read of a sync answer's `remove`, and of each of its other lists. No honest
@@ -598,6 +599,8 @@ pub struct RelayClient {
     held_sync_s: f64,
     /// The token, and what PenguinSlicer's last answer said it can do.
     state: Mutex<(String, Abilities)>,
+    /// The program PenguinSlicer serves this system, by its last answer.
+    served: Mutex<Option<Served>>,
     secrets: Arc<Secrets>,
 }
 
@@ -605,7 +608,8 @@ impl RelayClient {
     /// `request_s` and `held_sync_s` are `Timing`'s. No token is an empty one.
     pub fn new(http: Arc<dyn Http>, token: &str, request_s: f64, held_sync_s: f64) -> Self {
         let state = Mutex::new((token.to_owned(), Abilities::new()));
-        let client = Self { http, request_s, held_sync_s, state, secrets: Arc::default() };
+        let client =
+            Self { http, request_s, held_sync_s, state, served: Mutex::default(), secrets: Arc::default() };
         client.secrets.add(Secret::Token, token);
         client
     }
@@ -653,7 +657,13 @@ impl RelayClient {
         self.http.send(&Request { method, path, headers, body, timeout_s, file })
     }
 
-    /// An answer that came: a redirect is an error, and any other says what PenguinSlicer can do.
+    /// The program PenguinSlicer serves this system, as its last answer named it.
+    pub fn served(&self) -> MutexGuard<'_, Option<Served>> {
+        self.served.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// An answer that came: a redirect is an error, and any other says what PenguinSlicer can do and which
+    /// program it serves.
     fn hear(&self, shown: &str, answer: &Answer) -> Outcome<()> {
         if (300..400).contains(&answer.status) {
             return Err(RelayError::Redirected(format!(
@@ -667,6 +677,7 @@ impl RelayClient {
         let named = answer.header(abilities::HEADER);
         if named.is_some() || answer.status < 500 {
             self.state().1 = abilities::parse(named);
+            *self.served() = answer.header(SERVED_HEADER).and_then(Served::parse);
         }
         Ok(())
     }
@@ -1321,6 +1332,18 @@ mod tests {
         assert!(!client.relay_can("print_stop"));
         client.ping().unwrap_err();
         assert!(client.relay_can("print_stop") && !client.relay_can("camera_picture"));
+        assert_eq!(*client.served(), None);
+        http.answers(|_| {
+            let serves = format!("{}=0123456789ab 2026-12-23T16:00:00Z", crate::update::SYSTEM);
+            Ok(with_header(json_answer(200, &json!({})), SERVED_HEADER, &serves))
+        });
+        client.ping().unwrap();
+        assert!(client.served().is_some());
+        http.answers(|_| Ok(json_answer(502, &json!({}))));
+        client.ping().unwrap_err();
+        assert!(client.served().is_some(), "the page of a proxy says nothing of it");
+        http.answers(|_| Ok(with_header(json_answer(500, &json!({})), abilities::HEADER, "print_stop")));
+        client.ping().unwrap_err();
         http.answers(|_| Err(NoAnswer::Closed));
         client.ping().unwrap_err();
         assert!(client.relay_can("print_stop"), "no answer says nothing");

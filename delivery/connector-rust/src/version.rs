@@ -56,6 +56,13 @@ pub fn is_code_id(text: &str) -> bool {
     text.len() == CODE_LEN && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// Whether this is a build time: `2026-12-23T16:00:00Z`. Of two, the later sorts after the earlier.
+pub fn is_build_time(text: &str) -> bool {
+    const FORM: &[u8; TIME_LEN] = b"0000-00-00T00:00:00Z";
+    let fits = |(own, form): (u8, &u8)| if *form == b'0' { own.is_ascii_digit() } else { own == *form };
+    text.len() == TIME_LEN && text.bytes().zip(FORM).all(fits)
+}
+
 /// This program's code id; None when it was not packed.
 pub fn code_id() -> Option<String> {
     let stamp = read_stamp();

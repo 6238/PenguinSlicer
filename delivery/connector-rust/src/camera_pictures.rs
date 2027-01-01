@@ -139,6 +139,12 @@ impl CameraPictures {
         }
     }
 
+    /// No picture is being taken and no light put back. A light still owed to a printer that is away is in
+    /// its note, for the next start too.
+    pub fn is_idle(&self) -> bool {
+        self.0.state().work.is_empty()
+    }
+
     /// The printer is no longer held here.
     pub fn forget(&self, printer: &str) {
         let mut state = self.0.state();
