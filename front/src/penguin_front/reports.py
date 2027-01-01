@@ -62,7 +62,7 @@ WHAT = ("part_not_drawable", "storage_refused", "storage_cleared", "drawing_cont
 #: `SCREEN_HELP_LINES_PER_USER_PER_HOUR` for a user), never on the reports'.
 SCREEN_HELP_OPENED, SCREEN_HELP_LINK_FOLLOWED = "screen_help_opened", "screen_help_link_followed"
 SCREEN_HELP_LINES = (SCREEN_HELP_OPENED, SCREEN_HELP_LINK_FOLLOWED)
-#: A page load sends each line at most once per help id: 36 for its 18 help texts (*proposed*).
+#: A page load sends each line at most once per help id: 38 for its 19 help texts (*proposed*).
 SCREEN_HELP_LINES_PER_PAGE_PER_HOUR = 40
 #: Five pages' worth, whatever pages one user names (*proposed*).
 SCREEN_HELP_LINES_PER_USER_PER_HOUR = 200

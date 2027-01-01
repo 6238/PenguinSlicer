@@ -5635,6 +5635,13 @@ decision 8). A front server of before stage 3 refuses it `400` during a deploy's
 page drops that line alone. Test: `tests/test_reports_config_file.py`, against the contract's
 example, and the kinds table in `tests/test_reports.py`.
 
+**The import's line** (`reports.SLICER_PRESETS_READ`, the same rules): `slicer_presets_read`, written once
+the page has read the files of an import from Bambu Studio or Orca Slicer, with exactly the fields of
+[its contract](../contracts/wizard-front-server.md#the-pages-line-when-presets-are-read): counts under
+fixed names, the program, a version of figures and points, and names of settings. Anything else is
+`400`, so no text of a user's file can pass. A note, which sends nothing to Sentry. Test:
+`tests/test_reports_slicer_presets.py`.
+
 **The History's Download** (`reports.CONFIG_HISTORY_DOWNLOADED`, the same rules):
 `config_history_downloaded`, written once a press of an entry's Download, with exactly `entry`
 (20 characters of `a`–`z` and `0`–`9`, `reports.HISTORY_ENTRY`); never anything of the file. A

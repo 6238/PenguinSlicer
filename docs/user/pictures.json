@@ -37,6 +37,7 @@
     {"name": "for-download", "shows": "For download with one printer type", "width": 480, "pages": ["printers-section"], "reach": "for_download"},
     {"name": "filament-section", "shows": "PETG's section", "width": 480, "pages": ["filaments-and-profiles", "filaments-section"], "reach": "filament_section"},
     {"name": "add-filament-search", "shows": "Add a filament, \"PLA\" typed, two ticked", "width": 480, "pages": ["filaments-and-profiles", "filaments-section"], "reach": "add_filament_search"},
+    {"name": "slicer-import", "shows": "Import from Bambu Studio or Orca Slicer: a filament and two process presets read from one file", "width": 480, "pages": ["filaments-and-profiles", "filaments-section"], "reach": "slicer_import"},
     {"name": "profile-screen", "shows": "PETG · Structural's screen", "width": 480, "pages": ["filaments-and-profiles", "filaments-section"], "reach": "profile_screen"},
     {"name": "profile-lost-setting", "shows": "A profile with a setting PenguinSlicer no longer has", "width": 480, "pages": ["filaments-section"], "reach": "profile_lost_setting"},
     {"name": "profile-advanced", "shows": "A profile's advanced settings on the Filament tab", "width": 480, "pages": ["filaments-and-profiles", "filaments-section"], "reach": "profile_advanced"},

@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { startingChoices } from '../src/config/slicer-import/import-plan.js';
 import { createSlicerImportSection } from '../src/config/slicer-import/slicer-import.js';
 import { checkSection, filamentSectionId } from '../src/config/sections.js';
 import { createStore } from '../src/state.js';
@@ -149,6 +150,13 @@ test('a profile goes under a filament the configuration has: with the changes al
   assert.equal(added.name, 'Strong bracket');
   assert.deepEqual(added.filament_overrides, gflex.profiles[0].filament_overrides, 'it stays G-Flex PETG');
   assert.deepEqual(saves[0].line, { what: 'profile', how: 'added', name: 'Strong bracket', filament: 'G-Flex PETG' });
+});
+
+test('a process preset starts under the filament its own file brings, else the first of the import', () => {
+  const row = (id, kind, file) => ({ id, kind, file, source: id, parent: 'p' });
+  const rows = [row('fa', 'filament', 'a.zip'), row('fb', 'filament', 'b.zip'), row('pb', 'print', 'b.zip'), row('pc', 'print', 'c.json')];
+  const choices = startingChoices(rows, NEW.configuration);
+  assert.deepEqual([choices.get('pb').target, choices.get('pc').target], ['row:fb', 'row:fa']);
 });
 
 test('names: one already used is numbered, one made equal is refused under its field, and markup stays text', async () => {

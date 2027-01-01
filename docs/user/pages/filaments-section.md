@@ -5,7 +5,7 @@ A [configuration](glossary.md#configuration)'s [filaments](glossary.md#filament)
 them in the [configuration area](glossary.md#configuration-area). To make your first profile step by
 step, read [Add a filament and make your own profile](filaments-and-profiles.md).
 
-<!-- covers: screens config:filament/filament config:add_filament/search config:filament/add_profile config:filament/profile config:filament/profile_advanced -->
+<!-- covers: screens config:filament/filament config:add_filament/search config:slicer_import/presets config:filament/add_profile config:filament/profile config:filament/profile_advanced -->
 
 ## A filament's section
 
@@ -88,6 +88,62 @@ added.
 Add is off once the configuration would hold more than 20 filaments, counting those ticked, and its
 tooltip says "The configuration holds at most 20 filaments." Leaving with boxes ticked asks "Leave
 Add a filament? What you ticked is not kept."
+
+## Import from Bambu Studio or Orca Slicer
+
+![Presets read from a file, ready to add](picture:slicer-import)
+
+**Import from Bambu Studio or Orca Slicer** comes after **Add a filament** in the list of sections. It
+reads the presets you exported from either program and adds them to the configuration named in the bar.
+[Import from Bambu Studio or Orca Slicer](filaments-and-profiles.md#import-from-bambu-studio-or-orca-slicer)
+gives the steps, from the export on.
+
+**Choose files** takes one or more files that end in .json, .zip, .bbscfg, .bbsflmt, .orca_printer or
+.orca_filament. Your browser reads them. The files themselves are not sent to PenguinSlicer.
+
+Each preset it can add is a box to tick. Under its name are the preset it is based on, how many changed
+settings are taken, and what is not taken, with the reason. Each one has these fields:
+
+- **Name**, the name it gets here. A name already used gets a number after it.
+- **Filament**, for a profile: the filament it goes under, one of this import or one the configuration
+  already has.
+
+**Add** adds everything ticked in one save. If PenguinSlicer does not accept one of the presets, nothing is added and
+the message names the preset.
+
+### What an import takes
+
+- A filament preset becomes a filament, made from the filament of PenguinSlicer's
+  [catalog](glossary.md#catalog) that the preset is based on.
+- A process preset becomes a profile. Its [Layers](glossary.md#layers) are Thin, Medium or Thick,
+  whichever is nearest to the preset's layer height, and the row says which one and its height.
+- Filament settings belong to the profile here. So an imported filament's changes are in every profile
+  added with it. A filament that comes without a process preset gets one profile, named Standard, with Medium
+  layers.
+- A profile that goes under a filament you already have takes the filament settings that all of that filament's
+  profiles share.
+- A filament preset that says nothing about [High Flow](glossary.md#high-flow) nozzles changes the
+  values for a standard nozzle only, as it does in Bambu Studio and Orca Slicer.
+
+### What an import leaves out
+
+The row names each changed setting that is not taken, with one of these reasons:
+
+- Custom G-code and post-processing scripts. PenguinSlicer never takes them.
+- Line widths. PenguinSlicer sets them from the nozzle and the Layers.
+- A process preset's separate value for a High Flow nozzle. The value for a standard nozzle is used on
+  every nozzle.
+- A setting PenguinSlicer does not have, or a value it does not accept.
+- A filament's type, when it differs from the catalog filament's.
+
+Under **Cannot be added** are the presets and files that PenguinSlicer cannot take:
+
+- A printer preset. Add the printer in the [Printers section](printers-section.md) instead.
+- A preset based on one PenguinSlicer does not have, such as a preset for a printer with two nozzles, or
+  one based on another preset of your own.
+- A preset based on no other one, when PenguinSlicer cannot tell which catalog filament or which printer
+  it is for.
+- A file that is damaged, locked with a password, too large, or holds no presets.
 
 ## A profile's screen
 

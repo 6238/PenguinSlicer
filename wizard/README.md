@@ -34,7 +34,7 @@ Put back and Put back from a file; advanced settings' Filament tab and Save as p
 Settings step; and a plate that is sliced keeping its sliced file when the configuration changes
 under it, with a line and Slice again.
 Of the user documentation, built on Mon 2026-12-21 and shipped that day: the help icon on every
-screen and the help overlay with its eighteen help texts and its help lines, every link to a
+screen and the help overlay with its nineteen help texts and its help lines, every link to a
 documentation page in one place, and the command that takes the documentation's pictures
 ([The help icon and the help overlay](#the-help-icon-and-the-help-overlay)).
 Of [the printer choice](../docs/plans/2027-01-01-printer-choice-plan.md), built against stand-ins
@@ -1155,7 +1155,7 @@ on Sun 2026-12-20, from [a filament's section](../docs/specs/2026-12-15-editing-
 and [a profile's screen](../docs/specs/2026-12-15-group-profiles-design.md#a-profiles-screen-and-its-advanced-settings);
 shipped Sun 2026-12-20. The list of sections, after Printers, holds one section for each of the
 Onshape group's filaments, by name in alphabetical order under the heading "Filaments", then
-Add a filament, then the History apart at the foot.
+Add a filament, then Import from Bambu Studio or Orca Slicer, then the History apart at the foot.
 
 **A filament's section** lists the filament's profiles in the configuration's order, each row
 its name with what it is for and its Layers ("Strong parts: 6 walls, 40% infill · Medium"),
@@ -1189,6 +1189,18 @@ filament added. Add is off past 20 filaments, counting those ticked, with "The c
 holds at most 20 filaments." as its tooltip. Leaving with boxes ticked asks "Leave Add a
 filament? What you ticked is not kept." While the catalog is read the screen says "Reading
 PenguinSlicer's catalog…", and it reads the catalog again each time it opens.
+
+**Import from Bambu Studio or Orca Slicer**, after Add a filament, brings in the filament and process
+presets a user exported from either program ([its design](../docs/specs/2027-01-01-slicer-import-design.md),
+built Fri 2027-01-01, not yet shipped). The page reads the files itself and sends none of them. Each
+preset is a row to tick, with its name to change, what it is based on, how many changed settings are
+taken, and each setting not taken with the reason. A filament preset becomes a filament; a process
+preset becomes a profile under the filament chosen in its row, on the Layers nearest to its layer
+height. Presets that cannot be taken stand under "Cannot be added" with the reason. **Add** is one save
+of everything ticked, so the History shows one entry and Put back undoes it. The file comes from
+outside, so what is read of it is bounded: 1,000 entries in an archive, 32 MB unpacked in all, and
+1 MB for one preset. The log gets counts and the names of settings not taken, never a name or
+a note from the file.
 
 **A profile's screen** is one form. Its title is the profile's name, its line "Profile of
 PETG", and its back button the filament's name. It holds:
@@ -4580,7 +4592,8 @@ with the real one:
 | Before other Onshape groups, stage 1 | The configuration read in its new form and worked out from Orca's catalog for the H2S with its 0.6 mm High Flow nozzle, read again at every step move, on coming back to the page and when a menu opens; filaments by name with no colour; a new plate on PETG · Structural; the choice kept through a rename |
 | Before other Onshape groups, stage 2 | The gear and the configuration area with the Printers section and For download; the printers list; each plate's own target and nozzle chosen; the Settings step's Printer and Nozzle with the check of the profile; the Layout step's sizes and the move around the centre; the Send step's printer choice; the icon and its details for several printers. Not built: sliced files for other printer types kept beyond the page's memory |
 | Before other Onshape groups, stage 3 | A section for each filament with its profiles and its name, Remove this filament, Add a filament from the catalog; a profile's screen with its advanced settings, Add a profile and Remove this profile; the History with Download, Put back and Put back from a file, and the page's line for the file chooser; advanced settings' Filament tab and Save as profile; a profile holding a lost setting refused before the slice; a sliced plate keeping its sliced file when the configuration changes, with Slice again |
-| The user documentation | The help icon on every screen and the help overlay with eighteen help texts, its help lines, every link to a documentation page in one place, and the command that takes the documentation's pictures |
+| The user documentation | The help icon on every screen and the help overlay with nineteen help texts, its help lines, every link to a documentation page in one place, and the command that takes the documentation's pictures |
+| Import from Bambu Studio or Orca Slicer | The section that reads the files the user exported from either program and adds their filament and process presets in one save |
 | The printer choice | One Printer menu over every configuration, with filaments and profiles that follow the printer; the last printer as the start of a new plate; the gear on the top line; the plate summary on every step; sends and followed prints that name their printer's configuration |
 
 ## What is undecided or unmeasured

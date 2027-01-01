@@ -68,15 +68,17 @@ export function startingChoices(rows, configuration) {
     names.push(name);
     choices.set(row.id, { ticked, name });
   }
-  const [target] = targetsOf(rows, choices, configuration)[0];
-  const held = heldOf(target, configuration);
-  const profiles = held ? held.profiles.map((p) => p.name) : [];
-  let left = PROFILES_MAX - profiles.length;
+  const [firstTarget] = targetsOf(rows, choices, configuration)[0];
+  const profiles = new Map();      // a target's profile names, those of this import among them
   for (const row of rows.filter((r) => r.kind === 'print')) {
-    const name = uniqueName(shortName(row), profiles);
-    profiles.push(name);
-    choices.set(row.id, { ticked: left > 0, name, target });
-    left -= 1;
+    const beside = tickedFilaments(rows, choices).find((r) => r.file === row.file);
+    const target = beside ? rowTarget(beside) : firstTarget;
+    if (!profiles.has(target)) profiles.set(target, (heldOf(target, configuration)?.profiles ?? []).map((p) => p.name));
+    const own = profiles.get(target);
+    const ticked = own.length < PROFILES_MAX;
+    const name = uniqueName(shortName(row), own);
+    own.push(name);
+    choices.set(row.id, { ticked, name, target });
   }
   return choices;
 }

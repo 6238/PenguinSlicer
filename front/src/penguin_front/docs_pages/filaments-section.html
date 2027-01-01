@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="a4f60098b8e787ead992508272e7527cf0e72aab62f54884dc7d2295e2792b67">
+<meta name="penguin-docs-inputs" content="08c920098a5166772122b65401a5a5e6971ce596fbb19facb815b27e7eab7db7">
 <title>Filaments and profiles in the configuration area · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -73,9 +73,9 @@
 <a href="/docs/glossary#profile">profiles</a> are what the Settings step offers for its printers. You add and change
 them in the <a href="/docs/glossary#configuration-area">configuration area</a>. To make your first profile step by
 step, read <a href="/docs/filaments-and-profiles">Add a filament and make your own profile</a>.</p>
-<!-- covers: screens config:filament/filament config:add_filament/search config:filament/add_profile config:filament/profile config:filament/profile_advanced -->
+<!-- covers: screens config:filament/filament config:add_filament/search config:slicer_import/presets config:filament/add_profile config:filament/profile config:filament/profile_advanced -->
 <h2 id="a-filaments-section">A filament's section</h2>
-<p><img src="/docs/assets/filament-section.b37295a9e994.png" alt="A filament's section" width="480" height="640"></p>
+<p><img src="/docs/assets/filament-section.1f068716897b.png" alt="A filament's section" width="480" height="640"></p>
 <p>The configuration area lists one section for each filament, in alphabetical order under the heading
 <strong>Filaments</strong>, after <strong>Printers</strong>. Choose one to open its section.</p>
 <p><strong>Profiles</strong> lists the filament's profiles in the order the Settings step shows them. Each row gives
@@ -111,7 +111,7 @@ filament by name. The button is off for the only filament: &quot;The configurati
 filament.&quot; Parts that were set to a removed filament move to another on the Settings step, which
 says what they now use.</p>
 <h2 id="add-a-filament">Add a filament</h2>
-<p><img src="/docs/assets/add-filament-search.7fd965e83b0e.png" alt="Add a filament with a search typed and two filaments ticked" width="480" height="640"></p>
+<p><img src="/docs/assets/add-filament-search.da6426cd3349.png" alt="Add a filament with a search typed and two filaments ticked" width="480" height="640"></p>
 <p><strong>Add a filament</strong> comes after the filaments in the list of sections. Its line says, for example,
 &quot;Filaments from PenguinSlicer's catalog, for Quillmont Makers&quot;. While PenguinSlicer reads its
 catalog the screen says &quot;Reading PenguinSlicer's catalog…&quot;; it reads the catalog again each time
@@ -145,8 +145,58 @@ added.</p>
 <p>Add is off once the configuration would hold more than 20 filaments, counting those ticked, and its
 tooltip says &quot;The configuration holds at most 20 filaments.&quot; Leaving with boxes ticked asks &quot;Leave
 Add a filament? What you ticked is not kept.&quot;</p>
+<h2 id="import-from-bambu-studio-or-orca-slicer">Import from Bambu Studio or Orca Slicer</h2>
+<p><img src="/docs/assets/slicer-import.8e1a57412da8.png" alt="Presets read from a file, ready to add" width="480" height="640"></p>
+<p><strong>Import from Bambu Studio or Orca Slicer</strong> comes after <strong>Add a filament</strong> in the list of sections. It
+reads the presets you exported from either program and adds them to the configuration named in the bar.
+<a href="/docs/filaments-and-profiles#import-from-bambu-studio-or-orca-slicer">Import from Bambu Studio or Orca Slicer</a>
+gives the steps, from the export on.</p>
+<p><strong>Choose files</strong> takes one or more files that end in .json, .zip, .bbscfg, .bbsflmt, .orca_printer or
+.orca_filament. Your browser reads them. The files themselves are not sent to PenguinSlicer.</p>
+<p>Each preset it can add is a box to tick. Under its name are the preset it is based on, how many changed
+settings are taken, and what is not taken, with the reason. Each one has these fields:</p>
+<ul>
+<li><strong>Name</strong>, the name it gets here. A name already used gets a number after it.</li>
+<li><strong>Filament</strong>, for a profile: the filament it goes under, one of this import or one the configuration
+already has.</li>
+</ul>
+<p><strong>Add</strong> adds everything ticked in one save. If PenguinSlicer does not accept one of the presets, nothing is added and
+the message names the preset.</p>
+<h3 id="what-an-import-takes">What an import takes</h3>
+<ul>
+<li>A filament preset becomes a filament, made from the filament of PenguinSlicer's
+<a href="/docs/glossary#catalog">catalog</a> that the preset is based on.</li>
+<li>A process preset becomes a profile. Its <a href="/docs/glossary#layers">Layers</a> are Thin, Medium or Thick,
+whichever is nearest to the preset's layer height, and the row says which one and its height.</li>
+<li>Filament settings belong to the profile here. So an imported filament's changes are in every profile
+added with it. A filament that comes without a process preset gets one profile, named Standard, with Medium
+layers.</li>
+<li>A profile that goes under a filament you already have takes the filament settings that all of that filament's
+profiles share.</li>
+<li>A filament preset that says nothing about <a href="/docs/glossary#high-flow">High Flow</a> nozzles changes the
+values for a standard nozzle only, as it does in Bambu Studio and Orca Slicer.</li>
+</ul>
+<h3 id="what-an-import-leaves-out">What an import leaves out</h3>
+<p>The row names each changed setting that is not taken, with one of these reasons:</p>
+<ul>
+<li>Custom G-code and post-processing scripts. PenguinSlicer never takes them.</li>
+<li>Line widths. PenguinSlicer sets them from the nozzle and the Layers.</li>
+<li>A process preset's separate value for a High Flow nozzle. The value for a standard nozzle is used on
+every nozzle.</li>
+<li>A setting PenguinSlicer does not have, or a value it does not accept.</li>
+<li>A filament's type, when it differs from the catalog filament's.</li>
+</ul>
+<p>Under <strong>Cannot be added</strong> are the presets and files that PenguinSlicer cannot take:</p>
+<ul>
+<li>A printer preset. Add the printer in the <a href="/docs/printers-section">Printers section</a> instead.</li>
+<li>A preset based on one PenguinSlicer does not have, such as a preset for a printer with two nozzles, or
+one based on another preset of your own.</li>
+<li>A preset based on no other one, when PenguinSlicer cannot tell which catalog filament or which printer
+it is for.</li>
+<li>A file that is damaged, locked with a password, too large, or holds no presets.</li>
+</ul>
 <h2 id="a-profiles-screen">A profile's screen</h2>
-<p><img src="/docs/assets/profile-screen.fc796e7735df.png" alt="A profile's screen" width="480" height="640"></p>
+<p><img src="/docs/assets/profile-screen.6d505a62d92d.png" alt="A profile's screen" width="480" height="640"></p>
 <p>Choose a profile in its filament's section. The screen's title is the profile's name, the line under
 it names its filament, such as Profile of PETG, and its back button names the filament. One <strong>Save</strong>
 writes everything on it:</p>
@@ -187,7 +237,7 @@ sees the profile the next time their page reads the configuration.</p>
 one Orca Slicer takes, but that is not a print. Look closely at the first parts you print with a new
 profile.</p>
 <h2 id="a-setting-penguinslicer-no-longer-has">A setting PenguinSlicer no longer has</h2>
-<p><img src="/docs/assets/profile-lost-setting.4ffd005b7be7.png" alt="A profile with a setting PenguinSlicer no longer has" width="480" height="640"></p>
+<p><img src="/docs/assets/profile-lost-setting.d56e777ac233.png" alt="A profile with a setting PenguinSlicer no longer has" width="480" height="640"></p>
 <p>PenguinSlicer takes its list of settings from Orca Slicer, again each time it moves to a new version
 of Orca Slicer. A new version can drop a setting, rename it, or stop taking a value it took before. A
 profile someone saved earlier may then hold a change PenguinSlicer can no longer pass on.</p>
@@ -276,6 +326,7 @@ its one <strong>Save</strong> writes everything, the screen's fields and the adv
 <ul>
 <li class="docs-nav"><a href="/docs/filaments-section#a-filaments-section">A filament's section</a></li>
 <li class="docs-nav"><a href="/docs/filaments-section#add-a-filament">Add a filament</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section#import-from-bambu-studio-or-orca-slicer">Import from Bambu Studio or Orca Slicer</a></li>
 <li class="docs-nav"><a href="/docs/filaments-section#a-profiles-screen">A profile's screen</a></li>
 <li class="docs-nav"><a href="/docs/filaments-section#a-setting-penguinslicer-no-longer-has">A setting PenguinSlicer no longer has</a></li>
 <li class="docs-nav"><a href="/docs/filaments-section#add-a-profile-and-remove-this-profile">Add a profile and Remove this profile</a></li>

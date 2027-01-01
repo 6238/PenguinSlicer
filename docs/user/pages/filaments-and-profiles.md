@@ -175,6 +175,42 @@ for.
 
 The dialog then says "Saved Heavy for PETG. Everyone in Quillmont Makers can now choose it."
 
+## Import from Bambu Studio or Orca Slicer
+
+If you already tuned a filament or a way of printing in Bambu Studio or Orca Slicer, you can bring it
+over instead of typing it again. Both programs call a saved set of settings a preset. A filament preset
+becomes a filament here, and a process preset becomes a profile.
+
+First export the presets, on the computer where you made them:
+
+1. In Bambu Studio or Orca Slicer, open the File menu, then Export, then Export Preset Bundle.
+2. Choose what to export. For one printer's filament and process presets together, choose
+   Printer preset bundle in Bambu Studio or Printer config bundle in Orca Slicer. For a filament
+   alone, choose Filament presets.
+3. Tick the printers or the filaments whose presets you want.
+4. Press OK and choose a folder. The program saves a file there for each one you ticked.
+
+Then bring them into PenguinSlicer:
+
+1. In the configuration area, choose **Import from Bambu Studio or Orca Slicer**, under **Add a filament**.
+2. Press **Choose files** and pick the files you exported. You can pick several at once.
+3. Clear the tick of each preset you do not want, and change any name.
+4. For each profile, choose the **Filament** it goes under. When the same file brings a filament, that
+   filament is already chosen.
+5. Read what each preset says is not taken, and the list under **Cannot be added**.
+6. Press **Add**.
+
+![Presets read from a file, ready to add](picture:slicer-import)
+
+PenguinSlicer adds everything you ticked in one save, opens the filament, and says in green what it
+added. To undo it, [put back an earlier save](filaments-and-profiles.md#put-back-an-earlier-save).
+
+Look closely at the first print. PenguinSlicer takes the values you changed, but some things stay
+behind, such as custom G-code.
+[What an import takes](filaments-section.md#what-an-import-takes) lists them.
+
+If the file chooser does not open in Onshape's right panel, use PenguinSlicer in a browser tab.
+
 ## What other users see
 
 A save in an Onshape group's configuration changes it for everyone in the Onshape group. Other users' panels read it

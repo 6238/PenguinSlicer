@@ -514,6 +514,7 @@ In [examples/slice-http/](examples/slice-http/):
 | [bad-filament-overrides.json](examples/slice-http/bad-filament-overrides.json) | `slice.bad_filament_overrides` for a setting not offered |
 | [profiles-check-request.json](examples/slice-http/profiles-check-request.json) | The body of `POST /profiles/check` for the Settings step |
 | [profiles-check.json](examples/slice-http/profiles-check.json) | Its answer: a value past the table's bound and one past the A1's limit (`slice.setting_past_printer_limit`) |
+| [slicer-import/](examples/slicer-import/) | An import from Bambu Studio or Orca Slicer: two made-up presets in the programs' form (`process-preset.json`, `filament-preset.json`); the whole answers the page reads for them, held to the real catalog (`entries-by-name.json` and `entries-by-printer.json` of `POST /catalog/entries`, `filament-values.json`); and the body of `POST /profiles/check` their profile makes (`profiles-check-request.json`), which has no problem |
 
 The answers that carry a data contract whole have their examples beside that contract: the
 summary is [examples/sliced-file.json](examples/sliced-file.json), the table of settings

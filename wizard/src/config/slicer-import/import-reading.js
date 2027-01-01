@@ -6,8 +6,8 @@
 //       parsePreset gives them; table the table of settings in format 2; models the printer models
 //       of the configuration shown, by which the printer is chosen where a preset fits several.
 //       rows, in the order of the files:
-//         {id, kind: 'print', source, parent, printer, layers, height, layersHeight, overrides, taken, notTaken}
-//         {id, kind: 'filament', source, parent, alias, material, overrides, taken, notTaken, yours}
+//         {id, kind: 'print', file, source, parent, printer, layers, height, layersHeight, overrides, taken, notTaken}
+//         {id, kind: 'filament', file, source, parent, alias, material, overrides, taken, notTaken, yours}
 //       source being the preset's own name (its file's when it has none, `file` of the preset) and
 //       yours whether its parent fits one of `models`.
 //       refused: [{kind, source, why, parent}], why one of REFUSED
@@ -145,7 +145,7 @@ export async function findPresets({ presets, api, table, models }) {
     const rows = [];
     const refused = [];
     for (const preset of presets) {
-      const row = { id: `i${rows.length}`, kind: preset.kind, source: preset.name || preset.file, parent: preset.parent };
+      const row = { id: `i${rows.length}`, kind: preset.kind, file: preset.file, source: preset.name || preset.file, parent: preset.parent };
       if (printers.has(preset)) {
         const printer = printers.get(preset);
         const process = found.processes.get(preset.parent);
