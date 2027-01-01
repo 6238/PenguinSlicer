@@ -42,7 +42,7 @@ fn main() {
             "says" => port.says(PrinterEvent::Message(text.into())),
             "waits" => clock.advance(step[1].as_f64().unwrap()),
             "family" => link.take_family(step.get(1).filter(|family| !family.is_null())),
-            "start" => drop(link.start(text, None)),
+            "start" => drop(link.start(text, None, None)),
             "stop" => drop(link.stop()),
             "answer" => drop(link.answer_warning(WarningAnswer::Ignore, 1, "0")),
             other => panic!("no such step: {other}"),

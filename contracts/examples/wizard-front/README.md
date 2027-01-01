@@ -103,6 +103,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-send-refused-paused.json](printer-send-refused-paused.json) | The `409` answer to `POST /api/printer/deliveries`: the printer has a paused print | 5 |
 | [printer-send-job-in-flight.json](printer-send-job-in-flight.json) | The `409` answer to `POST /api/printer/deliveries`: another delivery job of the group has not ended | 5 |
 | [printer-send-nozzle-mismatch.json](printer-send-nozzle-mismatch.json) | The `409` answer to `POST /api/printer/deliveries`: the printer's nozzle is not the one the plate was sliced for | 5 |
+| [printer-send-connector-needs-restart.json](printer-send-connector-needs-restart.json) | The `409` answer to `POST /api/printer/deliveries`: the plate was sliced for another build plate than Textured PEI and the printer connector cannot name it to the printer | 5 |
 | [printer-send-filament-source-gone.json](printer-send-filament-source-gone.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source is no longer reported | 5 |
 | [printer-send-filament-source-empty.json](printer-send-filament-source-empty.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source holds no spool | 5 |
 | [printer-send-filament-source-unnamable.json](printer-send-filament-source-unnamable.json) | The `409` answer to `POST /api/printer/deliveries`: the chosen filament source is one a start cannot name | 5 |

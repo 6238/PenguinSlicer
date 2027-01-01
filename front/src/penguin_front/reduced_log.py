@@ -80,7 +80,7 @@ WORDS = _set("""
     status_port file_port port ping device previous_run command system doing grant endpoint_kind answer
     cookie home storage target when after_word context_fields workspace_or_version wvm element_kind
     failed_step units units_why field to from view drawing help docs_page
-    chooser nozzle_flow flow material filament_type format light unit limit stop signal token_key was save
+    chooser nozzle_flow build_plate flow material filament_type format light unit limit stop signal token_key was save
     on named_kind sec_fetch_site sec_fetch_dest entity_type page_kind marked scope where event_name
     kept left_out missing setting bucket model printer_model model_family limits process_word
     exception_class classes level_letters unmatched_letter types tls_version cipher key_type issuer_kind

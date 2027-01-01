@@ -12,7 +12,7 @@ HEADER = 'X-PenguinSlicer-Abilities'
 
 #: The relay's own abilities, listed on every answer. Each pull request that builds one adds its
 #: name here.
-RELAYS: tuple[str, ...] = ('camera_picture', 'connection_change',
+RELAYS: tuple[str, ...] = ('build_plate', 'camera_picture', 'connection_change',
                            'connection_value_access_code', 'connection_value_address',
                            'fault_codes', 'filament_sources', 'print_stop', 'printer_messages',
                            'printer_values', 'prusa_link', 'prusa_models', 'remove_files',
@@ -29,7 +29,9 @@ CONNECTION_VALUES = {'access_code': 'connection_value_access_code',
 #: The abilities the relay hears from a connector: its own (it reads `print_stop` to give a
 #: print stop only to a connector that can act on it, `remove_files` to name the files to
 #: remove only to a connector that removes them, `filament_sources` to let a send choose
-#: a source other than the external spool only with a connector that can start from it, and
+#: a source other than the external spool only with a connector that can start from it,
+#: `build_plate` to let a plate sliced for another build plate than Textured PEI go only to a
+#: connector that names it in the start command, and
 #: the three of a connection change to give one only to a connector that takes its values).
 HEARD: frozenset[str] = frozenset(RELAYS)
 

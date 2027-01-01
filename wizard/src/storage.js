@@ -27,6 +27,12 @@
 //                                          nozzle) and its sliced plates per printer
 //                                          type and nozzle (`slices`: {"<printer>|<nozzle_flow>":
 //                                          <slice id>}); a plate without them has none yet
+//                                          and the build plate (`build_plate`, build-plate.js's
+//                                          word; null on a new plate until it is settled, and
+//                                          absent, which means Textured PEI, from a plate stored
+//                                          before it was kept)
+//   build_plates                           the build plate the user last picked for each printer,
+//                                          {"printer/<id>" or "model/<model>": <word>}
 //   lastPrinter/<group>                    the printer id of the user's last accepted send in
 //                                          a configuration, written by a page of before and read
 //                                          only while the front server names no last printer
@@ -64,6 +70,7 @@ const PLATES = 'plates/';
 const BYTES = 'part-bytes/';
 const CHOICES = ['uploadUnits', 'currentGroup'];
 const SEEN_ENDINGS = 'seen_endings';
+const BUILD_PLATES = 'build_plates';
 const LAST_PRINTER = 'lastPrinter/';
 export const lastPrinterKey = (group) => `${LAST_PRINTER}${group}`;
 
@@ -77,6 +84,7 @@ function emptyPlate(plateId, user, group, now, settings = null) {
     format: PLATE_FORMAT, plate_id: plateId, user, group, parts: [], instances: [],
     settings: settings ?? { filament: null, profile: null, changes: {} },
     slice: null, step: 'parts', advanced: false, last_used_ms: now,
+    build_plate: null,
   };
 }
 
@@ -208,7 +216,7 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
           // included: they are the other user's work, and a page for the new user never shows it.
           if (owner !== undefined && owner !== user) {
             for (const key of await records.keys()) {
-              if (key.startsWith(PLATES) || key.startsWith(BYTES) || key.startsWith(LAST_PRINTER) || CHOICES.includes(key) || key === SEEN_ENDINGS) await records.delete(key);
+              if (key.startsWith(PLATES) || key.startsWith(BYTES) || key.startsWith(LAST_PRINTER) || CHOICES.includes(key) || key === SEEN_ENDINGS || key === BUILD_PLATES) await records.delete(key);
             }
           }
           if (owner !== user) await records.put('owner', user);
@@ -390,6 +398,19 @@ export function createStorage({ openRecords, locks, tab, clock, newId, report })
       plate = { ...plate, ...patch, last_used_ms: clock.now() };
       return writePlate();
     },
+    // The plate's build plate: null while none is settled, Textured PEI for a plate stored before.
+    buildPlate: () => (plate.build_plate === undefined ? 'textured_plate' : plate.build_plate),
+    // The build plates the user last picked, by printer.
+    async buildPlates() {
+      if (!records) return {};
+      await writing;
+      try {
+        const value = await records.get(BUILD_PLATES);
+        return isObject(value) ? value : {};
+      } catch { return {}; }
+    },
+    setBuildPlates: (value) => queue((r) => r.put(BUILD_PLATES, structuredClone(value))),
+
     // The slice id of one printer type and nozzle (sliceKey of printer-choice.js), or null to
     // forget it; written at once.
     setPlateSlice(key, sliceId) {

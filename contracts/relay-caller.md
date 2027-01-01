@@ -279,7 +279,7 @@ SlicedFile(slice: str, user_key: str, file: str, size_bytes: int, sha256: str, d
            needs: PlateNeeds | None)
 PlateNeeds(material: str | None, nozzle_diameter_mm: float | None, nozzle_flow: str | None,
            filament_id: str | None = None, filament_profile: str | None = None,
-           printer_model: str | None = None)
+           printer_model: str | None = None, build_plate: str | None = None)
 ```
 
 the slice job's id; the user key under which the front server keeps the sliced file (the
@@ -288,17 +288,18 @@ in bytes, at most 52,428,800; the SHA-256 of its bytes, 64 lowercase hexadecimal
 which the connector checks its fetch against; and the one-line description of the plate, at
 most 200 characters, which the front server wrote at the submission
 ([the rule](wizard-front-server.md#the-one-line-description-of-a-plate)); and what the plate
-needs of the printer, the six fields of the sliced file's summary
+needs of the printer, the seven fields of the sliced file's summary
 ([the sliced file](sliced-file.md#summary)),
 `nozzle_flow` being `"standard"`, `"high_flow"` or `None`, `filament_id`, `filament_profile`
 and `printer_model` (the printer type sliced for, which the relay compares with the printer's
 model for `delivery.plate_for_another_model`) `None` for a sliced file stored before they were
-written, or `None` for a sliced file whose summary carries none of the six. The front server
+written, `build_plate` [the build plate's word](plate-configuration.md#the-build-plate) or `None`, which
+means Textured PEI, or `None` for a sliced file whose summary carries none of the seven. The front server
 passes a field of the wrong type (a material or a filament id that is not a text of at most 16
 characters, a diameter that is not a positive number, a flow that is neither word, a filament
-profile or a printer type that is not a text of at most 64 characters) as `None`, with a line
+profile, a printer type or a build plate that is not a text of at most 64 characters) as `None`, with a line
 `plate_needs_unreadable`. For
-`printer` with `slice`, a sliced file whose summary carries none of the six is passed as a
+`printer` with `slice`, a sliced file whose summary carries none of the seven is passed as a
 `PlateNeeds` of `None`s, so that the verdict is given; a `slice` not found, not the
 asker's, of another group, not finished or past its keeping is passed as no `plate` at all.
 `print_from` reaches `send` only in one of its two forms: the front server answers any
@@ -577,7 +578,7 @@ print going on, from a relay before the marks of what was seen of the print),
 | `figures_given` | `true` | Present once the figures are this print's (a stage of the printer's preparation seen while the printer shows this print, or the figures moved from the first ones read: the rule of [this print's figures](wizard-front-server.md#the-printer-object)), and from then on for the rest of the print; left out before |
 | `stopped_by` | object | Who stopped the print: `{"kind": "printer"}` for a stop at the printer's screen, `{"kind": "user", "user_key", "name"}` for a print stop from PenguinSlicer; only with `ended` `"cancelled"`, and left out otherwise. A stopped print's record has `ended` `"cancelled"` with `stopped_by`, never a new value of `ended`, so that a relay of the previous deploy can read it ([delivery-record-stopped.json](examples/relay-caller/delivery-record-stopped.json)) |
 | `print_from` | object | The filament source the send named, `{"kind": "external"}` or `{"kind": "ams", "unit", "slot"}`; left out when the send named none, which means the external spool ([delivery-record-print-from.json](examples/relay-caller/delivery-record-print-from.json)) |
-| `needs` | object | What the plate needs, as the send gave it: `{"material", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it (a number JSON cannot hold is `null`); left out when the sliced file carried no needs |
+| `needs` | object | What the plate needs, as the send gave it: `{"material", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it (a number JSON cannot hold is `null`), and `build_plate` for another build plate than Textured PEI; left out when the sliced file carried no needs |
 | `printer_file` | string | The name the connector wrote on the printer, as its acknowledgement gave it; left out until then, and for good when the connector does not say it |
 | `file_removed_at` | string | When the connector said the file was removed or not found on the printer; left out until then. A delivery job whose record has a `printer_file`, has ended and has no `file_removed_at` has its file named to the connector to remove ([the connector and the relay](connector-relay.md#post-printerconnectorsync)) |
 
@@ -683,7 +684,7 @@ where the table says:
 
 | Field | Value |
 |---|---|
-| `needs` | What the plate needs, from the sliced file's summary: `{"material", "filament_id", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it (a number JSON cannot hold, or a `filament_id` that is not a text, is `null`); `null` when the sliced file carries no needs |
+| `needs` | What the plate needs, from the sliced file's summary: `{"material", "filament_id", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it (a number JSON cannot hold, or a `filament_id` that is not a text, is `null`), and `build_plate` for another build plate than Textured PEI; `null` when the sliced file carries no needs |
 | `sources` | Each filament source of the printer's last report, in the printer object's order: `{"place", "material", "profile_id", "identified", "loaded", "can_choose"}`, `profile_id` the filament profile id the printer reports for the spool and `can_choose` whether the source can be chosen (the printer object's `choosable`); `null` when the printer has sent no report, or none that lists its sources |
 | `nozzle` | The nozzle the printer reports, `{"diameter_mm", "flow"}` as the printer object's `nozzle`; `null` when not reported |
 | `preselected` | The place the relay's rule preselects for this plate from those sources at the moment of the send, the rule the printer object's `for_plate.print_from` is made by; `null` when none |

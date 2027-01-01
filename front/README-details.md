@@ -5294,7 +5294,8 @@ and then printer delivery's real one):
   the `stored` record, its `material`, `nozzle_diameter_mm`, `nozzle_flow`, `filament_id`,
   `filament_profile` and, from stage 2 before other Onshape groups, `printer_model` (the
   printer type sliced for, "Bambu Lab H2S", which the relay compares with the printer's model
-  for `delivery.plate_for_another_model`) (`NEEDS_FIELDS`) as the relay's `PlateNeeds`; a
+  for `delivery.plate_for_another_model`) and, since Fri 2027-01-01, `build_plate` (the
+  [build plate](../contracts/plate-configuration.md#the-build-plate)'s word) (`NEEDS_FIELDS`) as the relay's `PlateNeeds`; a
   summary holding none of them gives `needs` None (a sliced file of before PR-13), and one of
   before a field was recorded gives that field None (the filament profile's two: the relay
   compares by material alone; the printer type: the relay does not compare it).

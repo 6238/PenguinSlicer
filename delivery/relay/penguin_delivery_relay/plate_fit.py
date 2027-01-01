@@ -104,13 +104,40 @@ def nozzle_refusal(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle]) -> Opt
                f'the printer reports {has[0]}, {has[1]}')
 
 
+#: The build plate every connector names in its start command, whatever it is told.
+TEXTURED_PEI = 'textured_plate'
+
+
+def other_build_plate(needs: Optional[PlateNeeds]) -> Optional[str]:
+    """The word of the build plate the plate was sliced for when it is another than Textured
+    PEI, else None."""
+    word = needs.build_plate if needs is not None else None
+    return word if isinstance(word, str) and word.strip() and word != TEXTURED_PEI else None
+
+
+def build_plate_refusal(needs: Optional[PlateNeeds], *, can_name: bool,
+                        connector_name: Optional[str] = None) -> Optional[dict]:
+    """The error report of a plate sliced for another build plate than Textured PEI, for a
+    connector that does not list `build_plate` (`can_name` False) and so would tell the
+    printer to expect Textured PEI; else None."""
+    word = other_build_plate(needs)
+    if word is None or can_name:
+        return None
+    return errors.report_for_code(
+        'delivery.connector_needs_restart', variant='build_plate', name=connector_name,
+        detail=f'the plate was sliced for the build plate {word[:40]}, and the printer '
+               'connector does not list build_plate')
+
+
 def for_plate(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle], sources, *,
-              can_choose: bool, model_refusal: Optional[dict] = None) -> dict:
+              can_choose: bool, model_refusal: Optional[dict] = None,
+              connector_refusal: Optional[dict] = None) -> dict:
     """The printer object's `for_plate`: the verdict on sending this plate, with the source
     preselected and the warnings. `can_choose`: the connector lists `filament_sources`.
     `model_refusal`: the refusal for the printer's model, the plate's printer type or the
-    storage card (model_families.send_refusal), which comes before the nozzle's."""
-    refusal = model_refusal or nozzle_refusal(needs, nozzle)
+    storage card (model_families.send_refusal), which comes before the nozzle's.
+    `connector_refusal`: build_plate_refusal's, which comes after it."""
+    refusal = model_refusal or nozzle_refusal(needs, nozzle) or connector_refusal
     offered = choices(needs, sources, can_choose=can_choose)
     return {'print_from': offered.print_from, 'send_allowed': refusal is None,
             'refusal': refusal, 'warnings': offered.warnings}
@@ -246,12 +273,15 @@ def source_refusal(print_from, sources, *, can_choose: bool) -> Optional[dict]:
 
 def needs_object(needs: PlateNeeds) -> dict:
     """A delivery job's record's `needs`, each field as `PlateNeeds` has it, but a number
-    JSON cannot hold (not finite) as None."""
+    JSON cannot hold (not finite) as None, and `build_plate` only when it is another than
+    Textured PEI."""
+    build_plate = other_build_plate(needs)
     diameter = needs.nozzle_diameter_mm
     if isinstance(diameter, float) and not math.isfinite(diameter):
         diameter = None
     return {'material': needs.material, 'nozzle_diameter_mm': diameter,
-            'nozzle_flow': needs.nozzle_flow}
+            'nozzle_flow': needs.nozzle_flow,
+            **({'build_plate': build_plate} if build_plate else {})}
 
 
 def send_choice(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle], sources, print_from, *,

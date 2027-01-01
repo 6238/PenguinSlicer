@@ -1,7 +1,7 @@
 // The wording rules on every sentence the page gains in the build before other Onshape groups
 // (the plan's "The wording rules on every new sentence"; contracts/error-report.md, "Rules"): no
 // sentence calls the user's work a plate (the plate-clear line, which names the printer's own
-// plate, is allowed by name); none places the printer connector's computer by its distance from
+// plate, is allowed by name, and "build plate", the thing in the printer, everywhere); none places the printer connector's computer by its distance from
 // the printer; no contraction; no "student", "mentor" or "team"; no name in quotation marks;
 // "Onshape group", never "group" alone. Read: every export of the four files of src/sentences/,
 // and every key the units list in tests/sentence-keys/.
@@ -19,7 +19,7 @@ const UNIT_FILES = readdirSync(join(SRC, 'sentences')).filter((f) => f.endsWith(
 const NAME = 'Shop H2S';
 
 export const RULES = [
-  ['calls the work a plate', /\bplates?\b/i],
+  ['calls the work a plate', /(?<!\bbuild )\bplates?\b/i],
   ['places the computer by distance', /\b(?:beside|next to|near|by|at)\s+(?:the|its|your|a|their)\s+printers?\b/i],
   ['holds a contraction', /\b(?:\w+n['’]t|(?:it|that|there|here|what|who|let)['’]s|(?:I|you|we|they)['’](?:m|re|ll|ve|d)|(?:he|she|it)['’](?:ll|d))\b/i],
   ['says student, mentor or team', /\b(?:students?|mentors?|teams?)\b/i],

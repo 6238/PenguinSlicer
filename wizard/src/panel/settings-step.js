@@ -3,7 +3,8 @@
 // #p-profile-clears, #p-overrides with its four menus, #adv-entry and #adv-effect, and #advanced.
 // Their behaviour is settings.js's; this module draws them and passes on what the user does.
 // Every name and sentence, Orca's words for a setting included, is set as text, never as markup.
-//   - The menus in the order Printer, Nozzle, Filament, Profile (choosing a printer):
+//   - The menus in the order Printer, Nozzle, Build plate (build-plate.js; none for a printer whose
+//     build plates make no difference), Filament, Profile (choosing a printer):
 //     Printer, Nozzle and Filament the wizard's own menus of rows (pick-menu.js, rows from
 //     settings-choice.js), a filament that does not fit greyed; Printer a plain line with one
 //     printer, Printer type with none supported; over the Filament and Profile menus the name of the
@@ -45,9 +46,10 @@ import {
   chooseNozzle, chooseTarget, filamentField as filamentChoice, menuHeading, nozzleField as nozzleChoice, printerField as printerChoice,
   quietLine, replacedLine,
 } from '../settings-choice.js';
+import { buildPlateField as buildPlateChoice, chooseBuildPlate } from '../build-plate.js';
 import { configurationComing } from '../configurations.js';
 import { createSettingsWatch } from '../settings-watch.js';
-import { FILAMENT_FIELD, NOZZLE_FIELD, PRINTER_FIELD } from '../sentences/settings-sentences.js';
+import { BUILD_PLATE_FIELD, FILAMENT_FIELD, NOZZLE_FIELD, PRINTER_FIELD } from '../sentences/settings-sentences.js';
 import { createPickMenu } from './pick-menu.js';
 import { changeLine } from './summary.js';
 import { confirmation, el, message } from './telling.js';
@@ -150,7 +152,11 @@ export function createSettingsStep({
   const nozzleLine = el('p', 'grey-line field-after');
   nozzleLine.id = 'p-nozzle-line';
   nozzleField.append(nozzlePick.node, nozzleLine);
-  filamentField.before(printerField, nozzleField);
+  const buildPlateField = field(BUILD_PLATE_FIELD);
+  buildPlateField.id = 'p-build-plate-field';
+  const buildPlatePick = createPickMenu({ id: 'p-build-plate', label: BUILD_PLATE_FIELD, onPick: (word) => choose(chooseBuildPlate(store.get(), word)) });
+  buildPlateField.append(buildPlatePick.node);
+  filamentField.before(printerField, nozzleField, buildPlateField);
   const replacedBox = el('div');
   replacedBox.id = 'p-replaced';
   const orcaLine = el('p', 'grey-line orca-line');
@@ -169,7 +175,10 @@ export function createSettingsStep({
     const filaments = filamentChoice(state);
     filamentPick.set(filaments.rows, filaments.chosen, { waits: filaments.waits });
     const replaced = replacedLine(state);
-    replacedBox.replaceChildren(...(replaced ? [message({ kind: 'info', what: replaced })] : []));
+    const buildPlate = buildPlateChoice(state);
+    buildPlateField.hidden = buildPlate === null;
+    if (buildPlate) buildPlatePick.set(buildPlate.rows, buildPlate.chosen);
+    replacedBox.replaceChildren(...[replaced, buildPlate && buildPlate.line].filter(Boolean).map((what) => message({ kind: 'info', what })));
     const printer = printerChoice(state);
     printerField.firstChild.textContent = printer.label;
     printerPick.node.hidden = printer.kind === 'plain';

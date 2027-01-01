@@ -151,8 +151,8 @@ def test_every_answer_of_the_contracts_send_table_has_its_example():
             "printer-send-no-printer-status.json", "printer-send-printer-unreachable.json",
             "printer-send-state-unrecognised.json", "printer-send-refused-busy.json",
             "printer-send-refused-paused.json", "printer-send-job-in-flight.json",
-            "printer-send-nozzle-mismatch.json", "printer-send-filament-source-gone.json",
-            "printer-send-filament-source-empty.json",
+            "printer-send-nozzle-mismatch.json", "printer-send-connector-needs-restart.json",
+            "printer-send-filament-source-gone.json", "printer-send-filament-source-empty.json",
             "printer-send-filament-source-unnamable.json",
             "printer-change-rate-limited.json", "printer-rate-limited.json"} == set(SEND_ANSWERS)
 

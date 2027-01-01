@@ -233,13 +233,13 @@ def _print_from(body):
 #: material and the nozzle, the filament profile's id and short name (absent from a sliced
 #: file of before they were written, which the relay then compares by material alone), and
 #: the printer type sliced for (`printer_model`, which the relay compares with the printer's
-#: model).
+#: model), and the build plate (`build_plate`, None meaning Textured PEI).
 NEEDS_FIELDS = ("material", "nozzle_diameter_mm", "nozzle_flow", "filament_id",
-                "filament_profile", "printer_model")
+                "filament_profile", "printer_model", "build_plate")
 #: The most characters of a material, of a filament profile's id and of its name, and of the
 #: printer type sliced for, the relay is given.
 MATERIAL_CHARS, FILAMENT_ID_CHARS, FILAMENT_PROFILE_CHARS = 16, 16, 64
-PRINTER_MODEL_CHARS = 64
+PRINTER_MODEL_CHARS = BUILD_PLATE_CHARS = 64
 #: The flows a plate may need.
 FLOWS = ("standard", "high_flow")
 
@@ -253,6 +253,8 @@ def _readable(field, value):
         return isinstance(value, str) and len(value) <= FILAMENT_PROFILE_CHARS
     if field == "printer_model":
         return isinstance(value, str) and len(value) <= PRINTER_MODEL_CHARS
+    if field == "build_plate":
+        return isinstance(value, str) and len(value) <= BUILD_PLATE_CHARS
     if field == "nozzle_diameter_mm":
         return isinstance(value, (int, float)) and not isinstance(value, bool) and \
             math.isfinite(value) and value > 0

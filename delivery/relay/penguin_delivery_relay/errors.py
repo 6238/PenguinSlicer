@@ -463,6 +463,10 @@ VARIANTS = {
                    'PenguinSlicer\'s update.', 'Restart it on its computer, then try again.'),
         'camera': ('[The printer connector {name}|The printer connector] needs a restart before '
                    'it can take pictures.', 'Restart it on its computer, then try again.'),
+        # a send of parts sliced for another build plate than Textured PEI
+        'build_plate': ('[The printer connector {name}|The printer connector] needs a restart '
+                        'before it can print on the build plate these parts were sliced for.',
+                        'Restart it on its computer, then send again.'),
     },
     'delivery.connector_offline': {
         'picture': (CODES['delivery.connector_offline'].message,

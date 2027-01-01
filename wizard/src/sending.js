@@ -17,6 +17,7 @@ import { DOCS_LINKS } from './docs-links.js';
 import { filamentSourcesOf, forPlateOf, placeKey } from './printer-model.js';
 import * as T from './printer-sentences.js';
 import { DOWNLOAD } from './result-sentences.js';
+import { buildPlateOf, otherPrinterLine } from './build-plate.js';
 import { isConnected, sliceKey } from './printer-choice.js';
 import { printersListOf } from './printer.js';
 import { configurationComing } from './configurations.js';
@@ -308,6 +309,9 @@ export function createSending({
     if (base.kind !== 'slice') return base;
     const type = typeOf(entry, nozzle, c.catalogPrinters);
     let line = notPrintedOn(state, c.catalogPrinters, type, waiting ? waiting.catalog_filament : plateFilament(state)?.catalog_filament);
+    line ??= otherPrinterLine(state, {
+      type, name: entryName(entry), alias: waiting ? waiting.catalog_filament : plateFilament(state)?.catalog_filament ?? null, changes: changes(),
+    });
     const there = { ...state, plate: { ...state.plate, sliceFor: type } };
     const body = checkBody(there, changes());
     if (body && api && !line) {
@@ -361,7 +365,7 @@ export function createSending({
     if (noPrinter && v && v.kind === 'unpaired') v.message = { kind: 'warn', what: T.NO_PRINTER_WHAT, todo: noPrinter[0], more: [noPrinter[1]], link: null, download: false };
     const base = {
       rows, chosen: entry ? entryKey(entry) : null, single: entries.length < 2, label: entry ? entryName(entry) : null,
-      nozzleLines: entry && nozzle ? nozzleLinesOf(entry, nozzle) : [], lines, noPrinter,
+      nozzleLines: entry && nozzle ? nozzleLinesOf(entry, nozzle, buildPlateOf(state)) : [], lines, noPrinter,
       download: Boolean(noPrinter || (entry && entry.type)), holdsCard: false, sendOff: false, printer: entry && entry.printer ? entry.printer.id : null,
       held: Boolean(pending), configuration: entry ? entry.configuration : null,
     };
@@ -489,8 +493,9 @@ export function createSending({
   // The plate's target with its configuration and the nozzle chosen before a change of printer, for
   // Go back.
   function before(state) {
-    return { group: state.group, target: state.plate.target, nozzle: state.plate.nozzle, nozzlePreselected: state.plate.nozzlePreselected === true };
+    return { group: state.group, target: state.plate.target, nozzle: state.plate.nozzle, nozzlePreselected: state.plate.nozzlePreselected === true, ...buildPlateKept(state) };
   }
+  const buildPlateKept = ({ plate }) => ({ buildPlate: plate.buildPlate ?? null, buildPlateFor: plate.buildPlateFor ?? null });
   // Change settings on a printer type with no such nozzle: the held change is written, the target
   // before kept for Go back; the plate's target then settles to that printer type's own nozzle,
   // which the Settings step shows to be chosen.
@@ -507,7 +512,7 @@ export function createSending({
     if (!previous) return;
     const back = previous;
     previous = null;
-    store.set({ group: back.group, plate: { target: back.target, nozzle: back.nozzle, nozzlePreselected: back.nozzlePreselected, targetGone: null } });
+    store.set({ group: back.group, plate: { target: back.target, nozzle: back.nozzle, nozzlePreselected: back.nozzlePreselected, targetGone: null, ...buildPlateKept({ plate: back }) } });
     tell();
   }
   function sliceInstead(nozzle) {
@@ -688,7 +693,7 @@ export function createSending({
     }
     if (before && state.printerStatus === before.printerStatus
       && (state.printers !== before.printers || state.plate.target !== before.plate.target || state.plate.nozzle !== before.plate.nozzle
-        || state.catalogEntries !== before.catalogEntries || state.group !== before.group || state.configurations !== before.configurations
+        || state.plate.buildPlate !== before.plate.buildPlate || state.catalogEntries !== before.catalogEntries || state.group !== before.group || state.configurations !== before.configurations
         || state.configurationWaiting !== before.configurationWaiting || state.configurationOf !== before.configurationOf)) { tell(); return; }
     if (!before || state.printerStatus === before.printerStatus) return;
     // a chosen source the printer no longer reports as choosable is forgotten: the preselection

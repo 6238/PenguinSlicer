@@ -63,6 +63,7 @@ import {
   takesWaiting, waitsForSlice,
 } from './configuration.js';
 import { configurationsOf } from './configurations.js';
+import { createBuildPlate } from './build-plate.js';
 import { contextOf, createPlateTarget, targetLabel } from './plate-target.js';
 import { isNewer } from './reloading.js';
 import { retryWaitS } from './retry.js';
@@ -466,6 +467,8 @@ export async function openWizard({
   });
   // the plate's target and nozzle chosen, kept in step with the stored plate and the rule
   createPlateTarget({ store, storage });
+  // and its build plate, after the target, which it follows
+  await createBuildPlate({ store, storage, notify: (message) => panel.notify(message) }).start();
   panel.onReloadConfiguration(reloadConfiguration);
   if (doc && typeof doc.addEventListener === 'function') {
     doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') reloadConfiguration(); });

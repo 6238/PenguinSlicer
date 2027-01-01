@@ -265,6 +265,22 @@ fn a_printer_that_is_busy_or_says_what_nobody_knows_ends_the_job() {
 }
 
 #[test]
+fn a_start_names_the_build_plate_of_its_job_and_textured_pei_when_the_job_names_none() {
+    for (given, told) in [(Some("supertack_plate"), "supertack_plate"), (None, "textured_plate")] {
+        let world = with_job(|job| {
+            if let Some(word) = given {
+                job["build_plate"] = word.into();
+            }
+        });
+        world.tick(1.0);
+        let sent = world.machine().port.sent();
+        let starts: Vec<_> = sent.iter().filter(|one| matches!(one, Command::Start { .. })).collect();
+        assert_eq!(starts.len(), 1);
+        assert_eq!(crate::printer_values::message(starts[0])["print"]["bed_type"], told);
+    }
+}
+
+#[test]
 fn a_slot_emptied_before_the_start_refuses_it() {
     let world = with_job(|job| job["print_from"] = json!({"kind": "ams", "unit": 0, "slot": 1}));
     let shown = |kind: Value| {

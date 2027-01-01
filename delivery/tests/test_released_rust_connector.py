@@ -78,7 +78,7 @@ def prints(shop):
 def test_its_bambu_lab_printer_prints_from_a_send_to_its_end(shop):
     prints(shop)
     [connector] = shop.relay.printers(ALEX).body['connectors']
-    assert connector['connector']['outdated'] is False
+    assert connector['connector']['outdated'] is True       # it cannot name a build plate
     assert connector['adds'] == {'prusa': 'not_known', 'prusa_models': 'not_known'}
     assert told_of_it(shop) == []
 
@@ -120,7 +120,7 @@ def test_the_first_with_prusas_serves_the_mk3s_and_hears_nothing_of_a_later_mode
         assert first in said and later not in said and 'MK4S' not in said
         [connector] = shop.relay.printers(ALEX).body['connectors']
         assert connector['adds'] == {'prusa': 'yes', 'prusa_models': 'not_known'}
-        assert connector['connector']['outdated'] is False
+        assert connector['connector']['outdated'] is True       # it cannot name a build plate
         refused = shop.relay.add_printer(ALEX, CONNECTOR, 'Second MK4S', dict(VALUES), 'c' + '1' * 16,
                                          kind=kinds.PRUSA, model='Prusa MK4S')
         assert (refused.status, refused.body['code']) == (409, 'delivery.connector_lacks_kind')

@@ -2391,7 +2391,8 @@ class PrinterRun:
         self._before_start(job, remote_name)                             # 5a
         self._gate(job_id, remote_name)                                  # 6
         self._start(job_id, remote_name,                                 # 7
-                    job['print_from'] if 'print_from' in job else None)
+                    job['print_from'] if 'print_from' in job else None,
+                    job.get('build_plate'))
 
     def _whole_report(self):
         """Ask the printer for a whole report, through the link's one method for it
@@ -2869,7 +2870,7 @@ class PrinterRun:
             self._await_start(job_id, remote_name)
             return
 
-    def _start(self, job_id, remote_name, source=None):
+    def _start(self, job_id, remote_name, source=None, build_plate=None):
         """Past the gate: one look, no wait, then the start command or none at all.
 
         Every wait came before the gate, where a cancel still ends the job. Here the
@@ -2879,6 +2880,7 @@ class PrinterRun:
 
         `source` is the job's `print_from` (None: the job named none, and the command is
         sent as built). An AMS slot is looked for in the same picture (`_slot_empty`).
+        `build_plate` is the job's own, None being Textured PEI.
 
         The yes and the picture may be from before the computer slept: right before the
         command both must still be young, by `real_time`."""
@@ -2940,8 +2942,9 @@ class PrinterRun:
         self._tell('starting', f"job {job_id}: starting the print", delivery=job_id)
         before_state = snapshot.get('state')
         try:
-            accepted = (self.printer.start(remote_name) if source is None
-                        else self.printer.start(remote_name, source))
+            accepted = self.printer.start(
+                remote_name, *([] if source is None else [source]),
+                **({} if build_plate is None else {'build_plate': build_plate}))
         except Exception as e:
             # The command may or may not have reached the printer: never send it twice.
             # The printer's own report decides.

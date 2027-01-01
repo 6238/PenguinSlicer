@@ -202,6 +202,7 @@ class PlateNeeds:
     filament_id: str | None = None
     filament_profile: str | None = None
     printer_model: str | None = None
+    build_plate: str | None = None
 
 
 @dataclass(frozen=True)

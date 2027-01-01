@@ -19,10 +19,10 @@ from sliced_helpers import ENDED, GROUP, JOB, SUMMARY, USER, at, queued, write_s
 #: "Summary").
 NEEDS = {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow",
          "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic",
-         "printer_model": "Bambu Lab H2S"}
+         "printer_model": "Bambu Lab H2S", "build_plate": "textured_plate"}
 PLATE = relay_fake.PlateNeeds(material="PLA", nozzle_diameter_mm=0.4, nozzle_flow="high_flow",
                               filament_id="GFA00", filament_profile="Bambu PLA Basic",
-                              printer_model="Bambu Lab H2S")
+                              printer_model="Bambu Lab H2S", build_plate="textured_plate")
 NONE = relay_fake.PlateNeeds(material=None, nozzle_diameter_mm=None, nozzle_flow=None)
 HOUR = 3600
 
@@ -67,7 +67,7 @@ def test_a_summary_without_them_gives_no_needs(client, relay, bucket):
 @pytest.mark.parametrize("field, value", [("material", None), ("nozzle_diameter_mm", None),
                                           ("nozzle_flow", None), ("filament_id", None),
                                           ("filament_profile", None),
-                                          ("printer_model", None)])
+                                          ("printer_model", None), ("build_plate", None)])
 def test_a_field_given_as_null_is_none_with_no_line(client, relay, bucket, log, field,
                                                     value):
     needs = sent_needs(client, relay, bucket, **dict(NEEDS, **{field: value}))
@@ -87,7 +87,7 @@ def test_one_field_alone_still_gives_needs_the_others_none(client, relay, bucket
     ("nozzle_diameter_mm", True), ("nozzle_diameter_mm", float("inf")),
     ("nozzle_diameter_mm", float("nan")), ("nozzle_diameter_mm", [0.4]),
     ("nozzle_flow", "High Flow"), ("nozzle_flow", "Standard"), ("nozzle_flow", 1),
-    ("nozzle_flow", {"flow": "standard"}),
+    ("nozzle_flow", {"flow": "standard"}), ("build_plate", 3), ("build_plate", "p" * 65),
     ("filament_id", 99), ("filament_id", "G" * 17), ("filament_id", ["GFA00"]),
     ("filament_profile", "P" * 65), ("filament_profile", True),
     ("printer_model", "P" * 65), ("printer_model", 7),

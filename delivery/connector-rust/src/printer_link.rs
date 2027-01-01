@@ -963,14 +963,19 @@ impl PrinterLink {
 
     // -- what is sent ---------------------------------------------------------------------------------
 
-    /// Start a file that was uploaded. `named` is the job's own `print_from`.
-    pub fn start(&self, name: &str, named: Option<Source>) -> Sent {
+    /// Start a file that was uploaded. `named` is the job's own `print_from`, `build_plate` its own too.
+    pub fn start(&self, name: &str, named: Option<Source>, build_plate: Option<&str>) -> Sent {
         let command = {
             let mut state = self.state();
             state.started = Some(job_in_name(name).unwrap_or(name).to_owned());
             state.start_answer = None;
             let address = state.family.as_ref().map(|family| family.start_address).unwrap_or_default();
-            Command::Start { name: name.to_owned(), named, address }
+            Command::Start {
+                name: name.to_owned(),
+                named,
+                build_plate: build_plate.map(str::to_owned),
+                address,
+            }
         };
         let sent = self.around.port.send(&command);
         let note = {
@@ -1573,20 +1578,20 @@ mod tests {
     #[test]
     fn a_start_goes_to_the_address_of_the_family() {
         let kit = connected(None);
-        let start = |address, named| Command::Start { name: NAME.into(), named, address };
-        assert_eq!(kit.link.start(NAME, None), Sent::Left);
+        let start = |address, named| Command::Start { name: NAME.into(), named, build_plate: None, address };
+        assert_eq!(kit.link.start(NAME, None, None), Sent::Left);
         kit.link.take_family(Some(&p1()));
-        kit.link.start(NAME, SLOT_1);
+        kit.link.start(NAME, SLOT_1, None);
         assert_eq!(kit.port.sent(), [start(StartAddress::Store, None), start(StartAddress::Sdcard, SLOT_1)]);
         kit.link.disconnect();
-        assert_eq!(kit.link.start(NAME, None), Sent::No);
+        assert_eq!(kit.link.start(NAME, None, None), Sent::No);
     }
 
     #[test]
     fn the_answer_to_a_start_is_kept_for_its_job() {
         let kit = connected(Some(h2s()));
         kit.prints(answer("SUCCESS", json!("early")));
-        kit.link.start(NAME, None);
+        kit.link.start(NAME, None, None);
         assert_eq!(kit.link.start_answer("j8f3a2c1"), None, "one before any start is not ours");
         kit.prints(answer("failed", json!("mqtt message verify failed")));
         let kept =
@@ -1596,7 +1601,7 @@ mod tests {
         kit.prints(answer(&"x".repeat(200), json!(null)));
         let kept = json!({"command": "project_file", "result": "x".repeat(80)});
         assert_eq!(kit.link.start_answer("j8f3a2c1"), Some(fields(kept)));
-        kit.link.start("other-j11111111.gcode.3mf", None);
+        kit.link.start("other-j11111111.gcode.3mf", None, None);
         assert_eq!((kit.link.start_answer("j8f3a2c1"), kit.link.start_answer("j11111111")), (None, None));
         assert_eq!(kit.notes().len(), 0);
     }
@@ -1709,10 +1714,10 @@ mod tests {
         });
         let file = folder.path().join(NAME);
         kit.link.upload(&file, NAME, &Watching { progress: &|_, _| {}, cancelled: &|| false });
-        kit.link.start(&format!("{CODE}.3mf"), None);
+        kit.link.start(&format!("{CODE}.3mf"), None, None);
         kit.prints(answer("failed", json!(CODE)));
         kit.port.on_send(|_| Sent::No);
-        kit.link.start(NAME, None);
+        kit.link.start(NAME, None, None);
         let kinds = [
             "believed_model_answer",
             "believed_model_listing",

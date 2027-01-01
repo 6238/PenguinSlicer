@@ -4,7 +4,7 @@
 // H2S · …" for a printer type, "… · Nozzle not known" with no nozzle chosen). Each line is one line,
 // cut with "…" where the panel is narrow, never wrapping.
 import { nozzleWords, targetLabel } from '../plate-target.js';
-import { CHANGES_PILL, CHANGES_PILL_TIP, PARTS_AND_INSTANCES, SUMMARY_NOZZLE_NOT_KNOWN, SUMMARY_TARGET } from '../sentences.js';
+import { BUILD_PLATE_NAMES, CHANGES_PILL, CHANGES_PILL_TIP, PARTS_AND_INSTANCES, SUMMARY_BUILD_PLATE, SUMMARY_NOZZLE_NOT_KNOWN, SUMMARY_TARGET } from '../sentences.js';
 
 // One change's line: "Quality › Resolution: 0.014 mm (profile 0.012 mm)". The section and label
 // come from the table of settings, or a quick change's own words where it has one.
@@ -13,17 +13,20 @@ export function changeLine({ section, label, value, profile }) {
 }
 
 // The third line, or null while the plate has no target. A change held at the Send step for a
-// nozzle its printer type lacks (`heldTarget`, sending.js's) is named in its place.
+// nozzle its printer type lacks (`heldTarget`, sending.js's) is named in its place. The build plate ends it
+// where the printer type and nozzle give a choice of one.
 export function targetLine(plate, ctx = {}) {
   const target = plate.heldTarget ?? plate.target;
   if (!target) return null;
   const label = targetLabel(target, ctx);
-  return plate.nozzle ? SUMMARY_TARGET(label, nozzleWords(plate.nozzle)) : SUMMARY_NOZZLE_NOT_KNOWN(label);
+  if (!plate.nozzle) return SUMMARY_NOZZLE_NOT_KNOWN(label);
+  const line = SUMMARY_TARGET(label, nozzleWords(plate.nozzle));
+  return ctx.buildPlate && !plate.heldTarget ? SUMMARY_BUILD_PLATE(line, BUILD_PLATE_NAMES[ctx.buildPlate]) : line;
 }
 
 // What the summary shows for `plate`: {first, second, secondFull, pill, third}; `second` null until
 // the filament is known. `ctx` is {printers, catalogPrinters} (plate-target.js contextOf), for the
-// target's name.
+// target's name, with `buildPlate`, the word to name or null (build-plate.js buildPlateOf).
 export function summaryModel(plate, ctx = {}) {
   const count = plate.changes.length;
   return {
