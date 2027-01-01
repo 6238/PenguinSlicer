@@ -439,7 +439,8 @@ class TestPrinterLink(TempDirTestCase):
         arrived. The printer's listing decides, and nothing reaches the log as an error."""
         forwarded = []
         link = pr.PrinterLink('10.0.0.42', '01P00A', '12345678',
-                              printer_factory=FakeBambuPrinter, log=forwarded.append)
+                              printer_factory=FakeBambuPrinter, log=forwarded.append,
+                              clock=FakeClock())
         link.connect()
         link._printer.arrives_but_426 = True
         note = link.upload(self.sliced_file(), 'x.gcode.3mf')

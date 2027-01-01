@@ -10,7 +10,7 @@ import argparse
 from penguin_delivery_connector import __main__ as main_mod
 from penguin_delivery_connector import printer as pr
 
-from connector_fakes import JOB, FakePrinter
+from connector_fakes import JOB, SUFFIXED, FakePrinter
 from test_connector_cli import FakePrinterLink, RunTestCase
 from test_connector_job_flow import FlowTestCase
 
@@ -48,7 +48,7 @@ class SeamPrinter(FakePrinter):
     def whole_report(self):
         self.whole_reports += 1
 
-    def before_start(self, job):
+    def before_start(self, job, interrupted):
         self.before.append(dict(job))
         return self.refusal
 
@@ -65,7 +65,7 @@ class TestTheRunLoopsCalls(FlowTestCase):
         order = []
         original = self.relay.start_gate
         self.relay.start_gate = lambda *a: order.append('gate') or original(*a)
-        self.printer.before_start = lambda job: order.append(('before', job['id']))
+        self.printer.before_start = lambda job, interrupted: order.append(('before', job['id']))
         self.run_job()
         assert order == [('before', JOB['id']), 'gate']
         assert self.printer.starts
@@ -79,6 +79,33 @@ class TestTheRunLoopsCalls(FlowTestCase):
         assert (ok, code) == (False, 'delivery.filament_source_gone')
         assert self.relay.gates == [] and self.printer.starts == []
         assert self.printer.deleted
+
+    def wait_in_which(self, act):
+        """The link's wait before the start, which looks every second until it is interrupted,
+        with `act` done after three looks."""
+        def before_start(job, interrupted):
+            for look in range(600):
+                if interrupted():
+                    return pr.INTERRUPTED
+                if look == 3:
+                    act()
+                self.sleep(1)
+        self.printer.before_start = before_start
+        began = self.clock.now
+        self.run_job(self.loop)
+        assert self.clock.now - began <= 5
+        assert self.printer.deleted == [SUFFIXED]
+        assert self.relay.gates == [] and self.printer.starts == []
+
+    def test_a_cancel_during_the_wait_ends_the_job_cancelled_with_the_file_removed(self):
+        self.loop = self.make()
+        self.wait_in_which(lambda: self.loop.runs[0].cancel_requested.add(JOB['id']))
+        assert self.outcome() == (False, 'cancelled', 'delivery.cancelled')
+
+    def test_a_stop_during_the_wait_removes_the_file_and_leaves_the_job_for_the_next_run(self):
+        self.loop = self.make()
+        self.wait_in_which(lambda: self.loop.stopping.set())
+        assert self.relay.acks == []
 
     def test_every_whole_report_goes_through_the_link(self):
         self.run_job()

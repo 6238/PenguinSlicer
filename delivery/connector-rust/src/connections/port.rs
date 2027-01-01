@@ -84,7 +84,7 @@ impl PrinterPort for Connections {
             None => {
                 let (sentence, detail) = ("not connected".into(), String::new());
                 let outcome = Err(UploadError::Failed { sentence, detail });
-                Uploaded { outcome, tls_version: None, listing: None }
+                Uploaded::of(outcome)
             }
         }
     }

@@ -11,6 +11,7 @@ mod pairing;
 mod pictures;
 mod prusas;
 mod sleeps;
+mod starts_soon;
 mod syncs;
 mod threads;
 mod updates;
@@ -72,6 +73,11 @@ pub struct Machine {
     pub port: Arc<FakePort>,
     /// The `print` of its status, or a Prusa's messages; none while it is quiet.
     pub status: Mutex<Option<Value>>,
+    /// The `print` of its whole report, which a printer that reports only changes gives once for each time it
+    /// is asked. None for one that is not asked.
+    pub whole: Mutex<Option<Value>>,
+    /// How often it was asked when it last gave it.
+    answered: Mutex<usize>,
     /// What a start command does to it, by the file's name.
     pub on_start: Mutex<OnStart>,
 }
@@ -110,6 +116,8 @@ pub struct Making {
     /// Updates itself by these steps.
     pub take: Option<Arc<FakeTake>>,
     pub after_update: bool,
+    /// The gap between two whole reports until the printer's family is named, and the most it may be.
+    pub whole_report_s: f64,
 }
 
 pub fn printer(id: &str, serial: &str, name: &str) -> Printer {
@@ -150,6 +158,7 @@ impl Default for Making {
             looked: Arc::new(|_| {}),
             take: None,
             after_update: false,
+            whole_report_s: 30.0,
         }
     }
 }
@@ -217,11 +226,10 @@ impl World {
             let around = printer_link::Around {
                 port: machine.port.clone(),
                 clock: link_clock.clone(),
-                stop: link_clock.stop.clone(),
                 chance: link_chance.clone(),
                 tell,
                 hears: Arc::new(Unheard),
-                whole_report_s: 30.0,
+                whole_report_s: making.whole_report_s,
                 printer_wait_s: 600.0,
             };
             Serving { link: PrinterLink::new(around, printer.place(), None, None), looks: None }
@@ -319,6 +327,7 @@ impl World {
 
     fn reports(&self) {
         for machine in self.all_machines() {
+            machine.answers();
             let status = lock(&machine.status).clone();
             match status {
                 // A Prusa's: each a whole message.
@@ -412,6 +421,8 @@ impl Machine {
         let machine = Arc::new(Self {
             port: FakePort::new(),
             status: Mutex::new(Some(status("IDLE", ""))),
+            whole: Mutex::default(),
+            answered: Mutex::default(),
             on_start: Mutex::new(Box::new(|_| Sent::Left)),
         });
         let me = Arc::downgrade(&machine);
@@ -427,6 +438,19 @@ impl Machine {
             _ => Sent::Left,
         });
         machine
+    }
+
+    /// How often it was asked for its whole report.
+    pub fn asks(&self) -> usize {
+        self.port.asked().iter().filter(|asked| **asked == Asked::Report).count()
+    }
+
+    fn answers(&self) {
+        let asks = self.asks();
+        let unanswered = std::mem::replace(&mut *lock(&self.answered), asks) < asks;
+        if let Some(whole) = lock(&self.whole).clone().filter(|_| unanswered) {
+            self.port.reports(&json!({ "print": whole }));
+        }
     }
 
     pub fn shows(&self, state: &str, name: &str) {

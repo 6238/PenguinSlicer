@@ -1,13 +1,15 @@
 //! The file port: FTP inside TLS from its first byte (FTPS), one visit for each thing done, as the
 //! Python connector does it. The data connection resumes the control connection's TLS session,
-//! and says goodbye before it closes.
+//! and says goodbye before it closes. An upload's does not wait for the printer's own goodbye, and stays
+//! open until the printer has answered.
 
 use std::fs::File;
 use std::io::{self, ErrorKind, Read};
+use std::time::Instant;
 
 use super::secure::{Secure, Tls};
 use super::{Failure, Heard, Waits, each, one_line, reach, without};
-use crate::ports::{Place, PortName, Removal, Upload, UploadError, Uploaded, Watching};
+use crate::ports::{Place, PortName, Removal, Spent, Upload, UploadError, Uploaded, Watching};
 use crate::printer_values::USER;
 
 /// The size of the blocks a file goes in.
@@ -235,9 +237,8 @@ pub fn try_it(place: &Place, limit_s: f64) -> Result<(), Failure> {
 /// Send a file. What decides is the size the printer then lists, whatever it answered: an H2S was
 /// seen to answer 426 to a file it had whole.
 pub fn upload(place: &Place, waits: &Waits, heard: &Heard, upload: &Upload, watching: &Watching) -> Uploaded {
-    let mut tls_version = None;
-    let mut listing = None;
-    let outcome = send(place, waits, heard, upload, watching, &mut tls_version, &mut listing);
+    let mut seen = Seen::default();
+    let outcome = send(place, waits, heard, upload, watching, &mut seen);
     let clean = |text: String| without(&text, &place.access_code);
     let outcome = match outcome {
         Err(UploadError::Failed { sentence, detail }) => {
@@ -245,7 +246,20 @@ pub fn upload(place: &Place, waits: &Waits, heard: &Heard, upload: &Upload, watc
         }
         other => other.map(clean),
     };
-    Uploaded { outcome, tls_version, listing: listing.map(clean) }
+    let Seen { tls_version, listing, spent } = seen;
+    Uploaded { outcome, tls_version, listing: listing.map(clean), spent }
+}
+
+/// What was seen on an upload's way, however it ended.
+#[derive(Default)]
+struct Seen {
+    tls_version: Option<String>,
+    listing: Option<String>,
+    spent: Spent,
+}
+
+fn ms_since(began: Instant) -> Option<u64> {
+    u64::try_from(began.elapsed().as_millis()).ok()
 }
 
 fn send(
@@ -254,8 +268,7 @@ fn send(
     heard: &Heard,
     upload: &Upload,
     watching: &Watching,
-    tls_version: &mut Option<String>,
-    listing: &mut Option<String>,
+    seen: &mut Seen,
 ) -> Result<String, UploadError> {
     let failed = |sentence: String, detail: &str| UploadError::Failed { sentence, detail: detail.to_owned() };
     let unread = |error: io::Error| failed(format!("the file cannot be read: {}", one_line(error)), "");
@@ -266,7 +279,7 @@ fn send(
         let mut visit = Visit::begin(place, waits.file_silence_s, Some(heard)).map_err(|failure| {
             failed(format!("the printer refused the upload: {}", one_line(failure)), "")
         })?;
-        store(&mut visit, &mut file, total, &name, watching, tls_version)?
+        store(&mut visit, &mut file, total, &name, watching, seen)?
     };
     let said = match &answer {
         Ok(answer) => one_line(answer),
@@ -274,15 +287,17 @@ fn send(
     };
     let complete = said.starts_with("226");
     // By a visit of its own, since the first may have ended with the file.
+    let began = Instant::now();
     let lines = Visit::begin(place, waits.file_silence_s, Some(heard))
         .map_err(No::Failure)
         .and_then(|mut visit| visit.listing(upload.folder));
+    seen.spent.listing_ms = ms_since(began);
     let evidence = match &lines {
         Ok(_) => format!("the printer answered: {said}"),
         Err(no) => format!("the printer answered: {said}; its listing: {}", no.text()),
     };
     let found = lines.ok().and_then(|lines| listed(&lines, [upload.name, &name]));
-    *listing = found.as_ref().map(|(_, line)| one_line(line));
+    seen.listing = found.as_ref().map(|(_, line)| one_line(line));
     match found.map(|(size, _)| size) {
         Some(size) if size == total && complete => Ok(format!("the printer has all {total} bytes")),
         Some(size) if size == total => Ok(format!(
@@ -302,7 +317,7 @@ fn store(
     total: u64,
     name: &str,
     watching: &Watching,
-    tls_version: &mut Option<String>,
+    seen: &mut Seen,
 ) -> Result<Result<String, No>, UploadError> {
     if let Err(no) = visit.ask("TYPE I") {
         return Ok(Err(no));
@@ -311,7 +326,8 @@ fn store(
         Ok(data) => data,
         Err(no) => return Ok(Err(no)),
     };
-    tls_version.clone_from(&data.form().tls_version);
+    seen.tls_version.clone_from(&data.form().tls_version);
+    let began = Instant::now();
     let (mut block, mut sent) = (vec![0; BLOCK], 0);
     loop {
         if (watching.cancelled)() {
@@ -327,8 +343,9 @@ fn store(
             }
         };
         if let Err(unsent) = data.send(&block[..count], &each(visit.silence_s)) {
+            seen.spent.send_ms = ms_since(began);
             // The printer may have said why.
-            let why = visit.answer().map_err(|no| match no {
+            let why = answer_to_it(visit, &mut seen.spent).map_err(|no| match no {
                 No::Answer(answer) => No::Answer(answer),
                 No::Failure(_) => io::Error::from(unsent).into(),
             });
@@ -337,10 +354,25 @@ fn store(
         sent += count as u64;
         (watching.progress)(sent, total);
     }
-    // Whether it went well is the listing's to say.
-    let _ = data.goodbye(&each(visit.silence_s));
+    seen.spent.send_ms = ms_since(began);
+    let began = Instant::now();
+    // Whether it went well is the listing's to say. A P1P was BELIEVED, on Fri 2027-01-01, to answer the
+    // goodbye only once the connection ends, so its own is not waited for.
+    let _ = data.finish(&each(visit.silence_s));
+    seen.spent.close_ms = ms_since(began);
+    let answer = answer_to_it(visit, &mut seen.spent);
+    // Not before the answer: an end with the printer's session tickets unread is a reset, which takes what
+    // the printer has not read yet.
     drop(data);
-    Ok(visit.answer())
+    Ok(answer)
+}
+
+/// The printer's answer to a transfer.
+fn answer_to_it(visit: &mut Visit, spent: &mut Spent) -> Result<String, No> {
+    let began = Instant::now();
+    let answer = visit.answer();
+    spent.answer_ms = ms_since(began);
+    answer
 }
 
 /// Remove a file. The printer's answer decides, and never a listing, which may spell a name

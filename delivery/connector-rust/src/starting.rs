@@ -11,7 +11,7 @@ use crate::last_connection;
 use crate::looking::{self, Hearing, Listen, Looking, Searcher};
 use crate::observe::Network;
 use crate::paths::Home;
-use crate::ports::{Chance, Clock, Fields, PrinterEvent, PrinterPort, Runner, Stop, Tell};
+use crate::ports::{Chance, Clock, Fields, PrinterEvent, PrinterPort, Runner, Tell};
 use crate::printer_link::{self, Hears, PrinterLink, Unheard};
 use crate::printer_messages::PrinterMessages;
 use crate::run_loop::{Serving, StartPrinter};
@@ -31,7 +31,6 @@ pub struct Around {
     /// Makes the connections to a printer, not yet begun.
     pub port: Box<MakePort>,
     pub clock: Arc<dyn Clock>,
-    pub stop: Stop,
     pub chance: Arc<dyn Chance>,
     pub timing: Timing,
     pub home: PathBuf,
@@ -87,7 +86,6 @@ fn started(
         printer_link::Around {
             port: (around.port)(printer),
             clock: around.clock.clone(),
-            stop: around.stop.clone(),
             chance: around.chance.clone(),
             tell: tell.clone(),
             hears,

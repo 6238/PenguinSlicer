@@ -150,13 +150,64 @@ def test_a_family_not_known_is_read_as_one_that_reports_changes():
 def test_a_report_from_before_the_request_does_not_count():
     printer = Printer(P1_FAMILY, answer={**WHOLE, 'ams': ams(tray_1_type='')})
     pushall_counter(printer)
-    # The request is held by the gate (the connection's went a moment ago); meanwhile a
-    # whole report arrives on its own, before the request: it is not the fresh one.
+    # A whole report arrives on its own, before the request: it is not the fresh one.
     printer.say({**WHOLE}, 0)
     refusal = printer.link.before_start(dict(JOB, print_from=SLOT_1))
     assert refusal['code'] == 'delivery.filament_source_empty'
     assert printer.library_requests == 1
-    assert sum(printer.sleeps) >= 300               # waited for the gate to open
+
+
+def test_a_start_soon_after_the_connection_asks_at_once_and_only_once():
+    printer = Printer(P1_FAMILY)
+    pushall_counter(printer)
+    printer.clock.advance(210)                       # as on Fri 2027-01-01, a P1P
+    assert printer.link.before_start(dict(JOB, print_from=SLOT_1)) is None
+    assert (printer.library_requests, printer.sleeps) == (1, [1.0])
+    # And a second send soon after the first.
+    printer.clock.advance(60)
+    assert printer.link.before_start(dict(JOB, print_from=SLOT_1)) is None
+    assert (printer.library_requests, printer.sleeps) == (2, [1.0, 1.0])
+
+
+def test_the_gap_begins_anew_at_a_starts_request_and_every_other_keeps_to_it():
+    printer = Printer(P1_FAMILY)
+    pushall_counter(printer)
+    printer.clock.advance(100)
+    printer.link.whole_report()                      # held, and then the start's stands for it
+    assert printer.library_requests == 0
+    assert printer.link.before_start(dict(JOB)) is None
+    assert printer.library_requests == 1
+    printer.link.whole_report()
+    printer.clock.advance(298)
+    printer.link.snapshot()
+    assert printer.library_requests == 1             # 299 s after the start's
+    printer.clock.advance(1)
+    printer.link.snapshot()
+    assert printer.library_requests == 2
+
+
+def test_a_start_while_the_connection_is_lost_asks_as_soon_as_it_is_back():
+    printer = Printer(P1_FAMILY)
+    pushall_counter(printer)
+    printer.mqtt.drops()
+    sleep = printer.link._sleep
+
+    def back_after_five(seconds):
+        sleep(seconds)
+        if len(printer.sleeps) == 5:
+            assert printer.library_requests == 0
+            printer.mqtt.attempt_connects()
+    printer.link._sleep = back_after_five
+    assert printer.link.before_start(dict(JOB)) is None
+    assert (printer.library_requests, len(printer.sleeps)) == (1, 6)
+
+
+def test_an_interrupted_wait_ends_at_its_next_look():
+    printer = Printer(P1_FAMILY, answer=None)
+    pushall_counter(printer)
+    word = printer.link.before_start(dict(JOB), interrupted=lambda: len(printer.sleeps) == 3)
+    assert word is pr.INTERRUPTED and printer.sleeps == [1.0] * 3
+    assert printer.library_requests == 1
 
 
 def test_no_fresh_report_within_the_wait_ends_the_job_unstarted():

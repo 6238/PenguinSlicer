@@ -4,7 +4,7 @@ use super::*;
 use crate::connections::certificate;
 use crate::fakes::{Asked as PortAsked, FakeChance, FakeClock, FakePort, FakeRunner, FakeTell, Folder, Told};
 use crate::observe::fakes::{FakeNetwork, Login, Look, There, another, paired, recorded, tools};
-use crate::ports::{ConnectReason, Stop};
+use crate::ports::ConnectReason;
 use crate::printer_link;
 use crate::settings::Settings;
 use crate::system_check::System;
@@ -75,7 +75,6 @@ impl Computer {
         let around = printer_link::Around {
             port: port.clone(),
             clock: clock.clone(),
-            stop: Stop::default(),
             chance: FakeChance::new(&[0.0]),
             tell: tell.clone(),
             hears: hearing.clone(),
