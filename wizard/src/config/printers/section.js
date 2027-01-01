@@ -1,6 +1,6 @@
 // The Printers section of the configuration area (several printers' details, "The Printers
-// section"), in the interface of ../sections.js: the rows of printer connectors and printers
-// (`list`), a printer's screen (`printer`), a printer connector's screen (`connector`), the task
+// section"), in the interface of ../sections.js: the lists of printers and of printer
+// connectors (`list`), a printer's screen (`printer`), a printer connector's screen (`connector`), the task
 // Add a printer connector (`pair`) and the task Add a printer (`add`). Each screen draws in the
 // host the area's frame gives it, reads the printers list of the configuration shown from the host's
 // state (`printers`, ../view.js over the list printer.js's createPrintersList fills) and writes through the printer routes; nothing here goes through
@@ -69,14 +69,13 @@ export function createPrintersSection({ clock, printersList = null, offsetMin, f
         parts.push(note(P.PRINTERS_BEING_UPDATED, 'amber'));
       } else {
         const rows = connectorRows(printers, catalogPrintersOf(state), timing(store));
+        // with no printer connector there is neither a printer nor a way to add one
+        if (rows.length) parts.push(heading(PRINTERS_LABEL, 'cfg-grp-printers'));
+        for (const p of rows.flatMap((c) => c.printers)) parts.push(openRow(p.name, p.lines, () => host.open(SECTION, 'printer', { id: p.id }), p.supported ? '' : 'unsupported'));
+        for (const c of rows) parts.push(quiet(P.ADD_PRINTER_TO(c.name), 'cfg-add', () => host.open(SECTION, 'add', { connector: c.id })));
+        parts.push(heading(P.CONNECTORS_HEADING));
         if (!rows.length) parts.push(el('p', 'cfg-empty', P.PRINTERS_NONE), note(P.PRINTERS_NONE_HOW, 'cfg-empty-how'));
-        for (const c of rows) {
-          parts.push(openRow(c.name, [{ text: P.CONNECTOR_ROW_LINE(c.status), amber: false }], () => host.open(SECTION, 'connector', { id: c.id }), 'cfg-conn'));
-          const under = el('div', 'cfg-under');
-          for (const p of c.printers) under.append(openRow(p.name, p.lines, () => host.open(SECTION, 'printer', { id: p.id }), p.supported ? '' : 'unsupported'));
-          under.append(quiet(P.ADD_PRINTER_TO(c.name), 'cfg-add', () => host.open(SECTION, 'add', { connector: c.id })));
-          parts.push(under);
-        }
+        for (const c of rows) parts.push(openRow(c.name, [{ text: c.status, amber: false }], () => host.open(SECTION, 'connector', { id: c.id }), 'cfg-conn'));
         parts.push(quiet(P.ADD_A_CONNECTOR, 'cfg-add', () => host.open(SECTION, 'pair')));
       }
       body.replaceChildren(...parts);

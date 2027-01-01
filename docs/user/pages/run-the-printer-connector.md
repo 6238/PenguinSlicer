@@ -228,7 +228,7 @@ If the printer is not listed after the restart, add it again: open the configura
 the gear, choose the same configuration in its bar, and choose **Printers**. If the printer connector itself is not listed, choose
 **Add a printer connector** and type the pairing code its window shows. Then add the printer, as
 [Add the printer](set-up-a-printer.md#add-the-printer) on page 2 says. The **Printers** section
-then lists the printer under its printer connector.
+then lists the printer.
 
 ## Bringing the printer connector up to date
 

@@ -241,7 +241,7 @@ only starting the printer connector again.
 
 ## Add the printer
 
-1. In the **Printers** section, under the printer connector Shop, choose the line Add a printer
+1. In the **Printers** section, choose the line Add a printer
    to Shop. The screen **Add a printer** opens.
 2. Under **Kind of printer**, choose Bambu Lab, which is chosen already, or the model of your
    Prusa.
@@ -346,8 +346,8 @@ sizes PenguinSlicer slices for on each model.
 
 ## When the setup is done
 
-In the **Printers** section, Shop is listed as Online with Shop H2S under it, showing its model,
-the word Free and how many nozzles it has. The picture shows a second printer as well, Lab P1S,
+In the **Printers** section, Shop H2S is listed with its model, the word Free and how many nozzles it
+has, and below it the printer connector Shop is listed as Online. The picture shows a second printer as well, Lab P1S,
 added the same way. At the top of the panel, the
 [printer-status icon](glossary.md#printer-status-icon) shows **Free** in place of
 **No printer**, and everyone in Quillmont Makers sees the same.

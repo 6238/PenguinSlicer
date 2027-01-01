@@ -1,8 +1,8 @@
 # Printers, printer connectors and nozzles in the configuration area
 
 The Printers section of the [configuration area](glossary.md#configuration-area) lists the printers
-of the [configuration](glossary.md#configuration) shown, each under the
-[printer connector](glossary.md#printer-connector) that reaches it, and below them the
+of the [configuration](glossary.md#configuration) shown, below them the
+[printer connectors](glossary.md#printer-connector) that reach them, and last the
 [printer types](glossary.md#printer-type) you slice for without sending. This is where printers are added, renamed, given their nozzles and
 removed. The bar at the top names the configuration shown, and its menu shows another
 ([The configuration shown](configuration-area.md#the-configuration-shown)). For the first setup from start to finish, read [Set up a printer](set-up-a-printer.md).
@@ -18,11 +18,17 @@ MK3S+ you read only its IP address there, and on the other models the username a
 
 ## The rows
 
-![The Printers section with the printer connector Shop and two printers under it](picture:printers-rows)
+![The Printers section with two printers and the printer connector Shop](picture:printers-rows)
 
-The section lists the configuration's printer connectors by name, with each one's printers under
-it and a button to add a printer to it. **Add a printer connector** and the list **For download**
-come last.
+The section has three lists, one below the other:
+
+- **Printers**: every printer of the configuration, then a line to add a printer to each printer
+  connector, such as Add a printer to Shop. In a narrow panel the name of this list is the one in the bar
+  at the top.
+- **Printer connectors**: every printer connector of the configuration, then
+  **Add a printer connector**.
+- **For download**: the printer types you slice for without sending, then
+  **Add a printer type for download**.
 
 A printer connector's row gives its name and its status:
 
@@ -39,6 +45,8 @@ as Bambu Lab H2S · Free · 2 nozzles. The state uses the words of the
 print when one is going, such as Printing 61%, Sam Rivera. A printer whose fitted nozzle
 PenguinSlicer does not know yet shows Nozzle not known in place of the count. See
 [The printer-status icon and the printer details](printer-status.md#every-state) for every state.
+When the configuration has more than one printer connector, the row also names the printer's own, such
+as On Shop.
 
 A printer's row can carry a line in amber:
 
@@ -54,7 +62,7 @@ A printer's row can carry a line in amber:
   are one printer, remove one of them." One printer added on two printer connectors would be
   reached two ways at once, so PenguinSlicer points it out.
 
-With nothing paired, the section says "No printer connector is paired yet." and "A printer
+With nothing paired, there is no list of printers, and **Printer connectors** says "No printer connector is paired yet." and "A printer
 connector is the program that links PenguinSlicer to the printers on its network. Pair one, then
 add its printers."
 

@@ -814,7 +814,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       {
         "p": [
           {
-            "text": "Here you see the printer connectors of the configuration named in the bar, each with its printers under it. A printer connector is the small program that links PenguinSlicer to the printers on its network."
+            "text": "Here you see the printers of the configuration named in the bar, and below them its printer connectors. A printer connector is the small program that links PenguinSlicer to the printers on its network."
           }
         ]
       },
@@ -833,7 +833,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "bold": "Add a printer connector"
             },
             {
-              "text": " to pair a new one, then add its printers under it."
+              "text": " to pair a new one, then add its printers."
             }
           ],
           [
@@ -861,7 +861,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Printers, printer connectors and nozzles in the configuration area",
       "href": "/docs/printers-section"
     },
-    "source": "0dec51972ecf19d35989481dc6c6368ab2e238513b7a553f23269c8a24e8d45b"
+    "source": "62c520a13d53ae59fd16388b97aeed9ea2c03a6152670da1e431fdd5f860bd3f"
   },
   "config-profile": {
     "title": "A profile",

@@ -173,11 +173,13 @@ export function twoConnectorLines(printer, printers) {
     });
 }
 
-// The rows of the Printers section: each printer connector by name, with its printers by name.
+// The rows of the Printers section: each printer connector by name, with its printers by name, which
+// name it when there are several.
 // [{id, name, status, online, printers: [{id, name, supported, lines: [{text, amber}]}]}]
 export function connectorRows(list, catalogPrinters, timing = {}) {
   const printers = list.printers ?? [];
-  return [...(list.connectors ?? [])].sort(byName).map((c) => ({
+  const connectors = [...(list.connectors ?? [])].sort(byName);
+  return connectors.map((c) => ({
     id: c.id,
     name: c.name,
     status: connectorStatus(c, timing),
@@ -187,6 +189,7 @@ export function connectorRows(list, catalogPrinters, timing = {}) {
       const lines = notSupported
         ? [{ text: notSupported, amber: true }]
         : [{ text: P.PRINTER_ROW_LINE(p.model, stateWord(p, timing), P.NOZZLE_COUNT((p.nozzles ?? []).length)), amber: false }];
+      if (connectors.length > 1) lines.push({ text: P.PRINTER_ROW_CONNECTOR(c.name), amber: false });
       for (const text of twoConnectorLines(p, printers)) lines.push({ text, amber: true });
       return { id: p.id, name: p.name, supported: !notSupported, lines };
     }),
@@ -209,7 +212,7 @@ export function printerTitleLine(printer, connector, { valuesShown = false, cata
 
 // The line under a printer connector's title, and the one below it.
 export function connectorTitleLine(connector, timing = {}) {
-  return P.CONNECTOR_ROW_LINE(connectorStatus(connector, timing));
+  return P.CONNECTOR_TITLE_LINE(connectorStatus(connector, timing));
 }
 export function connectorAboutLine(connector, { offsetMin } = {}) {
   const parts = [];

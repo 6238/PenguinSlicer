@@ -2038,14 +2038,18 @@ printer routes, never through the configuration's save; after each write it asks
 the specs do not quote is marked "(the build's)" there. No sentence puts a printer connector's
 name in quotation marks.
 
-- **The rows** (`connectorRows`): each printer connector by name with "Printer connector ·
-  <status>", its status "Online", "Offline since 11:12 am", "Offline since at least …", "Offline",
-  "Not heard from since it was paired" or "Pairing"; its printers by name with "<model> · <state>
-  · <n> nozzles", the state the icon's word ("Printing 61%, Sam Rivera", "…, you", "Nozzle not
-  known"). A printer that is not supported has the amber line of its standing; a model not yet
+- **The rows** (`connectorRows`), in two lists, each under an `h3` as For download is. "Printers": the
+  printers by name, those of one printer connector together, the printer connectors by name, with
+  "<model> · <state> · <n> nozzles", the state the icon's word ("Printing 61%, Sam Rivera", "…, you",
+  "Nozzle not known"), and "On <connector>" only when there are several; then "Add a printer to
+  <connector>" for each. Below 480 px this heading is shown to screen readers only
+  (`.cfg-grp-printers`), since the band's menu says Printers directly above it, and with no printer
+  connector it is left out. "Printer connectors": each by name with its status, "Online", "Offline since
+  11:12 am", "Offline since at least …", "Offline", "Not heard from since it was paired" or "Pairing";
+  then "Add a printer connector". A printer that is not supported has the amber line of its standing; a model not yet
   printed on has the first-prints line; two printers of one model whose serial numbers end alike
-  on two printer connectors have both lines of the warning. With no printer connector: "No
-  printer connector is paired yet." and its explanation. Before the list's first answer: "Reading
+  on two printer connectors have both lines of the warning. With no printer connector, under "Printer
+  connectors": "No printer connector is paired yet." and its explanation. Before the list's first answer: "Reading
   the printers…". Against a front server of before (the list's `before`): "PenguinSlicer is being
   updated. Open this screen again in a minute.".
 - **A printer's screen** (`printer-form.js`), one form: Name (1 to 40 characters, `NAME_MAX`,

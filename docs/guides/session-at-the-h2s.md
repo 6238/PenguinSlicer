@@ -334,7 +334,7 @@ the delivery job's lines, the connector's notes, and the printer's messages.
 - [ ] **The restart after the update** (first, before anything else): restart the printer
       connector as
       [After the update: getting your printer back](../user/pages/run-the-printer-connector.md#after-the-update-getting-your-printer-back)
-      says. The H2S is listed in the Printers section under the printer connector with its
+      says. The H2S is listed in the Printers section with its
       name and its nozzle, without pairing again, and a send goes through. If a print was
       going at the update, note how its card ended. Shown only against the simulated printer
       so far.

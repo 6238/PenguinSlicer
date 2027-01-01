@@ -90,6 +90,12 @@
 #wizard .cfg-kind[hidden] { display: none; }
 #wizard .cfg-kind b { color: #1f2328; font-weight: var(--weight-strong); }
 #wizard .cfg-grp { font-weight: var(--weight-strong); font-size: var(--text-lead); line-height: var(--lh-lead); margin: 16px 0 8px; }
+#wizard .cfg-own > .cfg-grp:first-child { margin-top: 0; }
+/* below 480 px the band's menu already says Printers directly above the list of printers: its heading is
+   left to screen readers */
+@container wiz (max-width: 479.98px) {
+  #wizard .cfg-grp-printers { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+}
 #wizard .cfg-note { font-size: var(--text-small); line-height: var(--lh-small); color: #57606a; margin: 4px 0 0; overflow-wrap: anywhere; }
 #wizard p.cfg-note { margin: 0 0 8px; }
 #wizard .cfg-note.amber, #wizard .cfg-row small.amber { color: #9a6700; }

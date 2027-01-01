@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="641d8c51394d2ef1ddd83334c81cbe3fff4b84d03fda0ae8c73cb916f59a3f3c">
+<meta name="penguin-docs-inputs" content="ef3d3d43b5ab56a897014e7c05ed00a0701defe6c316044d7222482cd518dc91">
 <title>Printers, printer connectors and nozzles in the configuration area · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -70,8 +70,8 @@
 <p class="docs-crumb">Reference · The configuration area</p>
 <h1 id="printers-printer-connectors-and-nozzles-in-the-configuration-area">Printers, printer connectors and nozzles in the configuration area</h1>
 <p>The Printers section of the <a href="/docs/glossary#configuration-area">configuration area</a> lists the printers
-of the <a href="/docs/glossary#configuration">configuration</a> shown, each under the
-<a href="/docs/glossary#printer-connector">printer connector</a> that reaches it, and below them the
+of the <a href="/docs/glossary#configuration">configuration</a> shown, below them the
+<a href="/docs/glossary#printer-connector">printer connectors</a> that reach them, and last the
 <a href="/docs/glossary#printer-type">printer types</a> you slice for without sending. This is where printers are added, renamed, given their nozzles and
 removed. The bar at the top names the configuration shown, and its menu shows another
 (<a href="/docs/configuration-area#the-configuration-shown">The configuration shown</a>). For the first setup from start to finish, read <a href="/docs/set-up-a-printer">Set up a printer</a>.</p>
@@ -83,10 +83,17 @@ the printer's screen, it means the touchscreen. A Prusa has a screen of its own 
 MK3S+ you read only its IP address there, and on the other models the username and password as well.</p>
 <!-- covers: screens config:printers/list config:printers/printer config:printers/connector config:printers/pair config:printers/add config:printers/add_download -->
 <h2 id="the-rows">The rows</h2>
-<p><img src="/docs/assets/printers-rows.4916d24e2fdd.png" alt="The Printers section with the printer connector Shop and two printers under it" width="480" height="640"></p>
-<p>The section lists the configuration's printer connectors by name, with each one's printers under
-it and a button to add a printer to it. <strong>Add a printer connector</strong> and the list <strong>For download</strong>
-come last.</p>
+<p><img src="/docs/assets/printers-rows.79097da1538c.png" alt="The Printers section with two printers and the printer connector Shop" width="480" height="640"></p>
+<p>The section has three lists, one below the other:</p>
+<ul>
+<li><strong>Printers</strong>: every printer of the configuration, then a line to add a printer to each printer
+connector, such as Add a printer to Shop. In a narrow panel the name of this list is the one in the bar
+at the top.</li>
+<li><strong>Printer connectors</strong>: every printer connector of the configuration, then
+<strong>Add a printer connector</strong>.</li>
+<li><strong>For download</strong>: the printer types you slice for without sending, then
+<strong>Add a printer type for download</strong>.</li>
+</ul>
 <p>A printer connector's row gives its name and its status:</p>
 <ul>
 <li><strong>Online</strong>: PenguinSlicer heard from it within the last 2 minutes.</li>
@@ -101,7 +108,9 @@ as Bambu Lab H2S · Free · 2 nozzles. The state uses the words of the
 <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top of the panel, with who sent the
 print when one is going, such as Printing 61%, Sam Rivera. A printer whose fitted nozzle
 PenguinSlicer does not know yet shows Nozzle not known in place of the count. See
-<a href="/docs/printer-status#every-state">The printer-status icon and the printer details</a> for every state.</p>
+<a href="/docs/printer-status#every-state">The printer-status icon and the printer details</a> for every state.
+When the configuration has more than one printer connector, the row also names the printer's own, such
+as On Shop.</p>
 <p>A printer's row can carry a line in amber:</p>
 <ul>
 <li>For a model PenguinSlicer cannot send to, the reason, in place of the model, state and count. For
@@ -116,7 +125,7 @@ prints.&quot; Here the printer's own screen is the one on the printer itself. Se
 are one printer, remove one of them.&quot; One printer added on two printer connectors would be
 reached two ways at once, so PenguinSlicer points it out.</li>
 </ul>
-<p>With nothing paired, the section says &quot;No printer connector is paired yet.&quot; and &quot;A printer
+<p>With nothing paired, there is no list of printers, and <strong>Printer connectors</strong> says &quot;No printer connector is paired yet.&quot; and &quot;A printer
 connector is the program that links PenguinSlicer to the printers on its network. Pair one, then
 add its printers.&quot;</p>
 <p>While the list is first read it says &quot;Reading the printers…&quot;. If PenguinSlicer is being updated at
@@ -439,7 +448,7 @@ press Add printer again.&quot;</li>
 value PrusaLink itself would refuse. Look for a character too many or too few.</li>
 </ul>
 <h2 id="for-download">For download</h2>
-<p><img src="/docs/assets/for-download.46e85b36ea43.png" alt="For download with one printer type" width="480" height="640"></p>
+<p><img src="/docs/assets/for-download.150751047b44.png" alt="For download with one printer type" width="480" height="640"></p>
 <p><strong>For download</strong> lists the configuration's printer types, which you slice for
 without PenguinSlicer sending to them, each with one nozzle, such as Bambu Lab X1 Carbon, 0.4 mm
 standard nozzle. Use it for a printer PenguinSlicer cannot send to yet, such as a Bambu Lab P2S, or
