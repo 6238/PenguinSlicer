@@ -667,7 +667,7 @@ other line here holds a name.
 One line for each line of a batch the front server keeps. Its `event` is `panel_` and the
 line's `kind`: `panel_opened`, `panel_signin_window`, `panel_signin_check`,
 `panel_storage_access`, `panel_script_fault`, `panel_message_heard`, `panel_message_sent`, `panel_user_guard`,
-`panel_group_chosen`, `panel_pick_heard`, `panel_pick_sent`, `panel_pick_repeat`,
+`panel_group_chosen` (a page of before only), `panel_pick_heard`, `panel_pick_sent`, `panel_pick_repeat`,
 `panel_pick_ended`,
 `panel_width`. Its fields are `page_id`, `seq`, `at_ms`, then `user_key` (or `signed_in`
 false, without a sign-in), `page_version` when `X-PenguinSlicer-Page` has the version's

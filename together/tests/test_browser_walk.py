@@ -19,9 +19,9 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     reports_before = len(wizard_front.running.events("failure_report"))
     w = shared_wizard()
     # Who the user is and the configuration, as the front server answers them: the development
-    # identity, and the built-in default, which the header names.
+    # identity, and the built-in default, in Only me since there is no printer.
     assert w.run("return wizard.store.get().user;") == {"id": "dev-user", "name": "Development User"}
-    assert w.run("return wizard.store.get().group;") == "dev-group"
+    assert w.run("return wizard.store.get().group;") == "dev-user"
     table = w.run("return wizard.store.get().settingsTable.settings.length;")
     assert table > 300, "the real table of settings, not the hand-written example"
     # The page read the table in format 2 and the configuration with `shape=new` through the real
@@ -71,7 +71,7 @@ def test_a_user_adds_parts_lays_them_out_slices_inspects_the_preview_and_downloa
     # design, which point to the printer-status icon (the page reads the printers list of the real
     # front server, which holds none).
     send = w.page.locator("#send-printer")
-    w.until("return document.querySelector('#send-printer').innerText.includes('This Onshape group has no printer yet.');",
+    w.until("return document.querySelector('#send-printer').innerText.includes('You have no printer yet.');",
             what="the Send step's lines of no printer")
     text = send.inner_text()
     assert "Sliced file cannot be sent directly to printer." in text, text

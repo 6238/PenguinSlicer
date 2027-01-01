@@ -124,8 +124,8 @@ def test_save_as_profile_saves_a_new_profile_that_the_plate_then_uses(adv, front
     page.fill("#adv-save-purpose", "a warmer nozzle")
     page.click("#adv-save-go")
     page.wait_for_selector("#advanced .msg.ok")
-    assert page.locator("#advanced .msg.ok .what").inner_text() == (
-        f"Saved Warm for PETG. Everyone in {front_server.kept.name} can now choose it.")
+    # with no printer the configuration in use is Only me: no word of everyone
+    assert page.locator("#advanced .msg.ok .what").inner_text() == "Saved Warm for PETG."
     assert page.locator("#adv-save-dialog").count() == 0 or page.locator("#adv-save-dialog").is_hidden()
     w.until("return wizard.store.get().plate.profile === 'Warm' && wizard.settings.changes().length === 0;")
     assert page.locator("#adv-sub").inner_text() == "Warm, no changes"

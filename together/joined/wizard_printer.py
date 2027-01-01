@@ -60,17 +60,23 @@ def close_printers(w):
     w.page.wait_for_selector("#config", state="hidden")
 
 
-def pair_in_the_printers_section(w, front, connector, name="Shop"):
+def pair_in_the_printers_section(w, front, connector, name="Shop", configuration=None):
     """Pairing as an administrator does it: `pair` on the connector's computer shows a code,
     `run` offers it (the front server's log shows the offer refused until the code is typed),
     the code and a name are typed into Add a printer connector of the Printers section, and the
-    connector's next offer collects its token. Ends back on the section's rows, the printer
-    connector listed; gives the green line the section said."""
+    connector's next offer collects its token. `configuration`: the name chosen first in the area's
+    menu; the one the area opens on otherwise, Only me with no printer. Ends back on the section's
+    rows, the printer connector listed; gives the green line the section said."""
     code = connector.pair()
     mark = front.running.mark()
     connector.start()
     front.running.wait_for_event("connector_request", route="pair", status=404, since=mark)
     open_printers(w)
+    if configuration:
+        w.page.click("#cfg-conf-btn")
+        w.page.locator("#cfg-conf-menu button", has_text=configuration).click()
+        w.until("return document.querySelector('.cfg-conf-name').textContent === arg;",
+                arg=configuration, what=f"the configuration {configuration} shown")
     w.page.locator("#cfg-body .cfg-add", has_text="Add a printer connector").click()
     w.page.wait_for_selector("#cfg-task-button")
     inputs = w.page.locator("#cfg-body input")

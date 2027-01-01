@@ -198,17 +198,17 @@ def test_connect_a_click_in_onshape_and_the_part_on_the_parts_step_with_the_pane
     mine = [line for line in lines if line.get("page_id") == wizard_id]
     events = {line["event"] for line in mine}
     for event in ("panel_opened", "panel_message_sent", "panel_message_heard",
-                  "panel_group_chosen", "panel_pick_heard", "panel_pick_sent",
-                  "panel_pick_ended", "pick", "onshape_call", "onshape_answer"):
+                  "panel_pick_heard", "panel_pick_sent", "panel_pick_ended",
+                  "pick", "onshape_call", "onshape_answer"):
         assert event in events, (event, sorted(events))
     [opened] = _of(mine, "panel_opened")
     assert (opened["home"], opened["framed"], opened["target"], opened["target_origin"]) == (
         "wizard", True, "ancestor", fake_onshape_page)
-    assert _of(mine, "panel_group_chosen")[0]["how"] == "company"
     [pick] = _of(mine, "pick")
     assert (pick["outcome"], pick["part"]["name"], pick["units"], pick["read"]["part_id_from"]) \
         == ("part", "Shooter Hood Rib", "mm", "selectionId")   # the click's shape seen Sun 2026-12-06
-    assert pick["calls"] == 5 and pick["group"] == COMPANY["id"]
+    # with no printer the page works in Only me, whatever company the open document is of
+    assert pick["calls"] == 5 and pick["group"] == USER["id"]
     assert [line["step"] for line in _of(mine, "onshape_call")] == [
         "kind", "parts", "units", "export", "download"]
     assert _of(mine, "panel_pick_ended")[0]["outcome"] == "part"

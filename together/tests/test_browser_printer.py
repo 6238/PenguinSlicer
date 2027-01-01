@@ -4,8 +4,8 @@ slice service with the stand-in Orca, the real connector as its own process and 
 printer, each started by its own start command on ports the system chooses, with fresh folders.
 
 The walk a user takes, from a wizard with no printer paired to the card of the last print, the
-front server restarted during a print, and a second printer added from the page taking a send
-while the first prints. A test acts as a user does (the icon and its printer details, the
+front server restarted during a print, a printer connector moved to Only me, and a second printer
+added from the page taking a send while the first prints. A test acts as a user does (the icon and its printer details, the
 Printers section's Add a printer connector and Add a printer, Send and the printer choice, the
 print card's buttons) and reads the wizard's state only to
 know when something has settled. Every other case of the printer's page (a busy printer, Cancel
@@ -31,7 +31,7 @@ from joined.plates import CLAMP_PLATE, PULLEY
 from joined.printer import SimulatedPrinter
 from joined.wizard_printer import (NOT_SHOWN, add_in_the_printers_section, close_details, close_printers,
                                    follow_to_printing, last_print_note, open_details, open_printers,
-                                   pair_and_add, press_send, seen, sliced_to_send, wait_card, wait_icon, watch)
+                                   pair_and_add, pair_in_the_printers_section, press_send, seen, sliced_to_send, wait_card, wait_icon, watch)
 
 #: The padded sliced file and the pace of the simulated printer's upload: about a quarter of a
 #: second on its way, several of the connector's syncs of a delivery job's progress (each 50 ms
@@ -169,6 +169,42 @@ def test_the_front_server_restarted_during_a_print_the_pages_stream_comes_back_a
     assert after and all(entry.split("|")[2] != "" for entry in after), cards
     assert len([line for line in simulated_printer.running.lines
                 if "command: project_file" in line.text]) == 1
+    assert w.problems == []
+
+
+def test_a_printer_connector_moved_to_only_me_prints(
+        wizard, wizard_front, wizard_connector, simulated_printer):
+    """What only real processes show: that the real page, front server, relay and printer connector
+    agree on a move. The printer connector goes on by itself with the token it is given for the
+    other configuration, and a send made there reaches the printer. Each half's rules of a move are
+    held by the fast suites."""
+    w = wizard()
+    watch(w)
+    [_only_me, (group, group_name)] = w.run(
+        "return wizard.store.get().configurations.map((c) => [c.id, c.name]);")
+    pair_in_the_printers_section(w, wizard_front, wizard_connector, configuration=group_name)
+    printer_id = add_in_the_printers_section(w, wizard_front, "Shop", simulated_printer, "Shop H2S")
+    close_printers(w)
+    wait_icon(w, "t === 'Free'", "the icon saying Free")
+    where = "return wizard.store.get().printers.printers.find((p) => p.id === arg)?.configuration;"
+    assert w.run(where, printer_id) == group
+    user = w.run("return wizard.store.get().user.id;")
+    # the printer connector's own screen: another configuration chosen, then Save
+    open_printers(w)
+    mark = wizard_front.running.mark()
+    w.page.locator("#cfg-body .cfg-conn").first.click()
+    w.page.locator("#cfg-body select[aria-label=Configuration]").select_option(label="Only me")
+    w.page.click("#cfg-save")
+    w.page.get_by_text("Moved the printer connector Shop to Only me.").wait_for()
+    close_printers(w)
+    wizard_front.running.wait_for_event("connector_request", route="sync", status=200, printers=1,
+                                        group=user, since=mark)
+    w.until("return wizard.store.get().printers.printers.some((p) => p.id === arg[0] && p.configuration === arg[1]);",
+            arg=[printer_id, user], what="the printer listed in Only me")
+    sliced_to_send(w, [CLAMP_PLATE])
+    press_send(w)
+    assert last_print_note(w).startswith("Your print finished at ")
+    assert len(simulated_printer.received()) == 1
     assert w.problems == []
 
 
