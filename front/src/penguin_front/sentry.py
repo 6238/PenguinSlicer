@@ -138,14 +138,14 @@ KINDS = {
                          "status_4xx", "threads_max")),
     "early_warning": ("warning", ("warning", "share", "limit", "model", "field", "connector",
                                   "printer", "event", "bytes_today", "count", "run", "p90_s",
-                                  "memory_bytes", "duration_s")),
+                                  "memory_bytes", "duration_s", "reason", "detail")),
     "repeat": ("info", ("fingerprint", "count", "first_sent")),
 }
 #: The work whose run lines the front server sends, and each one's figures.
 RUN_FIGURES = {
     "delivery_job": ("delivery", "printer", "printer_name", "connector", "connector_name",
                      "bytes", "stage_class", "share", "layer", "percent", "restored", "ended",
-                     "stopped_by", "error_code", "printer_codes", "to_printer_s", "printed_s",
+                     "stopped_by", "error_code", "detail", "printer_codes", "to_printer_s", "printed_s",
                      "size_bytes"),
     "sweep": ("checked", "files_expired", "records_deleted", "files_deleted", "failed",
               "unsigned_errors", "slow_lines_held", "route_faults", "values_replaced"),

@@ -3576,6 +3576,8 @@ the rest:
 | An answer of Onshape's | Status, size, time and `parts_listed` |
 | A message between the page and Onshape's | Its name, status and ids |
 | A text from the page or from a printer connector's computer | The classes of failure, the places in the code and the codes it names |
+| What a printer, or its printer connector, answered when something failed (`PRINTERS_ANSWERS`: the printer connector's `printer_connect_failed`, `printer_connection_lost`, `upload_failed` and `file_removed`, the relay's `delivery_ended`) | The `reason` and `detail` whole, for every Onshape group by the owner's decision of Fri 2027-01-01, but for a file's name (`[file]`), a folder of a computer's (`[path]`), and quoted texts, addresses and serial numbers as in any text. The access code is taken out by the printer connector before it sends them |
+| A printer's fault codes (`FAULTS`) | The codes |
 | A printer's address that changed | `address_changed` |
 | A printer's message | Nothing. A line `printer_state` is written when the main state, stage, percent, error, fault codes, nozzle or filament types changed (of a Prusa: the status, state and percent of PrusaLink's answer about its printer, and whether there is a job; and each request PrusaLink refused, each upload and the storage after a refused one are lines of their own), and else every 300 s while messages come (`_Printers.AGAIN_S`), from which the release command sees who prints |
 

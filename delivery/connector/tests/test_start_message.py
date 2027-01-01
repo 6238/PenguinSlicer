@@ -20,7 +20,7 @@ NAME = 'part-j8f3a2c1.gcode.3mf'
 JOB_ID = 'j8f3a2c1'
 H2S_FAMILY = {'standing': 'seen', 'start_address': 'store', 'upload_folder': '',
               'whole_report_every_s': 3, 'reports': 'whole'}
-P1_FAMILY = {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': 'sdcard/',
+P1_FAMILY = {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': '',
              'whole_report_every_s': 300, 'reports': 'changes'}
 ANSWER_ONLY = ('err_code', 'is_from_mqtt', 'reason', 'result')
 
@@ -161,12 +161,12 @@ def sliced(tmp_path):
 
 
 def test_the_file_goes_into_the_familys_upload_folder_and_is_listed_and_removed_there(tmp_path):
-    one = link(P1_FAMILY)
+    one = link({**P1_FAMILY, 'upload_folder': 'models/'})
     one.upload(sliced(tmp_path), NAME)
-    assert f'sdcard/{NAME}' in one._printer.files
+    assert f'models/{NAME}' in one._printer.files
     assert one.remote_size(NAME) == 1200
     assert one.delete(NAME)[0] == pr.REMOVED
-    assert one._printer.deleted == [f'sdcard/{NAME}']
+    assert one._printer.deleted == [f'models/{NAME}']
 
 
 def test_the_h2s_uploads_to_the_root_as_before(tmp_path):

@@ -102,7 +102,7 @@ Each kind's attributes, beyond the common ones:
 | `run` | Log line, info | `event`, `run`, `job`, `work`, `outcome`, `duration_s`, `errors_sent`, `sentry_drops`, `lines_held`, and the work's figures ([Long work](#long-work)) |
 | `slow` | Log line, info | `direction` (`in` or `out`), `type`, `route`, `method`, `status`, `duration_s`, `bytes`, `in_flight`, `threads_in_use` |
 | `summary` | Log line, info | `type`, `count`, the buckets `b_0_1`, `b_0_25`, `b_0_5`, `b_1`, `b_2`, `b_5`, `b_10`, `b_30`, `b_inf`, then `p50_s`, `p90_s`, `max_s`, `status_5xx`, `status_4xx`, `threads_max` |
-| `early_warning` | Log line, warning | `warning`, `share`, `limit`, `model`, `field`, `connector`, `printer`, `event`, `bytes_today`, `count`, `run`, `p90_s`, `memory_bytes`, `duration_s` (the figures of the warning that has them) |
+| `early_warning` | Log line, warning | `warning`, `share`, `limit`, `model`, `field`, `connector`, `printer`, `event`, `bytes_today`, `count`, `run`, `p90_s`, `memory_bytes`, `duration_s` (the figures of the warning that has them), `reason`, `detail` (of a `connector-warning`, such as `upload_failed`: what the printer connector and the printer said, with no name, address or access code when the log line is reduced) |
 | `repeat` | Log line, info | `fingerprint` (the repeated error's fingerprint, its parts joined by `\|`), `count`, `first_sent` |
 
 The attributes above are those a reader may rely on. The two services' senders treat the
@@ -136,7 +136,7 @@ The work's figures:
 | Work | Figures |
 |---|---|
 | `slice_job` | Start: `part_count`, `instance_count`, `parts_bytes`, `plate_bytes`, `printer_profile`, `nozzle_flow`, `filament`, `process`, `override_count`, `supports`, `ahead`, `time_limit_s`, `memory_ceiling_mb`, `expected_s`, `estimated_peak_mb`. Progress: `stage`, `fraction`, `stage_s`, `elapsed_s`, `memory_kb`, `peak_rss_kb`, `memory_share`. Finish: `cancel_reason`, `error_code`, `error_kind`, `error_detail`, `failed_stage`, `orca_reason`, `orca_sentence`, `exit_code`, `signal`, `waited_s`, `orca_wall_s`, `orca_cpu_s`, `stage_s`, `peak_rss_kb`, `memory_ceiling_mb`, `memory_share`, `time_share`, `memory_note`, `stop_note`, `sliced_bytes`, `file_discarded` |
-| `delivery_job` | Start: `delivery`, `printer`, `printer_name`, `connector`, `connector_name`, `bytes`. Progress: `stage_class`, `bytes`, `share`, `layer`, `percent`, `restored`. Finish, as the relay's `delivery_ended` has them: `ended`, `stopped_by`, `error_code`, `printer_codes`, `to_printer_s` (from the send to the print's start), `printed_s`, `size_bytes` |
+| `delivery_job` | Start: `delivery`, `printer`, `printer_name`, `connector`, `connector_name`, `bytes`. Progress: `stage_class`, `bytes`, `share`, `layer`, `percent`, `restored`. Finish, as the relay's `delivery_ended` has them: `ended`, `stopped_by`, `error_code`, `detail` (of a failed one, what the printer answered), `printer_codes`, `to_printer_s` (from the send to the print's start), `printed_s`, `size_bytes` |
 | `sweep` | Finish: the `sweep` line's counts `checked`, `files_expired`, `records_deleted`, `files_deleted`, `failed`, and since the last sweep `unsigned_errors` (counts by code), `slow_lines_held`, `route_faults`, `values_replaced`; each of these four is left out when it is zero, so a quiet sweep's line is as before |
 | `deploy` | Start: `services`, `commits`. Progress: `step`. Finish: `steps` (each step's outcome and time), `check`, `walk`, `month_errors` (the month's Sentry errors) |
 

@@ -38,6 +38,7 @@ from . import abilities
 from . import camera_pictures
 from . import debug_mode
 from . import kinds
+from . import model_families
 from . import printer_reading
 from . import telemetry as tm
 from .contract import SlicedFileGone, StoreUnavailable
@@ -496,6 +497,9 @@ def make_connector_app(relay):
         if refused is not None:
             ok, code = False, refused
             reason = reason or refused
+        said = None if ok else model_families.start_words(start_answer)
+        if said is not None:
+            detail = f'{detail or reason or ""}; {said}'.removeprefix('; ')
         found, _number = relay.engine.finish_job(printer, job_id, ok=ok, reason=reason,
                                                error_code=code, detail=detail,
                                                fields=body.get('fields'),

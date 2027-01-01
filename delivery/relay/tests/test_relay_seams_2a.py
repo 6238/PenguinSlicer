@@ -128,6 +128,27 @@ def test_the_starts_answer_is_read_by_start_refusal(monkeypatch):
     assert error_code(bench, job) == 'delivery.start_refused_unverified'
 
 
+def test_a_failed_delivery_jobs_last_line_says_what_the_printer_answered_the_start():
+    bench = Bench().paired()
+    job = bench.collected()
+    bench.ack(job, ok=False, error='the printer refused the print start command',
+              code='delivery.start_refused',
+              start_answer={'command': 'project_file', 'result': 'failed', 'reason': 'file not found'})
+    [line] = bench.log.events('delivery_ended')
+    assert (line['code'], line['detail']) == (
+        'delivery.start_refused', 'the printer refused the print start command; '
+        'the printer answered the start: failed, file not found')
+
+
+def test_a_refused_upload_to_a_printer_with_a_card_names_the_card(monkeypatch):
+    bench = Bench().paired()
+    job = bench.collected()
+    monkeypatch.setattr(bench.relay, '_printer_record', lambda *_: {'model': 'Bambu Lab P1P'})
+    variant = bench.relay.failure_variant(
+        (ALEX.group, bench.printer_id), 'the printer answered: 553 Could not create file.')
+    assert variant == 'storage_card' and job
+
+
 def test_an_ack_without_a_start_answer_reads_as_before(monkeypatch):
     read = []
     monkeypatch.setattr(mf, 'start_refusal', lambda answer: read.append(answer))

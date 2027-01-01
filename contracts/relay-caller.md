@@ -602,7 +602,8 @@ where it concerns one printer.
   status; one for each refusal, with its code; one for each change of a delivery job's state
   or stage; and the line that ends a delivery job, event `delivery_ended`, with
   `to_printer_s` (from the send to the start command), `printed_s` (from the start command to
-  the end) and `ended`. See
+  the end), `ended` and, of a failed one, `detail`, what the printer or the connector answered
+  (left out when there is none). See
   [examples/relay-caller/log-line-delivery-ended.json](examples/relay-caller/log-line-delivery-ended.json),
   the `fields` the relay hands over and, beside them, the line the front server writes. A
   line of a connector request carries the connector's `code_of` (code id) and `build_time`

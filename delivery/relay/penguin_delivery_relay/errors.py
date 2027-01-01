@@ -480,6 +480,12 @@ VARIANTS = {
                   'Read the IP address on the printer\'s screen and enter it again.'),
     },
     'delivery.upload_failed': {
+        # By the printer's own answer (model_families.failure_variant).
+        'storage_full': ('The printer\'s storage is full.',
+                         'Delete files from the printer, then send the print again.'),
+        'storage_card': ('The printer could not store the file.',
+                         'Check that a microSD card is in the printer and has room, then send the '
+                         'print again.'),
         'prusa': (CODES['delivery.upload_failed'].message,
                   'Check that the printer and its Raspberry Pi are on, that the Raspberry Pi is '
                   'connected to the same network as the computer running the printer connector, '

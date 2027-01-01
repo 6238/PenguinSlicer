@@ -2310,10 +2310,10 @@ class PrinterRun:
         outcome, answer = delete(remote_name)
         if outcome == printer_module.REMOVED:
             self._tell('file_removed', f"job {job_id}: removed {remote_name} from the "
-                       "printer", delivery=job_id, outcome=outcome)
+                       "printer", delivery=job_id, outcome=outcome, detail=answer)
         elif outcome == printer_module.NOT_ON_PRINTER:
             self._tell('file_removed', f"job {job_id}: {remote_name} was not on the printer",
-                       delivery=job_id, outcome=outcome)
+                       delivery=job_id, outcome=outcome, detail=answer)
         else:
             # "it answered" only for a reply; otherwise the answer says what happened.
             said = (f"it answered: {answer}" if printer_module.is_printer_reply(answer)
@@ -2321,7 +2321,7 @@ class PrinterRun:
             self._tell('file_removed', f"job {job_id}: warning: could not confirm that "
                        f"{remote_name} was removed from the printer ({said}); it is harmless "
                        "there, but can be deleted on its screen", delivery=job_id,
-                       outcome=outcome)
+                       outcome=outcome, detail=answer)
 
     def _wait(self, job_id, seconds):
         """Wait in the job thread, a second at a time, ending early on a cancel."""

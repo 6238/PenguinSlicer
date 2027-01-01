@@ -124,6 +124,15 @@ FREE = _set("""
     """)
 #: Texts from the page or from a connector's computer: only what `_outside` finds in one.
 OUTSIDE = _set("detail error message trace exception_message fetch_error said why")
+#: The events of a printer connector's and of the relay's that say what the printer answered when
+#: something failed: their `reason` and `detail` are kept whole but for what `_printers_words`
+#: replaces.
+PRINTERS_ANSWERS = frozenset({
+    ("connector", "printer_connect_failed"), ("connector", "printer_connection_lost"),
+    ("connector", "upload_failed"), ("connector", "file_removed"), ("relay", "delivery_ended")})
+#: The printer's own codes, as the relay writes them: "0300-400C", "0C00-0300-0002-0013".
+FAULTS = _set("printer_codes fault err_code")
+_FAULT = re.compile(r"[0-9A-F]{4}(?:-?[0-9A-F]{4}){1,3}|-?\d{1,12}")
 #: Objects and lists of objects whose fields are kept by these same rules.
 WITHIN = _set("""
     parts instances frames stage_s nozzle nozzles needs sources place print_from preselected picked loaded named
@@ -154,6 +163,10 @@ SLICE_PATHS = _set("""
 _HIDDEN = "…"
 _ADDRESS = "[address]"
 _PART = re.compile(r"part [0-9]+")
+_A_FILE = re.compile(r"((?:(?<=:)|^)\s*(?:\d{3}[ -])?)[^:\n]*(?:-j[0-9a-f]{7,8}|\.gcode|\.3mf)(?:\.gcode)?(?:\.3mf)?"
+                     r"(?![0-9A-Za-z])")
+#: A path on a computer, which may hold its user's name, to the next colon or semicolon.
+_A_FOLDER = re.compile(r"(?:\b[A-Za-z]:\\|/(?:Users|home)/)[^:;\n]*")
 _QUOTED_ID = re.compile(r"[a-z]?[0-9a-f]{8,64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _CODE_FILE = re.compile(r"[\w./<>-]+\.py|<[\w ]+>")
 _CLOSING = {"'": "'", '"': '"', "“": "”", "‘": "’", "`": "`"}
@@ -192,6 +205,15 @@ def _without_hosts(value):
     """`value` with each host name written [address]: a Prusa's address may be typed as one, such as
     `prusalink.local`. A name of one word is told only by the port after it."""
     return _HOST.sub(_ADDRESS, value)
+
+
+def _printers_words(value, names):
+    """What a printer, its printer connector or the relay said of a failure, kept as `text` keeps
+    it, with no host name, no file's name and no folder of a computer's. A file's name may hold
+    anything but a colon, so all before its end goes, back to the last colon, but an answer's
+    number."""
+    value = _A_FOLDER.sub("[path]", _without_quoted(value))
+    return _without_hosts(text(_A_FILE.sub(r"\1[file]", value), names))
 
 
 def _without_quoted(value):
@@ -374,6 +396,7 @@ class _Rules:
         self.of_an_addition = event == "printer_addition"
         self.outside = component in ("wizard", "connector") or event == "panel_script_fault"
         self.panel_message = event in ("panel_message_heard", "panel_message_sent")
+        self.printers_answer = (component, event) in PRINTERS_ANSWERS
         self.names = {**_names_in_hand(line), **_names_of_parts(line.get("parts"))}
 
     def fields(self, value, inside=None):
@@ -439,6 +462,10 @@ class _Rules:
             return text(item, self.names)
         if key in ("tray_type", "material", "filament_type"):
             return when(_FILAMENT_TYPE)
+        if key in FAULTS:
+            return when(_FAULT)
+        if self.printers_answer and key in ("reason", "detail"):
+            return _PATH.sub(lambda found: self.record.path(found.group(0)), _printers_words(item, self.names))
         if self.outside and key in OUTSIDE:
             found = _outside(item)
             if found is None and key in WORDS | {"why"} and _WORD.fullmatch(item):

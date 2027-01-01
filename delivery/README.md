@@ -501,8 +501,11 @@ X1E), the P1 family (P1P, P1S), the A1 family (A1, A1 mini), the P2S, and the H2
 only from a storage card, where a sliced file is put and how the start names it, how often it
 may be asked for its whole report, where the two modes are on its screen, and which fault
 table its codes are read from. Every fact carries a mark saying where it comes from: seen at
-the H2S, read in Orca's files, said by Bambu Lab's blog, said by a third-party guide, or
-claimed by a community library or report. **Every fact but the H2S's is believed.**
+a real printer, read in Orca's files, said by Bambu Lab's blog, said by a third-party guide, or
+claimed by a community library or report. **Every fact but the H2S's is believed**, except a few
+seen at a P1P on Thu 2026-12-31: it was connected to and logged in to, its reports were read and its
+files listed, and no file sent to a folder named for the card arrived. So on the P1 and A1 the file goes
+to the top of the storage card, as three other programs used with these printers do (believed).
 
 Each model has a **standing**, worked out from the model the printer reports, never from a
 user's choice:
@@ -557,7 +560,9 @@ asks for one whole report and checks the chosen filament source against it, so a
 emptied meanwhile stops the print before it starts. The start is the connector's own
 message, field for field the one the H2S took on Sat 2026-12-05, but for where it names the
 file: on the printer's own storage for the H2S, on the storage card for the P1 and A1
-(believed). The file is put where the family keeps it.
+(believed). The file is put where the family keeps it. When the printer does not take the file, the
+message follows the printer's own answer: that its storage is full, or, for a printer that prints from
+a storage card, to check that a card is in it and has room.
 
 Believed and open: what the merge does with a slot emptied while the printer sends only what
 changed (it keeps the slot's last material until the next whole report) waits for a slot run

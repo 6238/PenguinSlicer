@@ -214,6 +214,8 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     [ended] = by_event[('connector', 'job_ended')]
     assert (ended['ok'], ended['code'], ended['stage']) == (False, 'delivery.job_failed',
                                                             'uploading')
+    # The removal of what the upload may have left says what the printer answered.
+    assert by_event[('connector', 'file_removed')][0]['detail']
     [relay_end] = by_event[('relay', 'delivery_ended')]
     assert relay_end['ended'] == 'failed' and relay_end['delivery'] == delivery
     # Read in order of the server's clock, then of n within one boot: the connector's own

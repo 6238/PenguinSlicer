@@ -1,18 +1,21 @@
 {
   "source": "invented",
   "base": "whole_print",
-  "description": "A P1S printing from its storage card, reporting only what changed: its whole report once in answer to each request for one (msg 0), then only the keys that changed (msg 1); the file sent into sdcard/ and started with url file:///sdcard/<name>; the start echoed with SUCCESS; one AMS unit with four spools, slot 0 loaded; a 0.4 mm hardened steel nozzle; the card normal. INVENTED, from the whole print's sequence (whole_print); every key and form below is BELIEVED until a real P1's messages are cut from the log.",
+  "description": "A P1S printing from its storage card, reporting only what changed: its whole report once in answer to each request for one (msg 0), then only the keys that changed (msg 1); the file sent to the root of the file port, which is the card, and started with url file:///sdcard/<name>; the start echoed with SUCCESS; one AMS unit with four spools, slot 0 loaded; a 0.4 mm hardened steel nozzle; the card normal. INVENTED, from the whole print's sequence (whole_print); every key and form below is BELIEVED until a real P1's messages are cut from the log.",
   "believed": [
     "a P1 reports changes only, marked push_status with msg 1, and its whole report only in answer to pushall, marked msg 0 (src, Orca's DeviceManager.cpp; claim, OpenBambuAPI)",
     "a change names only the list entries that changed, by id, and never removes one (claim)",
-    "a P1 starts from its card with url file:///sdcard/<name> and holds the file under sdcard/ (src, Orca's ftp_folder; claim)",
+    "a P1 starts from its card with url file:///sdcard/<name> and holds the file at the root of its file port, which is the card (claim, three programs used with a P1)",
     "the card's state in bits 8 and 9 of home_flag, 1 for a card in place (src, Orca's SdcardState)",
+    "the file port has no folder sdcard and refuses a file for it with 553 (seen Thu 2026-12-31 at a P1P that no such file arrived; the answer's words believed)",
+    "a removal of a file the printer does not hold is answered 550 without saying so (seen Thu 2026-12-31 at a P1P that none was confirmed; the words believed)",
     "the answer to get_version names the model as product_name of module ota (claim)",
     "the start's echo with result and reason SUCCESS, as the H2S's (seen at the H2S only)",
     "the AMS under ams.ams with tray_now, the external spool under vt_tray, the nozzle in nozzle_diameter and nozzle_type"
   ],
   "reports": "changes",
   "start_address": "sdcard",
+  "remove": "missing_unsaid",
   "start_answer": "accept",
   "card": "normal",
   "model_answer": "Bambu Lab P1S",

@@ -152,7 +152,7 @@ def test_printer_family_gives_the_facts_of_the_models_family():
         'standing': 'seen', 'start_address': 'store', 'upload_folder': '',
         'whole_report_every_s': 3, 'reports': 'whole'}
     assert mf.printer_family('P1S') == {
-        'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': 'sdcard/',
+        'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': '',
         'whole_report_every_s': 300, 'reports': 'changes'}
     assert mf.printer_family('A1 mini') == mf.printer_family('P1S')
     assert mf.printer_family('X1E') == {
@@ -389,6 +389,25 @@ def test_a_start_refused_for_verification_ends_the_delivery_job_with_its_code(an
     {'command': 'project_file', 'result': 7, 'reason': 'verify failed'}])
 def test_any_other_answer_leaves_the_acknowledgements_own_code(answer):
     assert mf.start_refusal(answer) is None
+
+
+# -- a refused upload ------------------------------------------------------------------------
+
+@pytest.mark.parametrize('model, answered, variant', [
+    ('P1P', '553 Could not create file.', 'storage_card'),
+    ('Bambu Lab A1 mini', '550 Could not create file.', 'storage_card'),
+    ('H2S', '553 Could not create file.', None),
+    ('H2S', '552 Exceeded storage allocation', 'storage_full'),
+    ('P1S', '452 Insufficient storage space.', 'storage_full'),
+    ('P1S', '426 No space left on device', 'storage_full'),
+    ('P1S', '426 Failure reading network stream.', None),
+    (None, '553 Could not create file.', None)])
+def test_a_refused_uploads_sentence_follows_the_printers_answer(model, answered, variant):
+    detail = f'3 attempts; last: the printer answered: {answered}'
+    assert mf.failure_variant(model, detail) == variant
+    if variant:
+        report = errors.report_for_code('delivery.upload_failed', variant=variant, detail=detail)
+        assert 'may be full' not in report['message'] and 'print again' in report['remedy']
 
 
 # -- a model not yet seen --------------------------------------------------------------------

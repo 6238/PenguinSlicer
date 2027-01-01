@@ -487,12 +487,22 @@ class FilePort(ConnectionsCase):
                     self.assertIn("550 Could not create file.", uploaded["detail"])
 
     def test_a_folder_and_an_empty_file(self):
-        printer = self.printer()
+        printer = self.printer(changes={"folders": ["models"]})
         program = self.connected(printer)
-        uploaded = program.do("upload", file=self.file(b""), name="part.3mf", folder="sdcard/")
+        uploaded = program.do("upload", file=self.file(b""), name="part.3mf", folder="models/")
         self.assertEqual(uploaded["note"], "the printer has all 0 bytes", uploaded)
-        self.assertEqual(printer.files, {"sdcard/part.3mf": b""})
-        self.assertEqual(program.do("delete", folder="sdcard/", name="part.3mf")[0], "Removed")
+        self.assertEqual(printer.files, {"models/part.3mf": b""})
+        self.assertEqual(program.do("delete", folder="models/", name="part.3mf")[0], "Removed")
+
+    def test_a_printer_with_its_card_as_the_root_takes_a_file_there_and_says_why_it_takes_no_other(self):
+        program = self.connected(self.printer("p1_changes_only_print"))
+        uploaded = program.do("upload", file=self.file(), name="part a.3mf", folder="sdcard/")
+        self.assertIn("the printer answered: 553 Could not create file.", uploaded["detail"])
+        self.assertEqual(program.do("delete", folder="sdcard/", name="part a.3mf"),
+                         ["Unconfirmed", "550 Delete operation failed."])
+        uploaded = program.do("upload", file=self.file(), name="part a.3mf")
+        self.assertEqual(uploaded["note"], f"the printer has all {len(CONTENT)} bytes")
+        self.assertEqual(program.do("delete", name="part a.3mf")[0], "Removed")
 
     def test_an_upload_is_cancelled_between_two_blocks(self):
         program = self.connected(self.printer())

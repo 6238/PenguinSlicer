@@ -16,6 +16,7 @@ import unittest
 import pytest
 
 from penguin_delivery_connector import printer as pr
+from penguin_delivery_relay.model_families import failure_variant, printer_family
 from simulator import printer as sp
 from simulator.printer import SimulatedPrinter, load_scenario
 
@@ -24,16 +25,9 @@ from network_fakes import Arrivals
 
 SCENARIOS = ('p1_changes_only_print', 'p1_slot_emptied_before_start', 'p1_no_card',
              'a1_mini_ams_lite_print', 'x1_idle_snow_ff', 'signed_only_refused')
-FAMILIES = {
-    'h2': {'standing': 'seen', 'start_address': 'store', 'upload_folder': '',
-           'whole_report_every_s': 3, 'reports': 'whole'},
-    'p1': {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': 'sdcard/',
-           'whole_report_every_s': 300, 'reports': 'changes'},
-    'a1': {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': 'sdcard/',
-           'whole_report_every_s': 300, 'reports': 'changes'},
-    'x1': {'standing': 'believed', 'start_address': 'store', 'upload_folder': '',
-           'whole_report_every_s': 3, 'reports': 'whole'},
-}
+#: As the relay's own table gives them, so that a wrong cell there fails a print here.
+FAMILIES = {name: printer_family(model) for name, model in (
+    ('p1', 'P1S'), ('a1', 'A1 mini'), ('x1', 'X1 Carbon'))}
 
 
 def scenario(**keys):
@@ -125,7 +119,7 @@ def test_a_start_refused_for_verification_starts_nothing():
 
 def test_a_start_from_the_card_takes_the_file_on_the_card():
     sim = SimulatedPrinter(scenario(start_address='sdcard'))
-    sim.files['sdcard/part.gcode.3mf'] = b'x'
+    sim.files['part.gcode.3mf'] = b'x'
     sim._command(start('part.gcode.3mf', 'store'))       # the other form: nothing
     assert sim.started == []
     sim._command(start('part.gcode.3mf', 'sdcard'))
@@ -133,17 +127,24 @@ def test_a_start_from_the_card_takes_the_file_on_the_card():
 
 
 def test_the_file_store_lists_a_folder_by_its_names():
-    sim = SimulatedPrinter(scenario())
+    sim = SimulatedPrinter(scenario(folders=['sdcard']))
     sim.files.update({'top.gcode.3mf': b'a', 'sdcard/part.gcode.3mf': b'bb'})
     assert sim.listing('') == [('top.gcode.3mf', 1)]
     assert sim.listing('sdcard/') == [('part.gcode.3mf', 2)]
     assert sim.listing('sdcard') == [('part.gcode.3mf', 2)]
 
 
-def test_a_printer_with_no_card_refuses_a_file_for_the_card():
-    assert SimulatedPrinter(scenario(card='none')).store_refused('sdcard/part.gcode.3mf')
-    assert not SimulatedPrinter(scenario(card='none')).store_refused('part.gcode.3mf')
-    assert not SimulatedPrinter(scenario(card='normal')).store_refused('sdcard/p.gcode.3mf')
+def test_a_printer_that_prints_from_its_card_refuses_every_file_without_one():
+    def refused(**keys):
+        return SimulatedPrinter(scenario(**keys)).store_refused('part.gcode.3mf')
+    assert refused(card='none', start_address='sdcard').startswith('550')
+    assert refused(card='normal', start_address='sdcard') is None
+    assert refused(card='none') is None
+
+
+def test_a_file_for_a_folder_the_file_port_does_not_hold_is_refused():
+    assert SimulatedPrinter(scenario()).store_refused('sdcard/part.gcode.3mf').startswith('553')
+    assert SimulatedPrinter(scenario(folders=['models'])).store_refused('models/p.gcode.3mf') is None
 
 
 @pytest.mark.parametrize('key,value', [('card', 'maybe'), ('start_answer', 'ignore'),
@@ -234,12 +235,13 @@ class TestAP1PrintOfChangesOnly(OtherModel):
         # The file port's connection is a real one: its form is told (`printer_tls`).
         secured = []
         self.link.on_secure = lambda port, form: secured.append((port, form))
-        self.link.upload(self.sliced(), 'part-j8f3a2c1.gcode.3mf')
+        name = 'front bracket-j8f3a2c1.gcode.3mf'
+        self.link.upload(self.sliced(), name)
         port, form = secured[0]
         self.assertEqual((port, form['key_type'], form['certificate_version']), ('file', 'RSA 2048', 3))
         self.assertTrue(form['tls_version'].startswith('TLSv1.') and form['cipher'])
-        self.assertIn('sdcard/part-j8f3a2c1.gcode.3mf', self.sim.files)
-        self.assertTrue(self.link.start('part-j8f3a2c1.gcode.3mf'))
+        self.assertEqual(list(self.sim.files), [name])
+        self.assertTrue(self.link.start(name))
         self.assertTrue(self.sim.wait_for(lambda: self.sim.started))
         self.until(lambda: self.link._merged.print.get('gcode_state') == 'PREPARE', 'PREPARE')
         while self.sim.steps:
@@ -253,6 +255,20 @@ class TestAP1PrintOfChangesOnly(OtherModel):
         snapshot = self.link.snapshot()
         self.assertEqual(snapshot['state'], pr.FINISHED)
         self.assertEqual([n for n, _ in self.notes].count('believed_model_start'), 1)
+
+    def test_a_file_for_the_folder_orca_names_does_not_arrive_and_is_not_found_to_remove(self):
+        """What a P1P did on Thu 2026-12-31 while the relay named the folder `sdcard/`; the next
+        sync answer's family mends it with no restart."""
+        name = 'front bracket-j8f3a2c1.gcode.3mf'
+        self.link.take_family({**FAMILIES['p1'], 'upload_folder': 'sdcard/'})
+        with self.assertRaisesRegex(pr.UploadFailed, 'did not confirm') as caught:
+            self.link.upload(self.sliced(), name)
+        self.assertIn('553 Could not create file.', caught.exception.detail)
+        self.assertEqual(failure_variant('P1P', caught.exception.detail), 'storage_card')
+        self.assertEqual(self.link.delete(name), (pr.UNCONFIRMED, '550 Delete operation failed.'))
+        self.link.take_family(FAMILIES['p1'])
+        self.link.upload(self.sliced(), name)
+        self.assertEqual(self.link.delete(name)[0], pr.REMOVED)
 
 
 class TestAP1SlotEmptiedBeforeTheStart(OtherModel):
