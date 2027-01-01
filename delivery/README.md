@@ -59,10 +59,12 @@ It is a component of its own because it is the only one that knows printers. It 
 
 It knows nothing of slicing. The sliced file is opaque to it: the profiles the plate was
 sliced with travel inside the file ([the sliced file's contract](../contracts/sliced-file.md)),
-and of the plate it knows only four facts the sliced file's summary gives with each send:
-the printer type it was sliced for, the filament's material, the nozzle's diameter and the
-nozzle's flow. It compares them with what the printer reports, refusing a send for another
-model or another nozzle and warning of another material, and lets the user choose which
+and of the plate it knows only five facts the sliced file's summary gives with each send:
+the printer type it was sliced for, the filament's material, the nozzle's diameter, the
+nozzle's flow and the build plate. It compares the first four with what the printer reports, refusing a send for another
+model or another nozzle and warning of another material; tells the printer which build plate to
+expect, and holds a plate for another build plate than Textured PEI until the printer connector can
+name it in the start; and lets the user choose which
 filament source the print is drawn from. It never
 signs anyone in and never learns how its caller does. It never holds a sliced file longer
 than a delivery needs.
@@ -2100,7 +2102,7 @@ and the reading are [the front server's guide](../front/README.md)'s. Printer de
 own additions are on two lines. The line that ends a delivery job carries the three
 figures that size the service: how long the file took to reach the printer, how long the
 print ran, and how it ended. The line of each send, accepted, repeated or refused, says what
-the plate needed (its material, its filament profile and its nozzle), each filament source
+the plate needed (its material, its filament profile, its nozzle and its build plate), each filament source
 the printer last reported (where it is, its material, its profile, whether a tag was read,
 whether it is loaded and whether it can be chosen), the printer's nozzle, the source
 PenguinSlicer preselected for that plate at that moment, the source the send named, and

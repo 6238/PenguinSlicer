@@ -1,8 +1,8 @@
 // The plate summary (decision 4), on every step: "1 part · 1 instance", then "PETG · Structural" and, while there are changes, the pill "+2 changes", which
 // opens the change details: one plain line for each change; then, from several printers (unit
 // 2W3), the plate's target and the nozzle chosen, "Shop H2S · 0.6 mm High Flow nozzle" ("Bambu Lab
-// H2S · …" for a printer type, "… · Nozzle not known" with no nozzle chosen). Each line is one line,
-// cut with "…" where the panel is narrow, never wrapping.
+// H2S · …" for a printer type, "… · Nozzle not known" with no nozzle chosen). The first two
+// lines are cut with "…" where the panel is narrow; the third wraps, so that it names the whole build plate.
 import { nozzleWords, targetLabel } from '../plate-target.js';
 import { BUILD_PLATE_NAMES, CHANGES_PILL, CHANGES_PILL_TIP, PARTS_AND_INSTANCES, SUMMARY_BUILD_PLATE, SUMMARY_NOZZLE_NOT_KNOWN, SUMMARY_TARGET } from '../sentences.js';
 

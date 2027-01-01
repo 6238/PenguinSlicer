@@ -13,9 +13,8 @@ source, profiles or program, or **believed**.
   plates that the printer takes and the filament supports. A new plate starts on Textured PEI, or on
   the build plate the user last chose for that printer in this browser.
 - When a change of printer, filament or temperature leaves the chosen build plate unsupported,
-  Textured PEI is chosen, and a message says which build plate went, why, and what is chosen now. The
-  message stays until the user chooses a build plate or the one shown before is dropped with a new
-  change. If the filament does not support Textured PEI either, the first supported one is chosen.
+  Textured PEI is chosen, and a message under Profile says which build plate went, why, and what is
+  chosen now, until the next choice. Away from the Settings step a notification says it. If the filament does not support Textured PEI either, the first supported one is chosen.
 - A change of build plate after a slice makes the slice out of date, as a change of nozzle does. The
   summary on the Preview step and the Send step name the build plate beside the printer and the nozzle.
 - A printer whose profiles make no difference between build plates has no menu and names none. Every
@@ -96,7 +95,9 @@ browser also keeps the last build plate the user picked for each printer. Only a
 remembered: a build plate chosen in place of an unsupported one is not.
 
 On the Send step a change of printer keeps the build plate of the sliced file when the new printer is
-of the same printer type and nozzle, so the sliced file can be sent as it is.
+of the same printer type and nozzle, so the sliced file can be sent as it is. For another printer type it is
+kept too, and where the new printer does not take it or the filament does not support it, the step says
+so and offers Change settings.
 
 ## The temperatures
 

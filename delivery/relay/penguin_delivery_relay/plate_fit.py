@@ -125,8 +125,8 @@ def build_plate_refusal(needs: Optional[PlateNeeds], *, can_name: bool,
         return None
     return errors.report_for_code(
         'delivery.connector_needs_restart', variant='build_plate', name=connector_name,
-        detail=f'the plate was sliced for the build plate {word[:40]}, and the printer '
-               'connector does not list build_plate')
+        detail=f'the plate was sliced for the build plate {word[:40]}, '
+               "which is not among the printer connector's abilities (build_plate)")
 
 
 def for_plate(needs: Optional[PlateNeeds], nozzle: Optional[Nozzle], sources, *,

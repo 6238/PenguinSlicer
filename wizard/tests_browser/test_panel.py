@@ -194,7 +194,7 @@ def test_the_summary_says_its_three_lines_on_every_step(wizard):
     # default's printer type and nozzle
     w = wizard(320)
     w.set({"plate": PLATE})
-    expected = ["1 part · 1 instance", "PETG · Structural", "Bambu Lab H2S · 0.6 mm High Flow nozzle"]
+    expected = ["1 part · 1 instance", "PETG · Structural", "Bambu Lab H2S · 0.6 mm High Flow nozzle · Textured PEI"]
     for step in STEPS:
         w.set({"step": step, "sliced": True})
         # a step's move reads the configuration again, which draws the summary again: the lines
@@ -202,7 +202,7 @@ def test_the_summary_says_its_three_lines_on_every_step(wizard):
         # was read once from a line drawn after its text was read)
         w.until("return JSON.stringify([...document.querySelectorAll('#wiz-summary .sum-line')].map((e) => e.innerText)) === JSON.stringify(arg);", expected)
         assert w.run("const e = document.querySelector('#wiz-summary .sum-target'); "
-                     "return [e.textContent, e.scrollWidth <= e.clientWidth && getComputedStyle(e).whiteSpace === 'nowrap'];") == [expected[2], True]
+                     "return [e.textContent, e.scrollWidth <= e.clientWidth];") == [expected[2], True]
 
 
 @pytest.mark.parametrize("width", [320, 640])
@@ -214,7 +214,7 @@ def test_with_a_printers_list_the_summary_stands_at_the_top_of_every_step_from_s
         w.set({"plate": PLATE})
         w.until("return wizard.store.get().printers !== null && wizard.store.get().plate.target && wizard.store.get().plate.target.printer;")
         name = w.run("return wizard.store.get().plate.target.name;")
-        expected = ["1 part · 1 instance", "PETG · Structural", f"{name} · 0.6 mm High Flow nozzle"]
+        expected = ["1 part · 1 instance", "PETG · Structural", f"{name} · 0.6 mm High Flow nozzle · Textured PEI"]
         for step in STEPS[1:]:
             w.set({"step": step, "sliced": True})
             w.until("return JSON.stringify([...document.querySelectorAll('#wiz-summary .sum-line')].map((e) => e.innerText)) === JSON.stringify(arg);", expected)

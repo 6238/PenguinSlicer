@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="923ae6110f7705aefd5ac1cb36b92639465aab64c770c768886ca3de35900d89">
+<meta name="penguin-docs-inputs" content="713e5b71d3537400b60b069845b596b126017166d7032e4b3bebd8db4ed04c87">
 <title>3. Print parts from Onshape · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -95,7 +95,7 @@ small.</li>
 <li>A row has no refresh button. If you change a part in Onshape after adding it, remove its row
 and click the part again.</li>
 </ul>
-<p><img src="/docs/assets/parts-rows.c04b5b86cbd9.png" alt="The Parts step with two parts, one with quantity 2" width="480" height="640"></p>
+<p><img src="/docs/assets/parts-rows.29b48a33948f.png" alt="The Parts step with two parts, one with quantity 2" width="480" height="640"></p>
 <p>PenguinSlicer checks each part as it arrives. A part that cannot be printed is refused here,
 before you lay anything out, with a notification: a card at the top of the step, closed with ×,
 that names the part and says why. A part with small faults, such as holes in its surface, is
@@ -105,8 +105,8 @@ are two instances of one part. Up to 150 instances can be printed together, from
 different parts. <a href="/docs/parts-step">The Parts step</a> has every control, limit and refusal.</p>
 <p>Sam presses <strong>Next</strong>.</p>
 <h2 id="settings">Settings</h2>
-<p>On the Settings step you choose how the parts are printed. Its four fields depend on each other,
-from the top down:</p>
+<p>On the Settings step you choose how the parts are printed. Its five fields come in this
+order:</p>
 <ul>
 <li><strong>Printer</strong> is where the print goes. The menu lists every printer you can use, under the name of the
 <a href="/docs/glossary#configuration">configuration</a> it belongs to, whichever document is open. Each printer
@@ -118,6 +118,8 @@ and profile of the same name stay chosen.</li>
 <li><strong>Nozzle</strong> is the nozzle to slice for. The one fitted on the printer now is marked. Its size
 sets the line widths and layer heights. Its flow, standard or
 <a href="/docs/glossary#high-flow">High Flow</a>, sets how fast the printer can push filament.</li>
+<li><strong>Build plate</strong> is the removable plate on the printer. It sets the bed temperature and the height of
+the first layer. A Prusa does not have this menu.</li>
 <li><strong>Filament</strong> is the material. The list holds the filaments in the configuration of the printer you
 chose.</li>
 <li>The Profile menu chooses a saved set of settings for one kind of print. Each filament has its
@@ -127,7 +129,7 @@ own profiles, named for what they are for, with what each is for as its tooltip.
 document and any computer; the first time, it is the first connected printer in the menu
 (<a href="/docs/settings-step#printer">The Settings step</a> has the whole rule). Sam keeps PETG · Structural
 on Shop H2S with its 0.6 mm High Flow nozzle.</p>
-<p><img src="/docs/assets/settings-step.a00f04504889.png" alt="The Settings step" width="480" height="640"></p>
+<p><img src="/docs/assets/settings-step.d15cb7a64201.png" alt="The Settings step" width="480" height="640"></p>
 <p>PETG's four profiles are built-in profiles, the ones PenguinSlicer ships in every configuration.
 Structural suits parts that carry load, and Draft is a quick check of shape and fit. The choice
 matters: on a large part, one profile can take twice as long to print as another.
@@ -161,7 +163,7 @@ that face. Every instance of the part follows, so the copies print alike.</li>
 never turns an instance.</li>
 <li>Press <strong>Auto-orient</strong> to lay instances their best way again.</li>
 </ul>
-<p><img src="/docs/assets/layout-step.d43407d21a18.png" alt="The Layout step after Arrange" width="480" height="640"></p>
+<p><img src="/docs/assets/layout-step.b63682bbba19.png" alt="The Layout step after Arrange" width="480" height="640"></p>
 <p>The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
 instance must sit at least 3 mm inside the build plate's edge, be no taller than the printer
 prints, and keep its distance from every other instance: 12 mm with supports on, 5 mm with them
@@ -188,7 +190,7 @@ even closing the tab, does not stop the slice.</p>
 layers. Four colours tell walls, infill, top and bottom surfaces, and supports, brim and raft apart;
 <a href="/docs/preview-step">The Preview step</a> names them.</li>
 </ul>
-<p><img src="/docs/assets/preview-result.3d60f02b501d.png" alt="The result with the layer preview" width="480" height="640"></p>
+<p><img src="/docs/assets/preview-result.d9f963d23a6b.png" alt="The result with the layer preview" width="480" height="640"></p>
 <p>Look through the layers before you send, especially at the first layers and wherever a part
 overhangs. What you see is the file the printer will run.</p>
 <p>The result is the <a href="/docs/glossary#sliced-file">sliced file</a>. PenguinSlicer keeps it on its server
@@ -202,7 +204,7 @@ takes you to the step that fixes it. Page 7 explains how PenguinSlicer reports p
 <p>Sam presses <strong>Next</strong>.</p>
 <h2 id="send">Send</h2>
 <p>The Send step is for one decision: send the print to the printer now, or download the file.</p>
-<p><img src="/docs/assets/send-printer-choice.6131ac503248.png" alt="The Send step with a printer chosen" width="480" height="640"></p>
+<p><img src="/docs/assets/send-printer-choice.9346882ce5c4.png" alt="The Send step with a printer chosen" width="480" height="640"></p>
 <p>A card at the top lists what will be printed:</p>
 <ul>
 <li><strong>Printer</strong>: the printer the parts were sliced for. With several printers it is the same menu as on the Settings step. If you
@@ -226,7 +228,7 @@ on the <strong>Nozzle</strong> menu stays, and then <strong>Send</strong> stays 
 filament is loaded, and says that Send starts the print at once. That line is the only
 confirmation. The printer cannot tell whether someone took the last print off its build plate,
 so the check is yours.</p>
-<p><img src="/docs/assets/send-plate-clear.8aad5643fdb3.png" alt="The plate-clear line above the Send button" width="480" height="189"></p>
+<p><img src="/docs/assets/send-plate-clear.f5f03c2ac2bc.png" alt="The plate-clear line above the Send button" width="480" height="173"></p>
 <p>The <strong>Send</strong> button reads Send to Shop H2S. Sam checks the printer, then presses it. The button
 turns to Sending…, and a new card appears at the top of the step: the print card, which follows
 the print until it ends. The next page is about it.</p>

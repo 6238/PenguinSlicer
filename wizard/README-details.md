@@ -578,7 +578,8 @@ joined box: one plain line for each change, "Quality › Resolution: 0.014 mm (p
 mm)", a setting with a quick change named in the quick change's words, "Others › Bed adhesion: Off
 (profile Auto)"; closed by a click elsewhere, Escape or the pill again. Built in stage 2, a third
 line `.sum-target` names the plate's target and the nozzle chosen, "Shop H2S · 0.6 mm High Flow
-nozzle" (`SUMMARY_TARGET`), or "… · Nozzle not known" (`SUMMARY_NOZZLE_NOT_KNOWN`), a printer by
+nozzle" (`SUMMARY_TARGET`), or "… · Nozzle not known" (`SUMMARY_NOZZLE_NOT_KNOWN`), then " · Textured PEI", the build
+plate (`SUMMARY_BUILD_PLATE`), where the printer type gives a choice, a printer by
 its name and a printer type by its model; a printer chosen at the Send step whose printer type
 lacks the nozzle chosen is named in its place while it is held (`plate.heldTarget`,
 [The Send step](#the-send-step)). With no printers list (a front server of phase 2) it names the
@@ -2862,7 +2863,7 @@ Tests: `tests/settings-choice.test.js`, `tests/sending-several.test.js`; in Chro
 [Which printer a plate starts on (the wizard)](../docs/specs/2026-12-15-several-printers-design-details.md#which-printer-a-plate-starts-on-the-wizard)
 and the wider profile catalog's and the profiles design's details.
 
-- **The order and the menus.** Printer, Nozzle, Filament, Profile. Printer, Nozzle and Filament
+- **The order and the menus.** Printer, Nozzle, Build plate, Filament, Profile. All but Profile
   are the wizard's own menu of rows (`src/panel/pick-menu.js`, the mockup's `pick*` class names;
   rows from `src/settings-choice.js`); Printer type is a menu of rows too, though the mockup drew a
   `<select>`, so all three printer fields behave alike. Profile stays the browser's `<select>`, as
@@ -2886,6 +2887,17 @@ and the wider profile catalog's and the profiles design's details.
   H2S now" (green) or "last reported by Shop H2S" (grey, not connected); "Shop H2S has not reported
   its nozzle yet." under it when none is reported. For a printer type, or a printer with no nozzles
   listed, the catalog's sizes and flows.
+- **Build plate** (`src/build-plate.js`, built Fri 2027-01-01, [the design](../docs/specs/2027-01-01-build-plate-design.md);
+  `#p-build-plate`): `buildPlateField`'s rows are the words of the table's printer type and nozzle
+  (`build_plates`) whose two temperatures, the entries' filament profile's `build_plates` under the
+  profile's and the user's changes, are not 0 (`offeredBuildPlates`); names from `BUILD_PLATE_NAMES`. No
+  field for a row without `build_plates` (a Prusa's, or a slice service's of before). `createBuildPlate`
+  keeps the store's `plate.buildPlate` with the storage: a new plate and a printer chosen on the Settings
+  step take the printer's remembered pick (`build_plates`), else `textured_plate`; on the Preview and Send
+  steps the plate keeps its own. One no longer offered gives way to `textured_plate`, else the first offered, with
+  "PETG cannot be printed on the Cool build plate." (`BUILD_PLATE_NOT_FOR_FILAMENT`) or "Home P1P does
+  not take the Cool build plate." (`BUILD_PLATE_NOT_ON_PRINTER`) and "Textured PEI is chosen." in
+  `#p-replaced`, and as a notification away from the step. Tests: `tests/build-plate.test.js`.
 - **Filament** (`filamentField`): a lost catalog filament greyed, "Can no longer be sliced"; one that
   does not fit the printer type and nozzle sliced for greyed, "Not for this printer", its tooltip
   naming the catalog filament ("PETG-CF cannot be printed on a Bambu Lab A1."). With none that
@@ -4122,6 +4134,7 @@ says, and sends it as `POST /api/slices` with the configuration's two ids beside
 | `nozzle_flow` | The chosen profile's, when it names one (always, from the configuration's format 2: `high_flow` in stage 1) ([the nozzle's flow](../contracts/plate-configuration.md#the-nozzles-flow-and-the-filaments-changes)) |
 | `overrides` | The chosen profile's own `overrides`, with the user's changes on top; a change put back to the profile's value is left out |
 | `filament_overrides` | The chosen profile's filament changes, written for the nozzle's flow; left out when there are none. G-Flex PETG is Generic PETG's filament profile with G-Flex's 29 changes, `filament_id` PMPE20 among them, so the sliced file's summary names `filament_id` PMPE20 and the filament profile "Generic PETG" |
+| `build_plate` | The build plate chosen, only when it is another than Textured PEI and the table's row lists it ([the contract](../contracts/plate-configuration.md#the-build-plate)) |
 | `local_time` | The browser's clock, `YYYYMMDD-HHMM` |
 | `config_filament_id`, `config_profile_id` | The configuration's ids of the chosen filament and profile, when it names them; the front server writes them into the slice job's line with the names from the merged configuration and removes them before the plate configuration reaches the slice service ([the submit's ids](../contracts/wizard-front-server.md#the-configuration-format-2-its-history-and-the-catalog)) |
 
@@ -5059,7 +5072,9 @@ or the focus outlives each answer) or plain text, with the nozzle's lines under 
   fitted nozzle with no flow matches by size alone and reads as its size ("0.4 mm").
 - **The lines under the menu** (`nozzleLinesOf`): "Nozzle chosen: 0.6 mm High Flow", then for a
   connected printer "On Shop H2S now: …" (amber when it differs) or "On Shop H2S now: not reported
-  yet", and for one not connected "Last reported by Shop H2S: …".
+  yet", and for one not connected "Last reported by Shop H2S: …"; last, where there is a choice,
+  "Build plate chosen: Textured PEI" (`SEND_BUILD_PLATE`). A printer that does not take it, or whose
+  filament does not go on it, is held with Change settings and Go back (`otherPrinterLine`).
 - **A change of printer** (`choosePrinter(key)`) writes `{target, nozzle, targetGone: null}` into
   the store's plate and the printer's configuration as `group`, keeping the target, the nozzle and the
   configuration before for Go back. A change to another printer type has
@@ -6492,11 +6507,12 @@ added in one tab never appears in another, and one tab never writes over another
 
 | Record | What it holds | Kept until |
 |---|---|---|
-| `plates/<plate_id>` | `format` (1); the user's `user.id` and `group`, the configuration the plate's target is of; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, every change in `changes`, and in `raft_sets`, while there are any, the names of the changes [Raft](#bed-adhesion) gives their value); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
+| `plates/<plate_id>` | `format` (1); the user's `user.id` and `group`, the configuration the plate's target is of; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, every change in `changes`, and in `raft_sets`, while there are any, the names of the changes [Raft](#bed-adhesion) gives their value); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false), `build_plate` (a word; null on a new plate, absent on one written before it was kept, read as `textured_plate`) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
 | `lastPrinter/<group>` | The printer id of the user's last accepted send in that configuration, written by a page of before and only read (`lastPrinter`), while the front server names no last printer ([Which printer a plate is for](#which-printer-a-plate-is-for)) | Cleared with the user's work |
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |
 | `currentGroup` | Written by a page of before; never read | The same |
+| `build_plates` | The build plate the user last picked for each printer, `{"printer/<id>" or "model/<model>": <word>}`; cleared when a different user signs in | Textured PEI |
 | `seen_endings` | `{format: 1, entries}`: for each last ending of the printer's whose badge this browser drew or which the user saw, `{id, group, printer, badge_ms, seen_ms}` ([The last print's ending](#the-last-prints-ending)) | The news window after its newest moment, pruned at each write; cleared with the user's work |
 | `owner` | The `user.id` the stored work belongs to, written at the first opening | A different user signs in |
 | `signInTrip` (`penguinslicer.sign_in_trip` in the tab's `sessionStorage`) | That a sign-in trip is the page's own, and its moment | The front server's next answer to a signed-in request, or the tab's closing |

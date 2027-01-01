@@ -435,7 +435,9 @@ a click opens the **change details** joined to it, one plain line for each chang
 or the pill again. The Settings step has four **quick changes**, menus for the settings
 most often changed; a setting that has one is named in the quick change's words ("Others ›
 Bed adhesion: Off (profile Auto)"), so the menu and the line agree. A third line names the plate's
-target and the nozzle chosen, "Shop H2S · 0.6 mm High Flow nozzle", or "… · Nozzle not known";
+target, the nozzle and the build plate chosen, "Shop H2S · 0.6 mm High Flow nozzle · Textured PEI", or
+"… · Nozzle not known"; it names no build plate for a printer that gives no choice of one, a Prusa; it wraps
+where the panel is narrow, so that the build plate is never cut off;
 a printer type is named by its model ([Which printer a plate is for](#which-printer-a-plate-is-for)).
 
 **Back and Next** sit at the bottom of every step. Next is off until the step's rules pass,
@@ -1316,6 +1318,15 @@ never on the Send step: "PETG-CF cannot be printed on a Bambu Lab A1." and "The 
 PETG · Structural." The page never slices a plate with a configuration worked out for the
 printer type before: a slice asked for while the new one is being worked out waits for it.
 
+**The build plate** ([the design](../docs/specs/2027-01-01-build-plate-design.md), built Fri 2027-01-01).
+Each plate is also for one of the printer's build plates, chosen on the Settings step under Nozzle. It starts on
+Textured PEI, or on the one the user last picked for that printer in this browser. The menu lists only those the
+printer takes and the filament supports, and a Prusa has no menu. When the one chosen is no longer among
+them, Textured PEI is chosen, or the first in the menu, and a message under Profile says which went, why, and what is
+chosen, until the next choice. Choosing another makes the sliced plate out of date, as another nozzle does. On
+the Send step the build plate the parts were sliced for stays when another printer is chosen; where it
+does not fit there, the step says so and offers Change settings. A plate kept from before the menu stays Textured PEI.
+
 ## The Parts step
 
 The wizard opens here. The step is the list of parts to print, each with a quantity.
@@ -1502,7 +1513,7 @@ again more coarsely by itself is for phase 4's design.
 ## The Settings step
 
 The step is for the common case, which must stay short: most prints use one filament and
-one of a few profiles. It has Printer, Nozzle, Filament and Profile, four quick changes and one
+one of a few profiles. It has Printer, Nozzle, Build plate, Filament and Profile, four quick changes and one
 button.
 
 **Filament and Profile.** The Filament menu offers the configuration's filaments by name,
@@ -1519,9 +1530,9 @@ filaments by name puts G-Flex PETG first, and the start did not move with it. If
 Structural profile is gone, or cannot be printed on the printer, the start is PETG's first
 profile that can, or else the first filament by name that can.
 
-**Printer, Nozzle and Filament.** The four fields come in the order Printer, Nozzle, Filament,
-Profile, since the filaments and profiles on offer follow the printer.
-Printer, Nozzle and Filament are menus of rows, each row with a line under its name; Profile
+**Printer, Nozzle, Build plate and Filament.** The five fields come in the order Printer, Nozzle, Build plate,
+Filament, Profile, since the filaments and profiles on offer follow the printer.
+All but Profile are menus of rows, each row with a line under its name; Profile
 stays a plain dropdown menu.
 
 <a id="the-printer-menu"></a>
@@ -2477,11 +2488,11 @@ the page and sent to while the first prints.
 The card's Printer row is a menu of rows, the same menu as the Settings step's Printer, with the
 printers of every configuration; with one printer it is plain text. Under it stand "Nozzle chosen: 0.6 mm
 High Flow" and, for a connected printer, "On Shop H2S now: …" (amber when it differs) or, for one
-not connected, "Last reported by Shop H2S: …". The chosen printer is the plate's target, and
+not connected, "Last reported by Shop H2S: …"; then "Build plate chosen: Textured PEI", but for a Prusa. The chosen printer is the plate's target, and
 everything on the step describes it: the print card, the last print's ending, a printer that
 cannot be connected to, and Print from.
 
-**Choosing another printer** keeps the nozzle chosen and works out once what the change means:
+**Choosing another printer** keeps the nozzle and the build plate chosen and works out once what the change means:
 
 - the same printer type and nozzle as the sliced plate: the sliced plate goes to it as it is,
   whichever configuration the printer is of;
