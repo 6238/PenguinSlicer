@@ -26,7 +26,7 @@ KEPT = frozenset("""
     event level component state stage failed_stage outcome how what stop unit limit warning
     job user_key plate_id submission_id sha256 process previous_process jobs files_lost version
     previous_release refreshed_at incident host method path setting thread signal
-    printer filament printer_profile filament_profile nozzle_flow units
+    printer filament printer_profile filament_profile nozzle_flow build_plate units
     error_code cancel_reason codes warnings
     error_detail error detail reason orca_reason orca_sentence memory_note stop_note traceback message
     exception_class exception_message frames file function

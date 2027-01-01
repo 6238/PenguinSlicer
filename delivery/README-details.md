@@ -1873,6 +1873,14 @@ that the status's verdict and the send's refusal are the same answer.
   warning never refuses. The delivery job and its record carry `print_from` and `needs`,
   each left out when unset, and a restart restores `print_from`. `wire_job` gives the job's
   `print_from` only to a connector that lists `filament_sources`.
+- *The build plate* ([the design](../docs/specs/2027-01-01-build-plate-design.md)), built Fri 2027-01-01: `plate_fit.build_plate_refusal(needs, can_name=,
+  connector_name=)`, after the nozzle and before the source, in the send and in `for_plate`. A plate sliced for
+  another build plate than Textured PEI (`other_build_plate`) is refused `delivery.connector_needs_restart`, its
+  variant `build_plate`, for a connector heard from that does not list `build_plate`. The word goes into the job
+  (`claim_job`) and into the record's `needs`, from which a restart restores it, and `wire_job` gives it only to a
+  connector that lists the ability. Textured PEI is named in none of them, so any connector prints it. Each connector writes the word as the start's
+  `bed_type` (`printer.start_message`; `printer_values.rs`, `TEXTURED_PEI` when the job names none). Tests: `test_relay_build_plate.py`,
+  `test_start_message.py`, `test_connector_filament_source.py`, and the Rust `run_loop/tests/jobs.rs`.
 - *A printer that draws from another source,* `source_used`: once the start was sent and the
   printer's stage is `printing` or a layer is printed, the loaded source the report shows is
   compared with the one named; when they differ, one `filament_source_not_used` line
@@ -4302,6 +4310,7 @@ never retries it. They are tried in this order, and the first that holds is the 
 | Another delivery job of this printer has not ended, and this is not a repeat | `delivery.job_in_flight` | yes |
 | The printer's model is not sent to, the plate was sliced for another printer type, or a model that needs a storage card reports none or a problem with it ([Refusals at Send](#refusals-at-send)) | `delivery.model_cannot_be_sent_to`, `delivery.plate_for_another_model`, `delivery.storage_card_missing`, `delivery.storage_card_problem` | no |
 | The printer reports a nozzle of another diameter or flow than the plate needs (PR-13) | `delivery.nozzle_mismatch` | no |
+| The plate was sliced for another build plate than Textured PEI and the connector does not list `build_plate` | `delivery.connector_needs_restart` (`build_plate`) | no |
 | `print_from` names an AMS slot the printer's last report does not list (PR-14) | `delivery.filament_source_gone` | no |
 | `print_from` names a slot that holds no spool (PR-14) | `delivery.filament_source_empty` | yes |
 | `print_from` is of neither form, names a unit the start command cannot name, or names any source but the external spool to a connector without `filament_sources` (PR-14) | `delivery.filament_source_unnamable` | no |

@@ -1436,6 +1436,12 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
               "text": ", "
             },
             {
+              "bold": "Build plate"
+            },
+            {
+              "text": ", "
+            },
+            {
               "bold": "Filament"
             },
             {
@@ -1472,6 +1478,6 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: The Settings step",
       "href": "/docs/settings-step"
     },
-    "source": "f9290f764b9be04d12fa9fa2cfee2ef85c7a79deeb6a0410e4e08aff12f097f6"
+    "source": "c47e120b0519be8e29e9e14bc720a24f365c87dc4f94ff079ac496600f9c4555"
   }
 });

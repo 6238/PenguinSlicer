@@ -56,7 +56,8 @@ def test_nozzle_flow_left_out_is_high_flow_but_standard_where_there_is_no_high_f
 def test_the_summary_names_the_printer_type_sliced_for(catalog):
     needs = plate_needs(choose_profiles(A1_04, PETG_A1, A1_04_STANDARD, catalog, nozzle_flow="standard"))
     assert needs == {"material": "PETG", "nozzle_diameter_mm": 0.4, "nozzle_flow": "standard",
-                     "printer_model": "Bambu Lab A1", "filament_id": "GFG99", "filament_profile": "Generic PETG"}
+                     "printer_model": "Bambu Lab A1", "build_plate": "textured_plate", "filament_id": "GFG99",
+                     "filament_profile": "Generic PETG"}
 
 
 def test_the_summary_names_the_plastic_as_a_user_reads_it_where_the_file_has_the_printers_word(catalog):

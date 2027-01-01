@@ -11,7 +11,7 @@ import threading
 from programs import SYSTEM, PenguinSlicer, _Handler
 
 GROUP, PAIRED_AT = "0123456789abcdef01234567", "2026-12-23T16:00:00Z"
-ABILITIES = ("camera_picture,connection_change,connection_value_access_code,connection_value_address,"
+ABILITIES = ("build_plate,camera_picture,connection_change,connection_value_access_code,connection_value_address,"
              "fault_codes,filament_sources,print_stop,printer_messages,printer_values,prusa_link,remove_files,"
              "several_printers,warning_answers")
 #: Of an H2S, as the relay gives it.

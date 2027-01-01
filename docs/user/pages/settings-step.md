@@ -2,7 +2,7 @@
 
 <!-- covers: screens step:settings -->
 
-On the Settings step you choose how your parts are printed: on which printer and nozzle, in which
+On the Settings step you choose how your parts are printed: on which printer, nozzle and build plate, in which
 [filament](glossary.md#filament), with which
 [profile](glossary.md#profile), and the few settings people most often change for one print. Every
 other setting is one button away, in [advanced settings](glossary.md#advanced-settings). The
@@ -10,12 +10,13 @@ filaments and profiles on offer come from the [configuration](glossary.md#config
 belongs to, which anyone who can use the printer can change in the
 [configuration area](glossary.md#configuration-area) behind the gear in the header.
 
-## Printer, Nozzle, Filament and Profile
+## Printer, Nozzle, Build plate, Filament and Profile
 
 ![The Settings step with PETG and the Structural profile chosen for the printer Shop H2S](picture:settings-step)
 
-The four fields come in this order, one under the other. Each one depends only on the fields above
-it, so a choice never changes a field above the one you chose.
+The five fields come in this order, one under the other. A choice can change the fields below it. The only
+field above it that it can change is **Build plate**, when the filament you choose cannot be printed on
+the build plate chosen.
 
 ### Printer
 
@@ -101,6 +102,44 @@ step keeps the nozzle chosen in the same way.
 For a printer type, the menu lists the sizes and flows PenguinSlicer slices for on that model.
 [Printer models and nozzles](printer-models.md#nozzle-sizes-and-flows) explains sizes and flows.
 
+### Build plate
+
+The **Build plate** menu lists the removable plates you can print these parts on: those the printer
+takes and the filament supports. Choose the one on your printer. PenguinSlicer cannot see which one
+that is.
+
+| Build plate | What PETG, PLA and ABS print on |
+|---|---|
+| Textured PEI | All three |
+| Smooth PEI or High Temp | All three |
+| Engineering | PETG and ABS, and PLA on an H2S or a P2S |
+| Cool | PLA, on a P1P, P1S, X1, X1 Carbon, X1E or A1 |
+| Textured Cool | None, until you give the filament a temperature for it |
+| Cool SuperTack | PETG and PLA |
+
+The build plate you choose sets the bed temperature, since each filament has its own temperature for each
+build plate. It also sets the height of the first layer: Textured PEI gets a small correction that the
+others do not. When you send the print, PenguinSlicer tells the printer which build plate to
+expect. Bambu Lab's Textured PEI has been printed on from PenguinSlicer, and the others not yet, so look closely at
+your first print on one.
+
+New parts start on Textured PEI. Once you choose another build plate, this browser remembers it for
+that printer, and your next parts there start on it.
+
+If the build plate chosen does not go with the printer, filament or temperatures you then choose,
+PenguinSlicer chooses Textured PEI, or the first one in the menu when the filament does not support that either. A line
+under Profile says why, and which build plate is chosen now, until your next choice:
+
+- "Home P1P does not take the Cool build plate."
+- "PETG cannot be printed on the Cool build plate."
+
+To change a temperature, or to use a build plate the menu leaves out, open
+[advanced settings](glossary.md#advanced-settings) and its **Filament** tab. Each build plate has a
+temperature for the first layer and one for the other layers, and a build plate whose temperature is 0
+is left out of the menu.
+
+A Prusa has no **Build plate** menu, since Orca's settings for a Prusa are the same on every sheet.
+
 ### Filament
 
 The **Filament** menu lists the filaments of the configuration the chosen printer belongs to, by name, in
@@ -153,7 +192,7 @@ prints Generic PETG's." The profile's change then does not apply on the nozzle y
 
 ## The quick changes
 
-Under the four fields are four menus for the settings most often changed for one print. A quick
+Under the five fields are four menus for the settings most often changed for one print. A quick
 change is a change like any other: it and advanced settings edit the same set of changes.
 
 | Menu | Values | The setting in Orca |
@@ -223,10 +262,11 @@ Three short lines under the header sum up what you are printing, the same on eve
 1. The parts and instances, such as 2 parts · 3 instances.
 2. The filament and the profile, such as PETG · Structural, followed by a pill that counts your
    changes, such as +2 changes, while there are any.
-3. The printer or printer type and the nozzle chosen, such as Shop H2S · 0.6 mm High Flow nozzle, or
-   Nozzle not known when no nozzle is chosen.
+3. The printer or printer type, the nozzle and the build plate chosen, such as Shop H2S · 0.6 mm High
+   Flow nozzle · Textured PEI, or Nozzle not known when no nozzle is chosen. A Prusa has no build plate there.
 
-A name too long for its line is cut short with an ellipsis, and the whole name is its tooltip.
+A filament or profile name too long for its line is cut short with an ellipsis, and the whole name is its
+tooltip. The third line goes on to a second one when it is long.
 
 The pill's tooltip names the profile, for example "The settings changed from Structural". Press the
 pill to open the change details: one line for each change, with its section, its name, your value

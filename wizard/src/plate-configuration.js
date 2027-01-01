@@ -9,6 +9,9 @@
 //                   and the centre of its footprint (the stored plate keeps them in the form
 //                   p_plate = Rz(angle) M p_part + t, which instanceTurn writes as the contract asks)
 //   printer, filament, process   the chosen profile's
+//   build_plate     the plate's, when it is another than Textured PEI and the table lists it for the
+//                   printer type and nozzle; left out it is Textured PEI, so that a slice of before
+//                   keeps its fingerprint
 //   nozzle_flow     the chosen profile's, when the configuration names one (its new form,
 //                   worked out for the printer type and nozzle by configuration.js)
 //   overrides       the chosen profile's own overrides, with the user's changes on top (the
@@ -28,6 +31,7 @@
 // `overrides`; and a profile holding a saved setting the table lacks, or a value its entry refuses,
 // is not made into a plate configuration at all, with the page's own report (profileRefusal), the
 // slice service's codes being the backstop. A built-in default profile is never refused (below).
+import { TEXTURED_PEI } from './build-plate.js';
 import { isBuiltInId } from './config/differences.js';
 import { entryOf, settingMarks } from './config/profile-changes.js';
 import { MAX_INSTANCES } from './geometry/constants.js';
@@ -107,6 +111,9 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
   const own = splitChanges(settings.changes, table);
   const filamentOverrides = { ...(isObject(profile.filament_overrides) ? profile.filament_overrides : {}), ...own.filament_overrides };
 
+  const row = (table?.catalog?.printers ?? []).find((p) => p.name === profile.printer && p.nozzle_flow === profile.nozzle_flow);
+  const buildPlate = plate.build_plate && plate.build_plate !== TEXTURED_PEI && row?.build_plates?.includes(plate.build_plate) ? plate.build_plate : null;
+
   const byKey = new Map(plate.parts.map((p) => [`${p.sha256}.${p.units}`, p]));
   const placed = (plate.instances ?? []).filter((i) => byKey.has(i.part));
   const named = new Set(placed.map((i) => i.part));
@@ -128,6 +135,7 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
       instances,
       printer: profile.printer,
       ...(profile.nozzle_flow ? { nozzle_flow: profile.nozzle_flow } : {}),
+      ...(buildPlate ? { build_plate: buildPlate } : {}),
       filament: profile.filament,
       process: profile.process,
       overrides: { ...(profile.overrides ?? {}), ...own.overrides },

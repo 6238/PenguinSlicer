@@ -8,7 +8,8 @@ pub const HEADER: &str = "X-PenguinSlicer-Abilities";
 
 /// The connector's own, in the order of the alphabet. They are the Python connector's, and `prusa_link` and
 /// `prusa_models`, which only this one has. scripts/pack.py reads them here for `version.json`.
-pub const OURS: [&str; 14] = [
+pub const OURS: [&str; 15] = [
+    "build_plate",
     "camera_picture",
     "connection_change",
     "connection_value_access_code",

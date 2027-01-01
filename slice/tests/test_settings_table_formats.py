@@ -69,7 +69,8 @@ class TestFormat2:
         assert next(p for p in printers if (p["name"], p["nozzle_flow"]) == (H2S_06, "high_flow")) == {
             "name": H2S_06, "nozzle_flow": "high_flow", "model": "Bambu Lab H2S", "nozzle_diameter_mm": 0.6,
             "usable_area": [[0, 0], [340, 0], [340, 320], [0, 320]], "usable_height": 340,
-            "default_process": "0.30mm Standard @BBL H2S 0.6 nozzle", "offered": True}
+            "default_process": "0.30mm Standard @BBL H2S 0.6 nozzle", "offered": True,
+            "build_plates": ["textured_plate", "hot_plate", "eng_plate", "supertack_plate"]}
 
     def test_a_pair_the_offered_list_names_is_not_offered(self):
         catalog = Catalog.load()                   # its own, not the process's

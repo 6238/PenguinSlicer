@@ -14,7 +14,7 @@ You work in five steps, in order:
 
 1. Parts: you choose what to print. You click parts in Onshape, or add STL files, and say how
    many of each.
-2. Settings: you choose the filament, the printer, the nozzle and a profile, which is a saved
+2. Settings: you choose the filament, the printer, the nozzle, the build plate and a profile, which is a saved
    set of slicing settings for one kind of print.
 3. Layout: PenguinSlicer lays the parts out on the printer's build plate. You can move them,
    turn them, or lay one on another face.
@@ -117,7 +117,7 @@ The top of the panel is the same on every step.
 holds you and why.
 
 On every step, three lines under the step tabs, the summary, show what you are
-printing: the parts and how many of each, the filament and profile, and the printer and nozzle.
+printing: the parts and how many of each, the filament and profile, and the printer, nozzle and build plate.
 At the bottom of every step are the **Back** and **Next** buttons. **Next** stays off until the
 step has what it needs, and the step says what is missing.
 

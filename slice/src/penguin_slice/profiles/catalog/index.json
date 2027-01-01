@@ -1697,6 +1697,14 @@
  "orca_version": "2.4.2",
  "printers": [
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL A1 0.2 nozzle",
    "file": "printer/Bambu_Lab_A1.json",
    "model": "Bambu Lab A1",
@@ -1726,6 +1734,14 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL A1",
    "file": "printer/Bambu_Lab_A1.json",
    "model": "Bambu Lab A1",
@@ -1755,6 +1771,14 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Strength @BBL A1 0.6 nozzle",
    "file": "printer/Bambu_Lab_A1.json",
    "model": "Bambu Lab A1",
@@ -1784,6 +1808,14 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL A1 0.8 nozzle",
    "file": "printer/Bambu_Lab_A1.json",
    "model": "Bambu Lab A1",
@@ -1813,6 +1845,12 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL A1M 0.2 nozzle",
    "file": "printer/Bambu_Lab_A1_mini.json",
    "model": "Bambu Lab A1 mini",
@@ -1842,6 +1880,12 @@
    "usable_height": 180
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL A1M",
    "file": "printer/Bambu_Lab_A1_mini.json",
    "model": "Bambu Lab A1 mini",
@@ -1871,6 +1915,12 @@
    "usable_height": 180
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL A1M 0.6 nozzle",
    "file": "printer/Bambu_Lab_A1_mini.json",
    "model": "Bambu Lab A1 mini",
@@ -1900,6 +1950,12 @@
    "usable_height": 180
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL A1M 0.8 nozzle",
    "file": "printer/Bambu_Lab_A1_mini.json",
    "model": "Bambu Lab A1 mini",
@@ -1929,6 +1985,12 @@
    "usable_height": 180
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL H2S 0.2 nozzle",
    "file": "printer/Bambu_Lab_H2S.json",
    "model": "Bambu Lab H2S",
@@ -1958,6 +2020,12 @@
    "usable_height": 340
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL H2S",
    "file": "printer/Bambu_Lab_H2S.json",
    "model": "Bambu Lab H2S",
@@ -1988,6 +2056,12 @@
    "usable_height": 340
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL H2S 0.6 nozzle",
    "file": "printer/Bambu_Lab_H2S.json",
    "model": "Bambu Lab H2S",
@@ -2018,6 +2092,12 @@
    "usable_height": 340
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL H2S 0.8 nozzle",
    "file": "printer/Bambu_Lab_H2S.json",
    "model": "Bambu Lab H2S",
@@ -2048,6 +2128,14 @@
    "usable_height": 340
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL P1P 0.2 nozzle",
    "file": "printer/Bambu_Lab_P1P.json",
    "model": "Bambu Lab P1P",
@@ -2077,6 +2165,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL P1P",
    "file": "printer/Bambu_Lab_P1P.json",
    "model": "Bambu Lab P1P",
@@ -2107,6 +2203,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL P1P 0.6 nozzle",
    "file": "printer/Bambu_Lab_P1P.json",
    "model": "Bambu Lab P1P",
@@ -2137,6 +2241,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL P1P 0.8 nozzle",
    "file": "printer/Bambu_Lab_P1P.json",
    "model": "Bambu Lab P1P",
@@ -2167,6 +2279,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL X1C 0.2 nozzle",
    "file": "printer/Bambu_Lab_P1S.json",
    "model": "Bambu Lab P1S",
@@ -2196,6 +2316,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL X1C",
    "file": "printer/Bambu_Lab_P1S.json",
    "model": "Bambu Lab P1S",
@@ -2226,6 +2354,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL X1C 0.6 nozzle",
    "file": "printer/Bambu_Lab_P1S.json",
    "model": "Bambu Lab P1S",
@@ -2256,6 +2392,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL X1C 0.8 nozzle",
    "file": "printer/Bambu_Lab_P1S.json",
    "model": "Bambu Lab P1S",
@@ -2286,6 +2430,12 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL P2S 0.2 nozzle",
    "file": "printer/Bambu_Lab_P2S.json",
    "model": "Bambu Lab P2S",
@@ -2315,6 +2465,12 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL P2S",
    "file": "printer/Bambu_Lab_P2S.json",
    "model": "Bambu Lab P2S",
@@ -2345,6 +2501,12 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL P2S 0.6 nozzle",
    "file": "printer/Bambu_Lab_P2S.json",
    "model": "Bambu Lab P2S",
@@ -2375,6 +2537,12 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL P2S 0.8 nozzle",
    "file": "printer/Bambu_Lab_P2S.json",
    "model": "Bambu Lab P2S",
@@ -2405,6 +2573,14 @@
    "usable_height": 256
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL X1C 0.2 nozzle",
    "file": "printer/Bambu_Lab_X1.json",
    "model": "Bambu Lab X1",
@@ -2434,6 +2610,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL X1C",
    "file": "printer/Bambu_Lab_X1.json",
    "model": "Bambu Lab X1",
@@ -2464,6 +2648,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL X1 0.6 nozzle",
    "file": "printer/Bambu_Lab_X1.json",
    "model": "Bambu Lab X1",
@@ -2494,6 +2686,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL X1 0.8 nozzle",
    "file": "printer/Bambu_Lab_X1.json",
    "model": "Bambu Lab X1",
@@ -2524,6 +2724,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL X1C 0.2 nozzle",
    "file": "printer/Bambu_Lab_X1_Carbon.json",
    "model": "Bambu Lab X1 Carbon",
@@ -2553,6 +2761,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL X1C",
    "file": "printer/Bambu_Lab_X1_Carbon.json",
    "model": "Bambu Lab X1 Carbon",
@@ -2583,6 +2799,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL X1C 0.6 nozzle",
    "file": "printer/Bambu_Lab_X1_Carbon.json",
    "model": "Bambu Lab X1 Carbon",
@@ -2613,6 +2837,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL X1C 0.8 nozzle",
    "file": "printer/Bambu_Lab_X1_Carbon.json",
    "model": "Bambu Lab X1 Carbon",
@@ -2643,6 +2875,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.10mm Standard @BBL X1C 0.2 nozzle",
    "file": "printer/Bambu_Lab_X1E.json",
    "model": "Bambu Lab X1E",
@@ -2672,6 +2912,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.20mm Standard @BBL X1C",
    "file": "printer/Bambu_Lab_X1E.json",
    "model": "Bambu Lab X1E",
@@ -2702,6 +2950,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.30mm Standard @BBL X1C 0.6 nozzle",
    "file": "printer/Bambu_Lab_X1E.json",
    "model": "Bambu Lab X1E",
@@ -2732,6 +2988,14 @@
    "usable_height": 250
   },
   {
+   "build_plates": [
+    "textured_plate",
+    "hot_plate",
+    "eng_plate",
+    "cool_plate",
+    "textured_cool_plate",
+    "supertack_plate"
+   ],
    "default_process": "0.40mm Standard @BBL X1C 0.8 nozzle",
    "file": "printer/Bambu_Lab_X1E.json",
    "model": "Bambu Lab X1E",

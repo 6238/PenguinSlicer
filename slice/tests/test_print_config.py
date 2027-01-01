@@ -160,12 +160,13 @@ class TestPlateNeeds:
     def test_the_default_profiles(self):
         assert plate_needs(DEFAULT_PROFILES) == {"material": "PETG", "nozzle_diameter_mm": 0.6,
                                                  "nozzle_flow": "high_flow", "printer_model": "Bambu Lab H2S",
-                                                 "filament_id": "GFG99", "filament_profile": "Generic PETG"}
+                                                 "build_plate": "textured_plate", "filament_id": "GFG99", "filament_profile": "Generic PETG"}
 
     def test_the_0_4_mm_printer(self, catalog):
         assert plate_needs(choose_profiles(P4, PLA, STANDARD, catalog)) == \
             {"material": "PLA", "nozzle_diameter_mm": 0.4, "nozzle_flow": "high_flow",
-             "printer_model": "Bambu Lab H2S", "filament_id": "GFA00", "filament_profile": "Bambu PLA Basic"}
+             "printer_model": "Bambu Lab H2S", "build_plate": "textured_plate", "filament_id": "GFA00",
+             "filament_profile": "Bambu PLA Basic"}
 
     @pytest.mark.parametrize("value", [_GONE, "", "  ", None, ["Bambu Lab H2S"], 7])
     def test_an_unreadable_printer_model_reads_null(self, tmp_path, value):

@@ -880,6 +880,11 @@ impl JobRun<'_> {
         }
     }
 
+    /// The build plate the job's parts were sliced for. Left out, it is Textured PEI.
+    fn build_plate(&self) -> Option<&str> {
+        self.given.get("build_plate")?.as_str()
+    }
+
     /// Past the gate: one look, no wait, then the start command or none at all. The yes and the picture may
     /// be from before the computer slept: right before the command, both must still be young.
     fn start(&self, name: &str, source: Option<Source>) -> Step {
@@ -950,7 +955,7 @@ impl JobRun<'_> {
         }
         self.note("starting", "starting the print", json!({}));
         // A fault on the way out is one more way not to know whether the command went.
-        let sent = catch_unwind(AssertUnwindSafe(|| run.link.start(name, source)))
+        let sent = catch_unwind(AssertUnwindSafe(|| run.link.start(name, source, self.build_plate())))
             .unwrap_or_else(|panic| Sent::MayHaveLeft(said(&*panic)));
         let refused = match &sent {
             Sent::Left | Sent::Answered { ok: true, .. } => false,

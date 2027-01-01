@@ -244,6 +244,18 @@ test('another printer type the check refuses: the Settings step\'s sentence, Cha
   assert.equal(p.lines.at(-1).outcome, 'change_settings');
 });
 
+test('another printer type that does not take the build plate sliced for: Change settings, before the changes are checked', async () => {
+  const p = setUp();
+  const printers = CATALOG.map((r) => ({ ...r, build_plates: r.model === 'Bambu Lab H2S' ? ['textured_plate', 'eng_plate'] : ['textured_plate'] }));
+  p.store.set({ settingsTable: { ...TABLE, catalog: { printers } }, plate: { buildPlate: 'eng_plate' } });
+  p.sending.choosePrinter(`p:${X1C}`);
+  await settle();
+  const { change } = choice(p).lines;
+  assert.equal(change.what, 'Alex X1C does not take the Engineering build plate. Choose a build plate on the Settings step.');
+  assert.deepEqual(change.actions.map((a) => a.label), ['Change settings', 'Go back to Shop H2S']);
+  assert.deepEqual(p.api.calls, []);
+});
+
 test('another printer type with instances that do not fit as laid out: Lay out for', async () => {
   const p = setUp({ fitCheck: async () => ({ outside: 3, total: 16 }) });
   p.sending.choosePrinter(`p:${X1C}`);
@@ -256,7 +268,7 @@ test('another printer type with instances that do not fit as laid out: Lay out f
   assert.equal(p.lines.at(-1).outcome, 'lay_out');
   // the Layout step's line and its Go back, kept in the store's plate until a sliced file is made
   assert.deepEqual(p.store.get().plate.laidOutFor, {
-    name: 'Alex X1C', fromName: 'Shop H2S', from: { group: GROUP, target: { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: ST4, nozzlePreselected: false },
+    name: 'Alex X1C', fromName: 'Shop H2S', from: { group: GROUP, target: { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' }, nozzle: ST4, nozzlePreselected: false, buildPlate: null, buildPlateFor: null },
   });
   p.store.set({ plate: { sliceFor: { printer: 'Bambu Lab X1 Carbon 0.4 nozzle', nozzle_flow: 'standard' } } });
   p.slicing.set({ kind: 'done', slice: '7a1c0d22', body: {}, details: {} });

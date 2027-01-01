@@ -23,6 +23,7 @@ import { forPlateOf, stateOf } from './printer-model.js';
 import { byName, entryName, fittedWords, near } from './printer-rows.js';
 import { nozzlesOf, printerTypeAndNozzle } from './printer-type.js';
 import { nozzleWords } from './plate-target.js';
+import { BUILD_PLATE_NAMES } from './sentences/profile-words-sentences.js';
 import * as S from './sentences/send-sentences.js';
 import * as W from './sentences/settings-sentences.js';
 
@@ -45,18 +46,20 @@ export function fittedMatches(fitted, chosen) {
   return flowOf(fitted) === flowOf(chosen);
 }
 
-// nozzleLinesOf(entry, nozzle): the lines under the menu, [{text, amber}]: the nozzle chosen; for a
+// nozzleLinesOf(entry, nozzle, buildPlate): the lines under the menu, [{text, amber}]: the nozzle chosen; for a
 // connected printer its fitted nozzle now (amber when it differs) or "not reported yet"; for one
-// not connected the nozzle it last reported, never "now".
-export function nozzleLinesOf(entry, nozzle) {
+// not connected the nozzle it last reported, never "now"; and last the build
+// plate chosen (its word, or null for none to name).
+export function nozzleLinesOf(entry, nozzle, buildPlate = null) {
   const lines = [{ text: S.NOZZLE_CHOSEN(nozzleWords(nozzle)), amber: false }];
+  const plateLine = buildPlate ? [{ text: S.SEND_BUILD_PLATE(BUILD_PLATE_NAMES[buildPlate]), amber: false }] : [];
   const p = entry.printer;
-  if (!p) return lines;
+  if (!p) return [...lines, ...plateLine];
   if (isConnected(p)) {
     if (p.nozzle) lines.push({ text: S.SEND_ON_NOW(p.name, fittedWords(p.nozzle)), amber: !fittedMatches(p.nozzle, nozzle) });
     else lines.push({ text: S.SEND_ON_NOW_NOT_REPORTED(p.name), amber: false });
   } else if (p.nozzle) lines.push({ text: S.SEND_LAST_REPORTED_BY(p.name, fittedWords(p.nozzle)), amber: false });
-  return lines;
+  return [...lines, ...plateLine];
 }
 
 // The plate's width and depth on a printer type, from its usable area.
@@ -75,7 +78,8 @@ function sizeOf(row) {
 //   settings  the printer's configuration does not have the filament or the profile chosen
 //             (`missing`, the store's configurationWaiting.missing), or the slice service's check
 //             refuses the profile's changes there (`checkLine`, the
-//             Settings step's sentence of the refusal, settings-choice.js's): Change settings
+//             Settings step's sentence of the refusal, settings-choice.js's), or the build plate chosen
+//             does not go with the printer or its filament (`checkLine`, build-plate.js's): Change settings
 //   layout    some instances do not fit as laid out (`fit`: {outside, total}): Lay out for
 //   slice     every instance fits (or no fit was worked out): Slice for
 export function changeOutcome({ entry, nozzle, catalog = [], slicedKey = null, missing = null, checkLine = null, fit = null }) {

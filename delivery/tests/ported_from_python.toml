@@ -36,7 +36,7 @@ Only the Rust one takes a newer version while it runs; the Python one is the way
 `src/update_when_idle.rs`, `src/run_loop/tests/updates.rs`, `tests/test_update_when_idle.py`"""
 
 ["penguin_delivery_connector/abilities.py"]
-hash = "f0ac10c9ae2caeb1488d39cc8a11cf6e364d8513"
+hash = "1045d5439dc17541a3e505640d75c3a300f535d5"
 rust = ["src/abilities.rs"]
 
 ["penguin_delivery_connector/additions.py"]
@@ -277,7 +277,7 @@ hash = "6771245139b0ca76825befb6cf1bd23d8192f386"
 not_ported = "Stand-ins of the Python tests. The Rust tests have src/fakes.rs"
 
 ["tests/test_connector_abilities.py"]
-hash = "6ffccb079b4ac62db6249323fc73976e4f8638cb"
+hash = "aca7df4786b57e8695adc091d385b2ffbe8f51e0"
 rust = ["src/abilities.rs", "src/relay_client.rs"]
 harness = ["test_abilities_together.py"]
 
@@ -361,7 +361,7 @@ hash = "ec71e9f65a4b8c810607e74f8ee4aad49fb4054a"
 not_ported = "Tests of the Python tests' own stand-ins"
 
 ["tests/test_connector_filament_source.py"]
-hash = "e80154b7d2392fe2a552dec0260de0b75dad7012"
+hash = "da398dfbf88078744269ea97d680e2294760165e"
 rust = ["src/printer_values.rs", "src/printer_link.rs"]
 
 ["tests/test_connector_file.py"]

@@ -53,12 +53,12 @@ is a contract like any other, and a change to it follows the rules of
   abilities, names joined by commas in alphabetical order. No header means none, a name the
   reader does not know is ignored, and only the first 512 characters are read. Each side
   uses a new thing only when the other side has listed its name, read afresh from each
-  request or answer, which replaces the last. The names are `camera_picture`, `fault_codes`,
+  request or answer, which replaces the last. The names are `build_plate`, `camera_picture`, `fault_codes`,
   `filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files`,
   `several_printers`, `warning_answers`, `prusa_link` and `prusa_models` ([Prusa printers](#prusa-printers)) and the three of
   [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
   (`connection_change`, `connection_value_access_code`, `connection_value_address`), and each
-  side lists all fourteen, but that the Python connector lists neither `prusa_link` nor `prusa_models`. `several_printers` is the one ability the relay does not wait for: a
+  side lists all fifteen, but that the Python connector lists neither `prusa_link` nor `prusa_models`. `several_printers` is the one ability the relay does not wait for: a
   connector that does not list it is given no delivery job and no printer
   ([several printers](#several-printers-and-other-bambu-lab-models)). The relay keeps the
   list a paired connector sent in its last request heard, in memory, and calls the
@@ -279,6 +279,7 @@ was seen to take both commands at its own screen (Fri 2026-12-18).
 | `start_granted_age_s` | Whole seconds since that yes; only when it was given |
 | `previous_start` | Only when the printer's last start was given to another delivery job: `{"id", "filename", "age_s"}`, and `"ended": true` when the relay saw that print finish (its delivery job `done`), which the connector acts on only when `age_s` is 300 or more; left out otherwise, a failed or cancelled earlier job included |
 | `print_from` | The filament source to start from ([example](examples/connector-relay/job-print-from.json)): `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot": <int>}`; left out means the external spool. Given only to a connector that lists `filament_sources` |
+| `build_plate` | The build plate the plate was sliced for, a word of [the plate configuration](plate-configuration.md#the-build-plate), which the connector writes as the start command's `bed_type`; left out means Textured PEI, `"textured_plate"`. Given only to a connector that lists `build_plate`. A real printer has taken `textured_plate`; that it takes the other five, which Orca writes in the sliced file under the same name, is believed |
 
 **The places a start can name**
 ([filament-source-places.json](examples/connector-relay/filament-source-places.json)), read

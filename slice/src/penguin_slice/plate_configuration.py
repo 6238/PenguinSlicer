@@ -11,11 +11,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import filament_build, limits, settings_table
+from .build_plates import BUILD_PLATES
 from .catalog import CatalogError, process_values
 from .mesh import contact_area_mm2, first_layer_section, read_binary_stl
 from .plate import turn_matrix, turn_of
 from .plate_3mf import check_plate_names, write_plate_3mf
-from .print_config import NOZZLE_FLOWS, plate_needs, printer_profile, write_process_with_overrides
+from .print_config import NOZZLE_FLOWS, build_plate_of, plate_needs, printer_profile, write_process_with_overrides
 from .slicer import SCRATCH_UNWRITABLE_MESSAGE, SliceError, SliceProfiles, plate_object_names, slice_plate
 
 MODEL_FILE = "plate.3mf"
@@ -41,7 +42,7 @@ def _short(value):
 
 
 def form_only_problem(data):
-    """What is wrong with the form of `nozzle_flow` and `filament_overrides` in the plate
+    """What is wrong with the form of `nozzle_flow`, `build_plate` and `filament_overrides` in the plate
     configuration `data` (a dict), in words a user can act on, or None."""
     if "nozzle_flow" in data:
         flow = data["nozzle_flow"]
@@ -49,6 +50,12 @@ def form_only_problem(data):
             return f'its nozzle_flow is not "standard" or "high_flow" (got {_short(flow)})'
         if data.get("printer") is None:
             return "its nozzle_flow is given without a printer"
+    if "build_plate" in data:
+        word = data["build_plate"]
+        if not (isinstance(word, str) and word in BUILD_PLATES):
+            return f"its build_plate is not one of {', '.join(BUILD_PLATES)} (got {_short(word)})"
+        if data.get("printer") is None:
+            return "its build_plate is given without a printer"
     if "filament_overrides" in data:
         overrides = data["filament_overrides"]
         if not isinstance(overrides, dict):
@@ -120,15 +127,16 @@ class PlateConfiguration:
         and the slice job's start figures (contracts/slice-http-interface.md, "Fields the Sentry
         sender reads"): `parts_bytes`, the sum of the parts' bytes in the part store;
         `printer_profile` and `nozzle_flow`, the printer profile's name (the catalog's, else the
-        profile file's own) and its nozzle flow; `override_count`; and `supports`."""
-        profile_name, nozzle_flow = self._printer_figures()
+        profile file's own) and its nozzle flow; `build_plate`, the build plate's word;
+        `override_count`; and `supports`."""
+        profile_name, nozzle_flow, build_plate = self._printer_figures()
         sizes = [self.stored[ref].size for ref in self.parts if ref in self.stored]
         return {
             "plate_id": self.plate_id, "submission_id": self.submission_id,
             "printer": self.printer, "filament": self.filament, "process": self.process,
             "overrides": dict(self.overrides), "supports_on": self.supports_on,
             "parts_bytes": sum(sizes) if sizes else None, "printer_profile": profile_name,
-            "nozzle_flow": nozzle_flow, "override_count": len(self.overrides), "supports": self.supports_on,
+            "nozzle_flow": nozzle_flow, "build_plate": build_plate, "override_count": len(self.overrides), "supports": self.supports_on,
             "estimated_peak_mb": self.estimated_peak_mb, "memory_ceiling_mb": self.memory_ceiling_mb,
             "time_limit_s": self.time_limit_s, "expected_s": self.expected_s,
             "part_count": len(self.parts), "instance_count": len(self.instances),
@@ -141,16 +149,16 @@ class PlateConfiguration:
         }
 
     def _printer_figures(self):
-        """(printer profile name, nozzle flow) from the chosen printer profile; each None when
+        """(printer profile name, nozzle flow, build plate) from the chosen printer profile; each None when
         it cannot be read, never a failure: they are figures for the log."""
         try:
             profile = printer_profile(self.profiles)
         except (OSError, ValueError, TypeError):
-            return self.printer, None
+            return self.printer, None, None
         name = self.printer or (profile.get("name") if isinstance(profile.get("name"), str) else None)
         flow = profile.get("nozzle_volume_type")
         flow = flow[0] if isinstance(flow, list) and flow else flow
-        return name, NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None
+        return name, NOZZLE_FLOWS.get(flow) if isinstance(flow, str) else None, build_plate_of(profile)
 
 
 ONE_INSTANCE_MEMORY_REMEDY = "Split the part in CAD into smaller pieces, or simplify it, and slice again."

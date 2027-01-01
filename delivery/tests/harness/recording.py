@@ -10,15 +10,17 @@ is one object:
 | Key | Holds |
 |---|---|
 | `home` | The files of the settings folder before the first process, by name. The first line |
-| `to` | A line of the harness's, its `home` left as `{home}` |
+| `to` | A line of the harness's, its `home` left as `{home}`, and the `chunks` of an answer's body as `texts`, the text itself, which `play` encodes |
 | `from` | A line of the connector's |
 | `end` | The process was killed here. The next `to` goes to a new one, on the same folder |
 
 The `line` tells are left out: what a connector says to a person is held by other tests. What
 a connector makes up or says of itself (the id of a print it watches, its `instance`, its
 `User-Agent`) is left as a word in braces. The relay's tokens and download addresses are
-replaced by made-up ones."""
+replaced by made-up ones, plain words that no search for secrets takes for one: a connector reads
+a pairing out of a real token, and goes on without it when there is none."""
 
+import base64
 import json
 import os
 import re
@@ -28,7 +30,8 @@ if __name__ == '__main__':
     _tests = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     _delivery = os.path.dirname(_tests)
     sys.path[:0] = [_delivery, _tests, os.path.join(_delivery, 'relay', 'tests'),
-                    os.path.join(_delivery, 'connector', 'tests')]
+                    os.path.join(_delivery, 'connector', 'tests'),
+                    os.path.join(os.path.dirname(_delivery), 'test_support')]
 
 from harness import wire
 
@@ -40,6 +43,8 @@ SAID_OF_ITSELF = {'instance': '{instance}', 'User-Agent': '{user agent}'}
 WATCH_ID = re.compile(r'^w[0-9a-f]{16}$')
 #: The settings of time of the examples of a print, short so that the files are.
 SECONDS = {'start_slow_seconds': 5, 'start_settle_seconds': 20}
+MADE_UP_TOKEN = 'made-up-token'
+MADE_UP_DOWNLOAD = '/printer/download/a-made-up-download-address'
 KILL_POINTS = ('gate', 'noted', 'sent', 'marked')
 
 
@@ -69,6 +74,24 @@ def _as_kept(message, home):
     return kept(message)
 
 
+# An answer's body goes over the wire in base64, which hides what it says and looks like a secret.
+
+def _readable(message):
+    if 'chunks' not in message:
+        return message
+    kept = dict(message)
+    kept['texts'] = [base64.b64decode(chunk).decode() for chunk in kept.pop('chunks')]
+    return kept
+
+
+def _as_sent(message):
+    if 'texts' not in message:
+        return message
+    sent = dict(message)
+    sent['chunks'] = [base64.b64encode(text.encode()).decode() for text in sent.pop('texts')]
+    return sent
+
+
 # --- playing ---------------------------------------------------------------------------------
 
 def play(name, home, start):
@@ -86,7 +109,7 @@ def play(name, home, start):
             elif 'to' in line:
                 if process is None:
                     process = wire.Process(start, answers={})
-                process.send_line(json.dumps(line['to']).replace(HOME, home))
+                process.send_line(json.dumps(_as_sent(line['to'])).replace(HOME, home))
             else:
                 said = next(message for message in iter(process.next_line, None)
                             if message.get('tell') != 'line')
@@ -102,13 +125,6 @@ def play(name, home, start):
 
 # --- recording -------------------------------------------------------------------------------
 
-def _made_up(token):
-    """A token of the example with the same payload and, for its signature, plain words that
-    read as made up."""
-    payload = token.rsplit('.', 1)[0]
-    return f'{payload}.made-up-signature'
-
-
 class _Recorder:
     def __init__(self, home, files):
         self.home = str(home)
@@ -118,21 +134,14 @@ class _Recorder:
     def __call__(self, arrow, line):
         message = json.loads(line)
         if message.get('tell') != 'line':
-            self.lines.append({'to' if arrow == '→' else 'from': _as_kept(message, self.home)})
+            kept = _as_kept(_readable(message), self.home)
+            self.lines.append({'to' if arrow == '→' else 'from': kept})
 
     def ended(self):
         self.lines.append({'end': True})
 
     def write(self, name):
-        import base64
-        text = []
-        for line in self.lines:
-            answer = line.get('to', {})
-            if 'chunks' in answer:
-                answer['chunks'] = [
-                    base64.b64encode(self._replaced(base64.b64decode(chunk).decode())
-                                     .encode()).decode() for chunk in answer['chunks']]
-            text.append(self._replaced(json.dumps(line, ensure_ascii=False)) + '\n')
+        text = [self._replaced(json.dumps(line, ensure_ascii=False)) + '\n' for line in self.lines]
         with open(os.path.join(EXAMPLES, name), 'w', encoding='utf-8') as fh:
             fh.writelines(text)
 
@@ -169,7 +178,7 @@ def record(folder):
     recorder.lines[0]['home'] = {'config.toml': _settings_at_first(home)}
     shop.online()
     shop.process.close()
-    recorder.said[shop.config.token] = _made_up(shop.config.token)
+    recorder.said[shop.config.token] = MADE_UP_TOKEN
     recorder.write('pairing-and-a-printer-added.jsonl')
 
     for point in (None, *KILL_POINTS):
@@ -194,10 +203,10 @@ def record(folder):
         assert shop.drive(900, lambda: shop.final(job))
         shop.drive(6)
         shop.process.close()
-        recorder.said[token] = _made_up(token)
+        recorder.said[token] = MADE_UP_TOKEN
         for _method, path in shop.link.delivered:
             if path.startswith('/printer/download/'):
-                recorder.said[path] = '/printer/download/a-made-up-download-address'
+                recorder.said[path] = MADE_UP_DOWNLOAD
         recorder.write('one-print.jsonl' if point is None else f'killed-at-{point}.jsonl')
 
 

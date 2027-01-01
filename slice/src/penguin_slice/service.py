@@ -64,22 +64,23 @@ from .scratch import clean_stale_scratch, make_scratch
 from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
 from .plate_configuration import CheckedPart, PlateConfiguration, form_only_problem, run_plate_configuration
-from .print_config import (ProfileError, choose_profiles, load_catalog, plate_needs, printer_profile, raft_lift_mm,
-                           supports_on, validate_overrides)
+from .print_config import (ProfileError, check_build_plate, choose_profiles, load_catalog, plate_needs,
+                           printer_profile, raft_lift_mm, supports_on, validate_overrides)
 from .slicer import DEFAULT_PROFILES, SliceError
 
 # The plate configuration's fields, as contracts/plate-configuration.md lists them in "Fields
 # in phase 2", "A part in phase 2" and "An instance in phase 2". tests/test_contracts.py
 # compares these with the document's tables.
-PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances", "printer", "nozzle_flow", "filament",
-                              "process", "overrides", "filament_overrides", "local_time")
+PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances", "printer", "nozzle_flow", "build_plate",
+                              "filament", "process", "overrides", "filament_overrides", "local_time")
 PART_FIELDS = ("name", "sha256", "units")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it, but for `printer_file` after
-# `file`, which only a printer whose catalog entry has it gets.
+# `file`, which only a printer whose catalog entry has it gets; `build_plate` is left out for a
+# printer with no choice of build plates.
 SUMMARY_FIELDS = ("file", "instances", "print_time_s", "filament_m", "filament_g", "layer_count", "warnings",
-                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "printer_model", "filament_id",
-                  "filament_profile")
+                  "part_warnings", "material", "nozzle_diameter_mm", "nozzle_flow", "printer_model", "build_plate",
+                  "filament_id", "filament_profile")
 
 PART_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}\Z')        # \Z: no trailing newline, unlike $
 ID_RE = PART_KEY_RE                                          # a plate_id or a submission_id: the same form
@@ -578,7 +579,9 @@ def read_plate_configuration(data, find, environ=None):
     filament_overrides = profile_check.plate_filament_overrides(data.get("filament_overrides"))
 
     def choose():
-        profiles = choose_profiles(data.get("printer"), filament, process, nozzle_flow=data.get("nozzle_flow"))
+        profiles = choose_profiles(data.get("printer"), filament, process, nozzle_flow=data.get("nozzle_flow"),
+                                   build_plate=data.get("build_plate"))
+        check_build_plate(profiles, filament_overrides)
         supports, printer = supports_on(profiles, overrides), printer_profile(profiles)
         lift = raft_lift_mm(profiles, overrides, printer)
         return profiles, supports, lift, plate_from_printer(printer, supports, lift)

@@ -59,7 +59,7 @@ test('the first opening stores the owner from the start and begins an empty plat
   assert.deepEqual(a.plate, {
     format: PLATE_FORMAT, plate_id: 'plate-1', user: USER, group: GROUPS[0].id, parts: [], instances: [],
     settings: { filament: null, profile: null, changes: {} }, slice: null, step: 'parts', advanced: false,
-    last_used_ms: b.clock.now(),
+    last_used_ms: b.clock.now(), build_plate: null,
   });
   assert.equal(a.group, GROUPS[0].id);
   assert.deepEqual(b.records.value('plates/plate-1'), a.plate);
@@ -162,6 +162,8 @@ test('a different user\'s sign-in clears every stored plate, the upload units an
   await a.storage.addPart({ sha256: 'aa', units: 'mm', name: 'Bracket' }, bytes(84, 1));
   await a.storage.setChoice('uploadUnits', 'mm');
   await a.storage.setChoice('currentGroup', GROUPS[1].id);
+  await a.storage.setBuildPlates({ 'printer/p1': 'hot_plate' });
+  assert.deepEqual(await a.storage.buildPlates(), { 'printer/p1': 'hot_plate' });
   b.locks.closeTab('A');
   const c = await openTab(b, 'C', { user: OTHER_USER, configurations: [{ id: OTHER_USER, name: 'Only me' }] });
   assert.equal(b.records.value('owner'), OTHER_USER);

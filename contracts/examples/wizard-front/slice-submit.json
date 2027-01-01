@@ -13,6 +13,7 @@
   ],
   "printer": "Bambu Lab H2S 0.4 nozzle",
   "nozzle_flow": "standard",
+  "build_plate": "hot_plate",
   "filament": "Bambu PLA Basic @BBL H2S",
   "process": "0.20mm Standard @BBL H2S",
   "overrides": {"sparse_infill_density": "20%", "wall_loops": "3", "enable_support": "0", "brim_type": "auto_brim"},

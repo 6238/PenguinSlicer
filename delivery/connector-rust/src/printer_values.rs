@@ -111,6 +111,9 @@ pub const FIRST_SEQUENCE: u64 = 100_000_000;
 pub const REPLIES_KEPT: usize = 5;
 pub const REPLY_TEXT_LIMIT: usize = 80;
 
+/// The build plate a start names when its job names none.
+pub const TEXTURED_PEI: &str = "textured_plate";
+
 /// The source a job's `print_from` names, or why a start cannot name it. The external spool and
 /// unit 0 slot 0 SEEN, every other slot and unit BELIEVED.
 pub fn source(print_from: &Value) -> Result<Source, String> {
@@ -138,8 +141,9 @@ pub fn source(print_from: &Value) -> Result<Source, String> {
 pub fn message(command: &Command) -> Value {
     match command {
         // SEEN Sat 2026-12-05, field for field. The address of `Sdcard` is BELIEVED (the P1 and
-        // A1 families).
-        Command::Start { name, named, address } => {
+        // A1 families), and of the build plates' words only `textured_plate` is SEEN: the others are
+        // BELIEVED, being those Orca writes in the sliced file.
+        Command::Start { name, named, build_plate, address } => {
             let url = match address {
                 StartAddress::Store => format!("ftp:///{name}"),
                 StartAddress::Sdcard => format!("file:///sdcard/{name}"),
@@ -154,7 +158,7 @@ pub fn message(command: &Command) -> Value {
                 "param": "Metadata/plate_1.gcode",
                 "file": name,
                 "bed_leveling": true,
-                "bed_type": "textured_plate",
+                "bed_type": build_plate.as_deref().unwrap_or(TEXTURED_PEI),
                 "flow_cali": true,
                 "vibration_cali": true,
                 "url": url,
@@ -254,8 +258,14 @@ mod tests {
         let sent =
             |command: Command| json!({"qos": quality_of_service(&command), "message": message(&command)});
         let asked = |message: Value| json!({"qos": 0, "message": message});
-        let start =
-            |address| sent(Command::Start { name: "part-j0123abc.gcode.3mf".into(), named: None, address });
+        let start = |address| {
+            sent(Command::Start {
+                name: "part-j0123abc.gcode.3mf".into(),
+                named: None,
+                build_plate: None,
+                address,
+            })
+        };
         let warning = |answer| {
             let (print_error, job_id) = (83_902_496, "123456789".to_owned());
             sent(Command::AnswerWarning { answer, print_error, job_id, sequence: 100_000_001 })
@@ -353,7 +363,8 @@ mod tests {
             let named = source(&place["print_from"]).unwrap();
             assert_eq!(source_json(named), place["print_from"]);
             let (name, address) = ("a.3mf".to_owned(), StartAddress::Store);
-            let start = &message(&Command::Start { name, named: Some(named), address })["print"];
+            let start =
+                &message(&Command::Start { name, named: Some(named), build_plate: None, address })["print"];
             for field in ["use_ams", "ams_mapping"] {
                 assert_eq!(start[field], place[field], "{place}");
             }

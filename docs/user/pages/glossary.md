@@ -205,7 +205,8 @@ It looks the same in Onshape's right panel and in a Chrome tab. See
 
 ## plate
 
-The plate is the printer's build plate, the surface it prints on. Some of PenguinSlicer's messages
+The plate is the printer's build plate, the surface it prints on, which you choose on the
+[Settings step](settings-step.md#build-plate). Some of PenguinSlicer's messages
 also say plate for the parts you are printing together, as in "This plate's slice has expired.";
 everywhere else these pages say the parts. See [The Layout step](layout-step.md).
 
@@ -316,7 +317,7 @@ Preview and Send. See [Getting started](getting-started.md).
 ## summary
 
 The summary is the three lines at the top of every step: how many parts and instances,
-the filament and profile with any changes, and the printer and nozzle the parts are for. See
+the filament and profile with any changes, and the printer, nozzle and build plate the parts are for. See
 [The Settings step](settings-step.md#the-summary).
 
 ## view tips

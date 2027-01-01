@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="69fcf9aebf1462b429f15441aac976796b589eeeb8a6b7d1560d729cfe187ce6">
+<meta name="penguin-docs-inputs" content="733920a6abfd3f3524eaa8f1afe6fc55ec5eaa4565e95b15acdbb02d5de06e89">
 <title>The Settings step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -70,23 +70,24 @@
 <p class="docs-crumb">Reference · The five steps</p>
 <h1 id="the-settings-step">The Settings step</h1>
 <!-- covers: screens step:settings -->
-<p>On the Settings step you choose how your parts are printed: on which printer and nozzle, in which
+<p>On the Settings step you choose how your parts are printed: on which printer, nozzle and build plate, in which
 <a href="/docs/glossary#filament">filament</a>, with which
 <a href="/docs/glossary#profile">profile</a>, and the few settings people most often change for one print. Every
 other setting is one button away, in <a href="/docs/glossary#advanced-settings">advanced settings</a>. The
 filaments and profiles on offer come from the <a href="/docs/glossary#configuration">configuration</a> the printer
 belongs to, which anyone who can use the printer can change in the
 <a href="/docs/glossary#configuration-area">configuration area</a> behind the gear in the header.</p>
-<h2 id="printer-nozzle-filament-and-profile">Printer, Nozzle, Filament and Profile</h2>
-<p><img src="/docs/assets/settings-step.a00f04504889.png" alt="The Settings step with PETG and the Structural profile chosen for the printer Shop H2S" width="480" height="640"></p>
-<p>The four fields come in this order, one under the other. Each one depends only on the fields above
-it, so a choice never changes a field above the one you chose.</p>
+<h2 id="printer-nozzle-build-plate-filament-and-profile">Printer, Nozzle, Build plate, Filament and Profile</h2>
+<p><img src="/docs/assets/settings-step.d15cb7a64201.png" alt="The Settings step with PETG and the Structural profile chosen for the printer Shop H2S" width="480" height="640"></p>
+<p>The five fields come in this order, one under the other. A choice can change the fields below it. The only
+field above it that it can change is <strong>Build plate</strong>, when the filament you choose cannot be printed on
+the build plate chosen.</p>
 <h3 id="printer">Printer</h3>
 <p>The <strong>Printer</strong> menu lists all the printers you can use that PenguinSlicer can send to, whichever document
 is open: those of each <a href="/docs/glossary#onshape-group">Onshape group</a> you belong to, and those of
 <a href="/docs/glossary#only-me">Only me</a>, your own configuration. Each configuration's printers stand under
 its name. If you belong to no Onshape group, there are no such headings.</p>
-<p><img src="/docs/assets/printer-menu.3e0acd27ec9c.png" alt="The Printer menu open, with the printers under the name of their configuration" width="480" height="640"></p>
+<p><img src="/docs/assets/printer-menu.d9c3b7f9e6e5.png" alt="The Printer menu open, with the printers under the name of their configuration" width="480" height="640"></p>
 <p>Each row has a line under the name with the printer's state and the nozzle fitted on it, such as
 Free · 0.4 mm standard nozzle. The state
 is the one the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top right of the panel
@@ -151,6 +152,66 @@ says which nozzle to fit (<a href="/docs/send-step#the-nozzle">The nozzle</a>). 
 step keeps the nozzle chosen in the same way.</p>
 <p>For a printer type, the menu lists the sizes and flows PenguinSlicer slices for on that model.
 <a href="/docs/printer-models#nozzle-sizes-and-flows">Printer models and nozzles</a> explains sizes and flows.</p>
+<h3 id="build-plate">Build plate</h3>
+<p>The <strong>Build plate</strong> menu lists the removable plates you can print these parts on: those the printer
+takes and the filament supports. Choose the one on your printer. PenguinSlicer cannot see which one
+that is.</p>
+<div class="table-wrap">
+<table>
+<colgroup><col><col></colgroup>
+<thead>
+<tr>
+<th class="cell-short">Build plate</th>
+<th class="cell-mid">What PETG, PLA and ABS print on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-short">Textured PEI</td>
+<td class="cell-mid">All three</td>
+</tr>
+<tr>
+<td class="cell-short">Smooth PEI or High Temp</td>
+<td class="cell-mid">All three</td>
+</tr>
+<tr>
+<td class="cell-short">Engineering</td>
+<td class="cell-mid">PETG and ABS, and PLA on an H2S or a P2S</td>
+</tr>
+<tr>
+<td class="cell-short">Cool</td>
+<td class="cell-mid">PLA, on a P1P, P1S, X1, X1 Carbon, X1E or A1</td>
+</tr>
+<tr>
+<td class="cell-short">Textured Cool</td>
+<td class="cell-mid">None, until you give the filament a temperature for it</td>
+</tr>
+<tr>
+<td class="cell-short">Cool SuperTack</td>
+<td class="cell-mid">PETG and PLA</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The build plate you choose sets the bed temperature, since each filament has its own temperature for each
+build plate. It also sets the height of the first layer: Textured PEI gets a small correction that the
+others do not. When you send the print, PenguinSlicer tells the printer which build plate to
+expect. Bambu Lab's Textured PEI has been printed on from PenguinSlicer, and the others not yet, so look closely at
+your first print on one.</p>
+<p>New parts start on Textured PEI. Once you choose another build plate, this browser remembers it for
+that printer, and your next parts there start on it.</p>
+<p>If the build plate chosen does not go with the printer, filament or temperatures you then choose,
+PenguinSlicer chooses Textured PEI, or the first one in the menu when the filament does not support that either. A line
+under Profile says why, and which build plate is chosen now, until your next choice:</p>
+<ul>
+<li>&quot;Home P1P does not take the Cool build plate.&quot;</li>
+<li>&quot;PETG cannot be printed on the Cool build plate.&quot;</li>
+</ul>
+<p>To change a temperature, or to use a build plate the menu leaves out, open
+<a href="/docs/glossary#advanced-settings">advanced settings</a> and its <strong>Filament</strong> tab. Each build plate has a
+temperature for the first layer and one for the other layers, and a build plate whose temperature is 0
+is left out of the menu.</p>
+<p>A Prusa has no <strong>Build plate</strong> menu, since Orca's settings for a Prusa are the same on every sheet.</p>
 <h3 id="filament">Filament</h3>
 <p>The <strong>Filament</strong> menu lists the filaments of the configuration the chosen printer belongs to, by name, in
 alphabetical order. The name of the configuration is the heading of the open menu when you have more than one. A
@@ -192,7 +253,7 @@ Thin prints as Medium here.&quot;</p>
 example &quot;Warm sets the nozzle temperature for a High Flow nozzle only. On a 0.6 mm standard nozzle it
 prints Generic PETG's.&quot; The profile's change then does not apply on the nozzle you chose.</p>
 <h2 id="the-quick-changes">The quick changes</h2>
-<p>Under the four fields are four menus for the settings most often changed for one print. A quick
+<p>Under the five fields are four menus for the settings most often changed for one print. A quick
 change is a change like any other: it and advanced settings edit the same set of changes.</p>
 <div class="table-wrap">
 <table>
@@ -291,16 +352,17 @@ or profile therefore clears every change. From your first change until they are 
 under the Profile menu warns you, for example &quot;Changing the filament or the profile clears your 2
 changes.&quot;</p>
 <h2 id="the-summary">The summary</h2>
-<p><img src="/docs/assets/change-details.449fa4cc2714.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
+<p><img src="/docs/assets/change-details.61ab1c74f03a.png" alt="The plate summary's change details open under the pill, one line for each changed setting" width="480" height="640"></p>
 <p>Three short lines under the header sum up what you are printing, the same on every step:</p>
 <ol>
 <li>The parts and instances, such as 2 parts · 3 instances.</li>
 <li>The filament and the profile, such as PETG · Structural, followed by a pill that counts your
 changes, such as +2 changes, while there are any.</li>
-<li>The printer or printer type and the nozzle chosen, such as Shop H2S · 0.6 mm High Flow nozzle, or
-Nozzle not known when no nozzle is chosen.</li>
+<li>The printer or printer type, the nozzle and the build plate chosen, such as Shop H2S · 0.6 mm High
+Flow nozzle · Textured PEI, or Nozzle not known when no nozzle is chosen. A Prusa has no build plate there.</li>
 </ol>
-<p>A name too long for its line is cut short with an ellipsis, and the whole name is its tooltip.</p>
+<p>A filament or profile name too long for its line is cut short with an ellipsis, and the whole name is its
+tooltip. The third line goes on to a second one when it is long.</p>
 <p>The pill's tooltip names the profile, for example &quot;The settings changed from Structural&quot;. Press the
 pill to open the change details: one line for each change, with its section, its name, your value
 and the profile's value in brackets. A quick change is named in its own words. Press elsewhere, press
@@ -354,7 +416,7 @@ layout on the Layout step.</li>
 <nav class="page-toc" aria-label="On this page">
 <h2>On this page</h2>
 <ul>
-<li class="docs-nav"><a href="/docs/settings-step#printer-nozzle-filament-and-profile">Printer, Nozzle, Filament and Profile</a></li>
+<li class="docs-nav"><a href="/docs/settings-step#printer-nozzle-build-plate-filament-and-profile">Printer, Nozzle, Build plate, Filament and Profile</a></li>
 <li class="docs-nav"><a href="/docs/settings-step#the-quick-changes">The quick changes</a></li>
 <li class="docs-nav"><a href="/docs/settings-step#the-summary">The summary</a></li>
 <li class="docs-nav"><a href="/docs/settings-step#the-check-of-a-profile">The check of a profile</a></li>

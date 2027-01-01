@@ -1309,7 +1309,8 @@ class Relay:
             start_sent=record.get('start_sent_at') is not None,
             sequence=int(record.get('sequence') or 0), marks=record,
             print_from=record.get('print_from')
-            if isinstance(record.get('print_from'), dict) else None)
+            if isinstance(record.get('print_from'), dict) else None,
+            build_plate=(record.get('needs') or {}).get('build_plate'))
         self.log('delivery_restored', group=delivery.group, delivery=delivery.id,
                  connector=delivery.connector, slice=record['slice'],
                  user_key=delivery.sender_key)
@@ -3273,6 +3274,18 @@ class Relay:
             model=record.get('model'),
             name=(self._connector_record(group_id, connector) or {}).get('name'))
 
+    def _build_plate_refusal(self, group_id, connector, needs):
+        """plate_fit.build_plate_refusal for the group's connector, naming it; None while it has
+        not been heard from, when what it lists is not known."""
+        with self._lock:
+            heard = self._heard.get((group_id, connector))
+            listed = heard.abilities if heard is not None else None
+        if listed is None:
+            return None
+        return plate_fit.build_plate_refusal(
+            needs, can_name='build_plate' in listed,
+            connector_name=(self._connector_record(group_id, connector) or {}).get('name'))
+
     @staticmethod
     def _lists_change(listed, names=cc.VALUES):
         """Does a connector listing `listed` take a change of these values?"""
@@ -3541,7 +3554,9 @@ class Relay:
                 plate, reading.nozzle if reading is not None else None, sources,
                 can_choose=can_choose,
                 model_refusal=mf.send_refusal(self._paired_view(asker.group, printer_id),
-                                              plate, reading=reading))
+                                              plate, reading=reading),
+                connector_refusal=self._build_plate_refusal(
+                    asker.group, self._connector_of((asker.group, printer_id)), plate))
         elif plate is not None:
             printer['for_plate'] = plate_fit.for_plate(plate, None, None, can_choose=False)
         return printer
@@ -5210,7 +5225,8 @@ class Relay:
         ok, reason, _job = self.engine.claim_job(
             printer, job_id=delivery_id, download_path=self.download_path(delivery_id, download),
             filename=sliced_file.file, group_number=None, size=sliced_file.size_bytes,
-            sha256=sliced_file.sha256, published=False, print_from=print_from)
+            sha256=sliced_file.sha256, published=False, print_from=print_from,
+            build_plate=plate_fit.other_build_plate(sliced_file.needs))
         if not ok:
             report = _without_send_stage(errors.error_report(reason))
             return self._send_refused(asker, report, choice, slice=sliced_file.slice)
@@ -5367,6 +5383,8 @@ class Relay:
             return refusal
         refusal = plate_fit.nozzle_refusal(needs,
                                            reading.nozzle if reading is not None else None)
+        if refusal is None:
+            refusal = self._build_plate_refusal(asker.group, connector, needs)
         if refusal is not None:
             return refusal
         return plate_fit.source_refusal(
