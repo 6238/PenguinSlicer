@@ -214,7 +214,7 @@ impl JobRun<'_> {
                  harmless there, but can be deleted on its screen"
             ),
         };
-        self.note("file_removed", &text, json!({ "outcome": outcome.word() }));
+        self.note("file_removed", &text, json!({"outcome": outcome.word(), "detail": one_line(&answer)}));
     }
 
     /// Wait, a tick at a time. True when the job was cancelled.

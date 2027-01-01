@@ -221,7 +221,7 @@ class TestTheAnswer(SeveralCase):
 
     def test_names_and_families_reach_each_printer(self):
         loop = self.make()
-        family = {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': 'sdcard/',
+        family = {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': '',
                   'whole_report_every_s': 300, 'reports': 'changes'}
         self.relay.answers.append({'printers': [
             {'printer': P1, 'name': 'Front room', 'printer_family': None},

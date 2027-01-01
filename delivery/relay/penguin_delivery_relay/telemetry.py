@@ -83,6 +83,8 @@ UNKNOWN_LINE_EVERY_S = 60.0
 #: `printer_messages_near_ceiling` line of the UTC day (contracts/relay-caller.md, "What the
 #: front server's Sentry sender reads").
 NEAR_CEILING_SHARE = 0.8
+#: The delivery jobs whose last removal answer is held; the one heard longest ago goes first.
+MAX_REMOVALS = 500
 
 #: The events that name the printer they concern by its id, `printer`, beside their row's
 #: fields (contracts/connector-relay.md, To be built, "Telemetry"). The relay reads it as it
@@ -539,6 +541,8 @@ class Intake:
         #: printer messages' keys that took a message since.
         self._hour = None
         self._hour_sent = set()
+        #: The last answer to a file's removal and how many times it came, by delivery job.
+        self._removals = OrderedDict()
 
     # -- the day ----------------------------------------------------------------------------
 
@@ -890,4 +894,28 @@ class Intake:
             if kept:
                 own[name] = value
         fields.update(fit_fields(own, kinds))
+        if event == 'file_removed' and not self._removal_said(key, group, fields):
+            return None
         return event, fields
+
+    def _removal_said(self, key, group, fields):
+        """Whether a `file_removed` line is written. The printer connector tries a removal again
+        after every sync that still names the file, so the same answer for the same delivery job
+        is written the first time and then at its 10th, 100th, ... try, with `tries`; another
+        answer at once, with `earlier_tries`, how often the one before it came."""
+        delivery = fields.get('delivery')
+        if delivery is None:
+            return True
+        place = (group, key.connector, delivery)
+        said = (fields.get('outcome'), fields.get('detail'))
+        with self._lock:
+            before, tries = self._removals.pop(place, (None, 0))
+            if before is not None and before != said:
+                fields['earlier_tries'] = tries
+                tries = 0
+            tries += 1
+            self._removals[place] = (said, tries)
+            while len(self._removals) > MAX_REMOVALS:
+                self._removals.popitem(last=False)
+        fields['tries'] = tries
+        return tries == 10 ** (len(str(tries)) - 1)

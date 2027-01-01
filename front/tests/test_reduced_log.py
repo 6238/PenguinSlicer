@@ -210,6 +210,37 @@ def test_a_text_from_the_page_or_a_connector_keeps_the_failures_class_and_its_pl
     assert "detail" not in reduced("connector", "note", detail=r"C:\Users\Dana\connector")
 
 
+SENT = "Plantwell bracket; 2's-j0123abc.gcode.3mf"
+
+
+@pytest.mark.parametrize("component, event, said, kept", [
+    ("connector", "upload_failed", "the printer answered: 553 Could not create file.", None),
+    ("connector", "upload_failed", f"the printer answered: 553 {SENT}: No space left on device",
+     "the printer answered: 553 [file]: No space left on device"),
+    ("connector", "upload_failed", "reply none; library said: Exception occurred: 553 Could not create file.", None),
+    ("connector", "file_removed", "550 Delete operation failed.", None),
+    ("connector", "file_removed", f"550 /{SENT}: Permission denied", "550 [file]: Permission denied"),
+    ("connector", "printer_connect_failed", f"192.0.2.77:8883 refused serial {PLANTED['serial']}",
+     "[address]:8883 refused serial …6789"),
+    ("connector", "printer_connect_failed", "prusalink.local answered 401: Unauthorized",
+     "[address] answered 401: Unauthorized"),
+    ("connector", "printer_connection_lost", "keep alive timeout", None),
+    ("relay", "delivery_ended", f"PUT /api/v1/files/usb/{SENT} answered 507: Failed to create file",
+     "[file] answered 507: Failed to create file"),
+    ("relay", "delivery_ended", r"C:\Users\Dana Plantwell\AppData\start.json: disk full", "[path]: disk full"),
+    ("relay", "delivery_ended", "/Users/Dana Plantwell/Library/start.json: disk full", "[path]: disk full")])
+def test_what_a_printer_answered_to_a_failure_is_kept_without_names_and_addresses(component, event, said, kept):
+    line = reduced(component, event, reason=said, detail=said)
+    assert (line["reason"], line["detail"]) == (kept or said,) * 2
+
+
+def test_a_printers_fault_codes_are_kept():
+    codes = ["0300-8003", "0300-400C", "0C00-0300-0002-0013"]
+    line = reduced("relay", "delivery_ended", printer_codes=[*codes, PLANTED["part"]])
+    assert line["printer_codes"] == codes
+    assert reduced("relay", "warning_answer_refused", err_code="0300800A")["err_code"] == "0300800A"
+
+
 def test_a_path_keeps_the_words_of_the_routes_and_the_ids():
     record = Record(())
     record.know_paths(["/api/slices/<job>/file"])

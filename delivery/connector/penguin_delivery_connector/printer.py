@@ -799,7 +799,7 @@ class PrinterLink:
         return 'sdcard' if (self.family or {}).get('start_address') == 'sdcard' else 'store'
 
     def _folder(self):
-        """The family's upload folder as a prefix of the file's name (`sdcard/`), or '' for
+        """The family's upload folder as a prefix of the file's name (`models/`), or '' for
         the file store's root. A folder that climbs or names a drive is not followed."""
         folder = (self.family or {}).get('upload_folder')
         if not isinstance(folder, str):
@@ -1297,7 +1297,8 @@ class PrinterLink:
                     f'{_one_line(reply) if reply else "nothing"}; that is harmless)')
         if listed is None and reply_ok:
             return f'sent {total} bytes; the printer did not list its files to confirm'
-        evidence = f'reply {reply!r}; library said: {said or "nothing"}'
+        evidence = (f'reply {_one_line(reply) if reply else "none"}; library said: '
+                    f'{said or "nothing"}')
         if listed is None:
             raise UploadFailed('the printer did not confirm that the file arrived',
                                detail=evidence)

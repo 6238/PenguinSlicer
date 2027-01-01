@@ -78,7 +78,8 @@ def test_each_event_of_the_table_sent_with_exactly_its_fields_becomes_one_line_i
         # `connector_started`'s own `code_of` gives way to the head's, the User-Agent's
         # word for the same thing.
         assert list(fields) == HEAD + [name for name in row['fields']
-                                       if name in sent['fields'] and name not in HEAD]
+                                       if name in sent['fields'] and name not in HEAD] + (
+                                           ['tries'] if event == 'file_removed' else [])
         assert fields['connector'] == CONNECTOR and fields['group'] == GROUP
         assert fields['verified'] is True and fields['level'] == EXAMPLES[event]['level']
         assert fields['connector_time'] == sent['at'] and fields['n'] == sent['n']
@@ -124,6 +125,21 @@ def test_the_fixture_files_exchanges_answer_as_written():
         assert len(written) == exchange['lines'], exchange['name']
         for _event, fields in written:
             assert fields['verified'] is exchange['verified']
+
+
+def test_a_removal_tried_again_and_again_is_a_line_for_each_answer_with_a_count(bench):
+    first, other = 'j8f3a2c10', 'j8f3a2c11'
+    said = ([(first, 'unconfirmed', '550 Delete operation failed.')] * 40
+            + [(other, 'unconfirmed', '550 Delete operation failed.'),
+               (first, 'removed', '250 Delete operation successful.')])
+    for n, (delivery, outcome, detail) in enumerate(said, start=1):
+        post(bench, body([report(n, 'file_removed', {
+            'delivery': delivery, 'outcome': outcome, 'detail': detail})]), token=bench.token)
+        bench.clock.advance(10)
+    assert [(line['delivery'], line['outcome'], line['tries'], line.get('earlier_tries'))
+            for _event, line in lines(bench)] == [
+        (first, 'unconfirmed', 1, None), (first, 'unconfirmed', 10, None),
+        (other, 'unconfirmed', 1, None), (first, 'removed', 1, 40)]
 
 
 # -- what is dropped or cut -----------------------------------------------------------------

@@ -93,7 +93,7 @@ KIND_ATTRIBUTES = {
     "container": ("boot", "process", "memory_limit_mb", "cpus", "stood_down", "cut", "how", "work", "since", "limit_s"),
     "run": ("event", "run", "job", "work", "outcome", "duration_s", "errors_sent", "sentry_drops", "lines_held"),
     "early_warning": ("warning", "share", "limit", "model", "field", "connector", "printer", "event",
-                      "bytes_today", "count", "run", "p90_s", "memory_bytes", "duration_s"),
+                      "bytes_today", "count", "run", "p90_s", "memory_bytes", "duration_s", "reason", "detail"),
     "repeat": ("fingerprint", "count", "first_sent"),
 }
 RUN_FIGURES = {"slice_job": (

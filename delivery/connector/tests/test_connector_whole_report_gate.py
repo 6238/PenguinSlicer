@@ -15,7 +15,7 @@ from connector_fakes import FakeBambuPrinter, FakeClock, FakeMqtt
 
 H2S_FAMILY = {'standing': 'seen', 'start_address': 'store', 'upload_folder': '',
               'whole_report_every_s': 3, 'reports': 'whole'}
-P1_FAMILY = {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': 'sdcard/',
+P1_FAMILY = {'standing': 'believed', 'start_address': 'sdcard', 'upload_folder': '',
              'whole_report_every_s': 300, 'reports': 'changes'}
 
 

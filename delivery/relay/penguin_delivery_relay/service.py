@@ -1766,6 +1766,7 @@ class Relay:
                      ended=record.get('ended') or self._ending(delivery, facts),
                      stopped_by=((facts['report'] or {}).get('stopped_by') or {}).get('kind'),
                      code=((facts['report'] or {}).get('error') or {}).get('code'),
+                     detail=((facts['report'] or {}).get('error') or {}).get('detail'),
                      **self._codes_of_a_fault(facts['state'], facts['stage'],
                                               facts['printer_codes']),
                      to_printer_s=None if start is None else int(round(start - sent)),
@@ -5763,9 +5764,12 @@ class Relay:
         return kinds.kind_of(self._printer_record(*printer) if printer_key(printer) else None)
 
     def failure_variant(self, printer, detail):
-        """The sentence of a print's failure at a printer (kinds.failure_variant)."""
-        return kinds.failure_variant(
-            self._printer_record(*printer) if printer_key(printer) else None, detail)
+        """The sentence of a print's failure at a printer, by its kind (kinds.failure_variant)
+        and a Bambu Lab printer's own answer (model_families.failure_variant)."""
+        record = self._printer_record(*printer) if printer_key(printer) else None
+        if kinds.kind_of(record) == kinds.PRUSA:
+            return kinds.failure_variant(record, detail)
+        return mf.failure_variant((record or {}).get('model'), detail)
 
     def connector_online(self, group_id, connector):
         """Whether this relay heard a sync of the connector within `online_s`, in memory."""

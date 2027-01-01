@@ -30,7 +30,7 @@ Nothing advances on its own, so a test decides every moment; the waits are event
 It stands for other Bambu Lab models too, every such behaviour believed (scenarios/README.md):
 a scenario's `reports` `changes` marks its reports `msg` 0 and 1, `card` puts the storage card
 into `home_flag`, `fun` and `flag3` go into the status, `start_answer` echoes or refuses a
-start, `start_address` is the form of `url` it takes (the file under `sdcard/` for `sdcard`),
+start, `start_address` is the form of `url` it takes (either names a file at the file port's root),
 and `model_answer` answers the model question.
 
 The sequences are INVENTED from the one real status document the first hardware test
@@ -178,10 +178,14 @@ _STOPPABLE = frozenset({'PREPARE', 'SLICING', 'RUNNING', 'PAUSE'})
 #: going or waiting (`_STOPPABLE`), with REMOVE_REFUSED. BELIEVED, from nothing (the spec's
 #: table "What is not yet seen from the H2S"): that the printer lets a file be removed just
 #: after its print; the refusal is the other case, for the connector's "tried again".
-REMOVE_ANSWERS = ('obey', 'refuse_while_printing')
+REMOVE_ANSWERS = ('obey', 'refuse_while_printing', 'missing_unsaid')
 #: The refusal: an FTP reply of the 450 family (file unavailable, busy), which the connector
 #: reads as unconfirmed, never as a file not on the printer.
 REMOVE_REFUSED = '450 File busy: the printer is printing.'
+#: The answer of `missing_unsaid` to a removal of a file it does not hold, which does not say that
+#: the file is not there (believed: the words of vsftpd, the server these printers run by a
+#: claim; seen Thu 2026-12-31 at a P1P: no removal of a file that never arrived was confirmed).
+REMOVE_UNSAID = '550 Delete operation failed.'
 
 #: Whether a start command's `use_ams` and `ams_mapping` move the loaded source (`ams.tray_now`
 #: and, in the new form, the extruder's `snow`), by the scenario's key `start_from_slot`; the
@@ -440,6 +444,8 @@ class SimulatedPrinter:
                 self.status[key] = copy.deepcopy(self.scenario[key])
         self.start_answer = self.scenario.get('start_answer')
         self.start_address = self.scenario.get('start_address', 'store')
+        #: The folders the file port holds, by their paths from its root.
+        self.folders = frozenset(self.scenario.get('folders', ()))
         self.model_answer = self.scenario.get('model_answer')
         # What `step()` plays next, in order: ('document', status document, None) from a
         # `print` list, or ('message', whole message, after_s) from a list of messages.
@@ -836,16 +842,15 @@ class SimulatedPrinter:
 
     def _stored_name(self, command):
         """The file a start names, as the file port holds it: by its `url` in the scenario's
-        `start_address` form (`ftp:///<name>`, the store's root; `file:///sdcard/<name>`, the
-        card), else by `file` for a start with no `url`. None for a `url` in another form."""
+        `start_address` form (`ftp:///<name>` or `file:///sdcard/<name>`, either one the file
+        port's root), else by `file` for a start with no `url`. None for a `url` in another form."""
         url = command.get('url')
         if url is None:
             return command.get('file') or ''
         prefix = START_ADDRESSES[self.start_address]
         if not isinstance(url, str) or not url.startswith(prefix):
             return None
-        rest = url[len(prefix):]
-        return f'sdcard/{rest}' if self.start_address == 'sdcard' else rest
+        return url[len(prefix):]
 
     def listing(self, path):
         """The file port's listing of a folder (`LIST <path>`): (name, size) of each file
@@ -858,9 +863,13 @@ class SimulatedPrinter:
                 if name.startswith(prefix) and '/' not in name[len(prefix):]]
 
     def store_refused(self, name):
-        """Whether a STOR of `name` is refused: a file for the card on a printer with no
-        card (believed)."""
-        return self.card == 'none' and str(name).startswith('sdcard/')
+        """The answer that refuses a STOR of `name`, or None: any file on a printer that prints
+        from its card and has none, and a file for a folder the file port does not hold
+        (believed: an FTP server makes no folder for a file)."""
+        if self.card == 'none' and self.start_address == 'sdcard':
+            return '550 Could not create file.'
+        folder = str(name).strip('/').rpartition('/')[0]
+        return '553 Could not create file.' if folder and folder not in self.folders else None
 
     def _draw_from(self, command):
         """Load the source a start names, as `start_from_slot` says: `use_ams` false, the
@@ -918,7 +927,8 @@ class SimulatedPrinter:
         reply line. Each is kept in `removals`."""
         with self._lock:
             if name not in self.files:
-                outcome, answer = 'not_on_printer', '550 No such file.'
+                outcome, answer = 'not_on_printer', (
+                    REMOVE_UNSAID if self.remove_answer == 'missing_unsaid' else '550 No such file.')
             elif (self.remove_answer == 'refuse_while_printing'
                   and str(self.status.get('gcode_state')).upper() in _STOPPABLE):
                 outcome, answer = 'refused', REMOVE_REFUSED
@@ -1111,8 +1121,10 @@ class SimulatedPrinter:
                 if data_listener is None:
                     reply('425 Use PASV first.')
                     continue
-                if verb == 'STOR' and (upload.get('refuse') or self.store_refused(argument)):
-                    reply('550 Could not create file.')
+                refusal = ('550 Could not create file.' if upload.get('refuse')
+                           else self.store_refused(argument)) if verb == 'STOR' else None
+                if refusal is not None:
+                    reply(refusal)
                     continue
                 reply('150 Opening data connection.')
                 data_raw, _ = data_listener.accept()

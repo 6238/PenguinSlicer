@@ -15,7 +15,7 @@
   "run": ["event", "run", "job", "work", "outcome", "duration_s", "errors_sent", "sentry_drops", "lines_held"],
   "slow": ["direction", "type", "route", "method", "status", "duration_s", "bytes", "in_flight", "threads_in_use"],
   "summary": ["type", "count", "b_0_1", "b_0_25", "b_0_5", "b_1", "b_2", "b_5", "b_10", "b_30", "b_inf", "p50_s", "p90_s", "max_s", "status_5xx", "status_4xx", "threads_max"],
-  "early_warning": ["warning", "share", "limit", "model", "field", "connector", "printer", "event", "bytes_today", "count", "run", "p90_s", "memory_bytes", "duration_s"],
+  "early_warning": ["warning", "share", "limit", "model", "field", "connector", "printer", "event", "bytes_today", "count", "run", "p90_s", "memory_bytes", "duration_s", "reason", "detail"],
   "repeat": ["fingerprint", "count", "first_sent"]},
  "senders": {
   "front": {"kinds": ["error", "user_failure", "slice_accepted", "container", "printer_event", "connector", "run", "slow", "summary", "early_warning", "repeat"]},
@@ -28,7 +28,7 @@
               "printer-messages-high", "requests-slow", "report-unread-not-yet-seen", "connector-warning"],
  "run_figures": {
   "slice_job": ["part_count", "instance_count", "parts_bytes", "plate_bytes", "printer_profile", "nozzle_flow", "filament", "process", "override_count", "supports", "ahead", "time_limit_s", "memory_ceiling_mb", "expected_s", "estimated_peak_mb", "stage", "fraction", "stage_s", "elapsed_s", "memory_kb", "peak_rss_kb", "memory_share", "cancel_reason", "error_code", "error_kind", "error_detail", "failed_stage", "orca_reason", "orca_sentence", "exit_code", "signal", "waited_s", "orca_wall_s", "orca_cpu_s", "time_share", "memory_note", "stop_note", "sliced_bytes", "file_discarded"],
-  "delivery_job": ["delivery", "printer", "printer_name", "connector", "connector_name", "bytes", "stage_class", "share", "layer", "percent", "restored", "ended", "stopped_by", "error_code", "printer_codes", "to_printer_s", "printed_s", "size_bytes"],
+  "delivery_job": ["delivery", "printer", "printer_name", "connector", "connector_name", "bytes", "stage_class", "share", "layer", "percent", "restored", "ended", "stopped_by", "error_code", "detail", "printer_codes", "to_printer_s", "printed_s", "size_bytes"],
   "sweep": ["checked", "files_expired", "records_deleted", "files_deleted", "failed", "unsigned_errors", "slow_lines_held", "route_faults", "values_replaced"],
   "deploy": ["services", "commits", "step", "steps", "check", "walk", "month_errors"]},
  "slow_types": ["page", "entry", "transfer", "stream_first", "connector", "connector_fetch", "call", "store", "onshape"],
