@@ -3,7 +3,7 @@ screens: config:printers/pair
 ---
 # Add a printer connector
 
-Here you pair a new printer connector with your Onshape group. The printer connector is a small program that runs on a computer on the same network as the printer and passes PenguinSlicer's prints to it.
+Here you add a new printer connector to the configuration named in the bar. The printer connector is a small program that runs on a computer on the same network as the printer and passes PenguinSlicer's prints to it.
 
 - On that computer, start the printer connector. The link **How to run it** gives the commands.
 - Type the pairing code the printer connector shows into **Code**.

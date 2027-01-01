@@ -170,7 +170,7 @@ It slices your parts again as they are now.
 
 ## The configuration changed
 
-Your [Onshape group](glossary.md#onshape-group)'s configuration (its filaments, profiles and
+The [configuration](glossary.md#configuration) of the printer you chose (its filaments, profiles and
 printers) can change while you work, when another user saves a change in the
 [configuration area](glossary.md#configuration-area). When that happens after your parts were sliced, the result keeps its sliced file,
 and ends with one grey line: "The configuration changed after these parts were sliced.", with
@@ -214,7 +214,7 @@ where its developers read it. [Reporting a problem](when-something-goes-wrong.md
 | The slice needed more memory than the slicer allows | "Remove some instances or the largest part and print them later." | **Back to Parts** |
 | Orca failed and gave only a general reason | "Try another orientation or other print settings, and slice again." | **Slice again**, **Back to Layout** |
 | A profile or setting the slicer does not accept | Choose from the lists on the Settings step. | **Back to Settings** |
-| A profile your Onshape group saved holds a setting PenguinSlicer no longer has | "Choose another profile, or drop the setting on Structural's screen in the configuration." | **Back to Settings** |
+| A profile someone saved in the configuration holds a setting PenguinSlicer no longer has | "Choose another profile, or drop the setting on Structural's screen in the configuration." | **Back to Settings** |
 | The filament or profile is not one the configuration offers | "This plate cannot be sliced: its filament or profile is not one the configuration offers." with "Choose the filament and the profile on the Settings step, and slice again." | **Back to Settings** |
 
 Slice again is not offered where the same parts would fail the same way, such as a sliced file over

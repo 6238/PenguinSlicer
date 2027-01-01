@@ -1,10 +1,11 @@
 # Printers, printer connectors and nozzles in the configuration area
 
-The Printers section of the [configuration area](glossary.md#configuration-area) lists your
-[Onshape group](glossary.md#onshape-group)'s printers, each under the
+The Printers section of the [configuration area](glossary.md#configuration-area) lists the printers
+of the [configuration](glossary.md#configuration) shown, each under the
 [printer connector](glossary.md#printer-connector) that reaches it, and below them the
-[printer types](glossary.md#printer-type) it slices for without sending. This is where printers are added, renamed, given their nozzles and
-removed. For the first setup from start to finish, read [Set up a printer](set-up-a-printer.md).
+[printer types](glossary.md#printer-type) you slice for without sending. This is where printers are added, renamed, given their nozzles and
+removed. The bar at the top names the configuration shown, and its menu shows another
+([The configuration shown](configuration-area.md#the-configuration-shown)). For the first setup from start to finish, read [Set up a printer](set-up-a-printer.md).
 
 Two screens are easy to mix up. The printer's touchscreen is the screen on the printer itself,
 where you read its [serial number](glossary.md#serial-number), IP address and
@@ -19,7 +20,7 @@ MK3S+ you read only its IP address there, and on the other models the username a
 
 ![The Printers section with the printer connector Shop and two printers under it](picture:printers-rows)
 
-The section lists the Onshape group's printer connectors by name, with each one's printers under
+The section lists the configuration's printer connectors by name, with each one's printers under
 it and a button to add a printer to it. **Add a printer connector** and the list **For download**
 come last.
 
@@ -74,9 +75,9 @@ nozzles, with one **Save** for all of them.
 
 ### The name
 
-**Name** is the name everyone in the Onshape group sees in menus, on the Send step and on the
-printer-status icon. It has 1 to 40 characters and may not be another printer's name in the Onshape
-group. Under the field, a name that breaks a rule is refused with one of:
+**Name** is the name everyone who can use the printer sees in menus, on the Send step and in the
+[printer details](glossary.md#printer-details). It has 1 to 40 characters and may not be another printer's name in the same
+configuration. Under the field, a name that breaks a rule is refused with one of:
 
 - "Another printer of this Onshape group is named Shop H2S." with "Choose another name."
 - "A name has 1 to 40 characters."
@@ -197,7 +198,8 @@ printer connector. A green line then says what changed, such as "Added a 0.4 mm 
 Shop H2S." or "Renamed the printer Shop H2S to Garage H2S."
 
 **Remove this printer** asks first, where the buttons were: "Remove Shop H2S? Nobody in Quillmont
-Makers can send to it until it is added again." When a print is going on it, the question adds, for
+Makers can send to it until it is added again." In Only me it asks "Remove Shop H2S? You cannot send
+to it until it is added again." When a print is going on it, the question adds, for
 example, "Sam Rivera's print on it keeps printing, but PenguinSlicer stops following it." Removing a
 printer never stops a print. After the removal the list says "Removed the printer Shop H2S." and the
 printer connector forgets the printer's access code, or its username and password.
@@ -211,14 +213,16 @@ is no longer in this Onshape group."
 
 Choose a printer connector in the list to open its screen in the configuration area. This is not
 the printer connector's own window on its computer. Its title is the printer connector's name, and
-the line under it names the Onshape group and the status, such as Printer connector of Quillmont
-Makers · Online. Below that:
+the line under it gives its status, such as Printer connector · Online. Below that:
 
 - Which kind of computer it runs on, when PenguinSlicer knows: Runs on a Windows computer, Runs on a
   Mac or Runs on a Linux computer.
 - Who paired it and when, such as Paired by Sam Rivera on Dec 5.
 - **Its printers**, by name, or "None yet. Add them in Printers."
-- **Name**, its one field, to rename it, with the same rules as a printer's name. A name another
+- **Configuration**, a menu to
+  [move it to another configuration](printers-section.md#moving-a-printer-connector-to-another-configuration).
+  It is there when you have more than one configuration.
+- **Name**, to rename it, with the same rules as a printer's name. A name another
   printer connector has is refused with "Another printer connector of this Onshape group is named
   Shop."
 - **Moving this printer connector to another computer**, which links to the steps in
@@ -231,14 +235,32 @@ not run again, delete it from that computer." A print going on one of its printe
 and the question says so, as in "Sam Rivera's print on Shop H2S keeps printing, but PenguinSlicer
 stops following it."
 
-Removing a printer connector removes its printers from the Onshape group. The program stays on its
+Removing a printer connector removes its printers from the configuration. The program stays on its
 computer until someone deletes it there, and PenguinSlicer no longer accepts it. Delete it if it
 will not run again, because its files still hold the printers' access codes and passwords.
 
+### Moving a printer connector to another configuration
+
+Move a printer connector when other people are to use its printers, for example from
+[Only me](glossary.md#only-me) to an [Onshape group](glossary.md#onshape-group). Anyone who can use the printers can move them.
+
+1. On the printer connector's screen, choose the other configuration under **Configuration**. A line
+   under the menu says who will be able to send to the printers, such as "Everyone in Quillmont Makers
+   can send to Shop H2S and Lab P1S. They use the filaments and profiles of Quillmont Makers." or "Only
+   you can send to Shop H2S."
+2. Press **Save**.
+
+The printer connector and all its printers are then in the other configuration, and the History of
+each of the two configurations records the move. Nobody has to do anything at the printer connector's
+computer. Move it while its printers are free: a print going on one of them keeps printing, but
+PenguinSlicer stops following it.
+
 ## Add a printer connector
 
-**Add a printer connector** pairs a new printer connector with the Onshape group. Its line says, for
-example, "A new printer connector for Quillmont Makers", then two steps:
+**Add a printer connector** pairs a new printer connector, which goes into the configuration named in
+the bar at the top, and so does every printer you add to it. To add a printer for yourself alone,
+choose Only me there first. The screen's line names the configuration, for
+example "A new printer connector for Quillmont Makers". Then come two steps:
 
 1. "On a computer on the same network as the printer, run the printer connector." The link
    **How to run it** opens the steps in
@@ -282,14 +304,14 @@ which open [Printer models and nozzles](printer-models.md).
 
 The fields, each read from the printer's touchscreen but the name:
 
-- **Name**: the printer's name in the Onshape group, 1 to 40 characters.
+- **Name**: what people will know the printer by, 1 to 40 characters.
 - **Serial number**: "A serial number has 8 to 32 letters and digits."
 - **IP address**: the printer's address on its network.
 - **Access code**.
 
 ### A Prusa's fields
 
-- **Name**: the printer's name in the Onshape group, 1 to 40 characters.
+- **Name**: what people will know the printer by, 1 to 40 characters.
 - **IP address**: the one the printer's own screen shows. If you reach PrusaLink by a name, such as
   `prusalink.local`, you can type that name instead.
 - **Username** and **Password**: the ones that open the PrusaLink page of the printer in a browser.
@@ -319,7 +341,7 @@ whether a restart helps:
 - "Shop cannot add a Prusa printer yet. Restart it on its computer. If this line is still here after
   that, the printer connector that can add one is not out yet for that computer."
 
-When another printer connector of your Onshape group can add a Prusa, a line names it, such as
+When another printer connector of the same configuration can add a Prusa, a line names it, such as
 `"Workshop can add it."`, with a button that takes you there. Use it only if that printer connector is
 on the same network as the Prusa. The fields appear by themselves once the printer connector can add
 one. Its Bambu Lab printers go on working all the while.
@@ -333,7 +355,8 @@ it again if it went missing. You can go to another section or close the configur
 meanwhile. If the printer could not be added, PenguinSlicer tells you there, and the screen comes
 back with what you typed.
 
-You then see "Bench H2S is added. Everyone in Quillmont Makers can now send to it." A printer that
+You then see "Bench H2S is added. Everyone in Quillmont Makers can now send to it.", or in Only
+me "Bench H2S is added. Only you can send to it." A printer that
 reports its nozzle adds, for example, "It reports a 0.6 mm High Flow nozzle, now in its list of
 nozzles. Add its other nozzles on its screen." Its screen there is the printer's screen in the
 configuration area. A Bambu Lab printer of a model PenguinSlicer cannot send to, and a
@@ -398,12 +421,12 @@ For a Prusa, some of the answers are its own:
 
 ![For download with one printer type](picture:for-download)
 
-**For download** lists the printer types your Onshape group slices for
+**For download** lists the configuration's printer types, which you slice for
 without PenguinSlicer sending to them, each with one nozzle, such as Bambu Lab X1 Carbon, 0.4 mm
 standard nozzle. Use it for a printer PenguinSlicer cannot send to yet, such as a Bambu Lab P2S, or
 for a printer on another network that you print to some other way. On the Settings step these
-printer types appear in the printer menu under For download; when you choose one, the Send step
-offers only Download.
+printer types appear in the Printer menu after the configuration's printers, marked For download;
+when you choose one, the Send step offers only Download.
 
 With none listed: "None. Add a printer type to slice for a printer PenguinSlicer does not send to."
 
@@ -435,7 +458,7 @@ Every removal asks first, where the buttons were or in the row, and names what g
 
 | What | The question | What else happens |
 |---|---|---|
-| A printer | "Remove Shop H2S? Nobody in Quillmont Makers can send to it until it is added again." | A print going on it keeps printing; PenguinSlicer stops following it. The printer connector forgets its access code, or its username and password. |
+| A printer | "Remove Shop H2S? Nobody in Quillmont Makers can send to it until it is added again.", or in Only me "Remove Shop H2S? You cannot send to it until it is added again." | A print going on it keeps printing; PenguinSlicer stops following it. The printer connector forgets its access code, or its username and password. |
 | A printer connector | "Remove the printer connector Shop and its 2 printers? If it will not run again, delete it from that computer. Its files hold their access codes." | Its printers go with it. Prints on them keep printing. |
 | A printer type for download | "Remove Bambu Lab X1 Carbon from For download?" | The Settings step no longer offers it. |
 | A nozzle | No question: the row goes, and Save writes it. | Off on the last nozzle. |
@@ -463,7 +486,7 @@ every model.
 ## Limits
 
 - A printer connector serves at most 10 printers.
-- An Onshape group pairs at most 20 printer connectors.
+- A configuration holds at most 20 printer connectors.
 - A printer lists at least 1 and at most 8 nozzles.
 - A name of a printer or a printer connector has 1 to 40 characters.
 - A serial number has 8 to 32 letters and digits.

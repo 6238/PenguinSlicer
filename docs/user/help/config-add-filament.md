@@ -3,7 +3,7 @@ screens: config:add_filament/search
 ---
 # Add a filament
 
-Here you add filaments from PenguinSlicer's catalog to your Onshape group's configuration.
+Here you add filaments from PenguinSlicer's catalog to the configuration named in the bar.
 
 - Type in **Search by name, brand or material**, or narrow the list with the **Brand**, **Material** and **Printer** menus. Printer starts on your own printers.
 - Tick each filament you want. A tick stays while a search hides its row.

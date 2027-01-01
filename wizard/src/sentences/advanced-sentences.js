@@ -51,7 +51,10 @@ export const ADVANCED_TAKES_LAYERS = (profile, layers) => `It takes ${profile}'s
 export const ADVANCED_SAVED_FOR_FLOW = (flow) => `Filament settings are saved for ${flow === 'high_flow' ? 'a High Flow nozzle' : 'a standard nozzle'}.`;
 export const ADVANCED_NOT_SAVED_FOLLOWS_NOZZLE = 'Layer height and line widths are not saved. They follow the nozzle and the layers.';
 export const ADVANCED_NAME_TAKEN = (filament, name) => `${filament} already has a profile named ${name}. Choose another name.`;
-export const ADVANCED_SAVED_NEW = (name, filament, group) => `Saved ${name} for ${filament}. Everyone in ${group} can now choose it.`;
+// (`group` null for the user's own configuration, Only me)
+export const ADVANCED_SAVED_NEW = (name, filament, group) => (group === null
+  ? `Saved ${name} for ${filament}.`
+  : `Saved ${name} for ${filament}. Everyone in ${group} can now choose it.`);
 export const ADVANCED_SAVED_REPLACED = (profile) => `Saved the new settings of ${profile}.`;
 // When another user saved first, in the dialog: Save again, or leave without saving (the mockup's
 // save-as-conflict; the configuration area's own say Revert, which the dialog does not have).

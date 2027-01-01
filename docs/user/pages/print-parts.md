@@ -1,7 +1,7 @@
 # Print parts from Onshape
 
 Follow one print here from start to end, through the five steps. You need to be signed in
-(page 1). To send to a printer, someone in your [Onshape group](glossary.md#onshape-group) must
+(page 1). To send to a printer, you or someone in your [Onshape group](glossary.md#onshape-group) must
 have set one up (page 2); without one you can still go through every step and download the file
 at the end.
 
@@ -48,28 +48,29 @@ Sam presses **Next**.
 On the Settings step you choose how the parts are printed. Its four fields depend on each other,
 from the top down:
 
-- **Filament** is the material. The list holds the filaments your Onshape group has in its
-  configuration.
-- **Printer** is where the print goes. Each printer shows its state and the nozzle fitted now. A
-  printer the filament cannot be printed on is greyed. Under **For download** come any
-  [printer types](glossary.md#printer-type) the Onshape group added for printers PenguinSlicer
+- **Printer** is where the print goes. The menu lists every printer you can use, under the name of the
+  [configuration](glossary.md#configuration) it belongs to, whichever document is open. Each printer
+  shows its state and the nozzle fitted now. After them come any
+  [printer types](glossary.md#printer-type) added **For download**, for printers PenguinSlicer
   does not send to. A printer type is a printer model as PenguinSlicer slices for it. You slice
-  for it and download the file. If your Onshape group has a Bambu Lab printer and a
-  Prusa, you can switch between them here: with PETG or PLA, the profile and your changes stay.
+  for it and download the file. You can change the printer at any time: a filament
+  and profile of the same name stay chosen.
 - **Nozzle** is the nozzle to slice for. The one fitted on the printer now is marked. Its size
   sets the line widths and layer heights. Its flow, standard or
   [High Flow](glossary.md#high-flow), sets how fast the printer can push filament.
+- **Filament** is the material. The list holds the filaments in the configuration of the printer you
+  chose.
 - The Profile menu chooses a saved set of settings for one kind of print. Each filament has its
   own profiles, named for what they are for, with what each is for as its tooltip.
 
-New parts start on PETG with the profile Structural. The printer is the one you last sent to;
-the first time, it is the first connected printer in alphabetical order of name
+New parts start on PETG with the profile Structural. The printer is the one you last sent to, from any
+document and any computer; the first time, it is the first connected printer in the menu
 ([The Settings step](settings-step.md#printer) has the whole rule). Sam keeps PETG · Structural
 on Shop H2S with its 0.6 mm High Flow nozzle.
 
 ![The Settings step](picture:settings-step)
 
-PETG's four profiles are built-in profiles, the ones PenguinSlicer ships for every Onshape group.
+PETG's four profiles are built-in profiles, the ones PenguinSlicer ships in every configuration.
 Structural suits parts that carry load, and Draft is a quick check of shape and fit. The choice
 matters: on a large part, one profile can take twice as long to print as another.
 [The built-in profiles](built-in-profiles.md) gives the reasons behind each. Look
@@ -167,7 +168,7 @@ The Send step is for one decision: send the print to the printer now, or downloa
 
 A card at the top lists what will be printed:
 
-- **Printer**: the printer the parts were sliced for. With several printers it is a menu. If you
+- **Printer**: the printer the parts were sliced for. With several printers it is the same menu as on the Settings step. If you
   choose a printer of another model, or one without the nozzle you sliced for, the step says
   what that means before anything happens, and offers the button that deals with it, such as
   slicing again for that printer.
@@ -216,7 +217,7 @@ A newly opened tab takes up your most recent work if that work was used in the l
 no other open tab holds it; otherwise it starts empty. Work left unused for 12 hours is dropped,
 and a different person signing in on the same browser clears it. Your work does not follow you
 to another computer or browser. A print, once sent, does not depend on the tab at all: it runs on
-the printer, and anyone in the Onshape group can see it.
+the printer, and everyone who can use the printer can see it.
 
 ## What comes next
 

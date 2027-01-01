@@ -150,8 +150,9 @@ offered either: the profile's notes, Insert solid layers, and the two infill rot
 
 ![The Save as profile dialog open above the tabs](picture:save-as-profile)
 
-**Save as profile**, beside **Reset all**, keeps your changes as a profile the whole of your
-[Onshape group](glossary.md#onshape-group) can choose. It is off while nothing is changed. It is the
+**Save as profile**, beside **Reset all**, keeps your changes as a profile in the
+[configuration](glossary.md#configuration) of the printer you chose. In an
+[Onshape group](glossary.md#onshape-group)'s configuration, everyone in the Onshape group can then choose it. It is off while nothing is changed. It is the
 quickest way to keep settings that printed well.
 
 It opens a dialog above the tabs with two choices:
@@ -197,7 +198,7 @@ built-in profile is for, which helps when you choose one to start from.
 ### A profile that holds a setting PenguinSlicer no longer has
 
 When PenguinSlicer moves to a new version of Orca, a setting may disappear or stop taking a value it
-used to take. A profile your Onshape group saved may still hold it. Such a profile stops the slice at
+used to take. A profile someone saved in the configuration may still hold it. Such a profile stops the slice at
 the Preview step, before anything is sent, with **Back to Settings**. The message names the profile
 and the setting, then says "Choose another profile, or drop the setting on Structural's screen in the
 configuration." (with the profile's name).

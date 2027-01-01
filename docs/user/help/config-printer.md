@@ -10,6 +10,6 @@ Here you change one printer's name, what PenguinSlicer connects to it with, and 
 - Under **Nozzles for this printer**, list every nozzle you fit on this printer. Press **Add a nozzle** for another.
 - Press **Save**.
 
-While the printer connector is offline, they cannot be shown. The Nozzle menu of the Settings step offers the nozzles listed here and the one fitted now, so add each nozzle you own. **Remove this printer** stops everyone in your Onshape group from sending to it.
+While the printer connector is offline, they cannot be shown. The Nozzle menu of the Settings step offers the nozzles listed here and the one fitted now, so add each nozzle you own. **Remove this printer** stops everyone from sending to it.
 
 [Read more: Printers, printer connectors and nozzles in the configuration area](printers-section.md#a-printers-screen)

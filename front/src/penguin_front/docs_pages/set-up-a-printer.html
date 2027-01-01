@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="ec6a46fd33cb8976cff2e2fcc24a31a23c2f0d96a872fe7f9368e6c7c32ba15b">
+<meta name="penguin-docs-inputs" content="e8647e5410a6a00774c7df838d04ee4243aef86f17b7377b2727d59ffd1f80ba">
 <title>2. Set up a printer · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -252,22 +252,26 @@ and the printers' access codes and passwords, so leave that folder where it is. 
 another time, open the same window and use only the last of the lines above.</p>
 <h2 id="add-the-printer-connector">Add the printer connector</h2>
 <p>Now, in PenguinSlicer, on any computer:</p>
-<p><img src="/docs/assets/printers-empty.bd8add19f13b.png" alt="The Printers section with no printer connector" width="480" height="640"></p>
+<p><img src="/docs/assets/printers-empty.0d581a89ac48.png" alt="The Printers section with no printer connector" width="480" height="640"></p>
 <ol>
-<li>At the top of the panel, press the gear after the configuration's name. The
+<li>At the top of the panel, press the gear after the help icon. The
 <a href="/docs/glossary#configuration-area">configuration area</a> opens over the panel.</li>
-<li>In its list of sections, choose <strong>Printers</strong>. In a narrow panel, open the list from the menu
+<li>In the bar at its top, choose whose printer it is to be. Sam chooses Quillmont Makers, so that
+everyone there can send to it. Without a printer yet, the bar starts on
+<a href="/docs/glossary#only-me">Only me</a>: leave it there for a printer that only you use. If you belong to no Onshape group, there is nothing to
+choose.</li>
+<li>In the list of sections, choose <strong>Printers</strong>. In a narrow panel, open the list from the menu
 at the top of the configuration area. With nothing set up, the section says &quot;No printer
 connector is paired yet.&quot;</li>
-<li>Choose <strong>Add a printer connector</strong>. The screen says where the printer connector runs, with
-a link, <strong>How to run it</strong>, to the steps above.</li>
+<li>Choose <strong>Add a printer connector</strong>. The screen names the configuration it goes into, and says where
+the printer connector runs, with a link, <strong>How to run it</strong>, to the steps above.</li>
 <li>Under <strong>Code</strong>, type the pairing code the printer connector shows. Capitals or small letters
 both work, with or without the hyphen.</li>
 <li>Under <strong>Name for this printer connector</strong>, type a name people will know it by, such as the
 room it is in. Sam types Shop.</li>
 <li>Press <strong>Pair</strong>.</li>
 </ol>
-<p><img src="/docs/assets/pair-task.fc577d47f835.png" alt="Add a printer connector" width="480" height="640"></p>
+<p><img src="/docs/assets/pair-task.14d7745a42d1.png" alt="Add a printer connector" width="480" height="640"></p>
 <p>The panel then says &quot;The printer connector Shop is paired. Add its printers next.&quot;, and the
 printer connector's window shows a new line:</p>
 <pre><code>2026-12-15 10:16:40 The printer connector is paired with PenguinSlicer as Shop.
@@ -291,7 +295,7 @@ Prusa.</li>
 <strong>Password</strong> of its PrusaLink.</li>
 <li>Press <strong>Add printer</strong>.</li>
 </ol>
-<p><img src="/docs/assets/add-printer-task.8d8e95a5f3b6.png" alt="Add a printer, its fields filled" width="480" height="640"></p>
+<p><img src="/docs/assets/add-printer-task.c1318230afa4.png" alt="Add a printer, its fields filled" width="480" height="640"></p>
 <p>The panel then says &quot;Shop is connecting to the printer.&quot;, Shop being the printer connector. The
 printer connector checks that the printer at that IP address has that serial number and accepts
 that access code, or that PrusaLink answers there and accepts that username and password. This
@@ -343,8 +347,8 @@ add one is not out yet, so a restart does not help. Look here again later.&quot;
 </ul>
 <p><a href="/docs/printers-section#when-the-printer-connector-cannot-add-a-prusa">When the printer connector cannot add a Prusa</a>
 has every form of the message.</p>
-<p>Bambu Lab printers go on working through it meanwhile. If another printer connector of your Onshape
-group can add the Prusa, the panel offers it. It must be on the same network as the printer.</p>
+<p>Bambu Lab printers go on working through it meanwhile. If another printer connector of the same
+configuration can add the Prusa, the panel offers it. It must be on the same network as the printer.</p>
 <h2 id="the-nozzles">The nozzles</h2>
 <p>A Prusa reports the size of its nozzle, and PenguinSlicer lists it as a standard nozzle. If that is the
 only nozzle you use on it, go on to the next section.</p>
@@ -363,7 +367,7 @@ itself does not keep the access code.</li>
 and <strong>Flow</strong>.</li>
 <li>Press <strong>Save</strong>.</li>
 </ol>
-<p><img src="/docs/assets/printer-screen.dd93f44bbb59.png" alt="Shop H2S's screen in the configuration area, with its values and its nozzles" width="480" height="640"></p>
+<p><img src="/docs/assets/printer-screen.01ba3b95e6d8.png" alt="Shop H2S's screen in the configuration area, with its values and its nozzles" width="480" height="640"></p>
 <p>A green line then names each nozzle you added, such as &quot;Added a 0.4 mm standard nozzle to Shop
 H2S.&quot;</p>
 <p>A printer holds up to eight nozzles. One limit to know before you add a 0.8 mm nozzle to an
@@ -377,7 +381,7 @@ the word Free and how many nozzles it has. The picture shows a second printer as
 added the same way. At the top of the panel, the
 <a href="/docs/glossary#printer-status-icon">printer-status icon</a> shows <strong>Free</strong> in place of
 <strong>No printer</strong>, and everyone in Quillmont Makers sees the same.</p>
-<p><img src="/docs/assets/printers-rows.bffbaf0b2027.png" alt="The Printers section with the printer connector Shop and its two printers" width="480" height="640"></p>
+<p><img src="/docs/assets/printers-rows.4916d24e2fdd.png" alt="The Printers section with the printer connector Shop and its two printers" width="480" height="640"></p>
 <p>Close the configuration area with <strong>Close</strong> at the right end of its top line. Your first print
 goes through the five steps, and the next page follows Sam through them.</p>
 <p>Three things to remember from here:</p>
@@ -391,7 +395,7 @@ another network needs its own printer connector there, added the same way.</li>
 <a href="/docs/glossary#printer-type">printer type</a> instead, with the nozzle to slice for. In the <strong>Printers</strong> section, under <strong>For download</strong>, choose
 <strong>Add a printer type for download</strong>. Choose the <strong>Model</strong>, such as Bambu Lab P2S, its
 <strong>Nozzle</strong> and, where the size has both, its <strong>Flow</strong>, then press <strong>Add</strong>. The printer type
-then appears on the Settings step under <strong>For download</strong>, and you print its files by
+then appears in the Printer menu on the Settings step, marked For download, and you print its files by
 downloading them.</li>
 </ul>
 <div class="docs-step">

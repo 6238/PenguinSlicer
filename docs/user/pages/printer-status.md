@@ -4,7 +4,8 @@
 
 The [printer-status icon](glossary.md#printer-status-icon) is the small pill at the right end of the
 header's first line, on every step: a printer glyph, a coloured dot and a word. It tells you at a
-glance whether your [Onshape group](glossary.md#onshape-group)'s printers are free. It is the first
+glance whether your printers are free: those of every [Onshape group](glossary.md#onshape-group) you
+are in, and those of [Only me](glossary.md#only-me). It is the first
 thing you see of anyone else's work, which is why it is in the header and not only on the Send step.
 
 The [printer details](glossary.md#printer-details) open from the icon. They say who is printing what,
@@ -12,7 +13,7 @@ how far along it is, how the last print ended, and what to do when PenguinSlicer
 printer.
 
 PenguinSlicer reaches your printers through a [printer connector](glossary.md#printer-connector), which
-your Onshape group runs on a computer on the same network as the printers. The page asks for the
+runs on a computer on the same network as the printers. The page asks for the
 printers' state every ten seconds. When the icon cannot tell you something, it is usually because the
 printer connector or the printer cannot be reached.
 
@@ -35,7 +36,7 @@ shows how its last print ended.
 | Not connected, grey | Out of reach | The printer connector answers but cannot connect to the printer. |
 | A grey dot and ? | Not understood | The printer reports a status PenguinSlicer does not recognise, so nobody can tell whether it is free. |
 | A grey dot and … | Not heard from | A printer is set up and nothing has been heard from it yet: for a few seconds after PenguinSlicer restarts or after a printer is added, and while the page cannot ask (for example after a sign-in failed). |
-| No printer, grey | No printer | Your Onshape group has no printer PenguinSlicer can send to. |
+| No printer, grey | No printer | You have no printer PenguinSlicer can send to. |
 
 A Prusa never shows Preparing: it shows Printing from the time it starts. It shows Waiting when the
 print is paused, too.
@@ -129,8 +130,9 @@ What a printer's details say depends on its state:
 | Not understood | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet. Look at the printer's screen." The printer's screen here is its touchscreen. |
 | Not heard from | "Waiting to hear from Shop H2S." |
 
-Users of one Onshape group see each other's names and a one-line description of what is printing.
-Nobody outside the Onshape group sees either.
+Users of one Onshape group see each other's names and a one-line description of what is printing on
+its printers. Nobody outside the Onshape group sees either. What prints on a printer of Only me, only
+you see.
 
 ### Lines that may appear under any state
 
@@ -149,15 +151,15 @@ Nobody outside the Onshape group sees either.
 With no printer PenguinSlicer can send to, the details are titled No printer and say "PenguinSlicer
 needs to be paired with a printer." with the link **How to pair a printer**. The link opens Add a
 printer connector in the configuration area, the first step of setting up a printer
-([Set up a printer](set-up-a-printer.md)). When your Onshape group has printers PenguinSlicer cannot
-send to, a line above says "PenguinSlicer cannot send to this Onshape group's printers yet."
+([Set up a printer](set-up-a-printer.md)). When you have printers, and PenguinSlicer can send to none
+of them, a line above says "PenguinSlicer cannot send to your printers yet."
 
 The details hold no fields to change the access code or the IP address, and no way to remove a printer:
 those are on the printer's screen in the configuration area.
 
 ### The last print's ending
 
-The details tell everyone in the Onshape group the same ending, whoever started the print.
+The details tell everyone who can use the printer the same ending, whoever started the print.
 
 | Case | What the details say |
 |---|---|
@@ -204,7 +206,7 @@ A printer connector that has been running since before PenguinSlicer could show 
 [restart](run-the-printer-connector.md#restart-it). Until then the button is there, and the page says so when
 you press it. Prints work as before.
 
-- Everyone in your Onshape group can take a picture at any time, whoever is
+- Everyone who can use the printer can take a picture at any time, whoever is
   printing. The camera may show the room behind the printer too.
 - No picture is kept. It goes from the printer connector to PenguinSlicer to your browser, and
   PenguinSlicer does not store it or write it in its records.
@@ -251,8 +253,8 @@ Nov 28, 3:12 pm for anything older.
 
 ![The printer details with two printers, Shop H2S and Lab P1S, each with its dot, word and line](picture:printer-details-several)
 
-When your Onshape group has several printers PenguinSlicer can send to, the icon sums them up. It shows
-the first of these that applies:
+When you have several printers PenguinSlicer can send to, the icon sums them up, whichever
+[configuration](glossary.md#configuration) they belong to. It shows the first of these that applies:
 
 1. Your own print going on any of them: its word and dot. If one of your prints waits for a person,
    that one; otherwise the one you sent last.
@@ -262,8 +264,9 @@ the first of these that applies:
 
 The badge is that of the first printer whose last ending is news to you.
 
-The printer details are titled Printers, one row for each printer. Press a row to open that printer's
-details as described above.
+The printer details are titled Printers, one row for each printer. When you have more than one
+configuration, each configuration's name is a heading over its printers. Press a row to open that
+printer's details as described above.
 
 While [advanced settings](glossary.md#advanced-settings) or the configuration area covers the panel,
 the icon and its details are in their header.

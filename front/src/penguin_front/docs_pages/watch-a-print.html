@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="00725af7b4b3ac316fb126fcc73f6ff7c2699a787831b2ad97f2b36af69fbd92">
+<meta name="penguin-docs-inputs" content="3c82f263fc160178037269345061a03ba7547f101867aee6c31a1337af20bd12">
 <title>4. Watch a print and stop it · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -75,7 +75,7 @@ just pressed <strong>Send</strong>, and the print is on its way to Shop H2S.</p>
 <h2 id="the-print-card">The print card</h2>
 <p>As soon as you press <strong>Send</strong>, a card appears at the top of the Send step. It is the print card,
 and it follows the print until it ends.</p>
-<p><img src="/docs/assets/print-card-printing.b0336e1ea5e1.png" alt="The print card while the printer prints" width="480" height="640"></p>
+<p><img src="/docs/assets/print-card-printing.816ab4960dc8.png" alt="The print card while the printer prints" width="480" height="640"></p>
 <p>Its track shows the stages a print goes through:</p>
 <ul>
 <li><strong>Sending</strong>: PenguinSlicer passes the file to the
@@ -110,8 +110,9 @@ it was taken, until you press <strong>Close the camera</strong> or take a new on
 ready to send again. <a href="/docs/send-step#the-print-card">The print card</a> covers every stage, wait and
 message the card can show.</p>
 <h2 id="the-printer-status-icon-and-the-printer-details">The printer-status icon and the printer details</h2>
-<p>Everyone in your <a href="/docs/glossary#onshape-group">Onshape group</a> can follow the print. On their own
-Send step, other users see the same print card with your name on it. On every step, everyone sees
+<p>Everyone who can use the printer can follow the print: everyone in the
+<a href="/docs/glossary#onshape-group">Onshape group</a> it belongs to, or only you for a printer of
+<a href="/docs/glossary#only-me">Only me</a>. On their own Send step, other users see the same print card with your name on it. On every step, everyone sees
 the <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top of the panel:</p>
 <ul>
 <li><strong>Sending</strong> with a percentage while the file goes to the printer;</li>
@@ -125,7 +126,7 @@ percentage while it prints;</li>
 <p>Rest the pointer on the icon, or click it, to open the
 <a href="/docs/glossary#printer-details">printer details</a>. While a print is going they show who sent it
 (your own print is marked as yours), how far it has got, the time left and the expected finish.</p>
-<p><img src="/docs/assets/printer-details-printing.fd9080cae7bb.png" alt="The printer details while the printer prints" width="480" height="640"></p>
+<p><img src="/docs/assets/printer-details-printing.dfd1aaa68d7b.png" alt="The printer details while the printer prints" width="480" height="640"></p>
 <p>This is how other users know the printer is busy. Their Send step says &quot;Send comes back when the
 printer is free; nothing queues.&quot; PenguinSlicer never queues prints, because a queued print would
 start by itself on a build plate nobody has cleared. With several printers, the icon counts how
@@ -134,7 +135,7 @@ many are free, such as 2 of 3 free, and the printer details list each printer.
 can show.</p>
 <h2 id="stop-a-print">Stop a print</h2>
 <p>Once the printer has been told to start, the print card offers <strong>Stop print</strong> in place of
-<strong>Cancel sending</strong>. Anyone in the Onshape group can stop any print, whoever sent it, so that
+<strong>Cancel sending</strong>. Anyone who can use the printer can stop any print on it, whoever sent it, so that
 whoever notices a print going wrong can stop it.</p>
 <ol>
 <li>On the Send step, on the print card, press <strong>Stop print</strong>.</li>
@@ -156,7 +157,7 @@ printer refused to stop the print.&quot; Stop it on the printer's own screen.</p
 <p>Before and during a print, the printer checks its cameras, its build plate and the print itself, and it pauses
 when something looks wrong. Sometimes the check is mistaken. For many of these warnings the print card
 offers buttons, so that you can answer without going to the printer.</p>
-<p><img src="/docs/assets/print-card-warning.24e94b4319f4.png" alt="The print card while the printer waits on a warning about the build plate, with Take a picture, Try again and Ignore and continue" width="480" height="640"></p>
+<p><img src="/docs/assets/print-card-warning.3d54fe20cdd4.png" alt="The print card while the printer waits on a warning about the build plate, with Take a picture, Try again and Ignore and continue" width="480" height="640"></p>
 <ul>
 <li><strong>Try again</strong> makes the printer check once more. Clean or uncover the camera first, or have someone
 correct the build plate.</li>
@@ -165,7 +166,7 @@ correct the build plate.</li>
 </ul>
 <p><strong>Take a picture</strong> stands beside them on a printer whose camera PenguinSlicer can read. The
 picture is there to help you decide. The buttons work without one, and PenguinSlicer does not judge what it shows.</p>
-<p>Anyone in the Onshape group can answer, and the card names who did. One press answers one warning. If the
+<p>Anyone who can use the printer can answer, and the card names who did. One press answers one warning. If the
 printer then stops on another check, or on the same one again, the card asks again.</p>
 <p>For a warning about a camera that is dirty, blocked or not working, <strong>Try again</strong> goes to the printer at once.</p>
 <p>A warning about the build plate, such as a plate that is missing or an object left on it, is different: if
@@ -195,7 +196,7 @@ the next print. A badge on the printer glyph of the icon says how the print ende
 <li>a red ! for a print that failed;</li>
 <li>a grey square for a print that was stopped.</li>
 </ul>
-<p><img src="/docs/assets/last-ending-note.9ca3f5530e0c.png" alt="The printer details, with how the last print on Shop H2S ended" width="480" height="640"></p>
+<p><img src="/docs/assets/last-ending-note.c392e0ee47fd.png" alt="The printer details, with how the last print on Shop H2S ended" width="480" height="640"></p>
 <p>The badge goes once you have looked at the ending, or 12 hours after the print ended if you never
 do. The printer details go on naming the ending for those 12 hours, because it tells the next
 person something about the printer's build plate. When PenguinSlicer did not hear the end as it

@@ -3,8 +3,8 @@ one made-up world that answers every request a pictured screen makes, and refuse
 
 Everything a picture can show of people, Onshape groups, printers, printer connectors, serial
 numbers, addresses and times is this module's own: the user Sam Rivera and the other user Alex Chen
-of the Onshape group Quillmont Makers (and a second Onshape group, Fernwick Print Lab, for the menu
-of a user in two), the printer connector Shop with the printers Shop H2S and Lab P1S, IP addresses
+of the Onshape group Quillmont Makers (and a second Onshape group, Fernwick Print Lab, for the configuration area's menu
+of configurations), the printer connector Shop with the printers Shop H2S and Lab P1S, IP addresses
 in 192.0.2.0/24, serial numbers and access codes of letters that spell nothing, the parts bracket
 and pulley, and a clock fixed at Tue 2026-12-15 10:30 in America/Los_Angeles. No contract example
 and no fake default reaches a picture (but the words of a paused printer's warning, `waits_on_a_warning`): the fake front server's own answers are never asked

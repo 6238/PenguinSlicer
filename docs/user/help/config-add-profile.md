@@ -10,6 +10,6 @@ Here you add a profile to a filament, starting from one of the profiles it alrea
 - Choose the profile to **Start from**. The new profile copies its layers and changes.
 - Press **Add profile**.
 
-The new profile's screen then opens. Change its layers and settings there, and save. Everyone in your Onshape group can then choose it. Watch the first print with a new profile.
+The new profile's screen then opens. Change its layers and settings there, and save. Everyone who uses the configuration can then choose it. Watch the first print with a new profile.
 
 [Read more: Add a filament and make your own profile](filaments-and-profiles.md#make-a-profile)

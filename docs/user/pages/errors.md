@@ -114,7 +114,7 @@ type.
 |---|---|
 | "Can no longer be sliced" beside a filament | PenguinSlicer can no longer slice with that filament. Choose another one. |
 | "Not for this printer" beside a filament, and "PETG-CF cannot be printed on a Bambu Lab A1." | The filament has no profile for the printer chosen. Choose another filament or printer. |
-| "None of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the configuration." | Add a filament that fits the printer, in the configuration area's filaments. See [Filaments and profiles](filaments-section.md). |
+| "None of the filaments in this configuration fits Shop H2S. Add one with Add a filament in the configuration." | Add a filament that fits the printer, in the configuration area's filaments. See [Filaments and profiles](filaments-section.md). |
 | "Nozzle not known", or "Shop H2S has not reported its nozzle yet." | The printer has not told PenguinSlicer which nozzle is fitted. Choose the nozzle yourself, or wait for the printer to report it. |
 | "Structural sets Outer wall to 20000 mm/s². A Bambu Lab A1 takes at most 12000 mm/s². Choose another nozzle or profile." | A change the profile makes is past what that printer takes. Choose another nozzle or profile. |
 | "Changing the filament or the profile clears your 2 changes." | A caution before you change: the settings you changed by hand go back to the new profile's. |
@@ -215,7 +215,7 @@ Most failures below are the slicer's own sentences, which name the part or insta
 | "PenguinSlicer does not have the filament Generic ABS for this printer." with "Choose a filament from the list." | The filament has no profile on this printer type. | Back to Settings |
 | "Nozzle temperature must be at most 300 on a Bambu Lab A1 with a 0.4 mm nozzle, not 320." with "Change that setting, or choose another printer." | A profile's change is past what that printer can take. | Back to Settings |
 | "This plate cannot be sliced: its filament or profile is not one the configuration offers." with "Choose the filament and the profile on the Settings step, and slice again." | Someone removed the filament or profile from the configuration. Nothing was sent. Choose again on the Settings step. | Back to Settings |
-| "Strong holds pressure_advance, a setting PenguinSlicer no longer has." or "Strong sets Nozzle temperature to 400, a value PenguinSlicer no longer takes." with "Choose another profile, or drop the setting on Strong's screen in the configuration." | A profile your Onshape group made holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See [Filaments and profiles](filaments-section.md#a-setting-penguinslicer-no-longer-has). | Back to Settings |
+| "Strong holds pressure_advance, a setting PenguinSlicer no longer has." or "Strong sets Nozzle temperature to 400, a value PenguinSlicer no longer takes." with "Choose another profile, or drop the setting on Strong's screen in the configuration." | A profile someone saved in the configuration holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See [Filaments and profiles](filaments-section.md#a-setting-penguinslicer-no-longer-has). | Back to Settings |
 
 ### The H2S's 0.8 mm nozzle
 
@@ -261,19 +261,20 @@ Send will do.
 
 | What you see | What it means and what to do |
 |---|---|
-| "Sliced file cannot be sent directly to printer." with "Follow these instructions to pair a printer with PenguinSlicer." | Your Onshape group has no printer yet. Download the file, or set up a printer: see [Set up a printer](set-up-a-printer.md). The [printer details](glossary.md#printer-details) say the same with "PenguinSlicer needs to be paired with a printer." |
-| "This Onshape group has no printer yet." with "To add one, press No printer at the top of the panel." | The same, where a printer is chosen. |
-| "PenguinSlicer cannot send to this Onshape group's printers yet." with "Each printer's line in the configuration says why." | Every printer of your Onshape group is a model PenguinSlicer does not send to. See [Warnings in amber](errors.md#warnings-in-amber). |
+| "Sliced file cannot be sent directly to printer." with "Follow these instructions to pair a printer with PenguinSlicer." | You have no printer yet. Download the file, or set up a printer: see [Set up a printer](set-up-a-printer.md). The [printer details](glossary.md#printer-details) say the same with "PenguinSlicer needs to be paired with a printer." |
+| "You have no printer yet." with "To add one, press No printer at the top of the panel." | The same, where a printer is chosen. |
+| "PenguinSlicer cannot send to your printers yet." with "Each printer's line in the configuration says why." | Every printer you can use is a model PenguinSlicer does not send to. See [Warnings in amber](errors.md#warnings-in-amber). |
 | "Waiting to hear from Shop H2S." | PenguinSlicer has no report of the printer's status yet. Wait a moment. If the icon then says Not connected, see [Not connected](errors.md#not-connected). |
 | "PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet." with "Look at the printer's screen; your sliced plate stays ready. Or download the file." | PenguinSlicer will not send to a printer it cannot read as free. Look at the printer's touchscreen. |
-| "Has a 0.4 mm standard nozzle, not the 0.6 mm High Flow chosen." in a printer's row | That printer has another nozzle fitted than the one the parts are sliced for. |
 | "Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle." with **Slice for the 0.4 mm standard nozzle instead** | Fit the nozzle the parts were sliced for, or slice for the one fitted. |
 | "PenguinSlicer cannot check the nozzle until Shop H2S reports it." with "Send turns on when it does. You can download the file now." | The printer has not reported its nozzle yet. |
 | "Shop H2S does not report its nozzle flow. Check that it has a 0.6 mm High Flow nozzle." | The printer reports the nozzle size but not its [nozzle flow](glossary.md#nozzle-flow), standard or [High Flow](glossary.md#high-flow). Look at the nozzle yourself before you send. |
 | "A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Bench A1 on the Settings step." | The printer chosen cannot take the nozzle the parts are sliced for. Choose a nozzle for it on the Settings step. |
 | "Lab P1S is a Bambu Lab P1S. The parts are sliced again for it." | You chose a printer of another printer type, so PenguinSlicer slices again for it. |
+| "Home P1P has no PLA set up." with "Choose a filament on the Settings step.", or "Home P1P has no Structural profile for PETG." with "Choose a profile on the Settings step." | The parts must be sliced again for the printer you chose, and its [configuration](glossary.md#configuration) lacks the filament or the profile you had. Press **Change settings** and choose there. |
 | "1 of 1 instances do not fit on Bambu Lab X1 Carbon (256 × 256 mm) as they are laid out." | The layout does not fit the printer chosen. Lay the parts out again for it. |
 | "Alex Chen removed Shop H2S. Lab P1S is chosen in its place." | Another user removed the printer you had chosen. Check the new choice before you send. |
+| "Shop H2S is no longer among your printers. Home P1P is chosen in its place." or "Shop H2S is no longer among your printers. The parts are now laid out for Home P1P." | The printer you had chosen is in a configuration that is no longer yours, for example because someone moved its printer connector. Check the new choice, and the layout, before you send. |
 
 ### Send refused at once
 
@@ -300,7 +301,7 @@ Nothing was sent. Your sliced file stays ready, and Download still works.
 | "These parts were sliced for a Bambu Lab H2S, and Lab P1S is a Bambu Lab P1S." with "Slice them again for Lab P1S, then send." | Choosing the printer on the Send step slices again for its type. |
 | "Lab P1S has no storage card in it." with "Put a microSD card in the printer, then send again." | P1 and A1 printers print from a microSD card. |
 | "Lab P1S reports a problem with its storage card." with "Check the card in the printer, then send again." | Check the card in the printer, or put in another one. |
-| "Sam Rivera removed Garage H2S." with "Choose another printer, then send." | Another user removed the printer from the Onshape group. |
+| "Sam Rivera removed Garage H2S." with "Choose another printer, then send." | Another user removed the printer from PenguinSlicer. |
 | "The print did not start, because the printer connector needs a restart to take PenguinSlicer's update." with "Restart the printer connector on its computer, then send again." | See [After the update](run-the-printer-connector.md#after-the-update-getting-your-printer-back). |
 | "The printer connector Shop cannot use a Prusa printer yet." or "The print did not start, because the printer connector Shop cannot use a Prusa printer yet." | The second sentence says what to do. "Restart it on its computer, then send again." means that a restart brings the version that can. "The printer connector for a Mac that can is not out yet. Choose another printer until it is." means that a restart does not help: wait, or download the file. "Download the printer connector again and run it in place of this one." means that this copy cannot update itself to one that can. "Restart it on its computer. If that does not help, the printer connector that can is not out yet for that computer." means that PenguinSlicer cannot tell which of these it is. See [Restart it](run-the-printer-connector.md#restart-it). |
 | "PenguinSlicer has no record of this print." with "Look at the printer's status at the top of the panel." | The print card asked about a print the server no longer knows. |
@@ -434,8 +435,8 @@ line beside the value on the printer's screen in the
 The printer details hold no field to type a value into. Wherever a step asks you to type a new
 access code or IP address, it sends you to the printer's screen in the configuration area: open the
 configuration area with the gear, choose **Printers**, then the printer, and press **Change** beside
-the access code or the IP address. This is the one place to change either, whether your Onshape
-group has one printer or several.
+the access code or the IP address. This is the one place to change either, whether you
+have one printer or several.
 
 PenguinSlicer tells these cases apart from what the printer connector can test on its network.
 
@@ -503,16 +504,19 @@ until a newly paired printer connector reports for the first time.
 
 ### Printers and printer connectors
 
+These sentences say this Onshape group for Only me too. They mean the
+[configuration shown](configuration-area.md#the-configuration-shown).
+
 | What you see | What it means and what to do |
 |---|---|
-| "Another printer connector of this Onshape group is named Shop." or "Another printer of this Onshape group is named Shop H2S." with "Choose another name." | Names are unique in the Onshape group. |
+| "Another printer connector of this Onshape group is named Shop." or "Another printer of this Onshape group is named Shop H2S." with "Choose another name." | Names are unique in a configuration. |
 | "A name has 1 to 40 characters.", "A name cannot be empty." or "A name cannot hold that character." | Type a shorter name, a name, or the name without that character. |
 | "A serial number has 8 to 32 letters and digits." with "Copy it again from the printer's screen." | Read the serial number again on the printer's touchscreen. |
 | "No printer connector is showing that code right now." with "Check the code and try again in a moment." | The pairing code was mistyped or has run out. |
 | "This Onshape group already has 20 printer connectors." with "Remove one before pairing another." | Remove a printer connector first. |
 | "The printer connector Shop already serves 10 printers." with "Remove one before adding another." | Remove one of its printers first. |
 | "The printer connector Shop is offline." with "Start it, then press Add printer again." | A printer can be added only while its printer connector runs. |
-| "This printer connector is no longer in this Onshape group." or "This printer is no longer in this Onshape group." | Another user removed it. Look at the list of printers again. |
+| "This printer connector is no longer in this Onshape group." or "This printer is no longer in this Onshape group." | Another user removed it, or moved it to another configuration. Look at the list of printers again. |
 | "PenguinSlicer is being updated. Open this screen again in a minute." | Open the Printers section again in a minute. |
 | "Shop H2S and Lab H2S are both Bambu Lab H2S printers with serial numbers ending 4F2A. If they are one printer, remove one of them." | One printer was added twice, under two printer connectors. |
 | "Shop did not answer." with "Try again in a moment." | Asking the printer connector for a printer's values took too long. Press **Try again**. |
@@ -615,7 +619,7 @@ sentences, your CAD program means Onshape.
 | "Your CAD program did not answer when PenguinSlicer asked who you are." with "Wait a moment, then sign in again." | Onshape was slow or down. |
 | "Onshape asked PenguinSlicer to wait." with "Sign in again after 3:45 pm." | Onshape limits how fast PenguinSlicer may ask it. Signing in works again from the time shown, in your time zone. |
 | "Your sign-in is being renewed." with "It is tried again by itself in a moment." | Nothing is needed from you. |
-| "You are not in that Onshape group." with "Choose one of your own Onshape groups and try again." | Choose an Onshape group you belong to. |
+| "You are not in that Onshape group." with "Choose one of your own Onshape groups and try again." | The page asked for a configuration that is not yours. Reload the page: it then shows the printers you can use now. |
 | "Your browser blocked the sign-in window." with "Allow pop-ups for Onshape in your browser and press Connect again." | Inside Onshape, **Connect** opens a small window, which the browser stopped. |
 | "PenguinSlicer did not answer." with "Wait a moment, then press Connect again." | After the small window closed, PenguinSlicer could not say who signed in. |
 | "Your browser keeps this panel signed out." with "Press Connect again, and press Allow if your browser asks." | Some browsers let a panel inside Onshape use your sign-in only when you allow it. See [Connect in Safari, Firefox and Brave](signing-in.md#connect-in-safari-firefox-and-brave). |

@@ -202,7 +202,7 @@ like this.
    the value it sent out, and refuses the sign-in otherwise, so that nobody can be
    signed in by a link someone else prepared.
 3. The front server asks Onshape who the user is and which companies and classrooms they
-   belong to. That is two calls to Onshape, and they are the only two.
+   belong to. That is two calls to Onshape, and a sign-in makes no other.
 4. It sets the cookie that is the sign-in (see
    [The cookie](#the-cookie-and-why-there-are-no-sessions)), writes a log line with the
    user and their groups, and returns the browser to the step it left. The page, once it
@@ -351,26 +351,17 @@ are Only me and that of each of their groups. Only me of a user in no group is t
 one they always had, with everything in it. Nobody else can reach a user's Only me: it is
 accepted only from the user it belongs to.
 
-A user works in one group at a time, the **current group**. Which one it is depends on
-where the wizard is.
-
-- **Outside Onshape,** a user in one group, which is nearly every user, has nothing to
-  choose. A user in more than one chooses in the wizard's header, and the browser keeps
-  the choice
-  ([the wizard's guide](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
-- **Inside Onshape's panel, from phase 4,** the current group is the company of the
-  document the user has open when the user belongs to it, and otherwise the group a tab
-  would open in (the owner's decision of Sat 2026-12-05), with no choice offered.
-
-The page that chooses by printer works otherwise: it shows every printer of the user's
-configurations together, and the printer chosen decides the configuration it works in. The
+Each request acts for one group, the **current group** (or Only me). The page shows every
+printer of the user's configurations together, and the printer chosen decides the
+configuration it works in, in a tab and in Onshape's panel alike
+([the wizard's guide](../wizard/README.md#the-configuration-in-use)). The
 front server gives it what that needs: the user's configurations by name, the printers of
 all of them in one answer, each with its configuration, the printer types each
 configuration names for download, and the printer the user last sent to, which it remembers
 for each user when a send is accepted. If that memory cannot be read or written, the page
 is answered without it, and a send goes on.
 
-Either way the page sends the current group (or Only me) with each request, and the front
+The page sends the current group (or Only me) with each request, and the front
 server accepts it only if it is one of the user's configurations. This one check is what
 keeps a user out of another group's configuration and away from another group's
 printer. It is made on every request that acts for a group: reading and writing the
@@ -391,8 +382,8 @@ refused and logged, inside the panel as outside it.
 
 The page cannot read the cookie, so the front server tells it, on request, the user's
 name and the names of their groups and configurations, from the cookie. The
-wizard uses that to name the configuration in use, to tie the work stored in the browser
-to its user, and to offer a user in several groups the others.
+wizard uses that to name the configurations in its menus and to tie the work stored in the
+browser to its user.
 
 **A user in very many groups.** Real users are in two or three groups, and the cookie
 holds them easily. A browser keeps no cookie over about 4 kB, though, so the cookie keeps
@@ -3230,15 +3221,12 @@ delivery's
 To be learned at the first use of the panel, from the log's line for each load: whether
 Onshape tells a panel who the user is and which company the document is in, and whether
 those ids are of the form the sign-in reads. It is known to give the document and the
-element. What follows when it does not:
+element. Without the user, nothing tells the front server that a different person is now
+signed in to Onshape at the same browser. PenguinSlicer then follows that person only
+when the sign-in is next made, and until then the panel works as the previous user.
+Nothing depends on the company: the printer chosen decides the group, whichever document
+is open.
 
-- Without the company, the current group is the group a tab would open in.
-- Without the user, nothing tells the front server that a different person is now
-  signed in to Onshape at the same browser. PenguinSlicer then follows that person only
-  when the sign-in is next made, and until then the panel works as the previous user.
-
-A document of a company the user does not belong to (one shared with them) is decided:
-the page works in the group a tab would open in (the owner's decision of Sat 2026-12-05).
 How a click on a whole part is reported, and what Onshape's interface answers for the
 calls of a part, are believed from PenguinCAM's prototype and Onshape's documentation,
 and corrected from the answers the log keeps.

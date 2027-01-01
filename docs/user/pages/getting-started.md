@@ -73,23 +73,24 @@ PenguinSlicer has no accounts or passwords of its own. You sign in with Onshape:
   small window opens, goes to Onshape, then says "You are signed in to PenguinSlicer. This
   window closes by itself." The panel then shows the Parts step.
 
-When you sign in, PenguinSlicer puts you in your
-[Onshape group](glossary.md#onshape-group): the Onshape company or classroom your account
-belongs to. If your account belongs to none, you are an Onshape group of one, and everything
-below still works for you alone. Everyone in an Onshape group shares two things:
+PenguinSlicer also reads which companies and classrooms your Onshape account belongs to. Each is an
+[Onshape group](glossary.md#onshape-group). Everyone in an Onshape group shares two things:
 
-- The configuration: the filaments, profiles and printers everyone chooses from, named after the
+- A configuration: the filaments, profiles and printers everyone chooses from, named after the
   Onshape group. When someone adds a filament or a printer, everyone in the Onshape group sees
   it.
 - The printers themselves: once someone sets up a printer, everyone in the Onshape group can
   send to it and see whether it is free or printing.
 
+You also have a configuration of your own, called [Only me](glossary.md#only-me), for a printer that
+nobody else uses. If your account belongs to no company or classroom, it is the one you use.
+
 Because of this sharing, a new person has nothing to set up: someone set up the printer once,
 and everyone after them just prints. Everyone in the Onshape group has
 the same rights: to change the configuration, add a printer, send a print and stop one.
 
-If you belong to several Onshape groups, a Chrome tab lets you choose which one to use, and
-Onshape's right panel uses the one the open document belongs to.
+You see every printer you can use, in whatever document you have open. You choose one, and the
+filaments and profiles of its configuration come with it.
 [Signing in, signing out and your Onshape group](signing-in.md) covers all of this, including
 signing out and a sign-in that fails.
 
@@ -97,25 +98,25 @@ signing out and a sign-in that fails.
 
 The top of the panel is the same on every step.
 
-![The header: the configuration's name, the icons and the step tabs](picture:header)
+![The header: the icons and the step tabs](picture:header)
 
-- The first line reads PenguinSlicer. At its right end are two icons. The question mark in a
-  circle is the help icon, which the next section describes. The pill with a printer, a
+- The first line reads PenguinSlicer. At its right end are three icons. The question mark in a
+  circle is the help icon, which the next section describes. The gear, whose
+  tooltip says **Configuration**, opens the
+  [configuration area](glossary.md#configuration-area), where printers,
+  filaments and profiles are edited. The next page uses it.
+- The pill with a printer, a
   coloured dot and a word is the [printer-status icon](glossary.md#printer-status-icon). It says
-  whether the Onshape group's printers are free, busy or out of reach. With no printer set up
+  whether your printers are free, busy or out of reach. With no printer set up
   yet it reads **No printer**. With several printers it counts the free ones, as the 2 of 2
   free in the picture does. Rest the pointer on it, or click it, to open the
   [printer details](glossary.md#printer-details), a small box with more about each printer.
-- The second line names the configuration in use, with a gear at its end. The gear, whose
-  tooltip says **Configuration**, opens the
-  [configuration area](glossary.md#configuration-area), where the Onshape group's printers,
-  filaments and profiles are edited. The next page uses it.
 - The step tabs follow, one for each step, with a check mark after a step you have finished.
   Click a tab to go to that step. If an earlier step still needs something, you stay where you
   are, and the [line under the step tabs](glossary.md#line-under-the-step-tabs) says which step
 holds you and why.
 
-From the Settings step on, three lines under the step tabs, the summary, show what you are
+On every step, three lines under the step tabs, the summary, show what you are
 printing: the parts and how many of each, the filament and profile, and the printer and nozzle.
 At the bottom of every step are the **Back** and **Next** buttons. **Next** stays off until the
 step has what it needs, and the step says what is missing.

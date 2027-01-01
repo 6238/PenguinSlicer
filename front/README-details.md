@@ -903,10 +903,9 @@ it; there are no roles.
 user's own id, its name `cookie.ONLY_ME`. It is worked out from the cookie's user and never
 stored. A user's **configurations** (`Identity.configurations`) are Only me first, then the
 cookie's groups but the group of one of a user in none, which has the same id and is Only me.
-On the wire and in every record a configuration's id is still called `group`. A user works in one group at a time, the **current group**: outside
-Onshape the one the user chooses in the header when they are in several; inside Onshape's
-panel, from phase 4, the company of the document the user has open when the user is in it,
-else the group a tab would open in, chosen by the page, with no choice offered.
+On the wire and in every record a configuration's id is still called `group`. Each request acts for one
+group, the **current group**, which the page names: that of the printer the user chose, or the
+one shown in the configuration area, in a tab and in Onshape's panel alike.
 
 **The check.** A request that acts for a group carries the current group in the header
 `X-PenguinSlicer-Group`, a group's `id` as `/api/me` gives it; a `GET` may carry it instead
@@ -1496,7 +1495,7 @@ correction from the record is a change of a row, not of the code around it:
 | The fake Onshape's answers to those calls | `contracts/examples/onshape-interface/`, with its README marking each |
 | The messages with Onshape's page: asking for a whole part, the answer, a pending answer | `onshape/src/onshape-panel.js`, its opening comment; the fake's in `onshape/fake/fake-onshape.js` and `contracts/examples/onshape-front/selection-answer-*.json` |
 | The address's parameters and their forms | `onshape/src/open/open-context.js`, `PARAMETERS` |
-| The panel's user is the signed-in user; the panel's company is a group | `wizard/src/panel-user-guard.js`, `wizard/src/panel-group.js` |
+| The panel's user is the signed-in user | `wizard/src/panel-user-guard.js` |
 
 A calibration run compares a recorded message or answer with the fake's and corrects the
 fake's file and the reading's row together, as

@@ -39,6 +39,7 @@
 import { ItemGone, addProfile, changeProfile, filamentOf, newItemId, profileOf } from '../config/differences.js';
 import { followsNozzle, isPerVariant, layersWord, withFlowValue } from '../config/profile-changes.js';
 import { createConfigSaving } from '../config/saving.js';
+import { isOnlyMe } from '../config/view.js';
 import {
   ADVANCED_CHANGES_KEPT, ADVANCED_CONFLICT_OTHER_TODO, ADVANCED_CONFLICT_SAME_TODO, ADVANCED_NAME_TAKEN,
   ADVANCED_NOT_SAVED_FOLLOWS_NOZZLE, ADVANCED_SAVED_FOR_FLOW, ADVANCED_SAVED_NEW, ADVANCED_SAVED_REPLACED,
@@ -162,7 +163,7 @@ export function createProfileSaver({ api, clock, store, settings, reloadConfigur
         : { profileId: spec.newId, name: choice === 'replace' ? spec.profileName : spec.name.trim() };
       await reloadConfiguration({ ownSave: true });
       settings.useProfile({ filamentId: spec.filamentId, ...saved });
-      return { kind: 'saved', what: replaced ? ADVANCED_SAVED_REPLACED(saved.name) : ADVANCED_SAVED_NEW(saved.name, filamentName, read.name) };
+      return { kind: 'saved', what: replaced ? ADVANCED_SAVED_REPLACED(saved.name) : ADVANCED_SAVED_NEW(saved.name, filamentName, isOnlyMe(state()) ? null : read.name) };
     }
     if (outcome.kind === 'conflict') {
       const newer = outcome.read;

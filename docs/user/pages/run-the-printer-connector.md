@@ -92,7 +92,8 @@ The last line begins with `PenguinSlicer:` and answers the question:
   means it must be paired again. If the printer connector is running, look at its window first:
   it already shows a new pairing code. If it is not running,
   [start it](run-the-printer-connector.md#start-it), and its window then shows one. In
-  PenguinSlicer, open the configuration area with the gear, choose **Printers**, then
+  PenguinSlicer, open the configuration area with the gear, choose in its bar the
+  [configuration](glossary.md#configuration) the printer connector was in, choose **Printers**, then
   **Add a printer connector**, and type that pairing code. Then add any printer that is no longer
   listed, as [Add the printer](set-up-a-printer.md#add-the-printer) on page 2 says.
 - A line that says PenguinSlicer `did not recognise this printer connector's pairing` means the
@@ -224,7 +225,7 @@ The printer is then back as it was: you can send to it, and a print that was goi
 update shows how it ended.
 
 If the printer is not listed after the restart, add it again: open the configuration area with
-the gear and choose **Printers**. If the printer connector itself is not listed, choose
+the gear, choose the same configuration in its bar, and choose **Printers**. If the printer connector itself is not listed, choose
 **Add a printer connector** and type the pairing code its window shows. Then add the printer, as
 [Add the printer](set-up-a-printer.md#add-the-printer) on page 2 says. The **Printers** section
 then lists the printer under its printer connector.
@@ -343,7 +344,8 @@ On the new computer:
    ```
 
 6. [Start it](run-the-printer-connector.md#start-it), and leave the window open.
-7. In PenguinSlicer, open the configuration area with the gear, choose **Printers**, then
+7. In PenguinSlicer, open the configuration area with the gear, choose the same configuration in
+   its bar, choose **Printers**, then
    **Add a printer connector**. Type the pairing code the window shows, give the printer
    connector the same name it had, and press **Pair**.
 
@@ -399,5 +401,5 @@ every line its window can show.
 ## What comes next
 
 With the printer connector running, the next page turns to what you print with: how to add a
-filament your [Onshape group](glossary.md#onshape-group) does not have yet, and how to save
+filament your configuration does not have yet, and how to save
 settings that worked as a profile everyone can choose.

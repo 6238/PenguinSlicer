@@ -552,13 +552,6 @@ def reach_parts_refused(scene, open_page):
     panel.page.get_by_text("PenguinSlicer takes parts up to").first.wait_for()
 
 
-def reach_group_details(scene, open_page):
-    scene.two_groups()
-    panel = open_page()
-    panel.page.click("#group-name")
-    panel.page.wait_for_selector("#group-pop:not([hidden])")
-
-
 def settings(panel):
     """The Settings step, with Shop H2S chosen as the printer, as the user chooses it (a plate
     starts on the first printer by name, Lab P1S)."""
@@ -575,6 +568,14 @@ def reach_settings_step(scene, open_page):
     panel = open_page()
     with_parts(panel, 2)
     settings(panel)
+
+
+def reach_printer_menu(scene, open_page):
+    panel = open_page()
+    with_parts(panel, 2)
+    settings(panel)
+    panel.page.click("#p-printer")
+    panel.page.wait_for_selector("#p-printer ~ .pick-list .pick-item")
 
 
 def reach_change_details(scene, open_page):
@@ -958,6 +959,14 @@ def reach_config_area_320(scene, open_page):
     panel.page.wait_for_selector("#cfg-menu:not([hidden]) [data-section]")
 
 
+def reach_configuration_menu(scene, open_page):
+    scene.two_groups()
+    panel = open_page()
+    area(panel)
+    panel.page.click("#cfg-conf-btn")
+    panel.page.wait_for_selector("#cfg-conf-menu:not([hidden])")
+
+
 def reach_config_conflict(scene, open_page):
     panel = open_page()
     area(panel)
@@ -993,10 +1002,10 @@ REACHES = {
     "parts_empty": reach_parts_empty,
     "header": reach_header,
     "help_overlay": reach_help_overlay,
-    "group_details": reach_group_details,
     "parts_rows": reach_parts_rows,
     "parts_refused": reach_parts_refused,
     "settings_step": reach_settings_step,
+    "printer_menu": reach_printer_menu,
     "change_details": reach_change_details,
     "advanced_settings_tabs": reach_advanced_settings_tabs,
     "save_as_profile": reach_save_as_profile,
@@ -1030,6 +1039,7 @@ REACHES = {
     "profile_lost_setting": reach_profile_lost_setting,
     "profile_advanced": reach_profile_advanced,
     "config_area_320": reach_config_area_320,
+    "configuration_menu": reach_configuration_menu,
     "config_conflict": reach_config_conflict,
     "history_entries": reach_history_entries,
     "history_file_question": reach_history_file_question,

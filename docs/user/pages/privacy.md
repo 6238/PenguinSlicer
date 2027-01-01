@@ -10,7 +10,7 @@ PenguinSlicer can read your Onshape account's profile and your documents. It can
 in Onshape. It reads:
 
 - when you sign in: your name, your Onshape user id, and the names and ids of the companies and
-  classrooms you belong to;
+  classrooms you belong to. It reads those companies and classrooms again after 30 days;
 - when you click a part: the list of parts in that Part Studio, or what that Assembly is made of,
   with its units, and the shape of the part you clicked.
 
@@ -29,7 +29,8 @@ the rest:
 | The shapes of the parts you slice | Until 2 hours after they were last used |
 | The [sliced file](glossary.md#sliced-file) | 2 hours after the slice, or after its last print |
 | A print you sent: your name, the parts' names and how it went | Until a day after the print ends |
-| Your [Onshape group](glossary.md#onshape-group)'s configuration, and its last 100 saved changes with the name of who made each | As long as the Onshape group uses PenguinSlicer |
+| Your [Onshape group](glossary.md#onshape-group)'s configuration and your own, [Only me](glossary.md#only-me), each with its last 100 saved changes and the name of who made each | As long as the Onshape group, or you, use PenguinSlicer |
+| Which printer you last printed on, so that new parts start on it | Until you print on another |
 | Each [printer connector](glossary.md#printer-connector) and printer: its name, the last four characters of the [serial number](glossary.md#serial-number), and who set it up | Until someone removes it |
 | The record of what happened, described below | 90 days |
 | Reports of faults, which hold ids in place of names | 30 days |
@@ -73,9 +74,8 @@ that the printer reports, with its serial number and its address on the network.
   and who sent it. While a printer's printer connector is online, they also see the printer's IP address
   and what opens it: the serial number and access code of a Bambu Lab printer, or the PrusaLink username
   and password of a Prusa. On a printer whose camera PenguinSlicer can read, they can take a picture.
-- Someone who leaves your Onshape group may keep all of that access until they sign in to
-  PenguinSlicer again. Their sign-in lasts for as long as they use PenguinSlicer at least once every
-  30 days.
+- Nobody else sees what is in Only me or what its printers are printing.
+- PenguinSlicer reads who belongs to an Onshape group when each person signs in, and again after 30 days.
 - People who were never in your Onshape group see nothing of yours in PenguinSlicer.
 - The people who run PenguinSlicer can read everything the server keeps. They do so to find faults
   and to answer you, and they use AI coding assistants for that work, which read the same records.

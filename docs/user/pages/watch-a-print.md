@@ -52,8 +52,9 @@ message the card can show.
 
 ## The printer-status icon and the printer details
 
-Everyone in your [Onshape group](glossary.md#onshape-group) can follow the print. On their own
-Send step, other users see the same print card with your name on it. On every step, everyone sees
+Everyone who can use the printer can follow the print: everyone in the
+[Onshape group](glossary.md#onshape-group) it belongs to, or only you for a printer of
+[Only me](glossary.md#only-me). On their own Send step, other users see the same print card with your name on it. On every step, everyone sees
 the [printer-status icon](glossary.md#printer-status-icon) at the top of the panel:
 
 - **Sending** with a percentage while the file goes to the printer;
@@ -80,7 +81,7 @@ can show.
 ## Stop a print
 
 Once the printer has been told to start, the print card offers **Stop print** in place of
-**Cancel sending**. Anyone in the Onshape group can stop any print, whoever sent it, so that
+**Cancel sending**. Anyone who can use the printer can stop any print on it, whoever sent it, so that
 whoever notices a print going wrong can stop it.
 
 1. On the Send step, on the print card, press **Stop print**.
@@ -118,7 +119,7 @@ offers buttons, so that you can answer without going to the printer.
 **Take a picture** stands beside them on a printer whose camera PenguinSlicer can read. The
 picture is there to help you decide. The buttons work without one, and PenguinSlicer does not judge what it shows.
 
-Anyone in the Onshape group can answer, and the card names who did. One press answers one warning. If the
+Anyone who can use the printer can answer, and the card names who did. One press answers one warning. If the
 printer then stops on another check, or on the same one again, the card asks again.
 
 For a warning about a camera that is dirty, blocked or not working, **Try again** goes to the printer at once.

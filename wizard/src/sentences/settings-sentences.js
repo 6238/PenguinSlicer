@@ -43,7 +43,7 @@ export const ARE_CHOSEN = (filament, profile) => `${filament} and ${profile} are
 export const IS_CHOSEN = (profile) => `${profile} is chosen.`;
 // Why the Settings step cannot be left yet, after "Settings first: ".
 export const CONFIGURATION_COMING_HELD = 'the filaments and profiles of the printer are being read.';
-export const CHOOSE_A_FILAMENT ='Choose a filament on the Settings step.';
+export const CHOOSE_A_FILAMENT = 'Choose a filament on the Settings step.';
 export const CHOOSE_A_PROFILE = 'Choose a profile on the Settings step.';
 
 // The Nozzle menu's mark on the fitted nozzle, and a printer that has not reported one.

@@ -19,8 +19,8 @@ limit instead of meeting it by surprise.
 | A name's length | 40 characters <!-- figure: name_chars --> | Names of printers, [printer connectors](glossary.md#printer-connector), filaments and profiles appear in the panel's menus and lines, which are narrow in Onshape's right panel. |
 | Nozzles listed for one printer | 8 <!-- figure: nozzles_max --> | Enough for every size and flow a printer can take. |
 | Printers on one printer connector | 10 <!-- figure: printers_per_connector --> | One printer connector stays connected to each of its printers all the time, from one computer. |
-| Printer connectors in an [Onshape group](glossary.md#onshape-group) | 20 <!-- figure: connectors_max --> | A bound well above what one Onshape group needs. |
-| Saved changes the History keeps | 100 <!-- figure: history_kept --> | The newest saves are the ones you are likely to want back; PenguinSlicer removes older ones. |
+| Printer connectors in a [configuration](glossary.md#configuration) | 20 <!-- figure: connectors_max --> | A bound well above what one [Onshape group](glossary.md#onshape-group) needs. |
+| Saved changes each configuration's History keeps | 100 <!-- figure: history_kept --> | The newest saves are the ones you are likely to want back; PenguinSlicer removes older ones. |
 | How long a print's ending stays news | 12 hours <!-- figure: news_window_h --> | For this long after a print ends, the [printer-status icon](glossary.md#printer-status-icon) carries a [badge](glossary.md#badge) until you have seen how it ended. |
 | Work kept in the browser with no tab open | 12 hours <!-- figure: part_wait_h --> | Parts you were working on stay in your browser for a new tab to pick up. After 12 hours with no tab using them, PenguinSlicer removes them to free the browser's space. |
 | How long a part's upload may take | 60 seconds <!-- figure: upload_s --> | An upload that has not finished by then is tried again, so a stalled connection does not hold the part for ever. At 7.5 MB, the largest part, it needs about 1 Mbit/s. |
@@ -65,7 +65,7 @@ a printer connector, a filament or a profile has 1 to 40 characters, and what a 
 ### Nozzles, printers and printer connectors
 
 A printer lists at least 1 and at most 8 nozzles. A printer connector serves at most 10 printers:
-pair a second printer connector for more. An Onshape group pairs at most 20 printer connectors. See
+pair a second printer connector for more. A configuration holds at most 20 printer connectors. See
 [Printers, printer connectors and nozzles](printers-section.md#limits).
 
 ### The History

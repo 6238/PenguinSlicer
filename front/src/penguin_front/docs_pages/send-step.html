@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="9cd18fe1f953e576d384fdf645452132760061c92279055575e805e59b9a780b">
+<meta name="penguin-docs-inputs" content="cf1a9a91cb31d09ccc25f368424b3b581016270dfa3d6343f4d48025c81f011e">
 <title>The Send step and the print card · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -75,8 +75,8 @@
 the print on the <a href="/docs/glossary#print-card">print card</a> until it ends, and the
 <a href="/docs/glossary#last-print-card">last-print card</a> then says how it ended.</p>
 <p>PenguinSlicer sends to Bambu Lab printers and to Prusa printers through a
-<a href="/docs/glossary#printer-connector">printer connector</a>, which your <a href="/docs/glossary#onshape-group">Onshape group</a> runs on a computer on the same network as its
-printers. Someone sets this up once for the whole Onshape group
+<a href="/docs/glossary#printer-connector">printer connector</a>, which runs on a computer on the same network as the
+printers. Someone sets this up once for everyone in the <a href="/docs/glossary#onshape-group">Onshape group</a>
 (<a href="/docs/set-up-a-printer">Set up a printer</a>). Until then, Download is the way to print. The
 <a href="/docs/glossary#printer-status-icon">printer-status icon</a> at the top right of the panel shows the
 printers' state on every step, and opens the <a href="/docs/glossary#printer-details">printer details</a>
@@ -93,15 +93,15 @@ printers' state on every step, and opens the <a href="/docs/glossary#printer-det
 The bar's colour says what kind it is: amber for a caution, red for a failure, blue for a fact, as
 on every step.</p>
 <h2 id="the-printer-choice">The printer choice</h2>
-<p><img src="/docs/assets/send-printer-choice.5644e17b033a.png" alt="The Send step with Shop H2S chosen, its nozzle lines, the line asking you to check the plate, and the Send button" width="480" height="640"></p>
+<p><img src="/docs/assets/send-printer-choice.6131ac503248.png" alt="The Send step with Shop H2S chosen, its nozzle lines, the line asking you to check the plate, and the Send button" width="480" height="640"></p>
 <p>The card that shows what will be printed names the printer, the
 <a href="/docs/glossary#instance">instances</a> of each part, such as 2 × Bracket and 1 × Pulley, the print time and
-the grams of filament. Its Printer row is a menu of your Onshape group's printers that PenguinSlicer
-can send to, with the same rows as on the Settings step: each printer's name, its state, and its
-fitted nozzle. With one printer the row is plain text.</p>
-<p>Each row names the fitted nozzle by its size and its <a href="/docs/glossary#nozzle-flow">nozzle flow</a>, standard
-or <a href="/docs/glossary#high-flow">High Flow</a>. A printer whose fitted nozzle is not the one chosen says so, for
-example &quot;Has a 0.4 mm standard nozzle, not the 0.6 mm High Flow chosen.&quot;</p>
+the grams of filament. Its Printer row is the same menu as on the Settings step: all the printers you
+can use that PenguinSlicer can send to, under the name of the <a href="/docs/glossary#configuration">configuration</a>
+each belongs to (<a href="/docs/settings-step#printer">Printer</a>). With one printer the row is plain text.</p>
+<p>Each row in the menu gives the printer's name, its state and its
+fitted nozzle, by its size and its <a href="/docs/glossary#nozzle-flow">nozzle flow</a>, standard
+or <a href="/docs/glossary#high-flow">High Flow</a>.</p>
 <p>Under the menu are two lines: the nozzle chosen on the Settings step, and what the printer reports
 fitted now, in amber when it differs. For a printer that is not connected, the second line gives what
 it last reported, for example &quot;Last reported by Shop H2S: 0.6 mm High Flow&quot;.</p>
@@ -121,13 +121,18 @@ another printer, PenguinSlicer keeps the nozzle chosen and works out what the ch
 <tbody>
 <tr>
 <td class="cell-mid">Same printer type and nozzle as the sliced parts</td>
-<td class="cell-text">Nothing more: the sliced file goes to it as it is.</td>
+<td class="cell-text">Nothing more: the sliced file goes to it as it is, whichever configuration the printer belongs to.</td>
 <td class="cell-mid">None</td>
 </tr>
 <tr>
 <td class="cell-mid">A printer type without the nozzle chosen</td>
 <td class="cell-text">&quot;A Bambu Lab A1 has no High Flow nozzle. Choose a nozzle for Bench A1 on the Settings step.&quot; Nothing is sliced.</td>
 <td class="cell-mid"><strong>Change settings</strong>, and Go back to with the printer before</td>
+</tr>
+<tr>
+<td class="cell-mid">Another printer type, and its configuration lacks the filament or the profile</td>
+<td class="cell-text">&quot;Home P1P has no Structural profile for PETG.&quot; with &quot;Choose a profile on the Settings step.&quot;, or &quot;Home P1P has no PLA set up.&quot; with &quot;Choose a filament on the Settings step.&quot;</td>
+<td class="cell-mid"><strong>Change settings</strong>, and Go back to</td>
 </tr>
 <tr>
 <td class="cell-mid">A printer type that cannot take the profile's settings</td>
@@ -147,19 +152,21 @@ another printer, PenguinSlicer keeps the nozzle chosen and works out what the ch
 </tbody>
 </table>
 </div>
-<p><img src="/docs/assets/send-nozzle-held.d60e1e8bd231.png" alt="A printer type without the nozzle chosen, held with Change settings and the button to go back" width="480" height="640"></p>
+<p><img src="/docs/assets/send-nozzle-held.77d19b6875ab.png" alt="A printer type without the nozzle chosen, held with Change settings and the button to go back" width="480" height="640"></p>
 <p>While a change needs work, the Go back to button stays, so you can change your mind. Your parts keep
 their printer until you press Change settings, Lay out for or Slice for.</p>
 <p>PenguinSlicer keeps sliced files for other printer types only while the page is open. Once a send is
-accepted, your browser remembers that printer, and your next new parts start on it.</p>
+accepted, PenguinSlicer remembers that printer for you, and your next new parts start on it, in any
+document and on any computer.</p>
 <p>If another user removed the chosen printer after your parts were sliced, a line says so and names what
 was chosen in its place, for example &quot;Alex Chen removed Shop H2S. Lab P1S is chosen in its place.&quot;</p>
 <h3 id="when-the-printer-is-busy-or-free">When the printer is busy or free</h3>
 <ul>
-<li>If the chosen printer is printing: &quot;Shop H2S can take a new print once this one ends. PenguinSlicer
+<li>If the chosen printer is printing: &quot;Shop H2S can take a new print once this one ends.&quot; and &quot;PenguinSlicer
 does not queue prints.&quot;</li>
-<li>If another printer is free and can print the parts as they are, a line offers it, for example &quot;Lab
-P1S is free and can print these parts as they are laid out.&quot;, with a button to choose it.</li>
+<li>If another of your printers, in any configuration, is free and can print the sliced parts as they are, a line
+offers it, for example &quot;Classroom H2S is free and can print these parts as they are laid out.&quot;, with a button
+to choose it. Such a printer is of the same type and has the same nozzle.</li>
 </ul>
 <p>Your own print on one printer keeps Send off on that printer only: you can send other parts to another
 printer at once.</p>
@@ -177,9 +184,9 @@ offered.</p>
 <p>With no printer PenguinSlicer can send to, the step says &quot;Sliced file cannot be sent directly to
 printer.&quot;, then either:</p>
 <ul>
-<li>&quot;This Onshape group has no printer yet.&quot; and &quot;To add one, press No printer at the top of the
+<li>&quot;You have no printer yet.&quot; and &quot;To add one, press No printer at the top of the
 panel.&quot;, or</li>
-<li>&quot;PenguinSlicer cannot send to this Onshape group's printers yet.&quot; and &quot;Each printer's line in the
+<li>&quot;PenguinSlicer cannot send to your printers yet.&quot; and &quot;Each printer's line in the
 configuration says why.&quot;</li>
 </ul>
 <p>Download stays. Nothing on the step names a printer.</p>
@@ -232,7 +239,7 @@ it is from the spool loaded in the printer.</p>
 <p>Right above the Send button, the plate-clear line asks you to check that the printer's plate is clear
 and the filament is loaded, and says that Send starts the print at once. It names the printer, for
 example &quot;Check that the plate of Shop H2S is clear&quot;, and names the printer connector too when your
-Onshape group has more than one. When Print from names the source, the line leaves the filament out.</p>
+printers are on more than one. When Print from names the source, the line leaves the filament out.</p>
 <p>The line is there because Send has a result you cannot see from the panel. The printer can report that
 a print ended, but not that someone has taken it off the plate, so the check is yours.</p>
 <p>When the printer's last print ended in the last 12 hours, the line starts with how it ended, such as
@@ -317,7 +324,7 @@ the expired message takes the place of Send, with <strong>Slice again</strong>. 
 the slice, the step ends with &quot;The configuration changed after these parts were sliced.&quot; and <strong>Slice
 again</strong> (<a href="/docs/preview-step#the-configuration-changed">The Preview step</a>).</p>
 <h2 id="the-print-card">The print card</h2>
-<p><img src="/docs/assets/print-card-printing.b0336e1ea5e1.png" alt="The print card while the printer prints, at 61%" width="480" height="640"></p>
+<p><img src="/docs/assets/print-card-printing.816ab4960dc8.png" alt="The print card while the printer prints, at 61%" width="480" height="640"></p>
 <p>After Send, the print card is at the top of the step. It shows the print in words (the number of
 instances and the printer), its stage on a track, and its figures: percent done, layer of total, time
 left, expected finish, and when it was sent.</p>
@@ -380,7 +387,7 @@ that the stop failed, and Stop print comes back, if the printer connector could 
 within a minute, if the printer refused it, or if the printer still prints thirty seconds after it was
 told. Then stop the print on the printer's touchscreen.</li>
 </ul>
-<p>Anyone in the Onshape group may cancel or stop any of its prints. Pause a print, and resume one you paused, on the printer's touchscreen.</p>
+<p>Anyone who can use the printer may cancel or stop any print on it. Pause a print, and resume one you paused, on the printer's touchscreen.</p>
 <h3 id="try-again-and-ignore-and-continue">Try again and Ignore and continue</h3>
 <p>These stand on the card while the print is paused on one of three kinds of warning. About the printer's
 camera: error codes 0500-8072, 0500-8084, 0500-8085, 0500-8086, 0500-8092 and 0C00-8034. About the build
@@ -420,8 +427,8 @@ goes by itself when the next report arrives. After two minutes without news, the
 reads Not connected.</p>
 <h3 id="stop-following">Stop following</h3>
 <p>A print that has gone quiet holds the printer for everyone, since nobody can know that it ended. So once
-a started print has gone quiet, its print card offers a <strong>Stop following</strong> link to anyone in the
-Onshape group who sees the card. It asks: &quot;Stop following this print? PenguinSlicer will no longer show
+a started print has gone quiet, its print card offers a <strong>Stop following</strong> link to anyone
+who sees the card. It asks: &quot;Stop following this print? PenguinSlicer will no longer show
 its progress and cannot say how it ended. The print itself goes on.&quot;, with <strong>Stop following</strong> and
 <strong>Keep following</strong>.</p>
 <p>After it, the card goes, a notification says &quot;Stopped following your print on Shop H2S.&quot; with &quot;How it

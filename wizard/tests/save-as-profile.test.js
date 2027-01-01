@@ -138,6 +138,13 @@ test('a new profile is saved: the plate uses it with no changes, the configurati
   assert.deepEqual(profileOf(kept.configuration, 'dpetg', 'n3wprof1').filament_overrides, { nozzle_temperature: { high_flow: '250' } });
 });
 
+test('a new profile of Only me is saved with no word of everyone', async () => {
+  const p = page();
+  p.store.set({ user: ME.user, group: ME.user.id });
+  const outcome = await p.saver.save({ choice: 'new', name: 'Low fan', purpose: 'less fan' });
+  assert.deepEqual(outcome, { kind: 'saved', what: 'Saved Low fan for PETG.' });
+});
+
 test('Replace is saved: the plate keeps the profile with no changes, and the panel names it', async () => {
   const p = page();
   const outcome = await p.saver.save({ choice: 'replace' });

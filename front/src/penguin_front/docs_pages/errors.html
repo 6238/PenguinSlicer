@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="5d1687fa8edb46966f5a71bacc8400f55823e4cf5f2ab1ef9500be56ab4fd29f">
+<meta name="penguin-docs-inputs" content="4b09deb40ac37f9fa1ee8a20156dfad00d1f9ca1aa76236a912f8730f063081d">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -288,7 +288,7 @@ type.</p>
 <td class="cell-text">The filament has no profile for the printer chosen. Choose another filament or printer.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;None of this Onshape group's filaments fits Shop H2S. Add one with Add a filament in the configuration.&quot;</td>
+<td class="cell-text">&quot;None of the filaments in this configuration fits Shop H2S. Add one with Add a filament in the configuration.&quot;</td>
 <td class="cell-text">Add a filament that fits the printer, in the configuration area's filaments. See <a href="/docs/filaments-section">Filaments and profiles</a>.</td>
 </tr>
 <tr>
@@ -398,7 +398,7 @@ free spot, and a green message says so, as in &quot;Bracket #2 no longer fitted 
 moved to the nearest free spot.&quot; See
 <a href="/docs/layout-step#placement-rules">The Layout step</a> for every rule.</p>
 <h2 id="a-slice-that-fails">A slice that fails</h2>
-<p><img src="/docs/assets/preview-failure.df6c362851d2.png" alt="A slice that failed, with the button that fixes it and Back to Layout" width="480" height="640"></p>
+<p><img src="/docs/assets/preview-failure.27750a7acccf.png" alt="A slice that failed, with the button that fixes it and Back to Layout" width="480" height="640"></p>
 <!-- covers: codes slice.too_many_instances slice.too_many_parts slice.unknown_printer slice.profiles_not_offered slice.bad_overrides slice.bad_filament_overrides slice.unknown_filament slice.setting_past_printer_limit slice.part_too_large slice.placement_off_plate slice.placement_too_tall slice.placement_too_close slice.busy slice.stopping slice.timeout slice.out_of_memory slice.orca_too_close slice.crosses_edge slice.empty_layers slice.empty_layers_with_supports slice.no_layers slice.print_empty slice.nothing_on_plate slice.rests_on_an_edge slice.left_off_plate slice.orca_failed slice.output_too_large front.slice_unknown front.sliced_file_expired front.sliced_file_too_large front.too_many_streams wizard.plate_not_ready wizard.setting_refused wizard.preview_not_drawable -->
 <p>These show on the Preview step, where the slice runs. A failed slice says what went wrong and what
 to change, with a button that takes you to the step that fixes it: <strong>Back to Layout</strong>,
@@ -573,7 +573,7 @@ send.</p>
 </tr>
 <tr>
 <td class="cell-text">&quot;Strong holds pressure_advance, a setting PenguinSlicer no longer has.&quot; or &quot;Strong sets Nozzle temperature to 400, a value PenguinSlicer no longer takes.&quot; with &quot;Choose another profile, or drop the setting on Strong's screen in the configuration.&quot;</td>
-<td class="cell-text">A profile your Onshape group made holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See <a href="/docs/filaments-section#a-setting-penguinslicer-no-longer-has">Filaments and profiles</a>.</td>
+<td class="cell-text">A profile someone saved in the configuration holds a change PenguinSlicer can no longer pass on. Strong's screen here is the profile's page in the configuration area. Nothing was sent. See <a href="/docs/filaments-section#a-setting-penguinslicer-no-longer-has">Filaments and profiles</a>.</td>
 <td class="cell-short">Back to Settings</td>
 </tr>
 </tbody>
@@ -684,15 +684,15 @@ Send will do.</p>
 <tbody>
 <tr>
 <td class="cell-text">&quot;Sliced file cannot be sent directly to printer.&quot; with &quot;Follow these instructions to pair a printer with PenguinSlicer.&quot;</td>
-<td class="cell-text">Your Onshape group has no printer yet. Download the file, or set up a printer: see <a href="/docs/set-up-a-printer">Set up a printer</a>. The <a href="/docs/glossary#printer-details">printer details</a> say the same with &quot;PenguinSlicer needs to be paired with a printer.&quot;</td>
+<td class="cell-text">You have no printer yet. Download the file, or set up a printer: see <a href="/docs/set-up-a-printer">Set up a printer</a>. The <a href="/docs/glossary#printer-details">printer details</a> say the same with &quot;PenguinSlicer needs to be paired with a printer.&quot;</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;This Onshape group has no printer yet.&quot; with &quot;To add one, press No printer at the top of the panel.&quot;</td>
+<td class="cell-text">&quot;You have no printer yet.&quot; with &quot;To add one, press No printer at the top of the panel.&quot;</td>
 <td class="cell-text">The same, where a printer is chosen.</td>
 </tr>
 <tr>
-<td class="cell-text">&quot;PenguinSlicer cannot send to this Onshape group's printers yet.&quot; with &quot;Each printer's line in the configuration says why.&quot;</td>
-<td class="cell-text">Every printer of your Onshape group is a model PenguinSlicer does not send to. See <a href="/docs/errors#warnings-in-amber">Warnings in amber</a>.</td>
+<td class="cell-text">&quot;PenguinSlicer cannot send to your printers yet.&quot; with &quot;Each printer's line in the configuration says why.&quot;</td>
+<td class="cell-text">Every printer you can use is a model PenguinSlicer does not send to. See <a href="/docs/errors#warnings-in-amber">Warnings in amber</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Waiting to hear from Shop H2S.&quot;</td>
@@ -701,10 +701,6 @@ Send will do.</p>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer does not recognise the status Shop H2S is reporting, so you cannot send yet.&quot; with &quot;Look at the printer's screen; your sliced plate stays ready. Or download the file.&quot;</td>
 <td class="cell-text">PenguinSlicer will not send to a printer it cannot read as free. Look at the printer's touchscreen.</td>
-</tr>
-<tr>
-<td class="cell-text">&quot;Has a 0.4 mm standard nozzle, not the 0.6 mm High Flow chosen.&quot; in a printer's row</td>
-<td class="cell-text">That printer has another nozzle fitted than the one the parts are sliced for.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle.&quot; with <strong>Slice for the 0.4 mm standard nozzle instead</strong></td>
@@ -727,12 +723,20 @@ Send will do.</p>
 <td class="cell-text">You chose a printer of another printer type, so PenguinSlicer slices again for it.</td>
 </tr>
 <tr>
+<td class="cell-text">&quot;Home P1P has no PLA set up.&quot; with &quot;Choose a filament on the Settings step.&quot;, or &quot;Home P1P has no Structural profile for PETG.&quot; with &quot;Choose a profile on the Settings step.&quot;</td>
+<td class="cell-text">The parts must be sliced again for the printer you chose, and its <a href="/docs/glossary#configuration">configuration</a> lacks the filament or the profile you had. Press <strong>Change settings</strong> and choose there.</td>
+</tr>
+<tr>
 <td class="cell-text">&quot;1 of 1 instances do not fit on Bambu Lab X1 Carbon (256 × 256 mm) as they are laid out.&quot;</td>
 <td class="cell-text">The layout does not fit the printer chosen. Lay the parts out again for it.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Alex Chen removed Shop H2S. Lab P1S is chosen in its place.&quot;</td>
 <td class="cell-text">Another user removed the printer you had chosen. Check the new choice before you send.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;Shop H2S is no longer among your printers. Home P1P is chosen in its place.&quot; or &quot;Shop H2S is no longer among your printers. The parts are now laid out for Home P1P.&quot;</td>
+<td class="cell-text">The printer you had chosen is in a configuration that is no longer yours, for example because someone moved its printer connector. Check the new choice, and the layout, before you send.</td>
 </tr>
 </tbody>
 </table>
@@ -827,7 +831,7 @@ Send will do.</p>
 </tr>
 <tr>
 <td class="cell-text">&quot;Sam Rivera removed Garage H2S.&quot; with &quot;Choose another printer, then send.&quot;</td>
-<td class="cell-text">Another user removed the printer from the Onshape group.</td>
+<td class="cell-text">Another user removed the printer from PenguinSlicer.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The print did not start, because the printer connector needs a restart to take PenguinSlicer's update.&quot; with &quot;Restart the printer connector on its computer, then send again.&quot;</td>
@@ -1170,7 +1174,7 @@ Where the text here says to try again, the print card says &quot;Take a new pict
 </table>
 </div>
 <h2 id="not-connected">Not connected</h2>
-<p><img src="/docs/assets/printer-not-connected.3be61699361a.png" alt="The printer details: Not connected, the access code rejected" width="480" height="640"></p>
+<p><img src="/docs/assets/printer-not-connected.1fff35ec679d.png" alt="The printer details: Not connected, the access code rejected" width="480" height="640"></p>
 <!-- covers: cases connector_offline connector_needs_restart access_code_rejected connected_no_status connector_computer_moved other_device blocked_on_computer printer_not_accepting no_answer not_known -->
 <p>When PenguinSlicer cannot reach a printer, the <a href="/docs/glossary#printer-status-icon">printer-status icon</a>
 says Not connected, a screen reader hears &quot;PenguinSlicer is not connected to Shop H2S.&quot;, and the Send
@@ -1195,8 +1199,8 @@ line beside the value on the printer's screen in the
 <p>The printer details hold no field to type a value into. Wherever a step asks you to type a new
 access code or IP address, it sends you to the printer's screen in the configuration area: open the
 configuration area with the gear, choose <strong>Printers</strong>, then the printer, and press <strong>Change</strong> beside
-the access code or the IP address. This is the one place to change either, whether your Onshape
-group has one printer or several.</p>
+the access code or the IP address. This is the one place to change either, whether you
+have one printer or several.</p>
 <p>PenguinSlicer tells these cases apart from what the printer connector can test on its network.</p>
 <div class="table-wrap">
 <table>
@@ -1374,87 +1378,89 @@ until a newly paired printer connector reports for the first time.</p>
 </table>
 </div>
 <h3 id="printers-and-printer-connectors">Printers and printer connectors</h3>
+<p>These sentences say this Onshape group for Only me too. They mean the
+<a href="/docs/configuration-area#the-configuration-shown">configuration shown</a>.</p>
 <div class="table-wrap">
 <table>
 <colgroup><col class="w55"><col class="w45"></colgroup>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-mid">What it means and what to do</th>
+<th class="cell-text">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;Another printer connector of this Onshape group is named Shop.&quot; or &quot;Another printer of this Onshape group is named Shop H2S.&quot; with &quot;Choose another name.&quot;</td>
-<td class="cell-mid">Names are unique in the Onshape group.</td>
+<td class="cell-text">Names are unique in a configuration.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A name has 1 to 40 characters.&quot;, &quot;A name cannot be empty.&quot; or &quot;A name cannot hold that character.&quot;</td>
-<td class="cell-mid">Type a shorter name, a name, or the name without that character.</td>
+<td class="cell-text">Type a shorter name, a name, or the name without that character.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A serial number has 8 to 32 letters and digits.&quot; with &quot;Copy it again from the printer's screen.&quot;</td>
-<td class="cell-mid">Read the serial number again on the printer's touchscreen.</td>
+<td class="cell-text">Read the serial number again on the printer's touchscreen.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;No printer connector is showing that code right now.&quot; with &quot;Check the code and try again in a moment.&quot;</td>
-<td class="cell-mid">The pairing code was mistyped or has run out.</td>
+<td class="cell-text">The pairing code was mistyped or has run out.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This Onshape group already has 20 printer connectors.&quot; with &quot;Remove one before pairing another.&quot;</td>
-<td class="cell-mid">Remove a printer connector first.</td>
+<td class="cell-text">Remove a printer connector first.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector Shop already serves 10 printers.&quot; with &quot;Remove one before adding another.&quot;</td>
-<td class="cell-mid">Remove one of its printers first.</td>
+<td class="cell-text">Remove one of its printers first.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;The printer connector Shop is offline.&quot; with &quot;Start it, then press Add printer again.&quot;</td>
-<td class="cell-mid">A printer can be added only while its printer connector runs.</td>
+<td class="cell-text">A printer can be added only while its printer connector runs.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;This printer connector is no longer in this Onshape group.&quot; or &quot;This printer is no longer in this Onshape group.&quot;</td>
-<td class="cell-mid">Another user removed it. Look at the list of printers again.</td>
+<td class="cell-text">Another user removed it, or moved it to another configuration. Look at the list of printers again.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer is being updated. Open this screen again in a minute.&quot;</td>
-<td class="cell-mid">Open the Printers section again in a minute.</td>
+<td class="cell-text">Open the Printers section again in a minute.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S and Lab H2S are both Bambu Lab H2S printers with serial numbers ending 4F2A. If they are one printer, remove one of them.&quot;</td>
-<td class="cell-mid">One printer was added twice, under two printer connectors.</td>
+<td class="cell-text">One printer was added twice, under two printer connectors.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop did not answer.&quot; with &quot;Try again in a moment.&quot;</td>
-<td class="cell-mid">Asking the printer connector for a printer's values took too long. Press <strong>Try again</strong>.</td>
+<td class="cell-text">Asking the printer connector for a printer's values took too long. Press <strong>Try again</strong>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;These cannot be shown while Shop is not connected.&quot;</td>
-<td class="cell-mid">The printer's IP address, access code and serial number are kept only by the printer connector, which is offline.</td>
+<td class="cell-text">The printer's IP address, access code and serial number are kept only by the printer connector, which is offline.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop needs a restart to take PenguinSlicer's update. Restart it on its computer, then try again.&quot;</td>
-<td class="cell-mid">Restart the printer connector before you look at the values.</td>
+<td class="cell-text">Restart the printer connector before you look at the values.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;A printer has at least one nozzle.&quot; or &quot;A printer has at least one nozzle, each of a size and flow PenguinSlicer slices for.&quot; with &quot;Look at the list of nozzles again.&quot;</td>
-<td class="cell-mid">Keep at least one nozzle in the list.</td>
+<td class="cell-text">Keep at least one nozzle in the list.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S already has a 0.4 mm standard nozzle.&quot;</td>
-<td class="cell-mid">That nozzle is in the list already.</td>
+<td class="cell-text">That nozzle is in the list already.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S reports a 0.8 mm standard nozzle fitted now. It is not in this list.&quot; or &quot;Shop H2S last reported a 0.8 mm standard nozzle. It is not in this list.&quot;</td>
-<td class="cell-mid">Add the nozzle the printer reports, so that you can slice for it.</td>
+<td class="cell-text">Add the nozzle the printer reports, so that you can slice for it.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Shop H2S has not reported the nozzle fitted now. PenguinSlicer reads it when Shop reaches the printer.&quot;</td>
-<td class="cell-mid">The printer connector has not reached the printer yet.</td>
+<td class="cell-text">The printer connector has not reached the printer yet.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Sam Rivera's print on it keeps printing, but PenguinSlicer stops following it.&quot;</td>
-<td class="cell-mid">Shown when you remove a printer that is printing. The print goes on, but PenguinSlicer no longer shows it.</td>
+<td class="cell-text">Shown when you remove a printer that is printing. The print goes on, but PenguinSlicer no longer shows it.</td>
 </tr>
 </tbody>
 </table>
@@ -1712,65 +1718,65 @@ sentences, your CAD program means Onshape.</p>
 <thead>
 <tr>
 <th class="cell-text">What you see</th>
-<th class="cell-mid">What it means and what to do</th>
+<th class="cell-text">What it means and what to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td class="cell-text">&quot;You are not signed in to PenguinSlicer in this browser.&quot; with &quot;Sign in again; your parts, layout and settings are kept in this browser.&quot;</td>
-<td class="cell-mid">Your sign-in ran out, or you signed out in another tab.</td>
+<td class="cell-text">Your sign-in ran out, or you signed out in another tab.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;You did not allow PenguinSlicer to read your account in your CAD program. It reads your name, the companies and classrooms you belong to, and your documents, and it never changes anything there.&quot; with &quot;Sign in again, and allow PenguinSlicer when you are asked.&quot;</td>
-<td class="cell-mid">You declined on Onshape's page.</td>
+<td class="cell-text">You declined on Onshape's page.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your sign-in could not be finished.&quot; with &quot;Sign in again.&quot;</td>
-<td class="cell-mid">The way to Onshape and back did not complete.</td>
+<td class="cell-text">The way to Onshape and back did not complete.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Too many sign-ins failed in the last minute.&quot; with &quot;Wait a minute, then sign in again.&quot;</td>
-<td class="cell-mid">Wait a minute.</td>
+<td class="cell-text">Wait a minute.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your CAD program did not answer when PenguinSlicer asked who you are.&quot; with &quot;Wait a moment, then sign in again.&quot;</td>
-<td class="cell-mid">Onshape was slow or down.</td>
+<td class="cell-text">Onshape was slow or down.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Onshape asked PenguinSlicer to wait.&quot; with &quot;Sign in again after 3:45 pm.&quot;</td>
-<td class="cell-mid">Onshape limits how fast PenguinSlicer may ask it. Signing in works again from the time shown, in your time zone.</td>
+<td class="cell-text">Onshape limits how fast PenguinSlicer may ask it. Signing in works again from the time shown, in your time zone.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your sign-in is being renewed.&quot; with &quot;It is tried again by itself in a moment.&quot;</td>
-<td class="cell-mid">Nothing is needed from you.</td>
+<td class="cell-text">Nothing is needed from you.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;You are not in that Onshape group.&quot; with &quot;Choose one of your own Onshape groups and try again.&quot;</td>
-<td class="cell-mid">Choose an Onshape group you belong to.</td>
+<td class="cell-text">The page asked for a configuration that is not yours. Reload the page: it then shows the printers you can use now.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your browser blocked the sign-in window.&quot; with &quot;Allow pop-ups for Onshape in your browser and press Connect again.&quot;</td>
-<td class="cell-mid">Inside Onshape, <strong>Connect</strong> opens a small window, which the browser stopped.</td>
+<td class="cell-text">Inside Onshape, <strong>Connect</strong> opens a small window, which the browser stopped.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer did not answer.&quot; with &quot;Wait a moment, then press Connect again.&quot;</td>
-<td class="cell-mid">After the small window closed, PenguinSlicer could not say who signed in.</td>
+<td class="cell-text">After the small window closed, PenguinSlicer could not say who signed in.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your browser keeps this panel signed out.&quot; with &quot;Press Connect again, and press Allow if your browser asks.&quot;</td>
-<td class="cell-mid">Some browsers let a panel inside Onshape use your sign-in only when you allow it. See <a href="/docs/signing-in#connect-in-safari-firefox-and-brave">Connect in Safari, Firefox and Brave</a>.</td>
+<td class="cell-text">Some browsers let a panel inside Onshape use your sign-in only when you allow it. See <a href="/docs/signing-in#connect-in-safari-firefox-and-brave">Connect in Safari, Firefox and Brave</a>.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;Your browser does not let PenguinSlicer sign in inside Onshape.&quot; with &quot;Open PenguinSlicer in its own tab and upload your parts there. Or allow cookies from other sites for Onshape in your browser's settings, then open this panel again.&quot;</td>
-<td class="cell-mid">The browser refused. The link under the message opens the tab.</td>
+<td class="cell-text">The browser refused. The link under the message opens the tab.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;You are not signed in to PenguinSlicer.&quot; with &quot;Press Connect again.&quot;</td>
-<td class="cell-mid">Your sign-in ran out, or the browser took its permission back.</td>
+<td class="cell-text">Your sign-in ran out, or the browser took its permission back.</td>
 </tr>
 <tr>
 <td class="cell-text">&quot;PenguinSlicer does not work in this browser. Use a current version of Chrome, Edge, Firefox, Safari or Brave.&quot;</td>
-<td class="cell-mid">The browser is Internet Explorer or too old. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
+<td class="cell-text">The browser is Internet Explorer or too old. See <a href="/docs/signing-in#browsers">Browsers</a>.</td>
 </tr>
 </tbody>
 </table>

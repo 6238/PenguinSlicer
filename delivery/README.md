@@ -1999,11 +1999,8 @@ group, whoever sent it, and a print started at the printer's screen too. Two con
 
 That is accepted for the small groups PenguinSlicer is meant for, where everyone who can
 send is trusted with the printer. Permissions inside a group, or a confirmation at the
-printer, would be added if a group needs them. One more consequence belongs to the
-front server's sign-in: a user removed from an Onshape company keeps its printer for as
-long as their sign-in lasts. Outside Onshape a sign-in lasts thirty days from its last
-use, so a user who keeps using PenguinSlicer keeps the printer until the Onshape app is
-public and groups are read again daily
+printer, would be added if a group needs them. Who belongs to a group comes from the front
+server's sign-in, which reads a user's groups again after 30 days
 ([the front server's guide](../front/README.md)).
 
 Other risks accepted:

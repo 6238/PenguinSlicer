@@ -35,12 +35,12 @@ PenguinSlicer's own terms.
 ### Using PenguinSlicer
 
 - [Signing in, signing out and your Onshape group](signing-in.md): signing in with Onshape in
-  a Chrome tab and in Onshape's right panel, browsers, and being in several Onshape groups.
+  a Chrome tab and in Onshape's right panel, browsers, and which printers you see.
 
 ### The five steps
 
 - [The Parts step](parts-step.md): adding parts, quantities, and every refusal.
-- [The Settings step](settings-step.md): filament, printer, nozzle, profile and the quick
+- [The Settings step](settings-step.md): printer, nozzle, filament, profile and the quick
   changes.
 - [Advanced settings, and every setting you can change](advanced-settings.md): the full view
   of the settings, with a table of each one.
@@ -53,8 +53,8 @@ PenguinSlicer's own terms.
 
 ### The configuration area
 
-- [The configuration area and the History](configuration-area.md): editing what everyone
-  shares, saving, and putting back an earlier save.
+- [The configuration area and the History](configuration-area.md): editing one of your
+  configurations, saving, and putting back an earlier save.
 - [Printers, printer connectors and nozzles in the configuration area](printers-section.md):
   every screen of the Printers section.
 - [Filaments and profiles in the configuration area](filaments-section.md): every screen for

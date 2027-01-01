@@ -2,12 +2,12 @@
   "about": "Every picture: its name (the file front/src/penguin_front/docs_pages/assets/pictures/<name>.png), what it shows, its width in CSS pixels (taken at twice the density), the pages that show it, and how the pictures command reaches its screen (reach, filled by the pictures command's unit). docs/user/README.md.",
   "pictures": [
     {"name": "parts-empty", "shows": "The Parts step with no part", "width": 480, "pages": ["getting-started"], "reach": "parts_empty"},
-    {"name": "header", "shows": "The header alone: configuration name, icons and tabs (an element shot)", "width": 480, "pages": ["getting-started"], "reach": "header"},
+    {"name": "header", "shows": "The header alone: icons and tabs (an element shot)", "width": 480, "pages": ["getting-started"], "reach": "header"},
     {"name": "help-overlay", "shows": "The help overlay open over the Parts step", "width": 480, "pages": ["getting-started"], "reach": "help_overlay"},
-    {"name": "group-details", "shows": "The Onshape group menu in a tab, two Onshape groups", "width": 480, "pages": ["signing-in"], "reach": "group_details"},
     {"name": "parts-rows", "shows": "The Parts step with two parts, one with quantity 2", "width": 480, "pages": ["print-parts", "parts-step"], "reach": "parts_rows"},
     {"name": "parts-refused", "shows": "A part refused for its size, the red message at the top", "width": 480, "pages": ["parts-step"], "reach": "parts_refused"},
     {"name": "settings-step", "shows": "The Settings step, PETG · Structural on Shop H2S", "width": 480, "pages": ["print-parts", "settings-step"], "reach": "settings_step"},
+    {"name": "printer-menu", "shows": "The Printer menu open, the printers under the name of their configuration", "width": 480, "pages": ["settings-step"], "reach": "printer_menu"},
     {"name": "change-details", "shows": "The pill \"+2 changes\" open", "width": 480, "pages": ["settings-step"], "reach": "change_details"},
     {"name": "advanced-settings-tabs", "shows": "Advanced settings, the Print settings tab, one value changed", "width": 480, "pages": ["advanced-settings"], "reach": "advanced_settings_tabs"},
     {"name": "save-as-profile", "shows": "Save as profile open", "width": 480, "pages": ["filaments-and-profiles", "advanced-settings"], "reach": "save_as_profile"},
@@ -41,6 +41,7 @@
     {"name": "profile-lost-setting", "shows": "A profile with a setting PenguinSlicer no longer has", "width": 480, "pages": ["filaments-section"], "reach": "profile_lost_setting"},
     {"name": "profile-advanced", "shows": "A profile's advanced settings on the Filament tab", "width": 480, "pages": ["filaments-and-profiles", "filaments-section"], "reach": "profile_advanced"},
     {"name": "config-area-320", "shows": "The configuration area below 480 px, its menu open", "width": 320, "pages": ["configuration-area"], "reach": "config_area_320"},
+    {"name": "configuration-menu", "shows": "The configuration area with the menu of configurations open, Only me and two Onshape groups", "width": 480, "pages": ["configuration-area"], "reach": "configuration_menu"},
     {"name": "config-conflict", "shows": "Another user saved first: the amber message, Save again, Revert", "width": 480, "pages": ["configuration-area"], "reach": "config_conflict"},
     {"name": "history-entries", "shows": "The History with four entries", "width": 480, "pages": ["filaments-and-profiles", "configuration-area"], "reach": "history_entries"},
     {"name": "history-file-question", "shows": "Put back from a file's question", "width": 480, "pages": ["configuration-area"], "reach": "history_file_question"}

@@ -240,9 +240,9 @@ groups, or when it is the user's own id
 ([Choosing a printer](#choosing-a-printer)). The cookie lists as many of them as keep it under 3,800 bytes, in Onshape's order,
 and always the first ([`GET /api/me`](#who-the-user-is)). A request that acts for a group and names none, or names one the cookie does not list,
 is answered `403` with `front.group_not_allowed`, and the refusal is logged. On that answer the
-page takes the first group of `/api/me` and says so
-([A user in several groups](../wizard/README.md#a-user-in-several-groups-outside-onshape)).
-Inside Onshape's panel, from phase 4, the current group is chosen and sent in the same way,
+page reads the user's configurations and printers again and keeps the parts
+([A configuration the user no longer has](../wizard/README.md#a-configuration-the-user-no-longer-has)).
+Inside Onshape's panel the current group is chosen and sent in the same way,
 and the same refusal holds. One request only, `GET /api/me`, makes the front server read the
 user's groups again, once 30 days have passed since the last reading
 ([Reading a user's Onshape groups](#choosing-a-printer)).

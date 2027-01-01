@@ -1,7 +1,7 @@
 # Filaments and profiles in the configuration area
 
-Your [Onshape group](glossary.md#onshape-group)'s [filaments](glossary.md#filament) and their
-[profiles](glossary.md#profile) are what the Settings step offers everyone in it. You add and change
+A [configuration](glossary.md#configuration)'s [filaments](glossary.md#filament) and their
+[profiles](glossary.md#profile) are what the Settings step offers for its printers. You add and change
 them in the [configuration area](glossary.md#configuration-area). To make your first profile step by
 step, read [Add a filament and make your own profile](filaments-and-profiles.md).
 
@@ -43,7 +43,7 @@ The catalog can add a line to a filament:
   result.
 
 **Remove this filament** asks first, where the buttons were, naming every profile it takes with it
-and saying that everyone in the Onshape group loses them. After the removal, the area opens the next
+and, in an [Onshape group](glossary.md#onshape-group)'s configuration, saying that everyone in it loses them. After the removal, the area opens the next
 filament by name. The button is off for the only filament: "The configuration needs at least one
 filament." Parts that were set to a removed filament move to another on the Settings step, which
 says what they now use.
@@ -64,13 +64,13 @@ list:
 - Choose a **Brand** (it starts on **All brands**) or a **Material** (it starts on
   **All materials**).
 - Choose a **Printer**. It starts on **Your printers**: the [printer types](glossary.md#printer-type)
-  of the Onshape group's printers and of its For download list, or the Bambu Lab H2S when there are
+  of the configuration's printers and of its For download list, or the Bambu Lab H2S when there are
   none. Choose one model to see what fits it, or **All printers**.
 
 Each filament is a box to tick, with lines under its name where they apply:
 
 - In use as and your filament's name, such as "In use as Generic PETG", for a catalog filament the
-  Onshape group already has. You can still add it again.
+  configuration already has. You can still add it again.
 - Not for and a model, such as "Not for a Bambu Lab A1.", where the filament does not fit that model,
   or "Not for your printers." when it fits none of them.
 - The High Flow line above, where it applies.
@@ -117,7 +117,7 @@ writes everything on it:
 - **Edit advanced settings** opens the profile's advanced settings, below.
 - A quiet example says what the profile prints with on a real printer, such as "For example, on Shop
   H2S with a 0.6 mm High Flow nozzle, Strong prints with Orca's 0.24mm Balanced Quality @BBL H2S 0.6
-  nozzle and these changes." It names the Onshape group's first printer that PenguinSlicer sends to,
+  nozzle and these changes." It names the configuration's first printer that PenguinSlicer sends to,
   or else the Bambu Lab H2S.
 - The catalog filament's line, as on the filament's section.
 
@@ -129,7 +129,7 @@ never marked as a problem on a built-in profile.
 ### Saving a profile
 
 When you press **Save**, PenguinSlicer checks the profile's changes, then saves them, and a green line
-says what changed, such as "Changed the settings of Strong of PETG." Everyone in the Onshape group
+says what changed, such as "Changed the settings of Strong of PETG." Everyone who uses the configuration
 sees the profile the next time their page reads the configuration.
 
 PenguinSlicer checks that every value is
@@ -142,7 +142,7 @@ profile.
 
 PenguinSlicer takes its list of settings from Orca Slicer, again each time it moves to a new version
 of Orca Slicer. A new version can drop a setting, rename it, or stop taking a value it took before. A
-profile your Onshape group saved earlier may then hold a change PenguinSlicer can no longer pass on.
+profile someone saved earlier may then hold a change PenguinSlicer can no longer pass on.
 
 On the profile's screen, such a change is in an amber box under What it changes, under Orca Slicer's
 own name for it, since PenguinSlicer no longer has its label:
