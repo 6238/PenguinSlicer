@@ -87,8 +87,10 @@
 //   screenHelpOpen whether the help overlay is open (help/screen-help-overlay.js); reloading.js
 //                 waits while it is true
 //   configurationWaiting  a newer configuration, or that of another printer just chosen, read and not
-//                 taken, {revision, default_version, configuration}, `configuration` its id, or
-//                 null (stage 3, the editing design's "A plate that is open"): opening.js holds it
+//                 taken, {revision, default_version, configuration, missing, ids,
+//                 catalog_filament}, `configuration` its id, or null; for another printer's, what of
+//                 the plate's filament and profile it does not have (`missing`, configuration.js's
+//                 missingFrom), its ids of them and the catalog filament of its filament (stage 3, the editing design's "A plate that is open"): opening.js holds it
 //                 back while configuration.js's waitsForSlice says so (unit 3W5 fills that rule),
 //                 and takes it with takeWaiting()
 export const EMPTY_PRINTERS = Object.freeze({ printers: [], connectors: [], additions: [], removed: [], answeredAt: null, slice: null, before: false });

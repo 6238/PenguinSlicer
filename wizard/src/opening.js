@@ -59,7 +59,7 @@
 // so, but never on the Send step (the wider profile catalog's "A stored plate").
 import {
   DEFAULT_TARGET, catalogPrinter, changesThePlate, configurationNewProblem, configurationsProblem, entriesProblem, entriesRequest,
-  firstChoice, isFormat1Answer, meProblem, missingFrom, resolveConfiguration, settleChoice, settingsTableProblem, tableView,
+  firstChoice, idsIn, isFormat1Answer, meProblem, missingFrom, resolveConfiguration, settleChoice, settingsTableProblem, tableView,
   takesWaiting, waitsForSlice,
 } from './configuration.js';
 import { configurationsOf } from './configurations.js';
@@ -262,12 +262,17 @@ export async function openWizard({
       return true;
     }
     const another = held !== null && held.group !== group;
-    if (held && own === null && waiting.waitsForSlice(store.get()) && !(another && changesThePlate(store.get().step))) {
+    const { step } = store.get();
+    if (held && own === null && (waiting.waitsForSlice(store.get()) || (another && step === 'send')) && !(another && changesThePlate(step))) {
       // for another configuration also what of the plate's filament and profile it does not have,
-      // which the Send step says before the parts are sliced again (sending.js)
+      // which the Send step says before the parts are sliced again, and the ids it holds them under,
+      // which the Send step's check of the changes names, with the catalog filament (sending.js)
+      const { plate } = store.get();
       const mark = {
         revision: body.revision, default_version: body.default_version, configuration: group,
-        missing: another ? missingFrom(body.configuration, store.get().plate) : null,
+        missing: another ? missingFrom(body.configuration, plate) : null,
+        ids: another ? idsIn(body.configuration, plate) : null,
+        catalog_filament: another ? body.configuration.filaments.find((f) => f.name === plate.filament)?.catalog_filament ?? null : null,
       };
       waitingBody = body;
       if (JSON.stringify(store.get().configurationWaiting) !== JSON.stringify(mark)) store.set({ configurationWaiting: mark });
@@ -490,7 +495,9 @@ export async function openWizard({
       seen = retargeting;
       await seen.catch(() => {});
       await reading;
-    } while (seen !== retargeting || reading);
+      // (the configuration waiting, which a move to the Preview step takes)
+      await taking;
+    } while (seen !== retargeting || reading || taking);
   }
   return { opened: true, selfReload, workedOut, takeWaiting };
 }

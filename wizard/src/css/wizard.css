@@ -394,6 +394,11 @@ body { background: #f6f8fa; }
   font-size: var(--text-small); line-height: var(--lh-small); font-weight: var(--weight-strong); color: var(--muted);
   text-transform: none; letter-spacing: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* The menus of rows (panel/pick-menu.js): the chosen row in strong type, its line too. */
+#wizard .pick-list .pick-item .pick-label { font-weight: var(--weight-regular); }
+#wizard .pick-list .pick-item.on { background: none; }
+#wizard .pick-list .pick-item.on:hover, #wizard .pick-list .pick-item.on:focus-visible { background: var(--panel-2); }
+#wizard .pick-list .pick-item.on .pick-label, #wizard .pick-list .pick-item.on .pick-line { font-weight: var(--weight-strong); }
 .pstat-pop .pp-config { padding: 8px 6px 2px; }
 .pstat-pop .pp-config + .pp-row { border-top: 0; }
 

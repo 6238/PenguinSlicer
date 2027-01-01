@@ -108,7 +108,7 @@ test('a plate with no target takes the rule\'s, and a target that went falls bac
   const mine = settleTarget({ stored: { target: { printer: 'p9', name: 'Garage' } }, printers, catalogPrinters: CATALOG, removed: [{ printer: 'p9', name: 'Garage H2S', by: { name: 'Jordan Lee', you: true } }] });
   assert.equal(mine.gone.by, 'You');
   const aged = settleTarget({ stored: { target: { printer: 'p9', name: 'Garage H2S' } }, printers, catalogPrinters: CATALOG });
-  assert.equal(goneSentence(aged.gone, 'Shop H2S'), "Garage H2S is no longer among this Onshape group's printers. The parts are now laid out for Shop H2S.");
+  assert.equal(goneSentence(aged.gone, 'Shop H2S'), "Garage H2S is no longer among your printers. The parts are now laid out for Shop H2S.");
 });
 
 const TWO = [{ id: 'me', name: 'Only me' }, { id: 'a', name: 'Team A' }, { id: 'b', name: 'Team B' }];

@@ -323,6 +323,7 @@ createScreenHelp({ doc: document, store, reports, texts: SCREEN_HELP_TEXTS, inOn
 const camera = createCamera({
   api, clock: realClock, decoder: createPictureDecoder({ clock: realClock }),
   notShown: (fields) => { reports.pageLine('camera_picture_not_shown', fields).catch(() => {}); },
+  configurationFor: (printerId) => store.get().printers?.printers.find((p) => p.id === printerId)?.configuration,
 });
 const cameraView = (options = {}) => createCameraView({ takePicture: camera.takePicture, clock: realClock, ...options });
 printing = createPrinting({
@@ -335,7 +336,7 @@ const confirm = (anchor, spec) => panel.tell.confirm(anchor, spec);
 const connectionChange = createConnectionChange({ api, clock: realClock, store, printerStatus });
 const caseShown = (name) => reports.caseShown(name);
 // The last ending's badge and "seen" (the design of Mon 2026-12-07): kept in the browser's storage
-// for the current group and the paired printer, read again at each answer of the printer's status
+// for the printer chosen and its configuration, read again at each answer of the printer's status
 // so that an ending seen in another tab loses its badge here too.
 const seen = createSeenEndings({
   storage, clock: realClock,
@@ -343,7 +344,7 @@ const seen = createSeenEndings({
   where: () => {
     const status = store.get().printerStatus;
     const p = status && status.printer;
-    return { group: store.get().group ?? null, printer: p ? (typeof p.id === 'string' ? p.id : p.name ?? null) : null };
+    return { group: p?.configuration ?? store.get().group ?? null, printer: p ? (typeof p.id === 'string' ? p.id : p.name ?? null) : null };
   },
 });
 store.subscribe((state, before) => { if (before && state.printerStatus !== before.printerStatus) seen.refresh(); });
@@ -358,10 +359,10 @@ opened.then((outcome) => { if (outcome.opened) { printerStatus.start(); printing
 const sending = createSending({
   api, clock: realClock, store, slicing, printerStatus, printing,
   sourceChosen: (line) => reports.sourceChosen(line).catch(() => {}),
-  // several printers: the user's last printer kept, the check of a change of printer type with the
+  // several printers: the check of a change of printer type with the
   // plate's changes, the fit of the instances as laid out on the other printer type's plate, and
   // the page line printer_chosen
-  storage, changes: changesMap,
+  changes: changesMap,
   fitCheck: (type) => {
     const entry = catalogPrinter(store.get().settingsTable, type.printer, type.nozzle_flow);
     return entry ? layout.fitOn(entry) : Promise.resolve(null);

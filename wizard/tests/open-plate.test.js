@@ -59,6 +59,19 @@ test('a move to the Parts, Settings or Layout step, or the slice waited for gone
   for (const [state, before, takes] of rows) assert.equal(takesWaiting(state, before), takes, `${JSON.stringify(before)} → ${JSON.stringify(state)}`);
 });
 
+test('the configuration of another printer chosen on the Send step waits there though the slice no longer stands', () => {
+  const sliced = { step: 'send', sliced: true, configurationOf: 'g1', configurationWaiting: { configuration: 'g2' } };
+  const gone = { ...sliced, sliced: false };
+  const rows = [
+    [gone, sliced, false],
+    [{ ...gone, step: 'preview' }, gone, true],
+    [{ ...gone, step: 'settings' }, gone, true],
+    // the parts still as sliced: seen on the Preview step with the configuration they were sliced with
+    [{ ...sliced, step: 'preview' }, sliced, false],
+  ];
+  for (const [state, before, takes] of rows) assert.equal(takesWaiting(state, before), takes, JSON.stringify(state));
+});
+
 // ---- result.js: the slice running, and the line with Slice again
 
 test('a slice running sets sliceRunning until it ends, a wait for parts that are still arriving is no slice', async () => {

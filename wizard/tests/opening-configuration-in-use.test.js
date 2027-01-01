@@ -81,6 +81,36 @@ test('no such filament: the filament and profile new parts start on', async () =
   assert.deepEqual(page.store.get().plate.replaced, { name: 'Home H2S', filament: 'PLA', now: { filament: 'PETG', profile: 'Structural' } });
 });
 
+test('another printer on the Send step: its configuration waits, Go back finds the filament, the profile and the changes, and Slice for takes it', async () => {
+  const b = browser();
+  b.server.configurationBodies[ONLY_ME.id] = answerOf(ONLY_ME.name, otherIds);
+  const page = await openPage(b);
+  page.settings.setQuick('walls', '4');
+  page.store.set({ step: 'send', sliced: true });
+  await settle();
+  const before = page.store.get().plate;
+  page.store.set({ ...choosing(X1C), sliced: false });
+  await page.opened.workedOut();
+  await settle();
+  const { configurationOf: of, configurationWaiting: mark } = page.store.get();
+  assert.deepEqual([of, mark.configuration, mark.missing, mark.ids, mark.catalog_filament],
+    [POPCORN.id, ONLY_ME.id, null, { config_filament_id: 'odpetg', config_profile_id: 'odpetgstruct' }, 'Generic PETG']);
+  page.store.set({ ...choosing(SHOP), sliced: true });
+  await page.opened.workedOut();
+  await settle();
+  const { plate } = page.store.get();
+  assert.deepEqual([plate.filamentId, plate.profileId, page.store.get().configurationWaiting], [before.filamentId, before.profileId, null]);
+  assert.equal(page.settings.changes().length, 1);
+  // Slice for Home X1C
+  page.store.set({ ...choosing(X1C), sliced: false });
+  await page.opened.workedOut();
+  page.store.set({ step: 'preview' });
+  await page.opened.workedOut();
+  await settle();
+  assert.deepEqual([page.store.get().configurationOf, page.store.get().plate.filamentId], [ONLY_ME.id, 'odpetg']);
+  assert.equal(page.settings.changes().length, 1);
+});
+
 test('answers that cross: the one for the configuration no longer in use is dropped', async () => {
   const b = browser();
   b.server.configurationBodies[ONLY_ME.id] = answerOf(ONLY_ME.name, only('PLA'));

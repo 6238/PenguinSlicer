@@ -160,7 +160,7 @@ export function createConnectionChange({ api, clock, store, printerStatus, offse
       json.id = mine.id;
       json.entered_age_s = Math.min(CONNECTION_CHANGE_KEEP_S, Math.max(0, Math.floor((clock.now() - mine.savedAt) / 1000)));
     }
-    return api.post(PATH, { json });
+    return api.post(PATH, { json, group: printer.configuration });
   }
 
   // The printer of a 202: shown at once, and asked about every second while the change is on its way.

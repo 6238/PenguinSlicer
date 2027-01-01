@@ -89,6 +89,14 @@ export function missingFrom(configuration, { filament, profile }) {
   return profile === null || profile === undefined || same.profiles.some((p) => p.name === profile) ? null : { profile, filament };
 }
 
+// The ids another configuration holds the plate's filament and profile of the same names under,
+// {config_filament_id, config_profile_id}, or null when it lacks one.
+export function idsIn(configuration, { filament, profile }) {
+  const same = configuration.filaments.find((f) => f.name === filament);
+  const own = same ? same.profiles.find((p) => p.name === profile) : null;
+  return own ? { config_filament_id: same.id, config_profile_id: own.id } : null;
+}
+
 // The table's catalog entry of a printer profile, with its printable area and height, or null
 // when the table does not hold it. A table of format 2 lists each printer type and nozzle with
 // its `nozzle_flow` and names the area `usable_area` and `usable_height`, which the entry also
@@ -201,9 +209,15 @@ export function waitsForSlice(state) {
 // Whether a change of the store (`state` after, `before` before it) takes the waiting
 // configuration: a move to the Parts, Settings or Layout step, or the slice it waited for gone (a
 // slice that failed, a sliced file that expired, a plate changed so its sliced file no longer
-// stands), after which nothing holds the configuration back.
+// stands), after which nothing holds the configuration back. The configuration of a printer chosen on
+// the Send step waits there whatever becomes of the slice, so that going back to the printer before
+// finds the filament, the profile and the changes the parts were sliced with.
 export function takesWaiting(state, before) {
   if (state.step !== before.step && CHANGING_STEPS.has(state.step)) return true;
+  const { configurationWaiting: mark } = state;
+  if (mark && state.configurationOf != null && mark.configuration !== state.configurationOf) {
+    return state.step !== 'send' && !waitsForSlice(state) && (state.step !== before.step || waitsForSlice(before));
+  }
   return waitsForSlice(before) && !waitsForSlice(state);
 }
 

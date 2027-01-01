@@ -30,6 +30,7 @@
 //   expired the sliced plate has expired: a grey message with Slice again, on the Preview and Send
 //           steps, in the wizard's sentence at the moment of expiry, or in the front server's when a
 //           request was refused first as expired; the page does not slice again by itself
+import { configurationComing } from './configurations.js';
 import { followJob } from './following.js';
 import { SPACING_SUPPORTS_MM } from './geometry/constants.js';
 import {
@@ -535,7 +536,9 @@ export function createSlicing({
     stopFollowing();
     endWaits();
     const submissionId = newId();
-    const built = make(submissionId);
+    // (nor is it sent with the filament and profile of the configuration before, should that of
+    // another printer chosen not have come)
+    const built = configurationComing(store.get()) ? { configuration: null, problem: 'the configuration of the printer chosen has not come' } : make(submissionId);
     if (!built.configuration) {
       current = null;
       fail(built.report ?? T.plateNotReady(built.problem));

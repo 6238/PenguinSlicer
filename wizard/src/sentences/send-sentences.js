@@ -9,15 +9,15 @@
 // plate-target.js's nozzleWords ("0.6 mm High Flow"). The rows of the printer choice and the
 // change the check refuses take the Settings step's words (settings-sentences.js).
 
-// The lines under the printer choice's menu, and a row whose fitted nozzle is not the one chosen.
+// The lines under the printer choice's menu.
 export const NOZZLE_CHOSEN = (words) => `Nozzle chosen: ${words}`;
 export const SEND_ON_NOW = (name, words) => `On ${name} now: ${words}`;
 export const SEND_ON_NOW_NOT_REPORTED = (name) => `On ${name} now: not reported yet`;
 export const SEND_LAST_REPORTED_BY = (name, words) => `Last reported by ${name}: ${words}`;
-export const ROW_HAS_NOT_CHOSEN = (fitted, chosen) => `Has a ${fitted} nozzle, not the ${chosen} chosen.`;
 
 // The line of a printer that is printing, when it is chosen.
-export const PRINTING_LINE = (name) => `${name} can take a new print once this one ends. PenguinSlicer does not queue prints.`;
+export const PRINTING_LINE = (name) => `${name} can take a new print once this one ends.`;
+export const DOES_NOT_QUEUE = 'PenguinSlicer does not queue prints.';
 
 // The four outcomes of a change of printer, and the nozzle the other printer type lacks.
 export const NO_SUCH_NOZZLE = (model, words, name) => `A ${model} has no ${words} nozzle. Choose a nozzle for ${name} on the Settings step.`;
@@ -48,14 +48,14 @@ export const HOW_TO_CHECK = 'How to check';
 
 // No supported printer: the Send step's two lines under the built heading, and the line the icon's
 // details show above How to pair a printer.
-export const NO_PRINTER_YET = 'This Onshape group has no printer yet.';
+export const NO_PRINTER_YET = 'You have no printer yet.';
 export const NO_PRINTER_TO_ADD = 'To add one, press No printer at the top of the panel.';
-export const CANNOT_SEND_YET = 'PenguinSlicer cannot send to this Onshape group\'s printers yet.';
+export const CANNOT_SEND_YET = 'PenguinSlicer cannot send to your printers yet.';
 export const EACH_LINE_SAYS = 'Each printer\'s line in the configuration says why.';
 
 // A plate's target gone, at the Send step with a slice.
 export const REMOVED_CHOSEN = (remover, name, next) => `${remover} removed ${name}. ${next} is chosen in its place.`;
-export const GONE_CHOSEN = (name, next) => `${name} is no longer among this Onshape group's printers. ${next} is chosen in its place.`;
+export const GONE_CHOSEN = (name, next) => `${name} is no longer among your printers. ${next} is chosen in its place.`;
 
 // The printer-status icon with several printers, and what a screen reader hears of it.
 export const ICON_FREE_OF = (free, all) => `${free} of ${all} free`;

@@ -3,10 +3,12 @@
 // #p-profile-clears, #p-overrides with its four menus, #adv-entry and #adv-effect, and #advanced.
 // Their behaviour is settings.js's; this module draws them and passes on what the user does.
 // Every name and sentence, Orca's words for a setting included, is set as text, never as markup.
-//   - From several printers (unit 2W3), the menus in the order Filament, Printer, Nozzle, Profile:
-//     Filament, Printer and Nozzle the wizard's own menus of rows (pick-menu.js, rows from
+//   - The menus in the order Printer, Nozzle, Filament, Profile (choosing a printer):
+//     Printer, Nozzle and Filament the wizard's own menus of rows (pick-menu.js, rows from
 //     settings-choice.js), a filament that does not fit greyed; Printer a plain line with one
-//     printer, Printer type with none supported; then the quiet line naming the Orca print
+//     printer, Printer type with none supported; over the Filament and Profile menus the name of the
+//     configuration in use for a user with several, and neither menu opens until that configuration
+//     has come; the line of a filament or profile it does not have; then the quiet line naming the Orca print
 //     settings taken, and the amber line that holds Next (a change refused for the printer type and
 //     nozzle, or no filament that fits: settings-watch.js).
 //   - The Profile menu, each profile's purpose its option's tooltip; the caution under it while
@@ -40,8 +42,10 @@ import { createFilamentValues, createSaveDialog } from './advanced-settings.js';
 import { createProfileSaver } from './save-as-profile.js';
 import { createSettingRows } from './setting-rows.js';
 import {
-  chooseNozzle, chooseTarget, filamentField as filamentChoice, nozzleField as nozzleChoice, printerField as printerChoice, quietLine,
+  chooseNozzle, chooseTarget, filamentField as filamentChoice, menuHeading, nozzleField as nozzleChoice, printerField as printerChoice,
+  quietLine, replacedLine,
 } from '../settings-choice.js';
+import { configurationComing } from '../configurations.js';
 import { createSettingsWatch } from '../settings-watch.js';
 import { FILAMENT_FIELD, NOZZLE_FIELD, PRINTER_FIELD } from '../sentences/settings-sentences.js';
 import { createPickMenu } from './pick-menu.js';
@@ -76,13 +80,20 @@ function chevron(doc, open) {
   return c;
 }
 
-function fillSelect(select, options, value) {
-  select.replaceChildren(...options.map((o) => {
+// A `heading`, when there is one, stands over the options in the open menu.
+function fillSelect(select, options, value, heading = null) {
+  const made = options.map((o) => {
     const option = el('option', null, o.text);
     option.value = o.value;
     if (o.title) option.title = o.title;
     return option;
-  }));
+  });
+  const over = heading && made.length ? el('optgroup') : null;
+  if (over) {
+    over.label = heading;
+    over.append(...made);
+  }
+  select.replaceChildren(...(over ? [over] : made));
   select.value = value ?? '';
 }
 
@@ -112,10 +123,10 @@ export function createSettingsStep({
   const body = $('#adv-body');
   const resetAll = $('#adv-reset-all');
 
-  // ---- Filament, Printer and Nozzle (unit 2W3): the wizard's own menus of rows, in the order
-  // Filament, Printer, Nozzle, Profile; each field a <div>, since a <label> would forward a click on
-  // a row to the menu's button. Under the fields, the quiet line, a change refused for the printer
-  // type and nozzle, and that no filament fits.
+  // ---- Printer, Nozzle and Filament: the wizard's own menus of rows, in the order
+  // Printer, Nozzle, Filament, Profile; each field a <div>, since a <label> would forward a click on
+  // a row to the menu's button. Under the fields, what another printer's configuration did not have,
+  // the quiet line, a change refused for the printer type and nozzle, and that no filament fits.
   const field = (name) => {
     const box = el('div', 'field');
     box.append(el('span', null, name));
@@ -139,7 +150,9 @@ export function createSettingsStep({
   const nozzleLine = el('p', 'grey-line field-after');
   nozzleLine.id = 'p-nozzle-line';
   nozzleField.append(nozzlePick.node, nozzleLine);
-  filamentField.after(printerField, nozzleField);
+  filamentField.before(printerField, nozzleField);
+  const replacedBox = el('div');
+  replacedBox.id = 'p-replaced';
   const orcaLine = el('p', 'grey-line orca-line');
   orcaLine.id = 'p-orca-line';
   const heldLine = el('p', 'caution');
@@ -147,14 +160,16 @@ export function createSettingsStep({
   // a profile that sets a filament setting for the other flow only: one grey line each (unit 3W2)
   const flowLines = el('div', 'flow-lines');
   flowLines.id = 'p-flow-lines';
-  $('.setup-grid').after(orcaLine, flowLines, heldLine);
-  function choose(patch) { if (patch) store.set({ plate: patch }); }
+  $('.setup-grid').after(replacedBox, orcaLine, flowLines, heldLine);
+  function choose(patch) { if (patch) store.set(patch); }
   const watch = createSettingsWatch({ store, api, report, changes: () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value])) });
 
   function drawChoices() {
     const state = store.get();
     const filaments = filamentChoice(state);
-    filamentPick.set(filaments.rows, filaments.chosen);
+    filamentPick.set(filaments.rows, filaments.chosen, { waits: filaments.waits });
+    const replaced = replacedLine(state);
+    replacedBox.replaceChildren(...(replaced ? [message({ kind: 'info', what: replaced })] : []));
     const printer = printerChoice(state);
     printerField.firstChild.textContent = printer.label;
     printerPick.node.hidden = printer.kind === 'plain';
@@ -192,9 +207,13 @@ export function createSettingsStep({
   $('#btn-advanced').addEventListener('click', () => open(null));
 
   function drawStep() {
-    const { plate } = store.get();
+    const state = store.get();
+    const { plate } = state;
     drawChoices();
-    fillSelect(profileMenu, settings.profiles().map((p) => ({ value: p.name, text: p.name, title: p.purpose ? PROFILE_PURPOSE(p.purpose) : null })), plate.profile);
+    const coming = configurationComing(state);
+    const profiles = coming ? [{ name: plate.profile }] : settings.profiles();
+    fillSelect(profileMenu, profiles.map((p) => ({ value: p.name, text: p.name, title: p.purpose ? PROFILE_PURPOSE(p.purpose) : null })), plate.profile, coming ? null : menuHeading(state));
+    profileMenu.disabled = coming;
 
     const warning = settings.caution();
     caution.hidden = !warning;
@@ -668,6 +687,7 @@ export function createSettingsStep({
     const keyMoved = key !== shownKey;
     shownKey = key;
     if (state.configuration !== before.configuration || state.settingsTable !== before.settingsTable
+        || configurationComing(state) !== configurationComing(before) || state.configurations !== before.configurations
         || state.plate.filament !== before.plate.filament || state.plate.profile !== before.plate.profile
         || state.plate.changes !== before.plate.changes) {
       // (the menus of rows and the lines under them are drawn below, at every change they read)

@@ -17,7 +17,7 @@ import { FakeFrontServer, VERSION, builtInDefaultAnswer, choosingExample, steps 
 import { FakeLocks, FakeRecords, FakeTab } from './fakes/storage.js';
 
 const ME = choosingExample('wizard-front/me.json');
-const waits = (revision) => ({ revision, default_version: newer(revision).default_version, configuration: ME.configurations[0].id, missing: null });
+const waits = (revision) => ({ revision, default_version: newer(revision).default_version, configuration: ME.configurations[0].id, missing: null, ids: null, catalog_filament: null });
 
 function newer(revision) {
   const body = builtInDefaultAnswer(ME.configurations[0].name);
