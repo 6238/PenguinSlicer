@@ -1195,6 +1195,11 @@ class SimulatedPrinter:
                 if limit is not None and len(received) >= limit:
                     break                        # the printer drops the connection
                 chunk = data.recv(16384 if paced else 65536)
+                if not chunk and upload.get('close_unanswered'):
+                    # Nothing is said to the client's TLS close until the connection itself
+                    # has ended, which a read past the TLS sees.
+                    socket.socket.recv(data, 1)
+                    break
                 if not chunk:
                     # The client's TLS close (the library's `unwrap`): answer it, as a
                     # well-behaved server does, so the client's close completes.

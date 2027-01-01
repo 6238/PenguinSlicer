@@ -151,7 +151,7 @@ hash = "85cb9f48295f45812625af04856f50efb1bc718a"
 rust = ["src/print_stop.rs"]
 
 ["penguin_delivery_connector/printer.py"]
-hash = "bc0dee73babb073b36717b75a2cc30b66b22e439"
+hash = "a8c1448bdacfabffc1913bdb16c9e472558c5582"
 rust = [
     "src/printer_link.rs",
     "src/print_names.rs",
@@ -163,7 +163,7 @@ rust = [
 ]
 differs = """
 A whole report asked for while there is no connection is held until there is one. The Python connector
-sends it then, to nobody, and it uses up the gap:
+sends it then, to nobody, and it uses up the gap, but for a start's, which both hold:
 `printer_link.rs`, a_whole_report_asked_for_with_no_connection_is_held_until_there_is_one. So the Rust connector
 asks fewer `ask_report` on the wire during an outage"""
 
@@ -198,7 +198,7 @@ hash = "2ebc355d42b446d0c2649540ba3e46c037f93b7a"
 rust = ["src/retrying.rs", "src/timing.rs"]
 
 ["penguin_delivery_connector/run_loop.py"]
-hash = "33f2610c551002895b9509e6f58744d7e85bab6d"
+hash = "3485d39586f988d0506e0c931bf774eedc588a5d"
 rust = [
     "src/run_loop.rs",
     "src/printer_run.rs",
@@ -236,7 +236,7 @@ hash = "bbc8a06aafeb5643355e019096ede243c6cb19f8"
 rust = ["src/system_check.rs"]
 
 ["penguin_delivery_connector/telemetry.py"]
-hash = "737b6ebf71736609ee946310d619ca84f382aaa3"
+hash = "0c82dbdd8a2b4e4826c7083877402f3f7c249193"
 rust = [
     "src/telemetry.rs",
     "src/watches.rs",
@@ -286,7 +286,7 @@ hash = "df7df140bbb68362a52c829ccc70dfd61c75f19a"
 rust = ["src/additions.rs", "src/connection_check.rs"]
 
 ["tests/test_connector_before_start.py"]
-hash = "49efd24e05adfe88ca8b4ae645ed9a02dcc329f7"
+hash = "d7519893abe4bc35a8f571aaddb92fabdc48ea94"
 rust = ["src/printer_link.rs"]
 
 ["tests/test_connector_camera_pictures.py"]
@@ -420,7 +420,7 @@ rust = ["src/print_stop.rs", "src/run_loop/tests/answers.rs"]
 harness = ["test_print_stop_together.py"]
 
 ["tests/test_connector_printer.py"]
-hash = "166e19708d79cad854d8afa8dc747a8df7a05912"
+hash = "e3e96a5f28e573b71112cee97c89a3b44fe78ffa"
 rust = [
     "src/printer_link.rs",
     "src/print_names.rs",
@@ -505,7 +505,7 @@ hash = "15a7a923914d5e805a1a3baecf1d350f0037c51e"
 rust = ["src/telling.rs", "src/commands.rs", "src/screen.rs"]
 
 ["tests/test_connector_seams_2a.py"]
-hash = "333b7dca0fdbe87523a88503a181fba7260addeb"
+hash = "c6808dd6b4768af4c49938bd4bbcd1ed7f85d4ad"
 rust = ["src/run_loop/tests/evidence.rs", "src/printer_link.rs", "src/timing.rs"]
 
 ["tests/test_connector_search.py"]
@@ -525,7 +525,7 @@ hash = "16540be44175426a0b675112f66b9d2517a948b6"
 rust = ["src/settings.rs", "src/settings_writer.rs"]
 
 ["tests/test_connector_several_printers.py"]
-hash = "7b82a4a3e4ea442353a5b3d5f37292e9058d318d"
+hash = "934c5a945f1fc2ab29caf0c665fc49a1a1a0f6ac"
 rust = ["src/run_loop/tests/answers.rs", "src/run_loop/tests/syncs.rs"]
 
 ["tests/test_connector_start_record.py"]
@@ -557,7 +557,7 @@ rust = ["src/warning_answer.rs", "src/run_loop/tests/answers.rs", "src/run_loop/
 harness = ["test_warning_answer_together.py"]
 
 ["tests/test_connector_whole_report_gate.py"]
-hash = "7e2b4cb12d0523c6a2939170bddea06854b4b606"
+hash = "d95589026e00539ca82a0d0644cc4e399b7ad62a"
 rust = ["src/printer_link.rs"]
 differs = "A request with no connection: see penguin_delivery_connector/printer.py"
 
@@ -583,7 +583,7 @@ hash = "de606a41715e82852f64469ad9276ddff3944199"
 rust = ["src/run_loop/tests/answers.rs"]
 
 ["tests/test_start_message.py"]
-hash = "69e2d93609ea0d272da0c40c1f6e6ba51f95cd07"
+hash = "cc079b9a127e24e273b4b645f7ca4215d1b9391c"
 rust = ["src/printer_values.rs", "src/printer_link.rs"]
 
 ["tests/upstream/test_upstream_printer_library.py"]

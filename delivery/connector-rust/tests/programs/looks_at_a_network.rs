@@ -20,9 +20,7 @@ use penguinslicer_connector::looking::{Around, Hearing, Looking, Searcher};
 use penguinslicer_connector::observe::Network;
 use penguinslicer_connector::observe::fakes::{FakeNetwork, Login, Look, There, another, paired};
 use penguinslicer_connector::observe::this_computer::ThisComputer;
-use penguinslicer_connector::ports::{
-    ConnectReason, Place, PortName, PrinterEvent, PrinterPort, SecureForm, Stop,
-};
+use penguinslicer_connector::ports::{ConnectReason, Place, PortName, PrinterEvent, PrinterPort, SecureForm};
 use penguinslicer_connector::printer_link::{self, Hears, PrinterLink};
 use penguinslicer_connector::python_json;
 use penguinslicer_connector::settings::{Printer, Settings};
@@ -162,7 +160,6 @@ impl Program {
             let around = printer_link::Around {
                 port: of_link,
                 clock: clock.clone(),
-                stop: Stop::default(),
                 chance: FakeChance::new(&[0.0]),
                 tell: not_said.clone(),
                 hears: Arc::new(Heard { hearing: hearing.clone(), heard: Mutex::new(say) }),

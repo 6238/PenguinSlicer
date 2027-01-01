@@ -463,12 +463,25 @@ class FilePort(ConnectionsCase):
                 self.assertEqual((uploaded["tls_version"], uploaded["sent"]),
                                  ("TLSv" + version, len(CONTENT)))
                 self.assertIn("part a.gcode.3mf", uploaded["listing"])
+                self.assertEqual([type(part) for part in uploaded["spent"]], [int] * 4)
                 self.assertEqual(printer.files, {"part a.gcode.3mf": CONTENT})
                 self.assertEqual(printer.data_resumed, [True, True])
                 self.assertEqual(printer.said_goodbye, [True])
                 self.assertEqual(program.do("delete", name="part a.gcode.3mf")[0], "Removed")
                 self.assertEqual(program.do("delete", name="part a.gcode.3mf")[0], "NotOnPrinter")
                 self.assertEqual(printer.files, {})
+
+    def test_a_printer_that_leaves_the_tls_close_unanswered_is_not_waited_for(self):
+        """There is no limit of time here: a wait for its answer would never end. Under TLS 1.3 its
+        tickets are left unread, which turns an end too early into a reset that takes the file's end."""
+        content = CONTENT * 20
+        for version in ("1.2", "1.3"):
+            with self.subTest(version):
+                printer = self.printer(changes={"tls": version, "upload": {"close_unanswered": True}})
+                program = self.connected(printer)
+                uploaded = program.do("upload", file=self.file(content), name="part.3mf")
+                self.assertEqual(uploaded["note"], f"the printer has all {len(content)} bytes")
+                self.assertEqual(printer.files, {"part.3mf": content})
 
     def test_what_the_printer_lists_decides_and_not_what_it_answers(self):
         total = len(CONTENT)
@@ -485,6 +498,8 @@ class FilePort(ConnectionsCase):
                 self.assertIn(note or failed, uploaded["note" if note else "failed"], uploaded)
                 if upload == {"refuse": True}:
                     self.assertIn("550 Could not create file.", uploaded["detail"])
+                    self.assertEqual(uploaded["spent"][:3], [None] * 3)
+                    self.assertIsInstance(uploaded["spent"][3], int)
 
     def test_a_folder_and_an_empty_file(self):
         printer = self.printer(changes={"folders": ["models"]})

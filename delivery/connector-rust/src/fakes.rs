@@ -305,7 +305,7 @@ impl PrinterPort for FakePort {
             Some(own) => own(upload, watching),
             None => {
                 let outcome = self.take(upload, watching, place);
-                Uploaded { outcome, tls_version: Some("TLSv1.2".into()), listing: None }
+                Uploaded { tls_version: Some("TLSv1.2".into()), ..Uploaded::of(outcome) }
             }
         }
     }
@@ -702,7 +702,7 @@ mod tests {
         assert_eq!(port.delete("sdcard/", "a.3mf").0, Removal::Removed);
         assert_eq!(port.delete("sdcard/", "a.3mf").0, Removal::NotOnPrinter);
         port.on_delete(|_| (Removal::Unconfirmed, "no answer".into()));
-        port.on_upload(|_, _| Uploaded { outcome: Ok("mine".into()), tls_version: None, listing: None });
+        port.on_upload(|_, _| Uploaded::of(Ok("mine".into())));
         assert_eq!(port.delete("", "b").0, Removal::Unconfirmed);
         let own = port.upload(&upload, &Watching { progress: &progress, cancelled: &|| false });
         assert_eq!(own.outcome, Ok("mine".into()));

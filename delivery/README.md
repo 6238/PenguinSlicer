@@ -588,7 +588,7 @@ too often can trouble the P1 and A1 families, so every such request passes throu
 for each printer, kept at the family's least gap (five minutes for the P1 and A1, believed;
 three seconds for the H2S); a request the gate holds is sent when the gap ends, never
 dropped. Before starting a print on a printer that reports only what changed, the connector
-asks for one whole report and checks the chosen filament source against it, so a slot
+asks for one whole report, at once whatever the gap, and checks the chosen filament source against it, so a slot
 emptied meanwhile stops the print before it starts. The start is the connector's own
 message, field for field the one the H2S took on Sat 2026-12-05, but for where it names the
 file: on the printer's own storage for the H2S, on the storage card for the P1 and A1

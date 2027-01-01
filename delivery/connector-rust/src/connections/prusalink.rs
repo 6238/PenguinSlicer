@@ -512,7 +512,7 @@ impl PrinterPort for PrusaLinkPort {
         let not_connected =
             || UploadError::Failed { sentence: "not connected".into(), detail: String::new() };
         let outcome = self.held().ok_or_else(not_connected).and_then(|watch| watch.upload(upload, watching));
-        Uploaded { outcome, tls_version: None, listing: None }
+        Uploaded::of(outcome)
     }
 
     fn delete(&self, _folder: &str, name: &str) -> (Removal, String) {

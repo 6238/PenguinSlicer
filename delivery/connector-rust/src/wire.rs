@@ -406,7 +406,6 @@ fn open(wire: &Arc<Wire>, message: &Value) -> Connector {
             Arc::new(Printer { wire: ports.clone(), serial: printer.printer_serial.clone() })
         }),
         clock: clock.clone(),
-        stop: stop.clone(),
         chance: chance.clone(),
         timing: timing.clone(),
         home: home.clone(),
@@ -672,7 +671,7 @@ impl PrinterPort for Printer {
                 Ok(format!("the printer has all {size} bytes"))
             }
         };
-        Uploaded { outcome, tls_version: None, listing: None }
+        Uploaded::of(outcome)
     }
 
     fn delete(&self, _: &str, name: &str) -> (Removal, String) {

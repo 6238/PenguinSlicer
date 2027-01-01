@@ -7,6 +7,7 @@ document has arrived, and the library's MQTT client reconnects after a drop only
 test lets it (network_fakes.ReconnectGate, installed for every test by this folder's
 conftest.py). No test waits on the wall clock. This suite doubles as the upstream check of
 the printer library's networking (`make test-upstream` runs it too)."""
+import ftplib
 import json
 import os
 import shutil
@@ -16,6 +17,7 @@ import struct
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import pytest
 
@@ -559,6 +561,42 @@ class TestTls13(SimTestCase):
             self.sim.status = dict(self.sim.scenario['idle'])
             self.sim.publish(dict(self.sim.scenario['idle']))
             self.wait_until(lambda: self.link.snapshot()['state'] == pr.IDLE, 'idle again')
+
+
+class TestATlsCloseLeftUnanswered(SimTestCase):
+    """A P1P, Fri 2027-01-01: about 60 s passed after the last byte of an upload, believed the
+    wait for the printer's TLS close. With the limit away, a wait for it never ends."""
+    scenario = 'tls13'
+
+    def test_the_upload_goes_on_to_the_printers_answer(self):
+        self.sim.scenario = {**self.sim.scenario, 'upload': {'close_unanswered': True}}
+        path = os.path.join(self.tmp, 'large.gcode.3mf')
+        content = os.urandom(2 * 1024 * 1024)
+        with open(path, 'wb') as fh:
+            fh.write(content)
+        opened, open_at_the_answer = [], []
+        voidresp = ftplib.FTP.voidresp
+
+        def answer(ftps):
+            if opened:
+                open_at_the_answer.append(opened[0].fileno() != -1)
+            return voidresp(ftps)
+
+        class Followed(pr._DataConnection):
+            def opened(self, conn):
+                opened.append(conn)
+                super().opened(conn)
+
+        with mock.patch.object(pr, 'UPLOAD_SOCKET_TIMEOUT', None), \
+                mock.patch.object(pr, '_DataConnection', Followed), \
+                mock.patch.object(ftplib.FTP, 'voidresp', answer):
+            note = self.link.upload(path, SUFFIXED)
+        # Closed any earlier, a session ticket still on its way makes the close a reset.
+        self.assertEqual((open_at_the_answer[0], opened[0].fileno()), (True, -1))
+        self.assertEqual(note, f'the printer has all {len(content)} bytes')
+        self.assertEqual(self.sim.files[SUFFIXED], content)
+        self.assertEqual(list(self.link.upload_spent),
+                         ['send_ms', 'close_ms', 'answer_ms', 'listing_ms'])
 
 
 class TestIdleWithAStageCodeLeftOrUnknown(SimTestCase):
