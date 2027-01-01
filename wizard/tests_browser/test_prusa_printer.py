@@ -37,7 +37,7 @@ def adds(server, name, **fields):
 
 
 def labels(w):
-    return w.page.locator("#cfg-body label").all_inner_texts()
+    return w.page.locator("#cfg-body label:visible").all_inner_texts()
 
 
 def test_a_prusa_is_added_once_its_printer_connector_can(page, server):
@@ -45,7 +45,8 @@ def test_a_prusa_is_added_once_its_printer_connector_can(page, server):
     w = Wizard(page, server, 640, 720)
     w.open_configuration(".cfg-conn")
     page.locator("#cfg-body .cfg-add", has_text="Add a printer to Shop").click()
-    page.select_option("#cfg-body select", label="Prusa MK3S+")
+    assert "Model" not in labels(w)
+    page.select_option("#cfg-body select[aria-label='Kind of printer']", label="Prusa")
     # the four texts, each as the list brings it, none with a field
     for word, system, text, link in [
         ("restart", "Windows", "Restart it on its computer: it then brings itself up to date.", "How to restart the printer connector"),
@@ -55,16 +56,18 @@ def test_a_prusa_is_added_once_its_printer_connector_can(page, server):
     ]:
         adds(server, "Shop", adds={"prusa": word}, connector_os=system)
         w.move_until("return document.querySelector('#cfg-body .cfg-lacks')?.textContent.includes(arg);".replace("arg", json.dumps(text)), 1000)
-        assert labels(w) == ["Kind of printer"], word
+        assert labels(w) == ["Kind of printer", "Model"], word
         assert page.locator("#cfg-body .cfg-lacks a").all_inner_texts() == ([link] if link else []), word
         assert sideways_scroll_at(w, [320, 640]) == {}, word
     # it comes back able: its fields are there with nothing pressed
     adds(server, "Shop", adds={"prusa": "yes"}, connector_os="Windows")
     w.move_until("return document.querySelectorAll('#cfg-body input').length === 4;", 1000)
-    assert labels(w) == ["Kind of printer", "Name", "IP address", "Username", "Password"]
+    assert labels(w) == ["Kind of printer", "Model", "Name", "IP address", "Username", "Password"]
     asked = example("wizard-front/printer-add-request-prusa.json")
     for i, text in enumerate(["Third MK3S+", *asked["values"].values()]):
         page.locator("#cfg-body input").nth(i).fill(text)
+    assert page.locator("#cfg-task-button").is_disabled(), "no model is chosen"
+    page.select_option("#cfg-body select[aria-label='Model']", label="MK3S+")
     assert sideways_scroll_at(w, [320, 640]) == {}
     page.click("#cfg-task-button")
     [sent] = [json.loads(b) for (m, p, b) in server.until_body(lambda m, p, b: (m, p) == ("POST", "/api/printer/printers"))

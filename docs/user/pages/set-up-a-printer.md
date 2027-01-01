@@ -243,8 +243,8 @@ only starting the printer connector again.
 
 1. In the **Printers** section, choose the line Add a printer
    to Shop. The screen **Add a printer** opens.
-2. Under **Kind of printer**, choose Bambu Lab, which is chosen already, or the model of your
-   Prusa.
+2. Under **Kind of printer**, choose Bambu Lab, which is chosen already, or Prusa and then
+   your printer's model under **Model**.
 3. Under **Name**, type how people will know the printer. Sam types Shop H2S.
 4. Type what you wrote down. For a Bambu Lab printer, that is its **Serial number**,
    **IP address** and **Access code**. For a Prusa, it is the **IP address**, **Username** and

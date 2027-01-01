@@ -17,6 +17,8 @@ export const FIRST_PRUSA = 'Prusa MK3S+';
 export const PRUSA_MODELS = Object.freeze([
   FIRST_PRUSA, 'Prusa MK3.5', 'Prusa MK4', 'Prusa MK4S', 'Prusa MINI+', 'Prusa XL', 'Prusa CORE One', 'Prusa CORE One L',
 ]);
+// A model as the menu of Prusa's models names it, without the maker.
+export const modelOfPrusa = (model) => model.replace(/^Prusa /, '');
 export const hasRaspberryPi = (model) => (model ?? FIRST_PRUSA) === FIRST_PRUSA;
 // What was typed, as it is sent: a password whole, since a space may be part of it.
 export const asSent = (key, text) => (key === 'password' ? text : text.trim());
@@ -33,7 +35,7 @@ export function addsPrusa(connector, model = FIRST_PRUSA) {
 
 // lacksPrusa(texts, connector, word, model): what a user reads of a printer connector that lacks the
 // ability, {text, link}. `texts` is CANNOT_ADD_PRUSA or CANNOT_USE_PRUSA; `connector` {name,
-// connector_os}.
+// connector_os}; `model` null while none is chosen: a Prusa printer, as for the first.
 export function lacksPrusa(texts, connector, word, model) {
   const computer = P.COMPUTER_OF[connector.connector_os];
   const known = word === 'not_out' && !computer ? 'not_known' : word;

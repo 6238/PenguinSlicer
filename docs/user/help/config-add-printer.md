@@ -5,7 +5,7 @@ screens: config:printers/add
 
 Here you add a printer to the configuration named in the bar.
 
-- Under **Kind of printer**, choose Bambu Lab or your Prusa's model, then type a **Name**.
+- Under **Kind of printer**, choose Bambu Lab, or Prusa and its **Model**. Then type a **Name**.
 - Bambu Lab: turn on LAN Only Mode and Developer Mode on the printer's touchscreen, then type the **Serial number**, **IP address** and **Access code** it shows.
 - Prusa: type the **IP address** its screen shows, and the **Username** and **Password** of its PrusaLink. All but the MK3S+ show them under Settings, Network, PrusaLink.
 - Press **Add printer**.

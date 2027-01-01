@@ -3502,7 +3502,7 @@ with Bambu Lab printers as it did.
 | `rejected` | "PrusaLink rejected the username or the password." "Type the ones that open the PrusaLink page of the printer, then press Add printer again." Every model but the MK3S+: "Type the ones the printer's screen shows under Settings, Network, PrusaLink, then press Add printer again." |
 | `address_silent` | "Nothing answered at that IP address within 15 seconds." "Check the IP address on the printer's screen, and that the printer and its Raspberry Pi are on." Every model but the MK3S+: "Check the IP address on the printer's screen, that the printer is on, and that PrusaLink is enabled there under Settings, Network, PrusaLink." |
 | `not_prusalink` | "What answered at that IP address is not PrusaLink." "Check the IP address on the printer's screen." |
-| `other_model` | "The printer at that IP address is not a Prusa MK3S+." "Choose its model under Kind of printer." Only from a printer connector that can add the MK3S+ alone |
+| `other_model` | "The printer at that IP address is not a Prusa MK3S+." "Choose the right one under Model." Only from a printer connector that can add the MK3S+ alone |
 | `printer_not_told` | "PrusaLink answered, but it has not reached its printer." "Check that the printer is on and that its cable to the Raspberry Pi is in place, then press Add printer again." Every model but the MK3S+: "PrusaLink answered, but it did not say which printer it is." "Check that the printer has finished starting, then press Add printer again." |
 | `prusalink_too_old` | "This PrusaLink is too old for PenguinSlicer." "Update PrusaLink to version 0.7 or later, then press Add printer again." |
 
