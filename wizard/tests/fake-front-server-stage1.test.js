@@ -9,7 +9,7 @@ import {
   DEFAULT_TARGET, configurationNewProblem, entriesProblem, settingsTableProblem,
 } from '../src/configuration.js';
 import {
-  BEFORE_VERSION, FakeFrontServer, VERSION, builtInDefaultAnswer, catalogEntriesFor, example, settingsTable2,
+  BEFORE_VERSION, FakeFrontServer, VERSION, builtInDefaultAnswer, catalogEntriesFor, choosingExample, example, settingsTable2,
 } from './fakes/front_server.js';
 
 const MARKED = { 'X-PenguinSlicer-Wizard': '1' };
@@ -96,7 +96,7 @@ test('a front server of before ignores shape=new and format=2, knows no catalog 
     assert.equal(answer.body.code, 'front.no_such_request', path);
     assert.equal(answer.version, BEFORE_VERSION, path);
   }
-  assert.deepEqual((await ask(server, 'GET', '/api/me')).body, example('wizard-front/me.json'), 'everything else as today');
+  assert.deepEqual((await ask(server, 'GET', '/api/me')).body, choosingExample('wizard-front/me.json'), 'everything else as today');
   assert.equal((await ask(new FakeFrontServer({ before: true, version: 'given' }), 'GET', '/api/me')).version, 'given', 'a version given wins');
 });
 

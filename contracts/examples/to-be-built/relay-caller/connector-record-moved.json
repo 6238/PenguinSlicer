@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "group": "61a9c0d2e4b7f80012345678",
+  "connector": "d3f8a61c09b27e450",
+  "name": "Shop",
+  "state": "moved",
+  "revision": 5,
+  "paired_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "paired_at": "2026-12-18T09:12:04Z",
+  "code_hash": null,
+  "token_collected_at": "2026-12-18T09:12:10Z",
+  "token_key": "0123456789abcdef",
+  "silent_since": null,
+  "connector_os": "Windows",
+  "upgraded_printer": "p2179899153f1b1a3",
+  "renamed_by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "renamed_at": "2026-12-18T09:20:31Z",
+  "history_due": {
+    "entry": "k8w2n5q1x7c3b9m4v6zt",
+    "user": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+    "lines": [{"what": "printer_connector", "how": "moved_out", "name": "Shop", "configuration": "FRC 1678"}]
+  },
+  "moved": {
+    "to": "6202bb11c0ffee0098765432",
+    "name": "Workshop",
+    "from_name": "6238 (Popcorn Penguins)",
+    "to_name": "FRC 1678",
+    "by": {"user_key": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+    "at": "2027-01-04T17:20:31Z",
+    "entry": "m3t7c1y9d5r2h8f6p4wb",
+    "finished": false
+  }
+}

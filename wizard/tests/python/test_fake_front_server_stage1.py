@@ -11,12 +11,13 @@ import urllib.request
 import pytest
 
 from tests_browser.fake_front_server import (
-    BEFORE_VERSION, VERSION, FakeFrontServer, built_in_default_answer, catalog_entries_for, example, settings_table_2,
+    BEFORE_VERSION, VERSION, FakeFrontServer, built_in_default_answer, catalog_entries_for, choosing_example, example,
+    settings_table_2,
 )
 
 VERSION_META = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
 MARK = {"X-PenguinSlicer-Wizard": "1"}
-ME = example("wizard-front/me.json")
+ME = choosing_example("wizard-front/me.json")
 TODAYS_CONFIGURATION = {"configuration": example("configuration-default.json"), "source": "default",
                         "name": "PenguinSlicer default", "revision": None}
 UNUSABLE = example("wizard-front/configuration-unusable.json")

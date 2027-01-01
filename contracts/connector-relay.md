@@ -24,6 +24,7 @@ is a contract like any other, and a change to it follows the rules of
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [A camera picture](#a-camera-picture)
 - [Prusa printers](#prusa-printers)
+- [To be built: choosing a printer](#to-be-built-choosing-a-printer)
 
 ## Every request
 
@@ -984,3 +985,18 @@ Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/syn
 | The answer for a printer's values | `values` holds `address`, `username` and `password`, 1,024 bytes as today |
 | `warning_answers`, `pictures_asked` | Never given for a Prusa |
 | A connector version's `version.json` | `abilities`, written by `pack.py` from the source the programs were built from. Left out: the version is read as lacking `prusa_link`. A system in `earlier` counts as lacking it too |
+
+## To be built: choosing a printer
+
+Fixed by [the plan of choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md), unit "server". No
+shape on the wire is new, and no printer connector changes.
+
+A token names its printer connector, its configuration (`group`) and its pairing (`paired`). When the
+printer connector was moved, the record the token names is `moved`, with that pairing, and says where the
+printer connector went; the relay follows it, through several moves when there were several, to the record that is
+`paired` with the same pairing, and serves the request in that configuration. The same reading holds on
+every route of the connector. The sync's answer then carries `token`, one that names the configuration the
+printer connector is in, as it does for a token signed with the previous key; the printer connector saves
+it and uses it from its next request. A printer connector that was off at the move is served in the same way
+when it comes back. One removed after the move is answered
+`403` `{"error": "unpaired", "removed": true, "pairing"}` whichever of its tokens it holds, since the pairing is the same.

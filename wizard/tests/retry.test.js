@@ -9,7 +9,7 @@ import { createApi } from '../src/api.js';
 import { RETRY_FIRST_WAIT_S, RETRY_MAX_WAIT_S, RETRY_RATIO } from '../src/page-constants.js';
 import { retryFirstWaitOf, retryWaitS, isQuietRetry, setRetryFirstWaitS, spendsOnshapeCall, windowOpensAt } from '../src/retry.js';
 import { FakeClock } from './fakes/clock.js';
-import { FakeFrontServer, errorReport, example, steps } from './fakes/front_server.js';
+import { FakeFrontServer, choosingExample, errorReport, example, steps } from './fakes/front_server.js';
 
 const S = 1000;
 
@@ -506,7 +506,7 @@ test('a body cut off partway, as by a restart, is a quiet retry and not the wiza
   server.script('GET', '/api/me', steps.cutBody(), steps.cutBody(500));
   const result = api.get('/api/me');
   await clock.advanceTo(3 * S);
-  assert.deepEqual(await result, { ok: true, status: 200, body: example('wizard-front/me.json') });
+  assert.deepEqual(await result, { ok: true, status: 200, body: choosingExample('wizard-front/me.json') });
   assert.deepEqual(moments(server, clock, 'GET', '/api/me'), [0, 1, 2.414]);
 });
 

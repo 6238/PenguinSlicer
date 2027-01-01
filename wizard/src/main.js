@@ -27,10 +27,7 @@ import { createPrinterIcon } from './panel/printer-icon.js';
 import { createSeenEndings, watchSeen } from './seen-endings.js';
 import { sendLead } from './last-ending.js';
 import { createPrinterStatus, createPrintersList, pollSecondsOf } from './printer.js';
-import { createConfigArea } from './config/area.js';
-import { createSectionRegistry } from './config/sections.js';
-import { createPrintersSection } from './config/printers/section.js';
-import { registerStage3Sections } from './config/stage-3.js';
+import { createConfiguration } from './config/wiring.js';
 import { createPairing } from './pairing.js';
 import { createConnectionChange } from './connection-change.js';
 import { createPrintCard } from './panel/print-card.js';
@@ -327,28 +324,14 @@ const printerStatus = createPrinterStatus({
   api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
 });
 // Several printers (stage 2): the printers list (GET /api/printers, kept in the store as `printers`),
-// started where the printer's status is; and the configuration area behind the gear, which lists the
-// registered sections, Printers first. Each is a module its unit fills (printer.js's
-// createPrintersList, config/area.js, config/printers/section.js); until then none asks or draws
-// anything.
+// started where the printer's status is; and the configuration area behind the gear, put together
+// with its sections by config/wiring.js.
 const printersList = createPrintersList({
   api, clock: realClock, store, pollS: pollSecondsOf(pollMeta ? pollMeta.content : null), plateSlice,
 });
-const configSections = createSectionRegistry();
-// the Printers section asks the list again after each of its writes
-configSections.register(createPrintersSection({ api, store, clock: realClock, printersList }));
-// Stage 3: under "Filaments" a section for each filament with its profiles' screens, Add a filament,
-// then History (config/stage-3.js), each module its unit's to fill, all given the same modules
-registerStage3Sections({
-  registry: configSections,
-  deps: {
-    api, store, clock: realClock, storage, panel, printersList, doc: document, saveFile: saveLink,
-    pageLine: (what, fields) => reports.pageLine(what, fields),
-    reloadConfiguration: (options) => panel.reloadConfiguration(options),
-  },
-});
-const configArea = createConfigArea({
-  root: document.getElementById('wizard'), registry: configSections, store, api, clock: realClock, storage, panel,
+const { sections: configSections, area: configArea } = createConfiguration({
+  root: document.getElementById('wizard'), api, store, clock: realClock, storage, panel, printersList,
+  doc: document, saveFile: saveLink, pageLine: (what, fields) => reports.pageLine(what, fields),
 });
 // The help icon and the help overlay: the help text for the screen the user is on, its two lines
 // through the reports on their own budget and family.

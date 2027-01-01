@@ -43,6 +43,7 @@ file says only what the front server must know to route them
 - [The last print's ending](#the-last-prints-ending)
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [Camera pictures](#camera-pictures)
+- [To be built: choosing a printer](#to-be-built-choosing-a-printer)
 
 ## Terms
 
@@ -1216,3 +1217,38 @@ Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-
   | `prusalink_storage` | The printer's storage, asked after a refused upload | `storage`: of each its `type`, `available`, `read_only`, `free_space` and `total_space` where told; no `method`, `path` or `prusalink_status` |
 
   A record kept in full has the messages themselves.
+
+## To be built: choosing a printer
+
+Fixed by [the plan of choosing a printer](../docs/plans/2027-01-01-printer-choice-plan.md), unit "server";
+the words are [the wizard and the front server's](wizard-front-server.md#to-be-built-choosing-a-printer).
+The relay goes on knowing each configuration by its id alone, the `group` of every call and record, and
+trusts the front server for which ones a user can use.
+
+| Call | What is new |
+|---|---|
+| `printers(asker, plate=None, configurations=None)` | `configurations`: the ids of every configuration of the user, in the front server's order. The four lists then hold each one's items in that order, each item with `configuration`. One count in the limit. Left out: as now, for `asker.group`, with no `configuration` |
+| `mine(asker, configurations=None)` | The same for `live`, `lives` and `last_print` |
+| `move_connector(asker, connector, to, name=None, from_name, to_name)` | `to`: the id of the configuration the printer connector goes to, which the front server has checked; `from_name` and `to_name`: the two configurations' names, for the histories. `200` `{"connector", "name", "revision", "configuration"}`. Refusals: `404` `delivery.connector_unknown`; `409` `delivery.connector_name_taken`, `delivery.printer_name_taken`, `delivery.too_many_connectors`; `422` `delivery.name_invalid`; `429`, counted with the user's changes a minute. A repeat is answered from the record |
+| `send`, and the sliced file it is given | The sliced file may have been submitted under another configuration than `asker.group`. The delivery job is filed under `asker.group`, the printer's configuration. The front server keeps in the sliced file's record every configuration it was sent in (`sent_under`, a list, left out meaning none), and asks `slice_use` for the record's `group` and for each of those: `live` when any is, `last_ended_at` the latest |
+| `history(group, user, entry, lines)` | A line of `what` `printer_connector` may have `how` `moved_in` or `moved_out` with `configuration`, a name |
+
+**The move.** One conditional write makes the printer connector record of the configuration it leaves
+`state` `moved`, with every field it had, `paired_at` among them, and `moved`
+([connector-record-moved.json](examples/to-be-built/relay-caller/connector-record-moved.json)): `to`, `name`
+(the name it has there), `from_name`, `to_name`, `by`, `at`, `entry` (the history entry's id in the
+configuration it goes to) and `finished`. That write is the move. What it leaves due is completed by the
+same call, by a repeat and by every tick of any relay, each step safe to repeat, in this order:
+
+1. The printer connector record of the configuration it goes to, `paired`, with the same id, `paired_at`,
+   `token_collected_at` and `token_key`, its name `moved.name`, and its `moved_in` line due. It replaces an earlier record of
+   that id there that is `moved` or `removed`.
+2. Each printer record `added` there with the same id and fields, its `group` the new one.
+3. Each printer record left behind, `ended` with `why` `moved`: never listed in `removed`, and deleted after
+   24 hours like every `ended` record. One `adding` ends with the result `not_added`.
+4. Each live delivery job on those printers, ended `failed` with `delivery.printer_moved`.
+5. `finished` set to `true`, and the `moved_out` line written.
+
+A `moved` record is listed nowhere, counts in no limit and is kept: it is how a printer connector that was
+off at the move finds its configuration ([the connector and the relay](connector-relay.md#to-be-built-choosing-a-printer)).
+A relay of before reads `moved` as a printer connector that is not paired.

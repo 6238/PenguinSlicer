@@ -1,0 +1,11 @@
+{
+  "configurations": [
+    {"id": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Only me", "download_printers": []},
+    {
+      "id": "61a9c0d2e4b7f80012345678",
+      "name": "6238 (Popcorn Penguins)",
+      "download_printers": [{"printer": "Bambu Lab X1 Carbon 0.4 nozzle", "nozzle_flow": "standard"}]
+    },
+    {"id": "6202bb11c0ffee0098765432", "name": "FRC 1678", "download_printers": []}
+  ]
+}

@@ -56,6 +56,7 @@ This file refers to the data contracts by file and does not restate them:
 - [Several printers and other Bambu Lab models](#several-printers-and-other-bambu-lab-models)
 - [The user documentation](#the-user-documentation)
 - [Prusa printers](#prusa-printers)
+- [To be built: choosing a printer](#to-be-built-choosing-a-printer)
 
 ## The requests at a glance
 
@@ -3533,3 +3534,35 @@ with Bambu Lab printers as it did.
 | `delivery.connector_lacks_kind` | (a delivery job's final report) | A job not started when its connector synced without the abilities the printer's model needs | false | [printer-delivery-connector-lacks-kind.json](examples/wizard-front/printer-delivery-connector-lacks-kind.json) |
 | `delivery.username_invalid` | `422` | An addition, a value change: fewer than 3 or more than 256 characters, a `:` or a quotation mark in it | false | [printer-username-invalid.json](examples/wizard-front/printer-username-invalid.json) |
 | `delivery.password_invalid` | `422` | An addition, a value change: empty, or more than 256 characters | false | [printer-password-invalid.json](examples/wizard-front/printer-password-invalid.json) |
+
+## To be built: choosing a printer
+
+Fixed by [the design of choosing a printer](../docs/specs/2027-01-01-printer-choice-design.md) and
+[its plan](../docs/plans/2027-01-01-printer-choice-plan.md); built by the plan's unit "server". A
+**configuration** is a set of printers, filaments and profiles that the same people use. Each Onshape group
+has one, whose id is the Onshape group's, and each user has one of their own, **Only me**, whose id is
+the user's own id, as it is now for a user in no Onshape group. What a user can use are the
+configurations of the Onshape groups the cookie lists, and Only me.
+
+**The header.** `X-PenguinSlicer-Group` (and the query `group`) names the configuration a request acts
+for. The front server accepts the ids of the cookie's groups and the user's own id, for every user; any
+other is `403` `front.group_not_allowed`, as now. A request about a printer, a printer connector or a
+delivery job names the configuration that one is in; a page may name another configuration on each
+request.
+
+| Shape | What it is |
+|---|---|
+| `GET /api/me` | Two more fields ([me.json](examples/to-be-built/wizard-front/me.json); a user in no Onshape group, [me-only-me.json](examples/to-be-built/wizard-front/me-only-me.json)). `configurations`: each `{"id", "name"}`, Only me first, then the Onshape groups in the order of `groups`; the order every menu keeps. `last_printer`: the id of the printer the user last sent to, from any page, or `null` when there is none or the state bucket did not answer, which never fails the request. A printer's id is the same wherever its printer connector is moved. `groups` stays as it is, for pages of before. Left out (a front server of before): `configurations` is read as `groups`, `last_printer` as `null` |
+| `GET /api/configurations` | New; acts for no group. `{"configurations": [{"id", "name", "download_printers"}]}` ([configurations.json](examples/to-be-built/wizard-front/configurations.json)), each with its printer types for download as the merged configuration has them, in the order of `/api/me`. `503` with the code of a state bucket that does not answer. A front server of before answers `404` `front.no_such_request`: the page shows the configuration in use's own |
+| `GET /api/printers?configurations=all`, with or without `slice` | The four lists over every configuration of the user, the configurations in the order of `/api/me` and each one's items in the order they have now ([printers-every-configuration.json](examples/to-be-built/wizard-front/printers-every-configuration.json)). Each item of each list has one more field, `configuration`, its configuration's id. The header is checked as for every request and chooses nothing. It counts once in the limit of `GET /api/printers`. Without the query: as now, with no `configuration`. A front server of before ignores the query: an item without `configuration` is of the configuration the header named |
+| `GET /api/printer/mine?configurations=all` | `live`, `lives` and `last_print` over every configuration of the user, each delivery job with `configuration`, the one it was sent in ([printer-mine-every-configuration.json](examples/to-be-built/wizard-front/printer-mine-every-configuration.json)). The same reading of an answer without it |
+| `POST /api/printer/deliveries` | The header names the printer's configuration. The sliced file may have been submitted in another of the user's configurations: it is looked for among the user's own sliced files alone. An accepted send makes its printer the `last_printer` of `/api/me`; a send refused does not. `GET /api/printer?slice=` and `GET /api/printers?slice=` read a sliced file the same way |
+| `PATCH /api/printer/connectors/<id>` | The body holds `name`, `configuration` or both, and at least one ([printer-connector-move-request.json](examples/to-be-built/wizard-front/printer-connector-move-request.json)); the header names the configuration the printer connector is in. `configuration`, another of the user's, moves the printer connector and all its printers there, with their ids, names and nozzles. `200` `{"connector", "name", "revision", "configuration"}` ([printer-connector-moved.json](examples/to-be-built/wizard-front/printer-connector-moved.json)), `configuration` always the one it is in now. The name and the move are one change: both are made or neither. A repeat of a move that was made answers `200` as the first. Refusals, which change nothing: `403` `front.group_not_allowed` when `configuration` is none of the user's; `404` `delivery.connector_unknown`; `409` `delivery.connector_name_taken` and `delivery.printer_name_taken` when the configuration it would go to has one of that name; `409` `delivery.too_many_connectors` when that one is full |
+| The history | Two more values of `how` for `what` `printer_connector`, each with `name` and `configuration`, the **name** of the other configuration: `moved_out` in the History of the one it left and `moved_in` in that of the one it went to. Its printers have no lines of their own. A page of before shows "Changed <name>." |
+| Reading a user's Onshape groups | At sign-in, and again at a `GET /api/me` once 30 days have passed since the last reading, with one request to Onshape. When Onshape does not answer, `/api/me` answers from the cookie as it is, and a later one asks again within the limit of 4 readings an hour for a user. `X-PenguinSlicer-Onshape-Company`, which pages of before send, is ignored |
+
+**The codes:**
+
+| Code | Status | On | `retryable` | Example |
+|---|---|---|---|---|
+| `delivery.printer_moved` | (a delivery job's final report) | Its printer's connector was moved to another configuration; `detail` `not_started`, `starting` or `printing`, as for `delivery.printer_removed`. The print itself goes on | false | `to-be-built/wizard-front/printer-delivery-printer-moved.json` |

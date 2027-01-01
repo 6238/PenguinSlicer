@@ -4,7 +4,7 @@
 // held, dropped, or answered without the front server's version, so that it puts the events in
 // an exact order. Every request is recorded with its headers.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,12 @@ export const BEFORE_VERSION = '20261120T090000Z-0000000';
 
 export function example(name) {
   return JSON.parse(readFileSync(join(EXAMPLES, name), 'utf8'));
+}
+
+// An example of choosing a printer: the one still to be built while the front server's unit has not
+// moved it, then the one built, at the same path, so that the move changes no test of the page.
+export function choosingExample(name) {
+  return example(existsSync(join(EXAMPLES, 'to-be-built', name)) ? `to-be-built/${name}` : name);
 }
 
 // An answer of a front server of before, whose example the contract no longer holds (the state
@@ -299,7 +305,7 @@ function stage1Step(method, path, body, headers, { before, configurationUnusable
   const [route, query] = [path.split('?')[0], new URLSearchParams(path.split('?')[1] ?? '')];
   if (method === 'GET' && route === '/api/configuration' && query.get('shape') === 'new') {
     if (configurationUnusable) return steps.answer(200, example('wizard-front/configuration-unusable.json'));
-    const group = example('wizard-front/me.json').groups.find((g) => g.id === headers['x-penguinslicer-group']);
+    const group = choosingExample('wizard-front/me.json').configurations.find((g) => g.id === headers['x-penguinslicer-group']);
     return steps.answer(200, builtInDefaultAnswer(group ? group.name : undefined));
   }
   if (method === 'GET' && route === '/api/settings-table' && query.get('format') === '2') return steps.answer(200, settingsTable2());
@@ -352,9 +358,22 @@ const PICTURES_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}\/pictures$/;
 const PICTURE_PATH = /^\/api\/printer\/printers\/p[0-9a-f]{16}\/pictures\/i[0-9a-f]{16}$/;
 
 // The default answer of a stage 2 request, or null for any other request.
-function stage2Step(method, path) {
+// Choosing a printer: with `configurations=all` the list over every configuration
+// (printers-every-configuration.json; with `slice` the same printers, `for_plate` null, which a
+// test sets by a script), and a PATCH of a printer connector whose body names a `configuration`
+// answered as moved there, the rest as the example.
+function stage2Step(method, path, body = null) {
   const [route, query] = [path.split('?')[0], new URLSearchParams(path.split('?')[1] ?? '')];
   const answer = (status, file) => steps.answer(status, printersExample(file));
+  if (method === 'GET' && route === '/api/printers' && query.get('configurations') === 'all') {
+    return steps.answer(200, choosingExample('wizard-front/printers-every-configuration.json'));
+  }
+  if (method === 'PATCH' && CONNECTOR_PATH.test(route) && body) {
+    const asked = JSON.parse(String(body));
+    if (asked.configuration !== undefined) {
+      return steps.answer(200, { ...choosingExample('wizard-front/printer-connector-moved.json'), connector: route.split('/').at(-1), ...asked });
+    }
+  }
   if (method === 'GET' && route === '/api/printers') return answer(200, query.get('slice') ? 'printers-for-plate.json' : 'printers.json');
   if (method === 'POST' && route === '/api/printer/connectors') return answer(201, 'printer-connector-paired.json');
   if (CONNECTOR_PATH.test(route)) {
@@ -450,7 +469,8 @@ function isStage2Route(method, path) {
 // The default answer to each request of the contract that phase 2 makes, from its examples.
 function defaultStep(method, path, body) {
   const route = path.split('?')[0];
-  if (method === 'GET' && route === '/api/me') return steps.answer(200, example('wizard-front/me.json'));
+  if (method === 'GET' && route === '/api/me') return steps.answer(200, choosingExample('wizard-front/me.json'));
+  if (method === 'GET' && route === '/api/configurations') return steps.answer(200, choosingExample('wizard-front/configurations.json'));
   if (method === 'GET' && route === '/api/configuration') {
     return steps.answer(200, { configuration: example('configuration-default.json'), source: 'default', name: 'PenguinSlicer default', revision: null });
   }
@@ -664,7 +684,7 @@ export class FakeFrontServer {
       if (this.before || this.printersBefore) return steps.report(errorReport('front.no_such_request'));
       // every printer request names the Onshape group, as the printer's model checks it
       if (!headers['x-penguinslicer-group']) return steps.report(errorReport('front.group_not_allowed'));
-      return stage2Step(method, path);
+      return stage2Step(method, path, body);
     }
     const printer = this.printer.answer(method, path, headers, body);
     if (printer && printer[0] === 'stream') return this.deliveryStream(printer[1]);

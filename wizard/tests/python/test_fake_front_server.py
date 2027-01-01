@@ -7,7 +7,9 @@ import urllib.request
 
 import pytest
 
-from tests_browser.fake_front_server import SLICED, EXAMPLES, FakeFrontServer, error_report, example, progress_event, stream
+from tests_browser.fake_front_server import (
+    EXAMPLES, SLICED, FakeFrontServer, choosing_example, error_report, example, progress_event, stream,
+)
 
 VERSION_META = '<meta name="penguinslicer-version" content="__PENGUINSLICER_VERSION__">'
 
@@ -38,7 +40,8 @@ def ask(server, method, path, headers=None):
 
 
 @pytest.mark.parametrize("method, path, status, body", [
-    ("GET", "/api/me", 200, example("wizard-front/me.json")),
+    ("GET", "/api/me", 200, choosing_example("wizard-front/me.json")),
+    ("GET", "/api/configurations", 200, choosing_example("wizard-front/configurations.json")),
     ("PUT", "/api/configuration", 200, example("wizard-front/configuration-written.json")),
     ("GET", "/api/settings-table", 200, example("settings-table.json")),
     ("POST", "/api/slices", 202, example("wizard-front/slice-accepted.json")),
@@ -127,7 +130,7 @@ def test_a_scripted_answer_comes_first_then_the_default(server):
     server.script("GET", "/api/me", (503, error_report("front.unexpected", retryable=True), {"Retry-After": "7"}))
     status, headers, body = ask(server, "GET", "/api/me")
     assert (status, body["code"], headers["Retry-After"]) == (503, "front.unexpected", "7")
-    assert ask(server, "GET", "/api/me")[2] == example("wizard-front/me.json")
+    assert ask(server, "GET", "/api/me")[2] == choosing_example("wizard-front/me.json")
 
 
 def test_from_phase_3_a_changing_request_without_the_mark_is_refused(server):

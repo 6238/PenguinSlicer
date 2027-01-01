@@ -1,0 +1,6 @@
+{
+  "user": {"id": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"},
+  "groups": [{"id": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Alex Chen"}],
+  "configurations": [{"id": "5f0c2a9e1b7d4c3a8e6f1234", "name": "Only me"}],
+  "last_printer": null
+}

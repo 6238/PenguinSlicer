@@ -21,7 +21,7 @@ const NOT_SIGNED_IN = 'front.not_signed_in';
 const GROUP_NOT_ALLOWED = 'front.group_not_allowed';
 // The requests that act for no group (the contract's "Group: none"; the catalog's two
 // pass-throughs are "none" in its table of the requests of stage 1).
-const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/catalog/entries', '/api/catalog/offered']);
+const NO_GROUP = new Set(['/api/me', '/api/settings-table', '/api/signout', '/api/catalog/entries', '/api/catalog/offered', '/api/configurations']);
 // The requests that change something carry the wizard's mark; PATCH from several printers (a
 // printer's form, a printer connector's rename).
 const CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -179,6 +179,8 @@ async function attemptOnce({ transport, clock, method, path, headers, body, time
 //     signed in), counted afresh. A success's own headers are read with its `header(name)`.
 //   get, post, put: request with that method.
 //   link(path): a plain link's address, naming the current group in its query.
+//   forConfiguration(configuration): request, get, post, put and link acting for the configuration
+//     whose id `configuration()` gives, in place of the current group.
 //   pending(): the requests sent and not yet answered.
 //   waiting(): of those, the ones waiting between attempts or for Try again.
 //   onVersion(listener): told every answer's X-PenguinSlicer-Version.
@@ -388,15 +390,26 @@ export function createApi({ transport, clock, version, currentGroup = () => null
     }
   }
 
+  const linkFor = (path, group) => (group ? `${path}${path.includes('?') ? '&' : '?'}group=${encodeURIComponent(group)}` : path);
+
   return {
     request,
     get: (path, options) => request('GET', path, options),
     post: (path, options) => request('POST', path, options),
     put: (path, options) => request('PUT', path, options),
-    link(path) {
-      const group = currentGroup();
-      if (!group) return path;
-      return `${path}${path.includes('?') ? '&' : '?'}group=${encodeURIComponent(group)}`;
+    link: (path) => linkFor(path, currentGroup()),
+    // The same requests and links, each acting for the configuration `configuration` gives at the
+    // moment of the request, whichever is in use: a printer's own, or the one the configuration
+    // area shows. A call's own option `group` still wins.
+    forConfiguration(configuration) {
+      const named = (options = {}) => ({ group: configuration(), ...options });
+      return {
+        request: (method, path, options) => request(method, path, named(options)),
+        get: (path, options) => request('GET', path, named(options)),
+        post: (path, options) => request('POST', path, named(options)),
+        put: (path, options) => request('PUT', path, named(options)),
+        link: (path) => linkFor(path, configuration()),
+      };
     },
     pending: () => pending,
     waiting: () => waiting,

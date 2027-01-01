@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { EXAMPLES, FRONT_CODES, FakeFrontServer, errorReport, errorReportProblems, example, exampleEvents, steps } from './fakes/front_server.js';
+import { EXAMPLES, FRONT_CODES, FakeFrontServer, choosingExample, errorReport, errorReportProblems, example, exampleEvents, steps } from './fakes/front_server.js';
 
 // A request as the page sends it: a changing one carries the wizard's mark.
 const MARKED = { 'X-PenguinSlicer-Wizard': '1' };
@@ -34,7 +34,7 @@ test('from phase 3 a changing request without the wizard\'s mark is refused fron
 
 test('the default answers are the contract examples, whole, with their statuses', async () => {
   const server = new FakeFrontServer();
-  assert.deepEqual(await ask(server, 'GET', '/api/me'), { status: 200, version: server.version, body: example('wizard-front/me.json') });
+  assert.deepEqual(await ask(server, 'GET', '/api/me'), { status: 200, version: server.version, body: choosingExample('wizard-front/me.json') });
   assert.equal((await ask(server, 'POST', '/api/parts?units=in')).status, 201);
   assert.deepEqual(await ask(server, 'POST', '/api/slices'), { status: 202, version: server.version, body: example('wizard-front/slice-accepted.json') });
   assert.deepEqual((await ask(server, 'GET', '/api/slices/3f9a1c2b')).body, example('wizard-front/slice-done.json'));
