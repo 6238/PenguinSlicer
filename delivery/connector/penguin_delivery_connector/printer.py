@@ -293,16 +293,16 @@ def slot_look(printer_report, source):
     return (SLOT_EMPTY, None) if tray.get('tray_type') in (None, '') else (SLOT_HOLDS, None)
 
 
-#: The three outcomes of PrinterLink.delete, each decided by the printer's answer to the
-#: delete and never by a listing: REMOVED when it confirmed the delete; NOT_ON_PRINTER when
-#: it answered that there is no such file (an upload that never reached it), so there was
-#: nothing to remove; UNCONFIRMED for any other answer, or none.
+#: The three outcomes of PrinterLink.delete: REMOVED when the printer confirmed the delete;
+#: NOT_ON_PRINTER when it answered that there is no such file, or answered 550 in other words
+#: and its listing shows that the file is not there (`_is_not_listed`); UNCONFIRMED for any
+#: other answer, or none.
 REMOVED = 'removed'
 NOT_ON_PRINTER = 'not_on_printer'
 UNCONFIRMED = 'unconfirmed'
 
 # The printer's answer that it has no such file: a 550 that says so. A 550 that says
-# anything else (a refusal, "Delete operation failed") is not taken as proof of absence.
+# anything else (a refusal, "Delete operation failed") is by itself no proof of absence.
 _NO_SUCH_FILE_RE = re.compile(
     r'^550\b.*\b(no such file|not found|does not exist|doesn\'t exist)', re.IGNORECASE)
 # An FTP server's reply begins with its three-digit code.
@@ -560,6 +560,32 @@ class _DataConnection:
 _LIBRARY_LOGGER = 'bambulabs_api'
 # An FTP LIST line: permissions, links, owner, group, size, three date fields, the name.
 _LIST_RE = re.compile(r'^\S+\s+\d+\s+\S+\s+\S+\s+(?P<size>\d+)\s+\S+\s+\S+\s+\S+\s+(?P<name>.+)$')
+
+
+def _is_not_listed(lines, name):
+    """Does a listing that came whole show that the file `name` is not in the folder?
+
+    A listing may spell a name otherwise than it was sent: with its folder, in other capitals,
+    with letters outside ASCII changed, cut short, or as a short name of DOS (`PART-J~1.3MF`).
+    The delivery job's id in the name is plain ASCII and no other file's, so a listing without
+    it in any line holds the file only under a name cut before the id or a short one. Each of
+    those leaves it open, and so do a name outside ASCII, whose cut form could not be told, a
+    line that cannot be read, and an empty listing, which some servers give for a folder that
+    is not there."""
+    job = job_in_name(name)
+    lines = [line.strip() for line in lines]
+    lines = [line for line in lines if line and not re.fullmatch(r'total\s+\d+', line)]
+    if job is None or not name.isascii() or not lines:
+        return False
+    for line in lines:
+        match = _LIST_RE.match(line)
+        if match is None:
+            return False
+        listed = match.group('name').rpartition('/')[2].lower()
+        if not line.startswith('d') and (job in listed or name.lower().startswith(listed)
+                                         or re.search(r'~\d', listed)):
+            return False
+    return True
 
 
 #: What an upload keeps of the library's log as its evidence: at most this many lines, each
@@ -1429,9 +1455,10 @@ class PrinterLink:
         return None, None
 
     def delete(self, remote_name):
-        """Remove a file from the printer, for a cancelled or abandoned upload. The delete
-        is always sent, and the printer's answer to it decides; a listing never does (a
-        listing may spell a name otherwise, or fail, and prove nothing). Never raises.
+        """Remove a file from the printer. The delete is always sent, and the printer's answer
+        to it decides. Only after a 550 that does not say that the file is missing does the
+        printer's listing of the folder (`_is_not_listed`). The answer is given without the
+        file's name, which may hold a part's. Never raises.
 
         Returns (outcome, the printer's answer in one line): REMOVED, NOT_ON_PRINTER or
         UNCONFIRMED (see their comment). When the printer gave no reply, the second item
@@ -1446,19 +1473,50 @@ class PrinterLink:
             return UNCONFIRMED, f'no connection: {_one_line(e)}'
         finally:
             _LIBRARY_LOG.stop_capture()
+
+        def unnamed(text):
+            return text.replace(self._folder() + remote_name, '[file]').replace(
+                remote_name, '[file]')
+
         if isinstance(reply, str):
-            answer = _one_line(reply)
+            answer = unnamed(_one_line(reply))
             return (REMOVED if answer[:3] in ('250', '200') else UNCONFIRMED), answer
         failures = [line[len(_LIBRARY_FAILURE):] for line in lines
                     if line.startswith(_LIBRARY_FAILURE)]
         if not failures:
             return UNCONFIRMED, 'no answer'
-        answer = failures[-1].strip()
+        answer = unnamed(failures[-1].strip())
         if not is_printer_reply(answer):
             # The error that ended the delete, not a reply: a timeout or a reset gives its
             # text, a connection dropped during the DELE (ftplib's EOFError) gives none.
             return UNCONFIRMED, f'no answer: {answer or "the connection dropped"}'
-        return (NOT_ON_PRINTER if _NO_SUCH_FILE_RE.match(answer) else UNCONFIRMED), answer
+        if _NO_SUCH_FILE_RE.match(answer):
+            return NOT_ON_PRINTER, answer
+        if not answer.startswith('550'):
+            return UNCONFIRMED, answer
+        listing = self._whole_listing()
+        if listing is None:
+            return UNCONFIRMED, f'{answer}; its listing did not come'
+        if _is_not_listed(listing, remote_name):
+            return NOT_ON_PRINTER, f'{answer}; its listing does not hold it'
+        return UNCONFIRMED, f'{answer}; its listing does not settle it'
+
+    def _whole_listing(self):
+        """The lines the printer lists for its upload folder, or None when the listing did not
+        come whole: the library then answers None, having logged why, which is kept off the
+        connector's log."""
+        folder = self._folder()
+        _LIBRARY_LOG.start_capture()
+        try:
+            client = self._require_printer().ftp_client
+            client.ftps.timeout = UPLOAD_SOCKET_TIMEOUT
+            listing = client.list_directory(folder) if folder else client.list_directory()
+            _reply, lines = listing
+            return [str(line) for line in lines or []]
+        except Exception:
+            return None
+        finally:
+            _LIBRARY_LOG.stop_capture()
 
     def start(self, remote_name, source=EXTERNAL, build_plate=None):
         """Start the uploaded file from the filament source `source` (a job's `print_from`;

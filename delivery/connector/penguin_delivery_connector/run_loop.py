@@ -2134,7 +2134,7 @@ class PrinterRun:
         """At most one file the relay named, removed now if the moment is free
         (file_removal.may_remove); a name not of the connector's own form is refused and
         said once. Nothing is removed that no sync answer named."""
-        name = self.named_files.next_name()
+        name = self.named_files.next_name(self.clock())
         delete = getattr(self.printer, 'delete', None)
         if name is None or delete is None:
             return
@@ -2156,7 +2156,7 @@ class PrinterRun:
                                            self._start_note_name()):
                 return
             outcome, answer = delete(name)
-        self.named_files.tried(name, outcome)
+        self.named_files.tried(name, outcome, self.clock(), self.retry_seconds, self._jittered)
         if outcome == printer_module.REMOVED:
             text = f"removed {name} from the printer, as PenguinSlicer asked"
         elif outcome == printer_module.NOT_ON_PRINTER:
@@ -2306,8 +2306,8 @@ class PrinterRun:
         delete = getattr(self.printer, 'delete', None)
         if delete is None:
             return
-        # The line is worded from the printer's answer to the delete, never from a listing.
         outcome, answer = delete(remote_name)
+        self.named_files.own_file_removed(remote_name, outcome)
         if outcome == printer_module.REMOVED:
             self._tell('file_removed', f"job {job_id}: removed {remote_name} from the "
                        "printer", delivery=job_id, outcome=outcome, detail=answer)

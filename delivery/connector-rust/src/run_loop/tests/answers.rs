@@ -269,6 +269,55 @@ fn a_name_the_connector_does_not_write_is_refused_and_one_unconfirmed_is_tried_a
 }
 
 #[test]
+fn a_file_its_cancelled_job_removed_is_told_as_gone_and_not_asked_about_again() {
+    let world = world();
+    world.answer(jobs(&[job(JOB)]));
+    world.down(Some("start"));
+    world.after(20.0, |world| {
+        let mut given = job(JOB);
+        given["cancel"] = true.into();
+        world.answer(jobs(&[given]));
+    });
+    world.tick(1.0);
+    assert_eq!((world.code().as_str(), deletes(&world)), ("delivery.cancelled", 1));
+    // An answer from before the acknowledgement does not name it yet.
+    world.answer(json!({}));
+    world.tick(5.0);
+    world.answer(remove(OURS));
+    world.tick(5.0);
+    world.tick(5.0);
+    assert_eq!((deletes(&world), &world.synced()["printers"][0]["removed"]), (1, &json!([OURS])));
+}
+
+#[test]
+fn a_file_that_cannot_be_removed_is_tried_by_the_retry_policy_and_keeps_no_other_waiting() {
+    let world = world();
+    let other = OURS.replace(JOB, OTHER_JOB);
+    let gone = other.clone();
+    world.machine().port.on_delete(move |name| match name == gone {
+        true => (Removal::Removed, "250 done".into()),
+        false => (Removal::Unconfirmed, "550 Delete operation failed.".into()),
+    });
+    let file = |name: &str| json!({"printer": P1, "file": name});
+    world.answer(json!({"remove": [file(OURS), file(&other)]}));
+    // The passes of the printer seen on Fri 2027-01-01.
+    world.tick(2.8);
+    world.tick(2.8);
+    let asked = |name: &str| {
+        world.machine().port.asked().iter().filter(|one| **one == Asked::Delete(name.to_owned())).count()
+    };
+    assert_eq!((asked(OURS), asked(&other)), (1, 1));
+    (0..20).for_each(|_| world.tick(2.8));
+    assert!((5..=12).contains(&asked(OURS)), "{}", asked(OURS));
+    (0..200).for_each(|_| world.tick(2.8));
+    let before = asked(OURS);
+    // At the longest wait, over ten minutes.
+    (0..215).for_each(|_| world.tick(2.8));
+    assert!((8..=12).contains(&(asked(OURS) - before)), "{}", asked(OURS) - before);
+    assert_eq!(asked(&other), 1);
+}
+
+#[test]
 fn a_job_that_comes_during_a_removal_waits_for_its_end() {
     let world = world();
     let me = Arc::downgrade(&world);

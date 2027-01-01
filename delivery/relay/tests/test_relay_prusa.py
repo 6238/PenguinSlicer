@@ -262,6 +262,19 @@ def test_a_print_is_sent_followed_and_done(bench):
     assert [line['kind'] for line in bench.log.events('send')] == ['prusa']
 
 
+@pytest.mark.parametrize('restarted', [False, True])
+def test_a_finish_heard_by_a_connector_started_again_names_no_file_and_is_the_prints(
+        bench, restarted):
+    """PrusaLink's FINISHED has no job, and a connector started again knows no name for it. The
+    record of a Prusa's print holds no stage that says it was seen."""
+    job, _file = printing(bench)
+    if restarted:
+        bench = bench.restarted()
+    sync(bench, entry('finished', file=''))
+    assert bench.relay.delivery(ALEX, job).body['progress']['state'] == 'done'
+    assert shown(bench)['last_ending']['ended'] == 'done'
+
+
 def test_a_print_stop_goes_out_and_ends_the_print_as_the_users(bench):
     job, file = printing(bench)
     watching = {'id': 'w0c4e8a2f6b1d3957', 'job': job}

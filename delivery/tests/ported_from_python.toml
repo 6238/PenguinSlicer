@@ -95,7 +95,7 @@ hash = "8aaa43adb2ab63b1dd8d2e9cf040ab753372cf93"
 rust = ["src/commands.rs", "src/joined.rs"]
 
 ["penguin_delivery_connector/file_removal.py"]
-hash = "024f67ae8466d0d3951190c741a4404759146aa7"
+hash = "06c3365e0cbd45874977f0b86a9a8c6ae985495d"
 rust = ["src/file_removal.rs"]
 
 ["penguin_delivery_connector/last_connection.py"]
@@ -151,7 +151,7 @@ hash = "85cb9f48295f45812625af04856f50efb1bc718a"
 rust = ["src/print_stop.rs"]
 
 ["penguin_delivery_connector/printer.py"]
-hash = "a8c1448bdacfabffc1913bdb16c9e472558c5582"
+hash = "a0676d016df22c6b810681652d194e9dd31ad84d"
 rust = [
     "src/printer_link.rs",
     "src/print_names.rs",
@@ -198,7 +198,7 @@ hash = "2ebc355d42b446d0c2649540ba3e46c037f93b7a"
 rust = ["src/retrying.rs", "src/timing.rs"]
 
 ["penguin_delivery_connector/run_loop.py"]
-hash = "3485d39586f988d0506e0c931bf774eedc588a5d"
+hash = "779985485087073e432b4d907ea415bac2201450"
 rust = [
     "src/run_loop.rs",
     "src/printer_run.rs",
@@ -420,7 +420,7 @@ rust = ["src/print_stop.rs", "src/run_loop/tests/answers.rs"]
 harness = ["test_print_stop_together.py"]
 
 ["tests/test_connector_printer.py"]
-hash = "e3e96a5f28e573b71112cee97c89a3b44fe78ffa"
+hash = "0e5c27582a7ea4d88096b81501f56ddede72e165"
 rust = [
     "src/printer_link.rs",
     "src/print_names.rs",
@@ -464,7 +464,7 @@ hash = "2448f00179e658110448bdae1a9c4f2ba9d62c74"
 rust = ["src/relay_client.rs"]
 
 ["tests/test_connector_remove_files.py"]
-hash = "13ee80d9b4ce1a2ccc0db24b465f9b883614683a"
+hash = "809a6a6cfd6b776a8bf250afe265d4a2ce75d456"
 rust = ["src/file_removal.rs", "src/run_loop/tests/answers.rs"]
 
 ["tests/test_connector_retrying.py"]
@@ -587,7 +587,7 @@ hash = "cc079b9a127e24e273b4b645f7ca4215d1b9391c"
 rust = ["src/printer_values.rs", "src/printer_link.rs"]
 
 ["tests/upstream/test_upstream_printer_library.py"]
-hash = "ff56fe89d24d6d944a2e2c228301034360bd2d5e"
+hash = "1bcefb8bf78598d0f13508e57033ff95cd66799b"
 rust = ["src/connections/status_port.rs", "src/connections/file_port.rs"]
 
 ["tests/uv/test_connector_file_with_uv.py"]

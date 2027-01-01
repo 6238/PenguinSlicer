@@ -902,7 +902,7 @@ class Intake:
 
     def _removal_said(self, key, group, fields):
         """Whether a `file_removed` line is written. The printer connector tries a removal again
-        after every sync that still names the file, so the same answer for the same delivery job
+        by the retry policy while a sync still names the file, so the same answer for the same delivery job
         is written the first time and then at its 10th, 100th, ... try, with `tries`; another
         answer at once, with `earlier_tries`, how often the one before it came."""
         delivery = fields.get('delivery')

@@ -10,6 +10,7 @@ use std::time::Instant;
 use super::secure::{Secure, Tls};
 use super::{Failure, Heard, Waits, each, one_line, reach, without};
 use crate::ports::{Place, PortName, Removal, Spent, Upload, UploadError, Uploaded, Watching};
+use crate::print_names::job_in_name;
 use crate::printer_values::USER;
 
 /// The size of the blocks a file goes in.
@@ -211,18 +212,24 @@ fn passive_port(answer: &str) -> Option<u16> {
 /// The size and the line of the file of that name in a listing.
 fn listed(lines: &[String], names: [&str; 2]) -> Option<(u64, String)> {
     let read = |line: &String| {
-        // Permissions, links, owner, group, size, three of a date, and the name to the end.
-        let (mut rest, mut size) = (line.trim(), None);
-        for field in 0..8 {
-            let end = rest.find(char::is_whitespace)?;
-            if field == 1 || field == 4 {
-                size = Some(rest[..end].parse::<u64>().ok()?);
-            }
-            rest = rest[end..].trim_start();
-        }
-        names.contains(&rest).then_some((size?, line.clone()))
+        let (size, name) = entry(line)?;
+        names.contains(&name).then(|| (size, line.clone()))
     };
     lines.iter().find_map(read)
+}
+
+/// The size and the name in a line of a listing.
+fn entry(line: &str) -> Option<(u64, &str)> {
+    // Permissions, links, owner, group, size, three of a date, and the name to the end.
+    let (mut rest, mut size) = (line.trim(), None);
+    for field in 0..8 {
+        let end = rest.find(char::is_whitespace)?;
+        if field == 1 || field == 4 {
+            size = Some(rest[..end].parse::<u64>().ok()?);
+        }
+        rest = rest[end..].trim_start();
+    }
+    Some((size?, rest))
 }
 
 /// Log in and list, for the connection check.
@@ -375,22 +382,65 @@ fn answer_to_it(visit: &mut Visit, spent: &mut Spent) -> Result<String, No> {
     answer
 }
 
-/// Remove a file. The printer's answer decides, and never a listing, which may spell a name
-/// otherwise or fail.
-pub fn delete(place: &Place, waits: &Waits, heard: &Heard, name: &str) -> (Removal, String) {
+/// Remove a file. The printer's answer decides. Only after a 550 that does not say that the file is
+/// missing does the printer's listing of the folder, in the same visit (`is_not_listed`). The answer is
+/// given without the file's name, which may hold a part's.
+pub fn delete(place: &Place, waits: &Waits, heard: &Heard, folder: &str, name: &str) -> (Removal, String) {
+    let whole = format!("{folder}{name}");
+    let unnamed = |text: String| text.replace(&whole, "[file]").replace(name, "[file]");
     let (removal, answer) = match Visit::begin(place, waits.file_silence_s, Some(heard)) {
         Err(failure) => (Removal::Unconfirmed, format!("no connection: {}", one_line(failure))),
-        Ok(mut visit) => match visit.ask(&format!("DELE {name}")) {
-            Ok(answer) => (removed(&answer), one_line(answer)),
-            Err(No::Answer(answer)) => (removed(&answer), one_line(answer)),
+        Ok(mut visit) => match visit.ask(&format!("DELE {whole}")) {
+            Ok(answer) | Err(No::Answer(answer)) => {
+                let answer = unnamed(one_line(answer));
+                match removed(&answer) {
+                    Removal::Unconfirmed if answer.starts_with("550") => {
+                        let (removal, listing) = match visit.listing(folder) {
+                            Ok(lines) if is_not_listed(&lines, name) => {
+                                (Removal::NotOnPrinter, "its listing does not hold it".to_owned())
+                            }
+                            Ok(_) => (Removal::Unconfirmed, "its listing does not settle it".to_owned()),
+                            Err(no) => (Removal::Unconfirmed, format!("its listing: {}", no.text())),
+                        };
+                        (removal, format!("{answer}; {listing}"))
+                    }
+                    removal => (removal, answer),
+                }
+            }
             Err(No::Failure(failure)) => (Removal::Unconfirmed, format!("no answer: {}", one_line(failure))),
         },
     };
-    (removal, without(&answer, &place.access_code))
+    (removal, without(&unnamed(answer), &place.access_code))
 }
 
-/// What the answer to a removal says. A 550 with other words is a refusal, and no proof that the
-/// file is not there.
+/// Whether a listing that came whole shows that the file is not in the folder.
+///
+/// A listing may spell a name otherwise than it was sent: with its folder, in other capitals, with
+/// letters outside ASCII changed, cut short, or as a short name of DOS (`PART-J~1.3MF`). The job's id in
+/// the name is plain ASCII and no other file's, so a listing without it in any line holds the file only
+/// under a name cut before the id or a short one. Each of those leaves it open, and so do a name outside
+/// ASCII, whose cut form could not be told, a line that cannot be read, and an empty listing, which some
+/// servers give for a folder that is not there.
+fn is_not_listed(lines: &[String], name: &str) -> bool {
+    let Some(job) = job_in_name(name).filter(|_| name.is_ascii()) else { return false };
+    let own = name.to_ascii_lowercase();
+    let mut lines = lines.iter().map(|line| line.trim()).filter(|line| !is_a_total(line)).peekable();
+    lines.peek().is_some()
+        && lines.all(|line| {
+            let Some((_, listed)) = entry(line) else { return false };
+            let listed = listed.rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
+            let short = listed.split('~').skip(1).any(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
+            line.starts_with('d') || !(listed.contains(job) || own.starts_with(&listed) || short)
+        })
+}
+
+/// An empty line, or the `total 3` that some listings begin with.
+fn is_a_total(line: &str) -> bool {
+    line.is_empty() || line.strip_prefix("total ").is_some_and(|rest| rest.trim().parse::<u64>().is_ok())
+}
+
+/// What the answer to a removal says. A 550 with other words is a refusal, and no proof by itself that
+/// the file is not there.
 fn removed(answer: &str) -> Removal {
     const NOT_THERE: [&str; 4] = ["no such file", "not found", "does not exist", "doesn't exist"];
     let said = answer.to_lowercase();
@@ -421,6 +471,33 @@ mod tests {
         ] {
             assert_eq!(removed(answer), outcome, "{answer}");
         }
+    }
+
+    #[test]
+    fn a_listing_shows_that_a_file_is_gone_only_when_no_line_could_be_it() {
+        const NAME: &str = "Part one-j8f3a2c1.gcode.3mf";
+        let holds = |names: &[&str]| {
+            let line = |name: &&str| format!("-rw-rw-rw- 1 root root 9 Nov 19 18:00 {name}");
+            let folder = "drwxrwxrwx 1 root root 0 Nov 19 18:00 Part".to_owned();
+            ["total 2".to_owned(), folder].into_iter().chain(names.iter().map(line)).collect::<Vec<_>>()
+        };
+        assert!(is_not_listed(&holds(&[]), NAME));
+        assert!(is_not_listed(&holds(&["Part one.gcode.3mf", "Part one-j7e2b1d0.gcode.3mf"]), NAME));
+        for other in [
+            NAME,
+            "sdcard/Part one-j8f3a2c1.gcode.3mf",
+            "PART ONE-J8F3A2C1.GCODE.3MF",
+            "Part_one-j8f3a2c1.gcode.3mf",
+            "Part one-j8f",
+            "PARTON~1.3MF",
+        ] {
+            assert!(!is_not_listed(&holds(&["other.3mf", other]), NAME), "{other}");
+        }
+        let unread = [holds(&[]), vec!["Part one".to_owned()]].concat();
+        assert!(!is_not_listed(&unread, NAME));
+        assert!(!is_not_listed(&[], NAME));
+        assert!(!is_not_listed(&holds(&[]), "Größe-j8f3a2c1.gcode.3mf"));
+        assert!(!is_not_listed(&holds(&[]), "part.3mf"));
     }
 
     #[test]

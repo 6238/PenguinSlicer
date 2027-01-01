@@ -92,9 +92,7 @@ impl PrinterPort for Connections {
     fn delete(&self, folder: &str, name: &str) -> (Removal, String) {
         let held = self.held().clone();
         match held {
-            Some(held) => {
-                file_port::delete(&held.place, &self.waits, &held.heard, &format!("{folder}{name}"))
-            }
+            Some(held) => file_port::delete(&held.place, &self.waits, &held.heard, folder, name),
             None => (Removal::Unconfirmed, "no connection: not connected".into()),
         }
     }

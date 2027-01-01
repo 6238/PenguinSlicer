@@ -120,6 +120,28 @@ def test_a_delivery_job_ending(bench, end, ended, fault, stopped_by):
     assert recorded(bench)['sender'] == {'user_key': ALEX.user_key, 'name': 'Alex Chen'}
 
 
+@pytest.mark.parametrize('restarted', [False, True])
+def test_a_print_that_finished_in_a_silence_at_a_printer_that_then_names_no_file(bench, restarted):
+    """A P1P, Fri 2027-01-01: last heard preparing at 26 %, the connector's computer asleep for 25
+    minutes, and then FINISH at 100 % with no file named, which ended the delivery job failed."""
+    job = bench.printing()
+    report(bench, 'RUNNING', file=file_of(job), stg_cur=1, mc_percent=26)
+    if restarted:
+        bench = bench.restarted()
+    bench.clock.advance(1494)
+    report(bench, 'FINISH', stg_cur=255, mc_percent=100, layer=74)
+    progress = bench.relay.delivery(ALEX, job).body['progress']
+    assert (progress['state'], progress['percent']) == ('done', 100)
+    printer = bench.relay.printer(ALEX).body['printer']
+    assert (printer['state'], printer['last_print']['ended']) == ('free', 'done')
+    # A span, from the last report of the print going; after a restart a bound.
+    shown = printer['last_ending']
+    assert (shown['id'], shown['ended'], shown['ended_at'], shown['ended_after']) == (
+        job, 'done', stamp(bench), None if restarted else stamp(bench, 1494))
+    [line] = lines(bench)
+    assert (line['ended'], line['rule'], line['main_state']) == ('done', 'delivery_job', 'FINISH')
+
+
 def example(name):
     with open(os.path.join(EXAMPLES, name), encoding='utf-8') as handle:
         return json.load(handle)
@@ -201,12 +223,13 @@ def test_a_print_seen_at_the_printer(bench):
 
 @pytest.mark.parametrize('end, ended, stopped_by', [
     (dict(main='FINISH', layer=74), 'done', None),
+    (dict(main='FINISH', layer=74, file=''), 'done', None),       # a P1P names no file then
     (dict(main='FAILED', fail_reason=CANCEL_DECIMAL), 'stopped', {'kind': 'printer'}),
 ])
 def test_a_print_seen_at_the_printer_finished_or_stopped_is_read_at_once(bench, end, ended,
                                                                          stopped_by):
     at_printer(bench)
-    report(bench, end.pop('main'), file='Bracket.gcode.3mf', **end)
+    report(bench, **{'file': 'Bracket.gcode.3mf', **end})
     shown = ending(bench)
     assert (shown['ended'], shown['stopped_by']) == (ended, stopped_by)
 

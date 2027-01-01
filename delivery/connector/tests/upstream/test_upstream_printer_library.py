@@ -469,7 +469,9 @@ def test_a_delete_returns_the_reply_or_logs_and_swallows_the_printers_answer():
         client = ftp_with(Answering(answer))
         link = pr.PrinterLink('192.0.2.1', 'S', 'c')
         link._printer = type('P', (), {'delete_file': staticmethod(client.delete_file)})()
-        assert link.delete('p-j8f3a2c1.gcode.3mf') == (outcome, answer)
+        # This stand-in has no listing, which is asked for only after the 550 in other words.
+        unsettled = '; its listing did not come' if 'denied' in answer else ''
+        assert link.delete('p-j8f3a2c1.gcode.3mf') == (outcome, answer + unsettled)
         assert client.ftps.sent == ['DELE p-j8f3a2c1.gcode.3mf']
 
     # Delivery review 3, defect 1: when the printer gives no answer, the library logs the

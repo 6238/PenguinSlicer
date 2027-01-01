@@ -106,6 +106,17 @@ fn a_printer_that_is_away_does_not_put_it_off() {
     assert_eq!(take.done(), ["fetch".to_owned(), format!("place {NEWER}")]);
 }
 
+#[test]
+fn a_file_that_cannot_be_removed_does_not_put_it_off() {
+    let (world, take, held_sync) = updating(|_| ());
+    world.machine().port.on_delete(|_| (Removal::Unconfirmed, "550 Delete operation failed.".into()));
+    until_due(&world, &held_sync);
+    world.answer(json!({"holds": true, "remove": [{"printer": P1, "file": OURS}]}));
+    (0..3).for_each(|_| answered(&world, &held_sync, 1.0));
+    assert!(world.machine().port.asked().contains(&Asked::Delete(OURS.into())));
+    assert_eq!(take.done(), ["fetch".to_owned(), format!("place {NEWER}")]);
+}
+
 /// Each on its own: what a restart would cut beside a print.
 #[test]
 fn whatever_a_restart_would_cut_puts_it_off() {
