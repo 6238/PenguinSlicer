@@ -948,7 +948,8 @@ takes the plate configuration as a JSON body with the fields `plate_id`, `submis
 `parts` (each `name`, `sha256`, `units`), `instances` (each with `orientation` or
 `rotation`), `printer`, `filament`, `process`, `overrides` and `local_time`, and no files
 (`service.PLATE_CONFIGURATION_FIELDS`, `PART_FIELDS`, `INSTANCE_FIELDS`). Slicing again
-uploads nothing. Since stage 1 it also takes two optional fields
+uploads nothing. Since stage 1 it also takes two optional fields, and since Fri 2027-01-01 a third, `build_plate`
+([Profiles](#profiles), "The build plate")
 ([the plate configuration's contract](../contracts/plate-configuration.md#the-nozzles-flow-and-the-filaments-changes)),
 accepted beside those by `plate_configuration.FORM_ONLY_FIELDS` and their form checked in
 step 1 by `plate_configuration.form_only_problem` (`slice.bad_plate_configuration`):
@@ -1637,7 +1638,8 @@ name in Orca. Read (`catalog._catalog_filaments`), a catalog filament holds the 
 `parts` it is assembled from, and `Catalog.filament_material(name)` is the plastic a user reads for one of the
 second kind.
 `index.json`: `format` 1, `orca_version`, `printers` (`name`, `model`, `nozzle_diameter_mm`,
-`nozzle_flows`, `usable_area` as corners, `usable_height`, `default_process`, `file`),
+`nozzle_flows`, `usable_area` as corners, `usable_height`, `default_process`, `file`, and for a Bambu Lab one
+`build_plates`, the words of those its model's file does not name in `not_support_bed_type`),
 `aliases` (`alias`, `file`, `other_file`; `file` left out for a catalog filament no Bambu Lab printer has), `processes` (`name`, `layer_height`, `fits`,
 `standard_speeds_on_high_flow`, `file`) and `skipped`. `standard_speeds_on_high_flow` marks a
 set holding two different values for the standard and High Flow variants of a setting whose
@@ -1648,10 +1650,10 @@ name ends in "speed", which Orca 2.4.2 slices at the first (the H2S's 5 of 16 se
 of layers once per process (`Catalog.load`, cached), when `catalog_routes.register` runs at
 the start; a file that cannot be read, or an offered list that breaks its rules, raises
 `catalog.CatalogError` and the slice service does not start. A printer profile is assembled
-for one printer type and nozzle (`Catalog.printer_profile(name, flow)`: its type's `shared`
+for one printer type and nozzle (`Catalog.printer_profile(name, flow, build_plate)`: its type's `shared`
 settings, its own, `nozzle_volume_type` written for every extruder as the flow's word,
-`FLOW_VARIANT_WORDS`, and the plate, `curr_bed_type` `BED_TYPE` "Textured PEI Plate" and
-`default_bed_type` `BED_TYPE_ENUM` "4"), and a filament profile from its catalog filament's
+`FLOW_VARIANT_WORDS`, and the build plate, `curr_bed_type` Orca's name of it ("Textured PEI Plate" when
+none is given) and `default_bed_type` its number, "4"), and a filament profile from its catalog filament's
 file (`shared` with its own `settings`). Orca reads each from a file this process writes
 once (`Catalog.profile_path`, `_assembled_file`): into a folder of its own
 (`penguin-slice-profiles-<pid>-<start time>-*`, made by `scratch.make_scratch`), named by its
@@ -1678,6 +1680,20 @@ the pair (`Catalog.fits`) is `slice.profiles_not_offered` ("This plate's filamen
 settings cannot be used with this printer."), its detail naming which: "filament '…' and
 process '…' not offered for printer '…' with nozzle_flow '…'". The slice job's log line
 carries `printer_profile` and `nozzle_flow`. Tests: `tests/test_print_config_flows.py`.
+
+**The build plate** ([the design](../docs/specs/2027-01-01-build-plate-design.md)). `build_plates.py` holds the
+six: each word, Orca's name and number, the label a printer model's `not_support_bed_type` uses, and the
+filament setting of its temperature. `choose_profiles(…, build_plate=None)` refuses one the printer does
+not take (`Catalog.build_plates(name)`, None for a Prusa) with `BUILD_PLATE_NOT_TAKEN_MESSAGE`, and
+`check_build_plate(profiles, filament_overrides)` one the filament with its changes does not support
+(`build_plates.supported`) with `BUILD_PLATE_NOT_SUPPORTED_MESSAGE`; both are
+`slice.profiles_not_offered` with the remedy `BUILD_PLATE_REMEDY`. Orca itself refuses only a temperature of 0
+(exit code 195, "Plate 1: Cool Plate does not support filament 1"); where the profile states none it
+heats to its own default, which is taken here as not supported. Textured PEI needs no statement, since
+"Bambu ASA @BBL X1 0.6 nozzle" holds the letter V as its first layer's temperature there. The summary's `build_plate` is read
+back from the printer profile's `curr_bed_type` (`print_config.build_plate_of`). Tests:
+`tests/test_build_plates.py`, and with the real Orca `tests_orca/test_build_plate.py` (the bed temperature, the
+`G29.1` height correction and Orca's `bed_type` for a P1P and an H2S).
 
 **The offered list** (`profiles/offered.json`): `format` 1, `not_offered` and `removed`,
 each a list of entries naming one of three kinds by their fields (`catalog.OFFERED_KINDS`:
@@ -4176,7 +4192,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.too_many_instances` | checking | More than `MAX_INSTANCES` instances. |
 | `slice.too_many_parts` | checking | The instances use more than `MAX_PARTS` different parts. |
 | `slice.unknown_printer` | checking | The printer, or the printer type and nozzle it names with `nozzle_flow`, is not in the catalog: "The printer '…' is not one the slicer knows.", the detail "printer '…' is not in the catalog" or "printer '…' with nozzle_flow '…' is not in the catalog". In a problem of `POST /profiles/check`, "The printer … is not one the slicer knows." without the quotation marks. |
-| `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer type and nozzle (the detail names which: "filament '…' and process '…' not offered for printer '…' with nozzle_flow '…'"), or is not the default set's. In a problem of `POST /profiles/check`, a catalog filament the catalog no longer holds: "PenguinSlicer no longer has the filament …". |
+| `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer type and nozzle (the detail names which: "filament '…' and process '…' not offered for printer '…' with nozzle_flow '…'"), or is not the default set's. Or the printer does not take the build plate ("This printer does not take the build plate chosen."), or the filament does not support it ("The filament cannot be printed on the build plate chosen."). In a problem of `POST /profiles/check`, a catalog filament the catalog no longer holds: "PenguinSlicer no longer has the filament …". |
 | `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the process values worked out at the start for that set, `catalog.process_values`, which hold Orca's default where the profile file holds none, then the profile file for the default set's; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words) (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
 | `slice.bad_filament_overrides` | checking | A plate's `filament_overrides` (HTTP 422, action `choose_profiles`, refused at the first problem, every one in the detail), or a profile's in a problem of `POST /profiles/check`, names a setting outside the table's `filament_settings` with a value no profile of the built-in default holds ("The filament setting … cannot be changed here."), gives a value that does not fit its entry, `nil` where it is not allowed, or, in a plate, one value for each flow (see [A plate's filament changes](#a-plates-filament-changes)). The remedy: "Change that setting to a value it takes, or back to the profile's, and slice again." |
 | `slice.unknown_filament` | checking | `GET /filament-values` for a catalog filament the catalog lacks, or with no filament profile for that printer type and nozzle (HTTP 404): "PenguinSlicer does not have the filament … for this printer.", remedy "Choose a filament from the list.". |

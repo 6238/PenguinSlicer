@@ -476,8 +476,8 @@ plastic: the commands that start the filament, the figure that keeps corners sha
 advance), and the limit on how much plastic a second the nozzle melts, of which the lower holds. The
 temperatures and the rest stay the brand's.
 
-Some things are written another way than in Orca's files. The plate's temperature, which Orca gives for a
-smooth plate, is written for the textured one the service slices for. The plastic is named by the word the
+Some things are written another way than in Orca's files. The bed's temperature, which Orca gives for a
+smooth build plate, is written for the textured one, the only one a Prusa's plate is sliced for. The plastic is named by the word the
 printer knows, FLEX for TPU and PLA for PLA-CF, since the printer compares that word with the filament
 loaded; the summary of the sliced file and the page keep the ordinary name. The XL's start commands gain two lines that Orca's
 one-tool profile lacks and without which the printer asks at every print. Old names and values of settings are
@@ -601,10 +601,17 @@ asking the user to choose from the list. A plate configuration that leaves the f
 sliced for the High Flow nozzle, or the standard one for a 0.2 mm nozzle, as pages of
 before expect. A plate configuration that names no printer gets the **default set**: a
 Bambu Lab H2S with the 0.6 mm High Flow nozzle, Generic PETG, the 0.24 mm Balanced Quality
-Orca print settings and the Textured PEI plate, and may name no other filament or Orca
-print settings. Two facts of every slice, the flow and the plate type, are in none of
+Orca print settings and the Textured PEI build plate, and may name no other filament or Orca
+print settings. Two facts of every slice, the flow and the build plate, are in none of
 Orca's profiles; the slice service writes them into the printer profile itself, because
-without them Orca falls back to the standard nozzle and the smooth plate without saying so.
+without them Orca falls back to the standard nozzle and the smooth build plate without saying so.
+
+**The build plate** is the plate configuration's choice, Textured PEI when it names none. Orca heats the
+bed for it, and the printer's start commands correct the height of the first layer for the textured
+one. Orca's profiles say which build plates each Bambu Lab printer takes and, by a temperature above
+zero, which each filament supports; the service tells the page both, and refuses a build plate that
+fails either. A Prusa's profiles make no difference between build plates, so it has no such choice
+([the design](../docs/specs/2027-01-01-build-plate-design.md)).
 
 Which profiles a user is offered is not the slice service's business. An Onshape group's
 configuration, which the front server keeps, holds for each profile a user can pick its

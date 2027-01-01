@@ -41,7 +41,7 @@ class TestEntries:
         assert set(body) == set(ENTRIES)
         assert (body["format"], body["orca_version"]) == (1, load_catalog().orca_version)
         assert keys(body["filaments"]) == keys(ENTRIES["filaments"])
-        assert keys(p for f in body["filaments"] for p in f["profiles"]) == {"name", "fits"}
+        assert keys(p for f in body["filaments"] for p in f["profiles"]) == {"name", "fits", "build_plates"}
         assert keys(body["processes"]) == keys(ENTRIES["processes"]) == keys(body["named_processes"])
         assert set(body["lost"]) == set(ENTRIES["lost"])
 
