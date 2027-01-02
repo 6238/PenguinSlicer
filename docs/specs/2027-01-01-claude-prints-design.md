@@ -199,7 +199,7 @@ use. Claude's approval settings treat these differently.
 | `take_camera_picture` | One picture from the printer's camera. The printer's light may be turned on for it | The picture, when it was taken, whether the light was on | Looks |
 | `start_print` | Print the sliced plate | The print's id and state, and the printer, filament source and build plate used | Real |
 | `see_print` | How a print is going; on request, answer only when there is news | Stage, layer, time left, a printer's warning with its risk, what to do, its answers and the wizard's question before each, how it ended, who stopped it | Looks |
-| `answer_printer_warning` | Answer a warning the printer waits on | What the printer did | Real |
+| `answer_printer_warning` | Have the printer check again after a warning it waits on. [Going on in spite of a warning](#a-printers-warning-is-passed-over-only-by-a-person) is a person's to do | What the printer did | Real |
 | `stop_print` | Cancel a send, or stop the print once it has started | Stopped, asked, or not stopped | Real |
 | `stop_following_print` | Give up a print whose printer has gone silent | That it is no longer followed | Real |
 
@@ -274,6 +274,22 @@ infill, walls, layer height, supports, brim and raft. It did as described here. 
 accepted for one part at the profile's own values. That each does for one part all that its
 description says is believed. Nothing with part settings has been printed.
 
+### A printer's warning is passed over only by a person
+
+A printer that stops on a warning, such as something on the build plate or a print that looks
+as if it is failing, waits for an answer. A new warning is news: it answers a waiting `see_print` at once.
+The answer tells Claude that the printer waits on a warning, and to tell the person so now, with the
+printer's own words and the risk, and to ask them to go and look at the printer. Claude reads the warning, its risk and what to do, can take a
+camera picture, can tell the person what it sees, can have the printer check again and can stop the
+print. It cannot choose **Ignore and continue**, whatever the person's approval setting in Claude and
+whatever it is told in the chat: going on can damage the printer, and a camera picture does not show
+all of the build plate. The person chooses it in the wizard or on the printer's screen, and `see_print`
+says so. A print that looks as if it is failing offers no check again, so there Claude can stop it or
+leave it waiting.
+
+This is the one action on a print that a person has in the wizard and Claude does not. It is held in
+code, not in Claude's settings.
+
 ### What is left out
 
 | Left out | Why |
@@ -283,6 +299,7 @@ description says is believed. Nothing with part settings has been printed.
 | Seeing or changing part settings in the wizard | They are Claude's alone for now |
 | Downloading the History as a file, and putting a configuration back from such a file | They carry a configuration by hand between places. Putting back an entry is there |
 | Signing in and out, help texts, the mark that says an ending was seen | They belong to the page |
+| Going on in spite of a printer's warning | [A person decides it](#a-printers-warning-is-passed-over-only-by-a-person) |
 | Cancelling a slice | The wizard has no such thing either |
 
 ## Before a design is made
@@ -867,6 +884,7 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | A camera frame becomes a picture; a broken one is refused in bounded time | `front/tests/test_camera_still.py` | front |
 | Every tool has a title, a mark, a description within limits and inputs that are checked | `wizard/tests/engine/tool-list.test.js` | wizard |
 | Each tool gives the same outcome and words as the page for the same plate | `wizard/tests/engine/plate-tools.test.js`, `print-tools.test.js`, `configuration-tools.test.js` | wizard |
+| Claude is told of a printer's warning at once and to send the person to the printer, and cannot pass it over, by its tool or by a request made for it | `wizard/tests/engine/print-tools.test.js`, `front/tests/test_acting_for.py` | wizard, front |
 | Every button the wizard offers as a fix has a tool, and no fix holds text that people wrote | `wizard/tests/engine/fixes.test.js` | wizard |
 | Both sides of the engine's messages keep to the contract's examples | `wizard/tests/engine/messages.test.js`, `front/tests/test_claude_engine_process.py` | wizard, front |
 | A plate unused for 6 days opens with its parts | `wizard/tests/engine/opening.test.js` | wizard |

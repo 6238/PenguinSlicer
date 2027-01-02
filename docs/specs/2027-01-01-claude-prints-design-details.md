@@ -70,7 +70,7 @@ R, D and I are `readOnlyHint`, `destructiveHint` and `idempotentHint`. "Plate vi
 | `take_camera_picture` | `printer` | Picture, `taken_at`, `light` | 1 0 0 |
 | `start_print` | `plate`, `slice`, `printer`, `source?` | `print`, `state`, `printer`, `source`, `build_plate` | 0 1 0 |
 | `see_print` | `print?` or `printer?`, `until?` (`now`, `news`; default `now`) | `print`, `state`, `stage`, `layer`, `total_layers`, `percent`, `remaining_min`, `expected_finish`, `heard_at`, `needs_person`, `warning {id, printer_words, risk, what_to_do, same_again, answers [{answer, question}]}`, `ending {how, at, by, via, last_layer, printer_words, code}` | 1 0 1 |
-| `answer_printer_warning` | `printer`, `print`, `warning`, `answer` (`try_again`, `ignore`) | `outcome` | 0 1 0 |
+| `answer_printer_warning` | `printer`, `print`, `warning`, `answer` (`try_again` only) | `outcome` | 0 1 0 |
 | `stop_print` | `printer`, `print` | `outcome` | 0 1 1 |
 | `stop_following_print` | `print` | `state` | 0 1 1 |
 | `search_filament_catalog` | `configuration`, `words?`, `brand?`, `material?`, `printer?` | `filaments [{catalog_id, name, brand, material, fits}]`, at most 50 | 1 0 1 |
@@ -106,6 +106,20 @@ Notes:
   The relay's own rule, that the same slice sent again to the same printer while it prints gives the
   same print, makes a repeated call safe. After a lost answer the engine looks in `GET
   /api/printer/mine` first, as the page does.
+- **`answer_printer_warning` never passes a warning over.** `try_again` is its only answer. `ignore` is
+  refused by the tool before any request is made, with the code `claude.person_answers_warning`: "Only a
+  person can choose Ignore and continue, in PenguinSlicer or on the printer's screen. Tell the person about
+  the warning and ask them to look at the printer." A warning that
+  offers no `try_again` (a print that looks as if it is failing) is refused the same way; the relay sends
+  the printer's own command to go on for that one, so `try_again` must not reach it from Claude. The front
+  server refuses `ignore` from a request made for Claude as well (unit 8), so that no fault of a tool can send
+  it. In `see_print`, each of `answers` says who can give it: `by` is `claude` or `person`, and while a
+  warning waits `see_print` and `see_printers` carry the line `tell_person`: "The printer has stopped and waits
+  on a warning. Tell the person now: give the printer's words and the risk, and ask them to go and look at
+  the printer. Only a person can choose Ignore and continue, in PenguinSlicer or on the printer's screen." A
+  pause that is no warning of the lists, where `needs_person` is true, carries the same line without its last
+  sentence. Tests:
+  `wizard/tests/engine/print-tools.test.js` and `front/tests/test_acting_for.py`.
 - **`answer_printer_warning` and `stop_print`** take the printer for the person's sake, who may be
   asked to approve the call. A `print` that is not on that printer is refused.
 - **`import_slicer_files`** is called twice with the same uploads: first to see what is in them,
@@ -231,6 +245,7 @@ files by its own rules.
 | `claude.plate_changed` | The plate changed while this call asked for a slice, or three times in a row | the same |
 | `claude.no_upload` | An upload that never arrived, or is past its hour | the same |
 | `claude.part_too_heavy` | A question of geometry ended after its time | `src/sentences/tool-sentences.js`, 1 |
+| `claude.person_answers_warning` | Claude tried to pass over a printer's warning | the same |
 | `claude.ambiguous_name`, `claude.no_such_name`, `claude.choose_source` | A name, model or material that several have, or none; no source chosen | the same |
 | `claude.design_unreadable`, `claude.design_too_large`, `claude.design_empty`, `claude.units_needed` | A design file | the same |
 
