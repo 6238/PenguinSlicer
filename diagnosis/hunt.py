@@ -1,5 +1,5 @@
 """Temporary: run the connector's Python tests again and again, and on a stall dump everything."""
-import ctypes, faulthandler, glob, os, random, shutil, subprocess, sys, threading, time, unittest
+import ctypes, faulthandler, glob, os, random, shutil, signal, subprocess, sys, threading, time, unittest
 from pathlib import Path
 
 TESTS = Path(sys.argv[1]).resolve()
@@ -63,9 +63,12 @@ def watch():
             stalled.append(test)
             try: dump()
             finally:
+                for pid in ps("Get-CimInstance Win32_Process | Where-Object {$_.Name -match 'penguinslicer-connect'} | ForEach-Object {$_.ProcessId}").split():
+                    note("==== a second Ctrl-Break to", pid)
+                    os.kill(int(pid), signal.CTRL_BREAK_EVENT)
                 # Again a little later: does anything still move?
                 time.sleep(20)
-                note("==== still in", current[0])
+                note("==== 20 s later the test that runs is", current[0] or "none", "since", time.monotonic() - current[1], "s: the second press ended it" if current[0] != test else "s: still stuck")
                 faulthandler.dump_traceback(file=sys.__stderr__)
                 os._exit(99)
 
@@ -75,7 +78,7 @@ def main():
     while time.monotonic() - began < MINUTES * 60 * MINUTES_LEFT[0]:
         seed = random.randrange(10**6)
         tests = sorted(each(unittest.defaultTestLoader.discover(str(TESTS), top_level_dir=str(TESTS))), key=lambda t: t.id())
-        tests = [t for t in tests if ONLY in t.id()]
+        tests = [t for t in tests if any(one in t.id() for one in ONLY.split(','))]
         random.Random(seed).shuffle(tests)
         tests = [t for t in tests if "test_workflow" not in t.id()][:FIRST or None]
         Result.names = []
