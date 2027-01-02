@@ -238,13 +238,29 @@ def _no_secret_written(monkeypatch):
         response = real_process(self, response)
         if self.name == "penguin_front":
             where = f"the answer to {request.method} {request.path}"
+            if request.endpoint == "claude_file":   # the address's own secret
+                watch.secret(request.path.rsplit("/", 1)[1])
+            # What each answer of Claude's sign-in is for carries a secret by design.
+            by_design = {"set-cookie"} | (
+                {"location"} if request.endpoint == "claude_connect" else set())
             watch.text(where, json.dumps([(k, v) for k, v in response.headers.items()
-                                          if k.lower() != "set-cookie"]))
-            if not response.is_streamed and not response.direct_passthrough:
+                                          if k.lower() not in by_design]))
+            if not response.is_streamed and not response.direct_passthrough and (
+                    request.endpoint, response.status_code) not in (
+                    ("claude_token", 200), ("claude_code", 201)):
                 watch.text(where, response.get_data().decode("utf-8", "replace"))
         return response
 
-    from penguin_front import relaying
+    from penguin_front import claude_codes, relaying
+
+    real_make = claude_codes.make
+
+    def make(*args):
+        code, good_until = real_make(*args)
+        watch.secret(code)
+        return code, good_until
+
+    monkeypatch.setattr(claude_codes, "make", make)
 
     real_keys = relaying.secret_keys
 

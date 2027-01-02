@@ -26,7 +26,7 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, catalog_routes, configuration, connector_versions,
+from . import (asking, catalog_routes, claude_signin, configuration, connector_versions,
                connector_routes, docs, failure_check, from_wizard, groups_again, guides, history_routes, hosting,
                identity, joints, landing, pages, panel, panel_lines, parts, picks, printer, reports,
                requests_timing, sentry, settings_table, signing_in, slices, streams)
@@ -192,7 +192,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     for part in (pages, identity, signing_in, configuration, history_routes, settings_table,
                  catalog_routes, parts, slices, asking, streams, reports, printer, hosting,
                  joints, docs, landing, guides, panel, picks, panel_lines, groups_again, requests_timing,
-                 failure_check):
+                 failure_check, claude_signin):
         part.register(app)
     if relay_package is not None:
         connector_versions.register(app)

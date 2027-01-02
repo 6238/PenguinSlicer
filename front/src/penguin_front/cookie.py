@@ -81,10 +81,10 @@ class Identity:
         return dict(self.configurations).get(group_id)
 
 
-def _aead(secret):
+def _aead(secret, info=_KEY_INFO):
     material = secret.encode() if isinstance(secret, str) else bytes(secret)
     return AESGCM(HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
-                       info=_KEY_INFO).derive(material))
+                       info=info).derive(material))
 
 
 class CookieKey:
@@ -94,8 +94,17 @@ class CookieKey:
     cookie keys, and replacing one")."""
 
     def __init__(self, secret, previous=None):
+        self._secrets = (secret, previous)
         self._aead = _aead(secret)
         self._previous = None if previous is None else _aead(previous)
+
+    def under(self, info):
+        """A key of the same form, current and previous, derived from the same secrets for
+        another use, which `info` (bytes) names: neither opens what the other sealed."""
+        other = CookieKey(*self._secrets)
+        other._aead, other._previous = (None if secret is None else _aead(secret, info)
+                                        for secret in self._secrets)
+        return other
 
     def seal(self, identity):
         return self.seal_fields({
