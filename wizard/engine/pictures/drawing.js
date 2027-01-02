@@ -14,7 +14,7 @@ const SMALLER = 0.8;
 const ABOVE = [0, 0, 1];
 // from the front, the right and above, as the small picture on a part's row
 const ANGLE = [0.55, -0.7, 0.6];
-const BED = 0xe3e7ec, LINE = 0xc2cad3, EDGE = 0x7c8894, KEPT_CLEAR = 0xb9c0c8, PROBLEM = 0xd2382f, SCALE_INK = 0x5a6672;
+const BED = 0xe3e7ec, LINE = 0xc2cad3, EDGE = 0x7c8894, PROBLEM = 0xd2382f, SCALE_INK = 0x5a6672;
 const PART = 0xb9c2cc;
 const FACES = [0x2b6fc2, 0xe0812f, 0x2f9e5a, 0xb04fb0, 0xc9a21a, 0x23a0b0, 0xd0506a, 0x7a62c8, 0x6f8f2a, 0x9a6a3a];
 const GRID_MM = 50;
@@ -24,9 +24,10 @@ const GCODE = 'Metadata/plate_1.gcode';
 
 // A PNG of at most `most` bytes: `draw(px)` gives the picture at most px pixels wide and high.
 function within(most, draw) {
-  for (let px = LARGEST_PX; ; px = Math.floor(px * SMALLER)) {
+  for (let px = LARGEST_PX; ;) {
     const data = pngOf(draw(px));
     if (data.byteLength <= most) return data;
+    px = Math.floor(px * Math.min(SMALLER, Math.sqrt(most / data.byteLength)));
   }
 }
 
@@ -46,13 +47,12 @@ function sheetFor(box, view, px, margin) {
   return { sheet, camera: parallel(sheet, { view, box, margin }) };
 }
 
-// The build plate with a line every `grid` mm, and the area the printer keeps clear.
-function drawBed(sheet, camera, { min, max, keep_clear: keepClear }, grid = GRID_MM) {
+// The build plate with a line every `grid` mm.
+function drawBed(sheet, camera, { min, max }, grid = GRID_MM) {
   const lay = (positions, colour) => drawTriangles(sheet, camera, positions, { colour, flat: true });
   const half = 0.75 / camera.scale;      // a line of a pixel and a half
   const up = 0.05;                       // what is drawn on the build plate lies over it
   lay(rect(min[0], min[1], max[0], max[1], 0), BED);
-  if (keepClear?.length >= 3) for (let k = 2; k < keepClear.length; k += 1) lay([keepClear[0], keepClear[k - 1], keepClear[k]].flatMap(([x, y]) => [x, y, up]), KEPT_CLEAR);
   for (let x = Math.ceil(min[0] / grid) * grid; x <= max[0]; x += grid) lay(rect(x - half, min[1], x + half, max[1], 2 * up), LINE);
   for (let y = Math.ceil(min[1] / grid) * grid; y <= max[1]; y += grid) lay(rect(min[0], y - half, max[0], y + half, 2 * up), LINE);
   for (const [x0, y0, x1, y1] of [[min[0], min[1], max[0], min[1]], [min[0], max[1], max[0], max[1]], [min[0], min[1], min[0], max[1]], [max[0], min[1], max[0], max[1]]]) {
@@ -67,7 +67,7 @@ function writeScale(picture, camera, { min, max }, grid = GRID_MM) {
   for (let y = Math.ceil(min[1] / grid) * grid; y <= max[1]; y += grid) { const [px, py] = placeOf(camera, [min[0], y, 0]); write(y, [px - 13, py]); }
 }
 
-// drawPlate({printer, instances, meshes, from, most}): `printer` {min, max, height, keep_clear?},
+// drawPlate({printer, instances, meshes, from, most}): `printer` {min, max},
 // `instances` [{number, ref, rotation, angle, x, y, colour, problem}] in the plate configuration's
 // terms, `meshes` each part's corners by `ref`.
 export function drawPlate({ printer, instances, meshes, from, most }) {
