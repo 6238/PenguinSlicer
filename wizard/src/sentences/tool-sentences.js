@@ -17,11 +17,10 @@ export const UNITS_NEEDED = 'claude.units_needed';
 export const BAD_INPUT = 'claude.bad_input';
 export const PERSON_ANSWERS_WARNING = 'claude.person_answers_warning';
 
-// What a name was given for, as a sentence says it: the inputs `printer`, `printer_connector`,
-// `configuration`, `filament` and `profile`, and the others that take a name.
+// What a name was given for, as a sentence says it: the inputs `printer`, `configuration`,
+// `filament` and `profile`, and the others that take a name.
 const KINDS = {
   printer: ['printer', 'printers'],
-  printer_connector: ['printer connector', 'printer connectors'],
   configuration: ['configuration', 'configurations'],
   filament: ['filament', 'filaments'],
   profile: ['profile', 'profiles'],

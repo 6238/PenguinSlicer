@@ -1,7 +1,8 @@
 // From a button of the page to a tool: what each action that the page's messages and failures carry is
 // for Claude, {tool, arguments}; or, for a button that changes a configuration or a printer, which no
-// tool does, {place}: a sentence that says where in the page the person does it. A fix holds only ids and values the code knows, never text that people
-// wrote; where the tool needs more than the code knows, that is left out and Claude gives it.
+// tool does, {place}: a sentence that says where in the page the person does it. A fix holds only ids and
+// values the code knows, never text that people wrote; where the tool needs more than the code knows,
+// that is left out and Claude gives it.
 //
 //   fixOf(action, at)    `action` a name of FIXES, or the label of a page's button; null for none.
 //                        `at` {plate, instances, printer, nozzle, slice}: the plate's id, the numbers of
