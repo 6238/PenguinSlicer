@@ -97,9 +97,7 @@ pub fn run_tool(argv: &[String], limit_s: f64) -> Option<Ran> {
     // Linux's tools speak the user's language otherwise.
     command.args(given).env("LC_ALL", "C");
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-    #[cfg(unix)]
-    crate::swap::never_by_a_shell(&mut command).ok()?;
-    let mut child = command.spawn().ok()?;
+    let mut child = crate::swap::spawn_apart(&mut command).ok()?;
     let ran = carried(|| heard(&mut child, &within(limit_s)));
     if !matches!(ran, Ok(Some(_))) {
         let _ = child.kill();

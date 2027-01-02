@@ -350,9 +350,7 @@ fn try_new(new: &Path, code: &str, started: &Started, limit: Duration) -> Result
     let mut command = Command::new(new);
     command.args(["version", trial::OPTION]).args(typed);
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-    #[cfg(unix)]
-    swap::never_by_a_shell(&mut command).map_err(refused)?;
-    let mut child = command.spawn().map_err(refused)?;
+    let mut child = swap::spawn_apart(&mut command).map_err(refused)?;
     let until = Instant::now() + limit;
     let (tell, told) = sync_channel(1);
     if let Some(out) = child.stdout.take() {
