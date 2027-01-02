@@ -1,0 +1,46 @@
+{
+  "description": "A post as tall as the printable height with no raft 7.99 mm from a spacer on a raft by its own settings, supports off",
+  "plate_configuration": {
+    "plate_id": "de32cf02-17c3-55f5-910d-fabcad8cc76b",
+    "submission_id": "3421c48e-8c10-5f54-84c2-d4116919693d",
+    "parts": {
+      "post": {
+        "name": "Post-340",
+        "sha256": "d3ffaa9d94d2873dd7dd9da654ecbcd6855541b9cc60f13b5758b6916528d268",
+        "units": "mm"
+      },
+      "spacer": {
+        "name": "Spacer",
+        "sha256": "fb78e3c785af625f95c6c8d63c60354f5bcea552bc5bdf670a0f006ab8608f0d",
+        "units": "mm",
+        "overrides": {
+          "raft_layers": "3"
+        }
+      }
+    },
+    "instances": [
+      {
+        "ref": "post",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 100.0,
+        "y": 160.0
+      },
+      {
+        "ref": "spacer",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 132.99,
+        "y": 160.0
+      }
+    ],
+    "overrides": {
+      "enable_support": "0"
+    }
+  },
+  "expected": {
+    "code": "slice.placement_too_close",
+    "instance": "Post-340 #1",
+    "other_instance": "Spacer #1"
+  }
+}

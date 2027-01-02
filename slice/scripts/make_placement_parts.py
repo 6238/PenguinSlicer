@@ -260,7 +260,7 @@ def _check(data, configuration, rule_ok):
         heights.append(height)
     for hull, height in zip(hulls, heights):
         assert rule_ok == "margin" or edge_distance(hull) > MARGIN_MM + 1.0, configuration
-        assert rule_ok == "height" or height < PLATE_HEIGHT - 1.0, configuration
+        assert rule_ok == "height" or height < PLATE_HEIGHT - 1.0 or height == PLATE_HEIGHT, configuration
     if len(hulls) == 2:
         assert rule_ok == "spacing" or distance(*hulls) > SPACING_SUPPORTS_MM + 1.0, configuration
     return hulls
@@ -352,6 +352,27 @@ def make_plates():
                 {"accepted": True} if verdict == "pass" else
                 {"code": "slice.placement_too_close", "instance": "Bracket #1", "other_instance": second},
                 RAFT if rule == "spacing-raft" else None))
+
+    # A part's own settings: only the spacer has supports, or a raft. Its spacing holds between
+    # the two; the post beside the raft is as tall as the printer prints, since no raft lifts it.
+    for rule, figure, file, own, description in (
+            ("part-supports", SPACING_SUPPORTS_MM, "bracket.stl", {"enable_support": "1"},
+             "A bracket with no supports {gap:.2f} mm from a spacer with supports by its own settings"),
+            ("part-raft", SPACING_RAFT_MM, "post-340.stl", RAFT,
+             "A post as tall as the printable height with no raft {gap:.2f} mm from a spacer on a raft by its own "
+             "settings, supports off")):
+        ref, name = ("bracket", "Bracket") if file == "bracket.stl" else ("post", "Post-340")
+        parts = {ref: part(name, file), "spacer": {**part("Spacer", "spacer.stl"), "overrides": own}}
+        fixed = placed(footprint(files[file], {"orientation": "+z"})[0], 0, 100.0, 160.0)
+        moving, _ = footprint(files["spacer.stl"], {"orientation": "+z"})
+        for verdict, gap in (("pass", figure + STEP_MM), ("fail", figure - STEP_MM)):
+            plates.append(_plate(
+                f"{rule}-{verdict}.json", description.format(gap=gap), parts,
+                [{"ref": ref, "orientation": "+z", "angle": 0, "x": 100.0, "y": 160.0},
+                 {"ref": "spacer", "orientation": "+z", "angle": 0, "x": solve_x(fixed, moving, 0, 160.0, gap),
+                  "y": 160.0}], False,
+                {"accepted": True} if verdict == "pass" else
+                {"code": "slice.placement_too_close", "instance": f"{name} #1", "other_instance": "Spacer #1"}))
 
     # The area a printer keeps clear: a spacer straight out from the area's inner corner, so that
     # its distance is measured between two corners, which a check of boxes alone would refuse.

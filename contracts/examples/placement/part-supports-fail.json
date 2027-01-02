@@ -1,0 +1,46 @@
+{
+  "description": "A bracket with no supports 11.99 mm from a spacer with supports by its own settings",
+  "plate_configuration": {
+    "plate_id": "43039e46-2c97-5e94-a29c-6eb579cbb5e0",
+    "submission_id": "296994e4-619e-5a1a-b2ce-23807cd9450c",
+    "parts": {
+      "bracket": {
+        "name": "Bracket",
+        "sha256": "f41155dd67adfc26a035de3b56c4997cae15252645388c8f583a1c74ec85f893",
+        "units": "mm"
+      },
+      "spacer": {
+        "name": "Spacer",
+        "sha256": "fb78e3c785af625f95c6c8d63c60354f5bcea552bc5bdf670a0f006ab8608f0d",
+        "units": "mm",
+        "overrides": {
+          "enable_support": "1"
+        }
+      }
+    },
+    "instances": [
+      {
+        "ref": "bracket",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 100.0,
+        "y": 160.0
+      },
+      {
+        "ref": "spacer",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 151.99,
+        "y": 160.0
+      }
+    ],
+    "overrides": {
+      "enable_support": "0"
+    }
+  },
+  "expected": {
+    "code": "slice.placement_too_close",
+    "instance": "Bracket #1",
+    "other_instance": "Spacer #1"
+  }
+}

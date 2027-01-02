@@ -9,6 +9,9 @@ configuration may set: each override is Orca's own name with a string value as O
 checked against its entry before Orca runs. Anything else refuses the plate configuration with
 slice.bad_overrides, whose sentence and detail name the setting and say why.
 
+A part of the plate may have `overrides` of its own, checked the same way and against the
+entry's `for_one_part` (validate_part_overrides).
+
 The table is served in two formats. Format 1, for pages of before, is the copy of the stored
 table kept as it was (settings/table-format-1.json), served byte for byte (`load_format_1`).
 Format 2 is made from the stored table and the profile catalog (catalog_routes.py): the
@@ -48,6 +51,9 @@ ABOVE_MESSAGE = "{setting} must be at most {bound}, not {value}."
 TOO_LONG_MESSAGE = "{setting} can be at most {length} characters long."
 CONTROL_MESSAGE = "{setting} cannot hold a line break or other control character."
 SURROGATE_MESSAGE = "{setting} cannot hold a character that is not valid text."
+# A setting one part has of its own (validate_part_overrides): `message` is one of the sentences above.
+PART_MESSAGE = "{part} has a setting that cannot be used. {message}"
+WHOLE_PLATE_MESSAGE = "{part} cannot have its own {setting}, which applies to everything printed together."
 
 FORM_WORDS = {"integer": "a whole number", "decimal": "a number", "percent": "a percentage such as 40%",
               "decimal_or_percent": "a number or a percentage"}
@@ -71,14 +77,16 @@ class TableUnreadable(Exception):
 
 class OverrideError(Exception):
     """Overrides the slice service will not use: `message` names the first setting and says
-    why, `details` lists every problem for the log."""
+    why, `details` lists every problem for the log, `where` names the part whose own setting
+    it is."""
 
     error_code = "slice.bad_overrides"
 
-    def __init__(self, message, details=""):
+    def __init__(self, message, details="", where=None):
         super().__init__(message)
         self.message = message
         self.details = details
+        self.where = where or {}
 
 
 @dataclass(frozen=True)
@@ -224,6 +232,25 @@ def validate_overrides(raw, entries=None):
             detail += f"; and {len(problems) - DETAIL_PROBLEMS} more"
         raise OverrideError(problems[0][0], detail)
     return dict(raw)
+
+
+def validate_part_overrides(raw, part):
+    """The `overrides` of the part named `part`, checked as a plate configuration's are and
+    against `for_one_part`: {name: value}, each exactly as sent. Orca reads a plate whose
+    object has a setting it holds for the whole plate, and ignores the value without a word,
+    so such a setting is refused. Raises OverrideError naming the part and the setting."""
+    try:
+        checked = validate_overrides(raw)
+    except OverrideError as exc:
+        raise OverrideError(PART_MESSAGE.format(part=part, message=exc.message), f"part {part!r}: {exc.details}",
+                            {"part": part}) from None
+    entries = load().entries
+    whole = [name for name in checked if not entries[name].get("for_one_part")]
+    if whole:
+        raise OverrideError(WHOLE_PLATE_MESSAGE.format(part=part, setting=_setting(entries[whole[0]])),
+                            f"part {part!r}: Orca holds for the whole plate only: {', '.join(whole[:DETAIL_PROBLEMS])}",
+                            {"part": part})
+    return checked
 
 
 def per_variant(name):

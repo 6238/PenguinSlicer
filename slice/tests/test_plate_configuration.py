@@ -140,7 +140,8 @@ def test_a_process_that_cannot_be_read_gives_the_default_first_layer(configurati
     (tmp_path / 'list.json').write_text('[1, 2]')
     configuration.profiles = replace(DEFAULT_PROFILES, process=tmp_path / process)
     configuration.overrides = {}
-    assert plate_configuration._first_layer(configuration) == (0.3, 0.62)
+    part = next(iter(configuration.parts.values()))
+    assert plate_configuration._first_layer(configuration, part) == (0.3, 0.62)
 
 
 def test_slice_error_passes_through(configuration, scratch):

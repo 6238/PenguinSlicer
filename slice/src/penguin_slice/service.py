@@ -19,11 +19,12 @@ before anything reaches Orca:
    is not listed (BAD_CONFIGURATION_MESSAGE): `plate_id` and `submission_id`, each part's
    `sha256` and `units`, each instance's one of `orientation` and `rotation`;
 2. at most MAX_INSTANCES instances, using at most MAX_PARTS different parts;
-3. the profiles and the overrides (print_config.py);
+3. the profiles and the overrides (print_config.py), the plate's and then each part's own
+   (settings_table.validate_part_overrides);
 4. every instance's `ref` names a part of the plate configuration, and every part it names
    is in the part store under the request's user key, its hash and its units, else one
    refusal lists every missing part (`missing_parts`); each part then fits the chosen
-   printer in some orientation;
+   printer in some orientation, on its own raft when it has one;
 5. the placement against the chosen printer's plate (plate.check_placement), each instance
    turned by its orientation or its rotation.
 
@@ -59,13 +60,14 @@ from .mesh import (MeshError, health_warnings, orientation_footprints, read_bina
                    turned_footprint)
 from .part_store import UNITS
 from .plate import (MARGIN_MM, ORIENTATIONS, TOO_CLOSE_RAFT_REMEDY, TOO_CLOSE_SUPPORTS_REMEDY, Shadows, _cos_sin,
-                    check_placement, instance_labels, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
+                    check_placement, instance_labels, pair_plate, plate_from_printer, quaternion_matrix, turn_matrix, turn_of)
 from .scratch import clean_stale_scratch, make_scratch
 from .shadow import Triangles, edge_table, near, outline, placed, unplaced
 from .plate_3mf import delivered_file_name
 from .plate_configuration import CheckedPart, PlateConfiguration, form_only_problem, run_plate_configuration
 from .print_config import (ProfileError, check_build_plate, choose_profiles, load_catalog, plate_needs,
                            printer_profile, raft_lift_mm, supports_on, validate_overrides)
+from .settings_table import validate_part_overrides
 from .slicer import DEFAULT_PROFILES, SliceError
 
 # The plate configuration's fields, as contracts/plate-configuration.md lists them in "Fields
@@ -73,7 +75,7 @@ from .slicer import DEFAULT_PROFILES, SliceError
 # compares these with the document's tables.
 PLATE_CONFIGURATION_FIELDS = ("plate_id", "submission_id", "parts", "instances", "printer", "nozzle_flow", "build_plate",
                               "filament", "process", "overrides", "filament_overrides", "local_time")
-PART_FIELDS = ("name", "sha256", "units")
+PART_FIELDS = ("name", "sha256", "units", "overrides")
 INSTANCE_FIELDS = ("ref", "orientation", "rotation", "angle", "x", "y")
 # The sliced file's summary, as contracts/sliced-file.md lists it, but for `printer_file` after
 # `file`, which only a printer whose catalog entry has it gets; `build_plate` is left out for a
@@ -576,16 +578,23 @@ def read_plate_configuration(data, find, environ=None):
     instances = [_normalised(c) for c in instances]
     filament, process = data.get("filament"), data.get("process")
     overrides = validate_overrides(data.get("overrides"))
+    part_overrides = {key: validate_part_overrides(part.get("overrides"), part["name"])
+                      for key, part in data["parts"].items()}
     filament_overrides = profile_check.plate_filament_overrides(data.get("filament_overrides"))
 
     def choose():
         profiles = choose_profiles(data.get("printer"), filament, process, nozzle_flow=data.get("nozzle_flow"),
                                    build_plate=data.get("build_plate"))
         check_build_plate(profiles, filament_overrides)
-        supports, printer = supports_on(profiles, overrides), printer_profile(profiles)
-        lift = raft_lift_mm(profiles, overrides, printer)
-        return profiles, supports, lift, plate_from_printer(printer, supports, lift)
-    profiles, supports, raft_lift, plate = _server_profiles(choose)
+        printer = printer_profile(profiles)
+
+        def under(values):
+            supports, lift = supports_on(profiles, values), raft_lift_mm(profiles, values, printer)
+            return supports, lift, plate_from_printer(printer, supports, lift)
+        return profiles, under(overrides), {key: under({**overrides, **own}) for key, own in part_overrides.items()
+                                            if own and key in used}
+    # Supports, raft lift and plate: the plate configuration's, and those of each part with settings of its own.
+    profiles, (supports, raft_lift, plate), by_part = _server_profiles(choose)
     parts = data["parts"]
     for i, c in enumerate(instances):
         if c["ref"] not in parts:
@@ -600,11 +609,15 @@ def read_plate_configuration(data, find, environ=None):
                 missing.append({"key": key, "sha256": part["sha256"], "units": part["units"]})
     if missing:
         raise parts_missing(missing)
-    entries = {ref: _checked_part(ref, parts[ref], found[ref], plate) for ref in used}
+    own_plate = {ref: by_part[ref][2] if ref in by_part else plate for ref in used}
+    entries = {ref: _checked_part(ref, parts[ref], found[ref], own_plate[ref]) for ref in used}
+    for ref, (part_supports, part_lift, _plate) in by_part.items():
+        entries[ref].overrides = part_overrides[ref]
+        entries[ref].supports_on, entries[ref].raft_lift_mm = part_supports, part_lift
     meshes = _PartMeshes(entries)
     _place_rotations(instances, entries, meshes)
     volumes = [entries[c["ref"]].health["volume_mm3"] for c in instances]
-    placing = {ref: {"name": e.name, "footprints": e.footprints} for ref, e in entries.items()}
+    placing = {ref: {"name": e.name, "footprints": e.footprints, "plate": own_plate[ref]} for ref, e in entries.items()}
     problems = check_placement(instances, placing, plate,
                                shadows=lambda regions: _shadows(instances, entries, meshes, regions))
     del meshes
@@ -616,16 +629,19 @@ def read_plate_configuration(data, find, environ=None):
         remedy = first.get("remedy")
         if first["rule"] == "too_close":
             where["other_instance"] = labels[first["instances"][1]]
-            remedy = TOO_CLOSE_SUPPORTS_REMEDY if supports else TOO_CLOSE_RAFT_REMEDY if raft_lift else None
+            between = pair_plate(*(own_plate[instances[i]["ref"]] for i in first["instances"]))
+            remedy = (TOO_CLOSE_SUPPORTS_REMEDY if between["supports"] else
+                      TOO_CLOSE_RAFT_REMEDY if between["raft"] else None)
         raise PlateConfigurationRefused(first["message"], _listed(problems), rule=first["rule"], where=where,
                                         error_code=PLACEMENT_CODES[first["rule"]], remedy=remedy)
+    any_supports = any(by_part[ref][0] if ref in by_part else supports for ref in used)
     return PlateConfiguration(instances=instances, parts=entries, profiles=profiles, overrides=overrides,
                               filament=filament, process=process, printer=data.get("printer"), labels=labels,
                               supports_on=supports, raft_lift_mm=raft_lift,
-                              estimated_peak_mb=limits.estimate_peak_mb(volumes, supports),
+                              estimated_peak_mb=limits.estimate_peak_mb(volumes, any_supports),
                               memory_ceiling_mb=limits.max_peak_mb(environ),
                               time_limit_s=limits.time_limit_s(environ),
-                              expected_s=limits.estimate_seconds(volumes, supports),
+                              expected_s=limits.estimate_seconds(volumes, any_supports),
                               delivered_name=delivered_file_name([e.name for e in entries.values()],
                                                                  data.get("local_time")),
                               plate_id=data["plate_id"], submission_id=data["submission_id"],
