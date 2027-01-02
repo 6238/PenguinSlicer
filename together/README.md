@@ -137,7 +137,8 @@ connector on a printer whose last report is 15 s old, the relay on a connector s
 page on a request with no answer in 15 s. Beside a joined test those limits would measure the
 machine. So each Python component runs through `joined/unhurried.py`, which takes its limits out of its
 source as Python loads it, and the front server serves a copy of the wizard's build whose page has
-none. The list of limits is there; `tests_guard/test_unhurried.py` holds that each is still where
+none. The plate engine, whose program is the front server's setting for Node, is run by a small program
+that gives Node the same files without them (`engine_without_limits`). The list of limits is there; `tests_guard/test_unhurried.py` holds that each is still where
 the list says. Each limit's rule and figure is tested in its component, on a clock the test moves.
 The printer connector's executable takes its own out when told to (`PENGUIN_CONNECTOR_LIMITS=off`).
 

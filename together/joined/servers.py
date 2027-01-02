@@ -26,7 +26,7 @@ import httpx
 
 from .paths import FAKE_ORCA, FRONT_PYTHON, ROOT, SLICE_PYTHON, UNHURRIED
 from .processes import Running
-from .unhurried import pages_without_limits
+from .unhurried import engine_without_limits, pages_without_limits
 from .waits import waiting_for
 
 LOOPBACK = "127.0.0.1"
@@ -311,6 +311,8 @@ class FrontServer:
         # connector's token (with none given, the development identity makes one at each start).
         self.relay_key = secrets.token_hex(32)
         self.env = dict(env or {})
+        if "PENGUIN_ENGINE" in self.env:
+            self.env["PENGUIN_ENGINE"] = engine_without_limits(self.env["PENGUIN_ENGINE"], ROOT / "wizard", self.folder)
         self.port = 0
         self.running = None
         self.previous = []
