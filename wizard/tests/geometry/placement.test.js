@@ -15,8 +15,11 @@ import { containsPoint, distance, simplified } from '../../src/geometry/outline.
 import { readBinaryStl } from '../../src/geometry/stl.js';
 import { box, prism, regularPolygon } from './shapes.js';
 
-// The H2S of the default set of profiles, which every shared plate is over.
+// The H2S of the default set of profiles, which every shared plate is over but those that name
+// their printer: the P1S, which keeps its plate's front left corner clear.
 const H2S = { min: [0, 0], max: [340, 320], height: 340 };
+const P1S = { min: [0, 0], max: [256, 256], height: 250, keep_clear: [[0, 0], [18, 0], [18, 28], [0, 28]] };
+const PRINTERS = { 'Bambu Lab P1S 0.4 nozzle': P1S };
 
 function partsByHash() {
   const out = {};
@@ -30,8 +33,16 @@ function partsByHash() {
 const plates = readdirSync(PLACEMENT_PLATES).filter((f) => f.endsWith('.json')).sort();
 const byHash = partsByHash();
 
-test('the shared set has its twenty-five plates', () => {
-  assert.equal(plates.length, 25);
+test('the shared set has its twenty-seven plates', () => {
+  assert.equal(plates.length, 27);
+});
+
+test('an instance only too near the corner crosses no edge; one that crosses an edge as well names it', () => {
+  const parts = { block: geometryOf(box(20, 20, 10)) };
+  const at = (x, y) => checkPlate({ parts: { block: { name: 'Block' } }, instances: [{ ref: 'block', orientation: '+z', angle: 0, x, y }] }, parts, plateOf(P1S, false));
+  assert.deepEqual(at(20, 20), [{ rule: 'off_plate', instances: [0], edges: [], size: [20, 20] }]);
+  assert.deepEqual(at(12, 20), [{ rule: 'off_plate', instances: [0], edges: ['left'], size: [20, 20] }]);
+  assert.deepEqual(at(31, 13), []);        // exactly 3 mm to its right
 });
 
 for (const file of plates) {
@@ -40,7 +51,8 @@ for (const file of plates) {
     const parts = Object.fromEntries(Object.entries(pc.parts).map(([key, part]) => [key, byHash[part.sha256]]));
     for (const [key, p] of Object.entries(parts)) assert.ok(p, `no part file for ${key}`);
     const lift = raftLift((name) => pc.overrides[name], 0.6);        // the H2S's 0.6 mm nozzle
-    const plate = plateOf({ ...H2S, height: H2S.height - lift }, supportsOn(pc, '0'), lift > 0);
+    const printer = pc.printer ? PRINTERS[pc.printer] : H2S;
+    const plate = plateOf({ ...printer, height: printer.height - lift },supportsOn(pc, '0'), lift > 0);
     const problems = checkPlate(pc, parts, plate);
     assert.deepEqual(expectedAnswer(problems, instanceLabels(pc)), expected);
   });

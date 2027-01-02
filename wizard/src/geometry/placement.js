@@ -25,10 +25,23 @@ export function supportsOn(plateConfiguration, profileValue) {
 
 // The plate the rules are judged on: the printable area's corners `min` and `max` and its
 // `height`, from the printer's profile (less what a raft lifts the instances), with the margin
-// and the spacing the supports or a raft ask for.
+// and the spacing the supports or a raft ask for. `keep_clear`, only for a printer that has one,
+// holds the corners of the area of the plate the printer keeps clear.
 export const spacingOf = (supports, raft) => (supports ? SPACING_SUPPORTS_MM : raft ? SPACING_RAFT_MM : SPACING_MM);
-export function plateOf({ min, max, height }, supports, raft = false) {
-  return { min, max, height, margin: MARGIN_MM, spacing: spacingOf(supports, raft), supports };
+export function plateOf({ min, max, height, keep_clear }, supports, raft = false) {
+  const plate = { min, max, height, margin: MARGIN_MM, spacing: spacingOf(supports, raft), supports };
+  return keep_clear ? { ...plate, keep_clear: convexHull2d(keep_clear) } : plate;
+}
+
+// Whether the footprint `fp` (turnedFootprint) with its centre at (x, y) stays the margin, and
+// `more` millimetres beyond it, from the area the printer keeps clear.
+export function clearOfCorner(fp, x, y, plate, more = -EPS_MM) {
+  if (!plate.keep_clear) return true;
+  const away = plate.margin + more;
+  const [cx0, cy0, cx1, cy1] = bounds(plate.keep_clear);
+  const [bx0, by0, bx1, by1] = fp.bounds;
+  if (bx0 + x - cx1 >= away || by0 + y - cy1 >= away || cx0 - bx1 - x >= away || cy0 - by1 - y >= away) return true;
+  return distance(fp.hull.map(([px, py]) => [px + x, py + y]), plate.keep_clear) >= away;
 }
 
 // `<name> #<n>`, the part's name reduced as the slice service reduces it: each character (each
@@ -114,7 +127,7 @@ export function placedOutlines(plateConfiguration, pointsByPart, cache = new Wea
 // The plate's problems, in the slice service's order: every instance across the margin, then
 // every instance too tall, then every pair too close (i < j). Each is {rule, instances} with
 // what the Layout step's messages need: `edges` crossed and the footprint's `size` (x, y) for
-// off_plate, `height` for too_tall, `distance` for too_close. An empty list passes.
+// off_plate (no edge: it is only too near the area the printer keeps clear), `height` for too_tall, `distance` for too_close. An empty list passes.
 // `parts` gives each part key its hull's corners (`points`), from which the footprints are
 // made, and its triangles (`positions`), from which the shadows are: the margin and the height
 // are judged on the footprint, the spacing between shadows (shadow.js).
@@ -131,7 +144,9 @@ export function checkPlate(plateConfiguration, parts, plate, cache = new WeakMap
     if (x1 > hi[0]) edges.push('right');
     if (y0 < lo[1]) edges.push('front');
     if (y1 > hi[1]) edges.push('back');
-    if (edges.length) problems.push({ rule: 'off_plate', instances: [i], edges, size: [x1 - x0, y1 - y0] });
+    const instance = plateConfiguration.instances[i];
+    const clear = clearOfCorner(turnedFootprint(instance, pointsByPart, cache), instance.x, instance.y, plate);
+    if (edges.length || !clear) problems.push({ rule: 'off_plate', instances: [i], edges, size: [x1 - x0, y1 - y0] });
   });
   placed.forEach((p, i) => {
     if (p.height > plate.height + EPS_MM) problems.push({ rule: 'too_tall', instances: [i], height: p.height });

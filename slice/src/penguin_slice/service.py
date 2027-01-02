@@ -613,7 +613,7 @@ def read_plate_configuration(data, find, environ=None):
         first = problems[0]
         index = first["instances"][0]
         where = {"part": placing[instances[index]["ref"]]["name"], "instance": labels[index]}
-        remedy = None
+        remedy = first.get("remedy")
         if first["rule"] == "too_close":
             where["other_instance"] = labels[first["instances"][1]]
             remedy = TOO_CLOSE_SUPPORTS_REMEDY if supports else TOO_CLOSE_RAFT_REMEDY if raft_lift else None

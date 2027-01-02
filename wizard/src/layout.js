@@ -91,13 +91,14 @@ export function raftLiftFor(state, changes, entry) {
 const overRaft = (p, lift) => (p && lift > 0 ? { ...p, height: Math.round((p.height - lift) * 1e6) / 1e6 } : p);
 
 // The printable area of the configuration's printer, from the table of settings' catalog entry:
-// {min, max, height, name}, or null before both are read.
+// {min, max, height, name}, and keep_clear (the corners of the area the printer keeps clear)
+// where it has one, or null before both are read.
 export function printerOf(state) {
   const p = state.printer;
   if (!p || !Array.isArray(p.printable_area) || !finite(p.printable_height)) return null;
   const xs = p.printable_area.map((c) => c[0]);
   const ys = p.printable_area.map((c) => c[1]);
-  return { min: [Math.min(...xs), Math.min(...ys)], max: [Math.max(...xs), Math.max(...ys)], height: p.printable_height, name: state.configuration?.printer ?? p.name };
+  return { min: [Math.min(...xs), Math.min(...ys)], max: [Math.max(...xs), Math.max(...ys)], height: p.printable_height, name: state.configuration?.printer ?? p.name, ...(p.keep_clear ? { keep_clear: p.keep_clear } : {}) };
 }
 
 // createLayout({geometry, storage, store, parts, panel}):
@@ -208,7 +209,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         overrides: { enable_support: supports() ? '1' : '0' },
       },
       geometry: geometryField,
-      printer: p ? { min: p.min, max: p.max, height: p.height } : null,
+      printer: p ? { min: p.min, max: p.max, height: p.height, ...(p.keep_clear ? { keep_clear: p.keep_clear } : {}) } : null,
       supports: supports(),
       raft: raft(),
     };
@@ -347,14 +348,16 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
         // angle 0, which differs from the instance's by any quarter turn the lay was made of
         const shapes = answer.shapes.map((s, n) => turnedOutline(s, message.plateConfiguration.instances[n].angle - angles[n]));
         const result = { ...answer, shapes };
-        // what each instance too long for the plate as it is turned would need: whether some
-        // turn fits it (never its own angle, at which it is too long)
+        // what each instance that fits nowhere on the plate as it is turned would need: whether
+        // some turn fits it. One too long for the plate never fits at its own angle; on a printer
+        // that keeps a corner clear the worker says whether another does
         const fits = new Map();
         for (const problem of result.problems) {
           if (problem.rule !== 'off_plate') continue;
           const i = problem.instances[0];
-          if (!tooLong(problem.size, message.printer)) continue;
+          if (!tooLong(problem.size, message.printer) && !message.printer.keep_clear) continue;
           const fit = await ask(geometry.fit(message, i));
+          if (fit.fits && fit.angle === message.plateConfiguration.instances[i].angle) continue;
           fits.set(i, { turns: fit.fits });
         }
         if (outdated(cut) || stale(plateId)) continue;
@@ -416,17 +419,18 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       if (!instance) continue;
       const units = instance.part.split('.')[1];
       if (problem.rule === 'off_plate') {
-        if (tooLong(problem.size, p)) {
+        const turns = Boolean(checked.fits.get(n)?.turns);
+        if (tooLong(problem.size, p) || checked.fits.has(n)) {
           const [w, d] = frameOf(p);
           const way = problem.size[0] > w + 1e-6 ? 'x' : 'y';
-          const turns = Boolean(checked.fits.get(n)?.turns);
-          const words = W.TOO_LONG(list[n], way, way === 'x' ? problem.size[0] : problem.size[1], units, way === 'x' ? w : d, !besideIndex(n), turns);
+          const words = !tooLong(problem.size, p) ? W.OVER_CORNER(list[n], turns) : W.TOO_LONG(list[n], way, way === 'x' ? problem.size[0] : problem.size[1], units, way === 'x' ? w : d, !besideIndex(n), turns);
           out.push({ kind: 'error', ...words, instances: [instance.id], action: turns ? { label: W.TURN_TO_FIT, run: () => turnToFit([instance.id]) } : null });
         } else if (besideIndex(n)) {
           if (covered.has(instance.id)) continue;
           out.push({ kind: 'error', ...W.WAITS_BESIDE(list[n]), instances: [instance.id], action: { label: W.ARRANGE, run: () => arrange() } });
         } else {
-          out.push({ kind: 'error', ...W.OFF_PLATE(list[n], problem.edges), instances: [instance.id], action: { label: W.ARRANGE, run: () => arrange() } });
+          const words = problem.edges.length ? W.OFF_PLATE(list[n], problem.edges) : W.NEAR_CORNER(list[n]);
+          out.push({ kind: 'error', ...words, instances: [instance.id], action: { label: W.ARRANGE, run: () => arrange() } });
         }
       } else if (problem.rule === 'too_tall') {
         out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height, raft()), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: (how) => autoOrient([instance.id], how) } });

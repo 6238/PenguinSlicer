@@ -2446,12 +2446,13 @@ agree byte for byte. `slicer.slice_stl` slices it alone with the default set and
 [the wizard's placement rules](../wizard/README.md#the-placement-rules-and-what-each-problem-says).)
 The set's folder, file form, plates, parts and agreement are fixed in
 [Shared plates for the placement checks](../contracts/plate-configuration.md#shared-plates-for-the-placement-checks).
-`contracts/examples/placement/` holds 25 plates, one JSON file each with `description`,
-`plate_configuration` and `expected`. The 17 written by this component's script:
+`contracts/examples/placement/` holds 27 plates, one JSON file each with `description`,
+`plate_configuration` and `expected`. The 19 written by this component's script:
 
 | Rule | Passes | Fails |
 |---|---|---|
 | The 3 mm margin | `margin-pass.json` (3.01 mm inside the left edge) | `margin-fail.json` (2.99 mm) |
+| The area a printer keeps clear | `keep-clear-pass.json` (on a P1S, a spacer 3.01 mm diagonally out from the inner corner of the area, which a check of bounding boxes would refuse) | `keep-clear-fail.json` (2.99 mm) |
 | The printable height | `height-pass.json` (`post-340.stl` standing, exactly 340 mm); `height-laid-down-pass.json` (`post-341.stl` on its side, `orientation` `+x`, `angle` 30) | `height-fail.json` (`post-341.stl` standing) |
 | The printable height on a raft | `height-raft-pass.json` (`post-338.stl` standing, 338.5 mm, the raft lift 1.50 mm) | `height-raft-fail.json` (the raft lift 1.51 mm) |
 | 5 mm apart, supports off | `spacing-pass.json` (5.01 mm) | `spacing-fail.json` (4.99 mm) |
@@ -2472,7 +2473,8 @@ The other 8 try shadows ([Shadows](#shadows)) and are written by
 | An overhang | `overhang-pass.json` (two ledges whose shelves face each other, shadows 5.01 mm apart, first layers 45.01 mm) | `overhang-fail.json` (shadows 4.99 mm, first layers 44.99 mm) |
 
 Every plate is a whole phase 2 plate configuration over the default set (no `printer`,
-`filament` or `process`), with `plate_id` and `submission_id` made by `uuid.uuid5` from the
+`filament` or `process`; the two `keep-clear` plates alone name all three, and `nozzle_flow`,
+for a P1S), with `plate_id` and `submission_id` made by `uuid.uuid5` from the
 file's name so that they never change, and `overrides` holding only `enable_support`
 (`"0"` or `"1"`), so that whether supports are on never depends on the process profile, and on
 the raft plates the raft's values, for the same reason. Its
@@ -2527,8 +2529,8 @@ the failing overhang plate's first layers (`mesh.first_layer_section` 0.1 mm up)
 again with the rotation's inverse (the conjugate quaternion), and again with the angle
 applied before the rotation, and requires a different answer on at least one of them each
 time. With the check's tolerance
-`plate.EPS_MM` made 0.02 mm, the nine failing plates of the spacings and the margin fail
-their test; made -0.02 mm, the ten passing ones do. Beside the 21 plates the folder holds one
+`plate.EPS_MM` made 0.02 mm, the failing plates of the spacings and the margin fail
+their test; made -0.02 mm, the passing ones do. Beside the plates the folder holds one
 folder, `offered-faces/`, the wizard's (below), and nothing else.
 
 The real-Orca suite slices the four nested plates that pass, and two real Elevator Block
@@ -2971,7 +2973,25 @@ A part's file is read once for its rotations' footprints and its outlines
 them, without the checks the part passed when it arrived). Without a mesh (tests that give
 footprints only), `plate.hull_shadows` takes each footprint as its shadow. The margin rule
 keeps the footprint: the printable area is convex, so the footprint and the shadow give the
-same answer there. Tests: `tests/test_shadow.py` (the outline against the union of
+same answer there.
+
+**The area a printer keeps clear.** `printable_area.keep_clear_area(printer)` reads the printer
+profile's `bed_exclude_area`: three corners or more are an area, and none or one point (a
+Prusa's) is no area. On the P1P, P1S, X1, X1 Carbon and X1E it is the front left corner, 18 by
+28 mm, and no other printer of the catalog has one
+(`tests/test_settings_table_formats.py` holds the list, since the sentence names that corner).
+`plate_from_printer` puts it in the plate as `keep_clear`, `catalog.table_printers` in the
+table of settings, and `check_placement` refuses a footprint nearer than the margin to it as
+`off_plate`, with a sentence and a remedy of its own (`KEEP_CLEAR_MESSAGE`,
+`KEEP_CLEAR_REMEDY`); one that crosses the plate's edge as well is named once, for the edge.
+The footprint is a little stricter here than the shadow: an L whose hollow holds the corner is
+refused. `service._fits_somewhere` leaves the area out, so a part that only the area keeps off
+the plate at every turn is refused by the placement and not as too large. Orca ends a slice
+with a part on the area with its code -64, "too close to exclusion area", seen with the real
+Orca, which slices the plate `keep-clear-pass.json` with supports off and on
+(`tests_orca/test_keep_clear.py`).
+
+Tests of the shadows: `tests/test_shadow.py` (the outline against the union of
 triangles built with shapely for nine parts, real and made up, in three turns; the box's
 four sides; the edges inside an L left out; a ring's two anchors; a triangle seen edge on;
 `Triangles`, a point at a time and in batches; the sure answers, among them a property test
@@ -4206,7 +4226,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.part_too_small` | checking | An uploaded part, in its units, is 0.1 mm or less in every direction, or flat in one. |
 | `slice.part_no_volume` | checking | An uploaded part's triangles have no area, or none shares an edge with another, or its closed surface lies in one plane or encloses no volume (faces laid on top of each other). |
 | `slice.part_too_large` | checking | An uploaded part, in its units, fits the largest printer of the profile catalog in no orientation; or, when a plate configuration names it, it fits that plate's printer in no orientation (`where.part` names it). |
-| `slice.placement_off_plate` | checking | A footprint leaves the printable area less the margin. |
+| `slice.placement_off_plate` | checking | A footprint leaves the printable area less the margin, or is nearer than the margin to the area the printer keeps clear. |
 | `slice.placement_too_tall` | checking | An instance is taller than the printable height, less the raft lift on a plate with a raft ([Rafts](#rafts)). |
 | `slice.placement_too_close` | checking | Two instances' shadows are closer than `SPACING_MM` (5 mm), `SPACING_RAFT_MM` (8 mm) with a raft, or `SPACING_SUPPORTS_MM` (12 mm) with supports on (see "Spacing" and [Shadows](#shadows)). The report names both instances (`where`: `instance`, `other_instance`); with supports on the sentence says supports need the room, and the remedy also offers turning supports off. The detail lists at most 20 such problems. |
 | `slice.busy` | queued | The job queue is full. |

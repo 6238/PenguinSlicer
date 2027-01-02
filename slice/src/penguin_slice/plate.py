@@ -11,7 +11,8 @@ contracts/scripts/make_nesting_plates.py write it), which tests/test_placement_p
 the wizard's tests both run.
 
 The margin rule measures each instance's footprint (the convex hull of the turned part seen
-from above); the spacing rule measures shadows (the true outline seen from above,
+from above), to the plate's edges and to the area the printer keeps clear; the spacing rule
+measures shadows (the true outline seen from above,
 shadow.py), with the footprints' distance as a first bound: a shadow lies inside its
 footprint, so two footprints the spacing apart hold shadows at least as far apart.
 """
@@ -21,6 +22,8 @@ import re
 import numpy as np
 import shapely
 from shapely.geometry import Polygon
+
+from .printable_area import keep_clear_area
 
 # The least distance between two shadows, with supports off and with supports on (slice/README-details.md,
 # "Spacing"): measured with the pinned Orca on pairs of the Popcorn Penguins' real parts side by
@@ -52,6 +55,9 @@ PART_NAME_MAX_CHARS = 40
 _NOT_NAME_CHAR = re.compile(r'[^A-Za-z0-9_-]')
 
 OFF_PLATE_MESSAGE = "{label} is not fully on the plate."
+KEEP_CLEAR_MESSAGE = ("{label} is too close to the plate's front left corner, which must stay empty on this "
+                      "printer.")
+KEEP_CLEAR_REMEDY = "Move the instance away from that corner, or press Arrange, and slice again."
 TOO_TALL_MESSAGE = "{label} is taller than the printer can print ({height:g} mm)."
 TOO_TALL_RAFT_MESSAGE = "{label} is taller than the printer can print on a raft ({height:g} mm)."
 TOO_CLOSE_MESSAGE = "{label} and {label2} are closer than {spacing:g} mm."
@@ -115,14 +121,17 @@ def plate_from_printer(printer, supports=False, raft_lift=0.0):
     """The plate the checks use, from an Orca printer profile; its spacing is
     SPACING_SUPPORTS_MM when the plate is sliced with supports, SPACING_RAFT_MM with a raft
     alone, else SPACING_MM. `raft_lift` is how far the plate's raft lifts each instance off the
-    plate (print_config.raft_lift_mm), 0 with no raft: a part may be that much less tall."""
+    plate (print_config.raft_lift_mm), 0 with no raft: a part may be that much less tall.
+    `keep_clear`, only where the printer has one, is the area no instance may come near."""
     corners = [tuple(float(v) for v in corner.lower().split('x')) for corner in printer['printable_area']]
     xs, ys = [c[0] for c in corners], [c[1] for c in corners]
     raft = raft_lift > 0
+    keep_clear = keep_clear_area(printer)
     return {'min': [min(xs), min(ys)], 'max': [max(xs), max(ys)],
             'height': round(float(printer['printable_height']) - raft_lift, 6), 'margin': MARGIN_MM,
             'spacing': SPACING_SUPPORTS_MM if supports else SPACING_RAFT_MM if raft else SPACING_MM,
-            'supports': bool(supports), 'raft': raft, 'printer': printer.get('name')}
+            'supports': bool(supports), 'raft': raft, 'printer': printer.get('name'),
+            **({'keep_clear': keep_clear} if keep_clear else {})}
 
 
 def instance_hull(instance, footprint):
@@ -378,7 +387,9 @@ def _box(polygon, limit):
 
 def check_placement(instances, parts, plate, shadows=None):
     """The placement's problems: every off_plate, then every too_tall, then every too_close
-    pair (i, j), i < j. Each is {'rule', 'instances', 'message'}; an empty list passes.
+    pair (i, j), i < j. Each is {'rule', 'instances', 'message'}; an empty list passes. An
+    instance inside the margin of the area the printer keeps clear is off_plate too, with a
+    `remedy` of its own.
 
     Two instances are too close when their footprints come within the spacing and their
     shadows do too: their outlines do, or (only possible when their footprints meet) a piece
@@ -395,16 +406,20 @@ def check_placement(instances, parts, plate, shadows=None):
     lo = [plate['min'][i] + plate['margin'] - EPS_MM for i in (0, 1)]
     hi = [plate['max'][i] - plate['margin'] + EPS_MM for i in (0, 1)]
     problems = []
+    polygons = [Polygon(hull) for hull in hulls]
+    keep_clear = Polygon(plate['keep_clear']) if plate.get('keep_clear') else None
     for i, hull in enumerate(hulls):
         if any(not lo[k] <= point[k] <= hi[k] for point in hull for k in (0, 1)):
             problems.append({'rule': 'off_plate', 'instances': [i],
                              'message': OFF_PLATE_MESSAGE.format(label=labels[i])})
+        elif keep_clear is not None and polygons[i].distance(keep_clear) < plate['margin'] - EPS_MM:
+            problems.append({'rule': 'off_plate', 'instances': [i], 'remedy': KEEP_CLEAR_REMEDY,
+                             'message': KEEP_CLEAR_MESSAGE.format(label=labels[i])})
     too_tall = TOO_TALL_RAFT_MESSAGE if plate.get('raft') else TOO_TALL_MESSAGE
     for i, footprint in enumerate(footprints):
         if footprint['height'] > plate['height'] + EPS_MM:
             problems.append({'rule': 'too_tall', 'instances': [i],
                              'message': too_tall.format(label=labels[i], height=plate['height'])})
-    polygons = [Polygon(hull) for hull in hulls]
     limit = plate['spacing'] - EPS_MM
     pairs = _near_pairs(polygons, limit)
     regions = {}

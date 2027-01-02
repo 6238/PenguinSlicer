@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="fb1de869b342b9b7b060227f29a24b20e35812cd2dff682320a08741912c7bca">
+<meta name="penguin-docs-inputs" content="8bdf478ad1549da119dc8d05511b422098c40c89f740ea12862b1c76c8fde531">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -366,6 +366,14 @@ list what to fix before Next, headed for example &quot;Fix these 2 before Next:&
 <td class="cell-text">An instance hangs over the edge.</td>
 </tr>
 <tr>
+<td class="cell-text">&quot;Bracket #1 is too close to the plate's front left corner, which must stay empty on this printer.&quot; with &quot;Drag it away, or press Arrange.&quot;</td>
+<td class="cell-text">The Bambu Lab P1P, P1S, X1, X1 Carbon and X1E keep that corner of the plate empty.</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;Bracket #1 does not fit as it is turned: the plate's front left corner must stay empty on this printer.&quot; with &quot;Press Turn it to fit to turn it and arrange the plate again.&quot; or &quot;Lay it down another way.&quot;</td>
+<td class="cell-text">The part reaches that corner wherever it lies at this angle.</td>
+</tr>
+<tr>
 <td class="cell-text">&quot;Bracket #1 is 352.7 mm from left to right as it is turned; the plate takes 334 mm.&quot; with &quot;Press Turn it to fit to turn it and arrange the plate again.&quot; or &quot;Lay it down another way.&quot;</td>
 <td class="cell-text">The part does not fit at this angle. <strong>Turn it to fit</strong> is offered when a turn helps. When the instance also crosses an edge, the message starts &quot;Bracket #1 is not fully on the plate:&quot;.</td>
 </tr>
@@ -444,6 +452,11 @@ send.</p>
 <tr>
 <td class="cell-text">&quot;Bracket #1 is not fully on the plate.&quot; with &quot;Move the instance fully onto the plate, or press Arrange, and slice again.&quot;</td>
 <td class="cell-text">The slicer's check found an instance over the edge.</td>
+<td class="cell-short">Back to Layout</td>
+</tr>
+<tr>
+<td class="cell-text">&quot;Bracket #1 is too close to the plate's front left corner, which must stay empty on this printer.&quot; with &quot;Move the instance away from that corner, or press Arrange, and slice again.&quot;</td>
+<td class="cell-text">The slicer's check found an instance at the corner the printer keeps empty.</td>
 <td class="cell-short">Back to Layout</td>
 </tr>
 <tr>
