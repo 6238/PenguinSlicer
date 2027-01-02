@@ -67,7 +67,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/camera_reader.rs`, `src/chamber_light.rs`, `src/camera_pictures.rs` | A picture from the printer's camera, the light turned on for it and put back, and the asks PenguinSlicer makes |
 | `src/looking.rs` | What is done while a printer does not answer: the probe, the search, following the printer to another address once its certificate names the serial number, a changed address or access code, and the file of the last connection. One `Looking` for each printer, and one `Searcher` for them all |
 | `src/outage.rs` | An outage, and which of the eight cases it is |
-| `src/observe.rs`, `src/system_check.rs` | What the computer sees of its network, by each system's own tools. No shell takes part. What a tool did not say, or said in words that are not known, is said to be not read. `observe/this_computer.rs` is the one place that reaches the network, and its test reads this system's own tools |
+| `src/observe.rs`, `src/system_check.rs` | What the computer sees of its network, by each system's own tools. No shell takes part. On Windows no tool is in the connector's window, where one that just ended would take a Ctrl-C with it (`swap::spawn_apart`). What a tool did not say, or said in words that are not known, is said to be not read. `observe/this_computer.rs` is the one place that reaches the network, and its test reads this system's own tools |
 | `src/connection_change.rs` | A changed address or access code, tried before it is kept |
 | `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
@@ -200,7 +200,9 @@ The log has `update_noticed`, `update_put_off`, `update_taken` and `update_faile
   limit gives a short one, of that wait alone, for something that never comes, and expects what is the same
   whenever it passes. A rule about time is tested on `FakeClock`, or by a function that is given the moment. A
   test's own wait is for an event and has no limit. `tests/run.py` names a test that took over 5 s, which passes, and on
-  Linux ends one in which nothing could run for a minute; it ends what that test started too.
+  Linux ends one in which nothing could run for a minute; it ends what that test started too. On Mac and
+  Windows it ends none, and the log says where a test stood once it had run for a minute. Each run begins with its
+  order's number.
 
 ## Which code a file is of
 

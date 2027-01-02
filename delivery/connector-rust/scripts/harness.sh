@@ -31,5 +31,7 @@ export PENGUIN_TEST_CONNECTOR="$target/debug/connector-test-build"
 # Without it every one of these would pass on the Python connector.
 said=$("$PENGUIN_TEST_CONNECTOR" </dev/null 2>/dev/null || true)
 [[ "$said" == *'"connector":"rust"'* ]]
-uv run --quiet --frozen pytest -q -n "${WORKERS:-3}" \
+# On a Mac nothing ends a stuck test (test_support/slow_and_stuck.py): the log then says where it stood after a
+# minute, which ends nothing.
+uv run --quiet --frozen pytest -q -n "${WORKERS:-3}" -o faulthandler_timeout=60 \
     -m "not threads and not simulator and not properties and not uv" tests connector-rust/tests/with_packages
