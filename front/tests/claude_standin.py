@@ -1,8 +1,9 @@
 """The fake Claude: Claude's side of PenguinSlicer's address, over its own interface
 (docs/specs/2027-01-01-claude-prints-design-details.md, "The fake Claude").
 
-It finds the metadata, opens the connecting page and types a connection code there, exchanges and
-renews its tokens, lists the tools, calls them, sends a file by either route and follows a print.
+It finds the metadata, signs in, exchanges and renews its tokens, gives the tool that connects it the
+connection code a person told it, lists the tools, calls them, sends a file by either route and
+follows a print.
 `BEHAVIOURS` names what it does as Claude does, each marked SEEN (in the real Claude) or BELIEVED
 (from the source beside it). No real Claude has been connected to PenguinSlicer: the first
 conversation is the calibration run, read from the lines `claude_tool_call`, `claude_connection` and
@@ -18,8 +19,7 @@ import hashlib
 import http.client
 import json
 import secrets
-from html.parser import HTMLParser
-from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 SEEN, BELIEVED = "seen", "believed"
 AUTHENTICATION = "https://claude.com/docs/connectors/building/authentication.md"
@@ -27,13 +27,18 @@ FILES_PAGE = "https://claude.com/docs/connectors/building/files.md"
 TASKS_PAGE = "https://code.claude.com/docs/en/mcp.md"
 OLDER = "https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning"
 CONVERSATION = "a 3D Builds conversation, Fri 2027-01-01"
+DESIGN = "docs/specs/2027-01-01-claude-prints-design.md, Connecting"
 
 BEHAVIOURS = {
     "asks without a token and is told by the 401 where to sign in": (BELIEVED, AUTHENTICATION),
     "is known by the address of its metadata document": (BELIEVED, AUTHENTICATION),
     "asks for the scopes print and offline_access, with S256 and the resource": (
         BELIEVED, AUTHENTICATION),
+    "opens the sign-in as a page of the browser, and follows its answer at once": (
+        BELIEVED, AUTHENTICATION),
     "refuses an answer whose iss is not the issuer": (BELIEVED, AUTHENTICATION),
+    "gives a tool the code a person told it in the chat, and says what the tool answered": (
+        BELIEVED, DESIGN),
     "renews after a 401 and makes the call again": (BELIEVED, AUTHENTICATION),
     "may exchange a code, or renew, twice when an answer is lost": (BELIEVED, AUTHENTICATION),
     "speaks 2026-07-28 with what it can do in every request": (BELIEVED, FILES_PAGE),
@@ -98,21 +103,6 @@ def in_process(app):
     return send
 
 
-class _Form(HTMLParser):
-    """The one form of a page: its method, where it goes and the names of its fields."""
-
-    def __init__(self, page):
-        super().__init__()
-        self.forms, self.fields = [], []
-        self.feed(page)
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "form":
-            self.forms.append(dict(attrs))
-        elif tag == "input":
-            self.fields.append(dict(attrs).get("name"))
-
-
 def _base64url(data):
     return base64.urlsafe_b64encode(data).decode().rstrip("=")
 
@@ -164,9 +154,9 @@ class Claude:
         assert "S256" in self._server["code_challenge_methods_supported"]
         assert self._server["client_id_metadata_document_supported"] is True
 
-    def connect(self, code):
-        """Connect as a person does: the connecting page, where they type `code`, then the
-        exchange. Gives None, or the page's answer when it did not take the code."""
+    def sign_in(self):
+        """What pressing Connect does: the browser is sent to PenguinSlicer and straight back, then
+        the exchange. The tokens reach nobody yet."""
         self.find()
         verifier, state = _base64url(secrets.token_bytes(48)), secrets.token_urlsafe(16)
         page = self._server["authorization_endpoint"] + "?" + urlencode({
@@ -174,16 +164,8 @@ class Claude:
             "code_challenge": _base64url(hashlib.sha256(verifier.encode()).digest()),
             "code_challenge_method": "S256", "state": state, "scope": "print offline_access",
             "resource": self.address})
-        status, _headers, body = self.send("GET", page, {}, None)
-        assert status == 200, body
-        form = _Form(body.decode())
-        assert len(form.forms) == 1 and "code" in form.fields, form.fields
-        status, headers, body = self.send(
-            "POST", urljoin(page, form.forms[0].get("action") or page),
-            {"Content-Type": "application/x-www-form-urlencoded", "Origin": self.base},
-            urlencode({"code": code}).encode())
-        if status != 303:
-            return body.decode()
+        status, headers, body = self.send("GET", page, {"Sec-Fetch-Dest": "document"}, None)
+        assert status == 303, body
         assert headers["location"].startswith(CALLBACK + "?")
         back = {k: v[0] for k, v in parse_qs(urlsplit(headers["location"]).query).items()}
         assert back["state"] == state and back["iss"] == self._server["issuer"], back.keys()
@@ -191,7 +173,14 @@ class Claude:
                 "redirect_uri": CALLBACK, "code_verifier": verifier, "resource": self.address}
         for _ in range(2 if self.exchanges_twice else 1):
             self._tokens(form)
-        return None
+
+    def connect(self, code):
+        """What a person does: presses Connect, unless they have, and tells Claude the connection
+        code, which it gives to the tool. Gives None, or the tool's error when it connected
+        nothing."""
+        if self.tokens is None:
+            self.sign_in()
+        return self.call("connect_to_penguinslicer", {"code": code})["structuredContent"].get("error")
 
     def _tokens(self, form):
         status, _headers, body = self.send(

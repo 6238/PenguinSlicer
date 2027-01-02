@@ -274,6 +274,32 @@ CLAUDE_REPORTS = {
         "remedy": "Look at the list again and use an id from it. What was not used for some "
                   "days is no longer kept.",
     },
+    "claude.not_connected": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "Claude is not connected to anyone's PenguinSlicer.",
+        "remedy": "Ask the person to open PenguinSlicer, open Claude in its settings, press Show a "
+                  "connection code and tell you the code. Then call connect_to_penguinslicer with it.",
+    },
+    "claude.bad_code": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "This connection code is not good: it was mistyped, used before, or is more than "
+                   "15 minutes old.",
+        "remedy": "Ask the person for the connection code that PenguinSlicer shows now. Show a "
+                  "connection code gives a new one.",
+    },
+    "claude.too_many_codes": {
+        "status": None, "retryable": True, "kind": USER,
+        "message": "Too many wrong connection codes were tried.",
+        "remedy": "Wait a few minutes, then try again with the connection code that PenguinSlicer "
+                  "shows then.",
+    },
+    "claude.connected_to_another": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "Claude is already connected to another person's PenguinSlicer, so this connection "
+                   "code was not used for it.",
+        "remedy": "The person who is connected now opens Claude in PenguinSlicer's settings and "
+                  "presses End. Then a new connection code can connect Claude to somebody else.",
+    },
     "claude.not_let_in": {
         "status": None, "retryable": False, "kind": USER,
         "message": "This account cannot use PenguinSlicer through Claude yet.",

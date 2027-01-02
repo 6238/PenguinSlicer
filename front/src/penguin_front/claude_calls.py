@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 from mcp.shared.exceptions import MCPError
 
-from . import acting, claude_following
+from . import acting, claude_connecting, claude_following
 from .buckets import BucketUnavailable
 from .claude_engine import EngineStopped, TookTooLong
 from .claude_files import MAX_BYTES, NoUpload
@@ -30,6 +30,7 @@ from .claude_plates import NoPlate, PlateMoved
 from .errors import claude_report, error_report, frames_of
 from .identity import GROUP_HEADER
 from .log import WITHHELD
+from .records import UnreadableRecord
 
 #: The most tool calls in hand at once (*proposed*; the front server has 100 threads), and the
 #: most of them one person's.
@@ -65,10 +66,13 @@ class Refusal(Exception):
 @dataclass
 class Call:
     """A tool call in hand."""
-    found: object                            # claude_users.Found
+    sign_in: object                          # claude_users.SignIn
     tool: str
     arguments: dict
     began: float
+    #: Whose it is (claude_users.Found); None while the Claude sign-in is connected to nobody,
+    #: when only the tool that connects it runs.
+    found: object = None
     #: The files that came with the call, and its definition.
     files: list = field(default_factory=list)
     definition: dict = field(default_factory=dict)
@@ -112,8 +116,9 @@ class Calls:
         """Run `work(call)` and give its result, counted among the calls in hand; every failure a
         result. The protocol's own errors pass through."""
         outcome, more = "ok", {}
+        counted = call.sign_in.connection if call.found is None else call.user
         try:
-            self._count(call.user)
+            self._count(counted)
             try:
                 result = work(call)
                 if result.get("isError"):
@@ -121,7 +126,7 @@ class Calls:
                 elif result["resultType"] == "task":
                     outcome = "task"
             finally:
-                self._uncount(call.user)
+                self._uncount(counted)
         except Exception as exc:
             report, beside = self._report(call, exc), getattr(exc, "beside", {})
             if report is None:               # the protocol's own error
@@ -146,7 +151,7 @@ class Calls:
             return claude_report("claude.not_found", f"no such plate of this person: {exc}"[:200])
         if isinstance(exc, NoUpload):
             return exc.report()
-        if isinstance(exc, BucketUnavailable):
+        if isinstance(exc, (BucketUnavailable, UnreadableRecord)):
             return error_report("front.state_bucket_unreachable", str(exc))
         if isinstance(exc, TookTooLong):
             return claude_report("claude.took_too_long", "the call was ended after its time")
@@ -171,13 +176,17 @@ class Calls:
                 del self._in_hand[user]
 
     def _write(self, call, outcome, **more):
-        identity = call.found.acting.identity
+        identity = None if call.found is None else call.found.acting.identity
+        # Of the tool that takes a connection code nothing is written: a code put in another
+        # input, or under another name, is a code all the same.
+        given = {"code": WITHHELD} if call.tool == claude_connecting.TOOL else call.arguments
         inputs = {name: WITHHELD if name in SECRET_INPUTS else value
-                  for name, value in call.arguments.items()}
+                  for name, value in given.items()}
         self._log.write("claude_tool_call", tool=call.tool,
-                        connection=call.found.acting.connection, client=call.found.client,
-                        user_key=call.user, user_name=identity.user_name, group=call.group,
-                        plate=call.arguments.get("plate"),
+                        connection=call.sign_in.connection, client=call.sign_in.client,
+                        user_key=identity and identity.user_id,
+                        user_name=identity and identity.user_name, group=call.group,
+                        plate=given.get("plate"),
                         ms=round((self._clock.now() - call.began) * 1000), outcome=outcome,
                         inputs=inputs, **call.line, **more)
 

@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from flask import Response
 
 from front_helpers import Lines, front
-from penguin_front import claude_users
+from penguin_front import claude_connecting, claude_tokens, claude_users
 from penguin_front.cookie import Identity
 from penguin_front.identity import session_cookie_name, set_cookie_for
 
@@ -73,8 +73,9 @@ def answer_of(response):
     return {k: v[0] for k, v in parse_qs(urlsplit(response.headers["Location"]).query).items()}
 
 
-def type_code(app, code, path=None, **options):
-    return app.test_client().post(path or connect_path(), data={"code": code}, **options)
+def authorization(app, path=None):
+    """The authorization code of a new Claude sign-in."""
+    return answer_of(app.test_client().get(path or connect_path()))["code"]
 
 
 def ask_tokens(app, **form):
@@ -92,12 +93,44 @@ def renew(app, token, **changed):
                               "client_id": CLAUDE, **changed})
 
 
-def connected(app, person=ANNA):
-    """A Claude connection of `person`'s, made as a person makes it: its first tokens."""
-    code = answer_of(type_code(app, new_code(browser(app, person))))["code"]
-    answer = exchange(app, code)
+def renewed(app, tokens):
+    answer = renew(app, tokens["refresh_token"])
     assert answer.status_code == 200, answer.get_data(as_text=True)
     return answer.get_json()
+
+
+def signed_in(app):
+    """A Claude sign-in that reaches nobody yet: its first tokens."""
+    answer = exchange(app, authorization(app))
+    assert answer.status_code == 200, answer.get_data(as_text=True)
+    return answer.get_json()
+
+
+def sign_in_of(app, tokens):
+    return claude_tokens.opened_access(context_of(app), tokens["access_token"])
+
+
+def tell(app, tokens, code):
+    """What telling Claude the connection code comes to: `"ok"`, or why it is refused."""
+    try:
+        claude_connecting.connect(context_of(app), sign_in_of(app, tokens), code)
+    except claude_users.Refused as exc:
+        return exc.why
+    return "ok"
+
+
+def connected(app, person=ANNA, tokens=None):
+    """A Claude connection of `person`'s, made as a person makes it: its tokens."""
+    tokens = tokens or signed_in(app)
+    assert tell(app, tokens, new_code(browser(app, person))) == "ok"
+    return tokens
+
+
+def end(app, tokens, person=ANNA):
+    """`person` presses End."""
+    answer = browser(app, person).delete(
+        "/api/claude/connections/" + sign_in_of(app, tokens).connection)
+    assert answer.status_code == 204
 
 
 def use(app, tokens):

@@ -70,7 +70,7 @@ class Case:
         self.base = self.ctx["settings"].base_url
 
     def claude(self, person=ANNA, **switches):
-        """The fake Claude, not yet connected, and a connection code of `person`'s."""
+        """The fake Claude, not yet signed in, and a connection code of `person`'s."""
         return Claude(in_process(self.app), self.base + PATH, **switches), \
             new_code(browser(self.app, person))
 

@@ -39,6 +39,8 @@ FORMATS = {
     # "Records"), all under `claude/`, each moment in them a whole number of seconds since the
     # epoch. A person's Claude record, `claude/users/<user>.json` (claude_users.py).
     "claude_user": 1,
+    # Whose a Claude sign-in is, `claude/signins/<connection>.json` (claude_users.py).
+    "claude_signin": 1,
     # A connection code, `claude/codes/<hash>.json`, and which one is a person's now,
     # `claude/code-of/<user>.json` (claude_codes.py).
     "claude_code": 1,

@@ -1,10 +1,11 @@
-"""Connection codes: what the Claude screen shows and a person types on the connecting page
-(docs/specs/2027-01-01-claude-prints-design-details.md, "Sign-in, exactly", "Records").
+"""Connection codes: what the Claude screen shows and the person tells Claude
+(docs/specs/2027-01-01-claude-prints-design-details.md, "Connecting by a code", "Records").
 
 A code is eight symbols of the relay's pairing alphabet, read as the relay reads a pairing code.
 It is good for 15 minutes and works once, and a person's new one ends the one before. The state
-bucket holds its SHA-256 alone: `claude/codes/<hash>.json` with whose it is and what they could
-use when it was made, and `claude/code-of/<user>.json` with the hash of the one that counts.
+bucket holds its SHA-256 alone: `claude/codes/<hash>.json` with whose it is, what they could use
+when it was made and which Claude sign-in used it (`used`, null until then), and
+`claude/code-of/<user>.json` with the hash of the one that counts.
 """
 
 import hashlib
@@ -15,7 +16,6 @@ from penguin_delivery_relay.relay import ALPHABET, CODE_LENGTH, normalize_code
 from .buckets import ConditionFailed, NotFound
 from .claude_users import let_in, path_part, reach_of
 from .errors import FrontError
-from .ratelimit import address_key
 from .records import read_record, write_record
 
 CODE, CODE_OF = "claude_code", "claude_code_of"
@@ -24,19 +24,22 @@ GOOD_S = 15 * 60
 #: The codes one person may ask for in an hour.
 ASKED_PER_HOUR = 10
 HOUR_S = 3600
-#: The wrong codes taken in any minute from one address, and from all together.
-WRONG_PER_ADDRESS_PER_MINUTE = 10
+#: The wrong codes taken from one Claude sign-in in any ten minutes, and from all together in any
+#: minute.
+WRONG_PER_SIGN_IN = 5
+WRONG_PER_SIGN_IN_S = 600
 WRONG_PER_MINUTE = 60
-_EVERY_ADDRESS = "every address"
+_EVERY_SIGN_IN = "every sign-in"
 
 
 class NotTaken(Exception):
-    """A typed code that connects nothing. `why`: `wrong` (no code PenguinSlicer gave),
-    `no_longer_good` (past its time, used, or a newer one was given) or `too_many`."""
+    """A code that connects nothing. `why`, for the line: `wrong` (no code PenguinSlicer gave),
+    `no_longer_good` (past its time, used, or a newer one was given) or `too_many`, with
+    `wait_s`."""
 
-    def __init__(self, why):
+    def __init__(self, why, wait_s=None):
         super().__init__(why)
-        self.why = why
+        self.why, self.wait_s = why, wait_s
 
 
 def _name(digest):
@@ -64,7 +67,7 @@ def make(ctx, identity, time_zone):
     good_until = int(ctx["clock"].now()) + GOOD_S
     write_record(ctx["state_bucket"], _name(digest), CODE,
                  {"user": identity.user_id, **reach_of(identity), "time_zone": time_zone,
-                  "good_until": good_until, "used": False}, if_absent=True)
+                  "good_until": good_until, "used": None}, if_absent=True)
     # Last: until it is written the code before still counts, and from then on this one alone.
     write_record(ctx["state_bucket"], _name_of(identity.user_id), CODE_OF, {"hash": digest})
     ctx["log"].write("claude_connection", what="code_made", user_key=identity.user_id)
@@ -78,48 +81,62 @@ def good_until(ctx, user_id):
         record, _marker = read_record(ctx["state_bucket"], _name(of["hash"]), CODE, ctx["log"])
     except NotFound:
         return None
-    return record["good_until"] if _unspent(ctx, record) else None
+    return record["good_until"] if record["used"] is None and _in_time(ctx, record) else None
 
 
-def _unspent(ctx, record):
-    return not record["used"] and ctx["clock"].now() < record["good_until"]
+def _in_time(ctx, record):
+    return ctx["clock"].now() < record["good_until"]
 
 
-def take(ctx, typed, address):
-    """Use the code `typed` on the connecting page from `address`, and give its record; or
-    `NotTaken`. Only one of two who type it at once gets it."""
-    counts = ((ctx["claude_wrong_codes"], address_key(address)),
-              (ctx["claude_wrong_codes_all"], _EVERY_ADDRESS))
+def take(ctx, told, connection, used_before):
+    """Use the code `told` in the Claude sign-in `connection`: gives (its hash, its record), or
+    `NotTaken`. Only one sign-in gets it, and that one gets it again: when its hash is among
+    `used_before`, whatever became of the code since, and otherwise while it is good, since the
+    front server may have stopped before it was done with it."""
+    counts = ((ctx["claude_wrong_codes"], connection),
+              (ctx["claude_wrong_codes_all"], _EVERY_SIGN_IN))
     # Counted before the code is looked at, so that many at once are counted too, and given
     # back when it was right.
     counted = []
     for limit, key in counts:
-        if limit.take(key) is not None:
+        wait = limit.take(key)
+        if wait is not None:
             for earlier, its in counted:
                 earlier.give_back(its)
-            raise NotTaken("too_many")
+            raise NotTaken("too_many", wait)
         counted.append((limit, key))
-    record = _taken(ctx, normalize_code(typed))
-    for limit, key in counted:
-        limit.give_back(key)
-    return record
+    wrong = False
+    try:
+        return _taken(ctx, normalize_code(told), connection, used_before)
+    except NotTaken:
+        wrong = True
+        raise
+    finally:
+        if not wrong:
+            for limit, key in counted:
+                limit.give_back(key)
 
 
-def _taken(ctx, code):
+def _taken(ctx, code, connection, used_before):
     if code is None:
         raise NotTaken("wrong")
     digest = hashlib.sha256(code.encode()).hexdigest()
     bucket, log = ctx["state_bucket"], ctx["log"]
     try:
         record, marker = read_record(bucket, _name(digest), CODE, log)
+        if record["used"] == connection and digest in used_before:
+            return digest, record
         of, _marker = read_record(bucket, _name_of(record["user"]), CODE_OF, log)
     except NotFound:
         raise NotTaken("wrong") from None
-    if of["hash"] != digest or not _unspent(ctx, record) \
-            or not let_in(ctx["settings"], record["user"]):
+    if of["hash"] != digest or record["used"] not in (None, connection) \
+            or not _in_time(ctx, record) or not let_in(ctx["settings"], record["user"]):
         raise NotTaken("no_longer_good")
-    try:
-        write_record(bucket, _name(digest), CODE, {**record, "used": True}, if_marker=marker)
-    except ConditionFailed:
-        raise NotTaken("no_longer_good") from None
-    return record
+    if record["used"] is None:
+        try:
+            write_record(bucket, _name(digest), CODE, {**record, "used": connection},
+                         if_marker=marker)
+        except ConditionFailed:
+            # Another call was first: the same one made twice at once, or another sign-in's.
+            return _taken(ctx, code, connection, used_before)
+    return digest, record

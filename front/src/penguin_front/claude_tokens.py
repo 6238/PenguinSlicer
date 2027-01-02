@@ -1,10 +1,16 @@
-"""The authorization code and the two tokens of a Claude connection
+"""The authorization code and the two tokens of a Claude sign-in
 (docs/specs/2027-01-01-claude-prints-design-details.md, "Sign-in, exactly").
 
 Each is sealed as the page's cookie is, under a key of its own derived from the cookie key
 (`KEY_INFO`), and says what it is (`kind`), so that none is good in another's place, nor a cookie
-in place of any. The state bucket holds none of them: a Claude connection's record
-(claude_users.py) says which step its renewals have reached, and that is all that is kept.
+in place of any. None names a person: the record of the Claude sign-in does (claude_users.py), and
+while there is none the sign-in has reached nobody.
+
+Each token says its step, and whether the sign-in had a record when it was made (`recorded`). While
+there is no record each renewal gives the next step and nothing is written. So Claude can be some
+steps ahead of a record that was made from an earlier access token of the same sign-in: a later step
+is then the current one. A token made once there was a record is never ahead of it, and is good for
+nothing when that record is gone.
 """
 
 import base64
@@ -12,7 +18,7 @@ import hashlib
 import hmac
 import re
 
-from .claude_users import ENDED, MADE, WAITING, change, connection_in
+from .claude_users import ENDED, MADE, SignIn, change_sign_in, read_sign_in
 
 KEY_INFO = b"penguinslicer claude"
 #: How long an authorization code, an access token, and the step before the current one are
@@ -43,118 +49,106 @@ def _opened(ctx, text, kind):
 
 
 def opened_access(ctx, text):
-    """What an access token holds, or None when it is none of ours or past its time."""
+    """The `SignIn` an access token is of, or None when it is none of ours or past its time."""
     fields = _opened(ctx, text, "access")
     if fields is None or fields["resource"] != resource(ctx["settings"]) \
             or ctx["clock"].now() >= fields["until"]:
         return None
-    return fields
+    return SignIn(fields["connection"], fields["client"], fields["step"], fields["step_at"],
+                  fields["recorded"])
 
 
-def authorization_code(ctx, user, connection, client, redirect_uri, challenge):
+def authorization_code(ctx, connection, client, redirect_uri, challenge):
     return ctx["claude_key"].seal_fields({
-        "kind": "code", "user": user, "connection": connection, "client": client,
+        "kind": "code", "connection": connection, "client": client,
         "redirect_uri": redirect_uri, "challenge": challenge,
         "resource": resource(ctx["settings"]), "until": int(ctx["clock"].now()) + CODE_S})
 
 
-def _pair(ctx, user, connection):
-    """The answer with the two tokens of a connection's current step."""
-    now, key = int(ctx["clock"].now()), ctx["claude_key"]
+def _pair(ctx, sign_in):
+    """The answer with the two tokens of a step of a Claude sign-in."""
+    key = ctx["claude_key"]
+    of = {"connection": sign_in.connection, "client": sign_in.client, "step": sign_in.step,
+          "recorded": sign_in.recorded}
     return {
         "access_token": key.seal_fields({
-            "kind": "access", "user": user, "connection": connection["id"],
-            "resource": resource(ctx["settings"]), "until": now + ACCESS_S}),
+            "kind": "access", **of, "step_at": sign_in.step_at,
+            "resource": resource(ctx["settings"]),
+            "until": int(ctx["clock"].now()) + ACCESS_S}),
         "token_type": "Bearer", "expires_in": ACCESS_S,
-        "refresh_token": key.seal_fields({
-            "kind": "renewal", "user": user, "connection": connection["id"],
-            "step": connection["step"]}),
+        "refresh_token": key.seal_fields({"kind": "renewal", **of}),
         "scope": "print"}
 
 
-def _line(ctx, what, user, connection, **extra):
-    ctx["log"].write("claude_connection", what=what, connection=connection["id"],
-                     client=connection["client"], user_key=user, **extra)
-
-
-def _changed(ctx, user, connection, decide):
-    """Ask `decide(the connection as it is now)` for (the connection as it is to be, or None to
-    write nothing, and what happened), and write it. Gives (the connection after, what
-    happened). A connection no longer there is `NotGranted`."""
-    decided = {}
-
-    def changed(record):
-        found = connection_in(record, connection)
-        if found is None:
-            raise NotGranted("no such connection", connection)
-        new, decided["what"] = decide(found)
-        decided["connection"] = new or found
-        return None if new is None else {**record, "connections": [
-            new if one["id"] == connection else one for one in record["connections"]]}
-
-    change(ctx, user, changed)
-    return decided["connection"], decided["what"]
+def _line(ctx, what, connection, client, kept):
+    ctx["log"].write("claude_connection", what=what, connection=connection, client=client,
+                     user_key=None if kept is None else kept["user"])
 
 
 def exchange(ctx, code, client, redirect_uri, verifier, asked_for):
-    """The first tokens, for the authorization code: once, and again for the same code and the
-    right verifier while the code is good and no renewal has been made, since an answer can be
-    lost. `asked_for` is the `resource` sent, or None. Otherwise `NotGranted`, which changes
-    nothing."""
+    """The first tokens, for the authorization code; the same again for the same code and the right
+    verifier while the code is good, since an answer can be lost, but not once the sign-in's record
+    knows of a renewal. `asked_for` is the `resource` sent, or None. Otherwise `NotGranted`, which
+    changes nothing."""
     fields = _opened(ctx, code, "code")
     if fields is None:
         raise NotGranted("not an authorization code")
-    connection, user = fields["connection"], fields["user"]
+    connection, its_client = fields["connection"], fields["client"]
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode("utf-8", "replace")).digest()).decode().rstrip("=")
     for wrong, why in (
             (ctx["clock"].now() >= fields["until"], "the code is past its time"),
-            (client != fields["client"], "another client"),
+            (client != its_client, "another client"),
             (redirect_uri != fields["redirect_uri"], "another redirect address"),
             (fields["resource"] != resource(ctx["settings"])
              or asked_for not in (None, fields["resource"]), "another resource"),
             (not _VERIFIER.fullmatch(verifier)
              or not hmac.compare_digest(challenge, fields["challenge"]), "a wrong verifier")):
         if wrong:
-            raise NotGranted(why, connection, fields["client"])
-    now = int(ctx["clock"].now())
-
-    def made(found):
-        if found["state"] == WAITING:
-            return {**found, "state": MADE, "made_at": now, "step": 1, "step_at": now}, "made"
-        if found["state"] == MADE and found["step"] == 1:
-            return None, "renewed_again"
-        raise NotGranted("the code was used", connection, found["client"])
-
-    connection, what = _changed(ctx, user, connection, made)
-    _line(ctx, what, user, connection)
-    return _pair(ctx, user, connection)
+            raise NotGranted(why, connection, its_client)
+    kept, _marker = read_sign_in(ctx, connection)
+    if kept is not None and (kept["state"] != MADE or kept["step"] > 1):
+        raise NotGranted("the code was used", connection, its_client)
+    _line(ctx, "signed_in", connection, its_client, kept)
+    return _pair(ctx, SignIn(connection, its_client, 1, int(ctx["clock"].now()),
+                             kept is not None))
 
 
 def renew(ctx, token, client):
     """The next tokens, for the renewal token: of the next step for the current one, of the
     current step again for the one before within `STEP_BEFORE_S`, since an answer can be lost.
-    An older one, or the one before later than that, means that two hold it: the connection
-    ends. Otherwise `NotGranted`. `client` is the one the request names, or None."""
+    An older one, or the one before later than that, means that two hold it: the sign-in ends,
+    and with it the Claude connection. Otherwise `NotGranted`. `client` is the one the request
+    names, or None."""
     fields = _opened(ctx, token, "renewal")
     if fields is None:
         raise NotGranted("not a renewal token")
-    connection, user, step = fields["connection"], fields["user"], fields["step"]
-    now = int(ctx["clock"].now())
+    connection, its_client, step = fields["connection"], fields["client"], fields["step"]
+    if client not in (None, its_client):
+        raise NotGranted("another client", connection, its_client)
+    now, done = int(ctx["clock"].now()), {}
 
-    def renewed(found):
-        if client not in (None, found["client"]):
-            raise NotGranted("another client", connection, found["client"])
-        if found["state"] != MADE or step > found["step"]:
-            raise NotGranted("the connection ended", connection, found["client"])
-        if step == found["step"]:
-            return {**found, "step": step + 1, "step_at": now}, "renewed"
-        if step == found["step"] - 1 and now - found["step_at"] <= STEP_BEFORE_S:
-            return None, "renewed_again"
-        return {**found, "state": ENDED, "ended_at": now, "ended_why": "reused"}, "ended_reused"
+    def renewed(kept):
+        if kept is None:
+            if fields["recorded"]:
+                raise NotGranted("the sign-in was cleared up", connection, its_client)
+            done["what"] = "renewed"
+            return None
+        if kept["state"] != MADE or (step > kept["step"] and fields["recorded"]):
+            raise NotGranted("the sign-in ended", connection, its_client)
+        if step >= kept["step"]:
+            done["what"] = "renewed"
+            return {**kept, "step": step + 1, "step_at": now}
+        if step == kept["step"] - 1 and now - kept["step_at"] <= STEP_BEFORE_S:
+            done["what"] = "renewed_again"
+            return None
+        done["what"] = "ended_reused"
+        return {**kept, "state": ENDED, "ended_at": now, "ended_why": "reused"}
 
-    found, what = _changed(ctx, user, connection, renewed)
-    _line(ctx, what, user, found)
-    if what == "ended_reused":
-        raise NotGranted("the renewal token was used before", connection, found["client"])
-    return _pair(ctx, user, found)
+    kept = change_sign_in(ctx, connection, renewed)
+    _line(ctx, done["what"], connection, its_client, kept)
+    if done["what"] == "ended_reused":
+        raise NotGranted("the renewal token was used before", connection, its_client)
+    if kept is None:
+        return _pair(ctx, SignIn(connection, its_client, step + 1, now, False))
+    return _pair(ctx, SignIn(connection, its_client, kept["step"], kept["step_at"], True))

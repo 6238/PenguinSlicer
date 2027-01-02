@@ -2,15 +2,18 @@
 (docs/specs/2027-01-01-claude-prints-design-details.md, "Sign-in, exactly", "The page's
 requests").
 
-It is OAuth 2.1 as the Model Context Protocol asks for it: metadata, the connecting page where
-the person types the connection code the Claude screen shows, and the exchange and renewal of
-tokens, with PKCE. Only the two programs of `CLIENTS` are known, by the addresses of the
-metadata documents Claude publishes; the documents are never fetched.
+It is OAuth 2.1 as the Model Context Protocol asks for it: metadata, a Claude sign-in made at once
+with no page to fill in, and the exchange and renewal of tokens, with PKCE. A Claude sign-in reaches
+nobody until a connection code is used in it (claude_connecting.py), and nothing of it is written
+until then. Only the two programs of `CLIENTS` are known, by the addresses of the metadata documents
+Claude publishes; the documents are never fetched.
 
 While PENGUIN_CLAUDE_USERS or PENGUIN_ENGINE has no value none of these requests is offered.
 """
 
 import re
+import secrets
+import string
 from dataclasses import dataclass
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 
@@ -19,12 +22,9 @@ from flask import Response, jsonify, request
 from . import claude_codes, claude_page, claude_tokens, claude_users
 from .answers import body_up_to, json_body
 from .buckets import BucketUnavailable
-from .claude_codes import NotTaken
 from .claude_tokens import NotGranted
-from .connector_routes import client_of
 from .context import EXTENSION, context
 from .errors import FrontError
-from .from_wizard import from_elsewhere, write_refused
 from .identity import signed_in
 from .printer import hold
 from .ratelimit import RateLimit
@@ -33,6 +33,8 @@ from .sliced import utc
 
 RESOURCE_METADATA = "/.well-known/oauth-protected-resource/mcp"
 SCOPE = "print"
+#: The id of a Claude sign-in, which its Claude connection has too: `cc_` and 16 of these.
+_ID_CHARACTERS = string.ascii_lowercase + string.digits
 #: The most of a value from elsewhere a line holds, and the most a form may be.
 _LINE_VALUE_CHARS = 200
 _FORM_BYTES = 65_536
@@ -74,19 +76,20 @@ def register(app):
     ctx["claude_key"] = ctx["cookie_key"].under(claude_tokens.KEY_INFO)
     ctx["claude_codes_asked"] = RateLimit(clock, claude_codes.ASKED_PER_HOUR,
                                           window_s=claude_codes.HOUR_S)
-    ctx["claude_wrong_codes"] = RateLimit(clock, claude_codes.WRONG_PER_ADDRESS_PER_MINUTE)
+    ctx["claude_wrong_codes"] = RateLimit(clock, claude_codes.WRONG_PER_SIGN_IN,
+                                          window_s=claude_codes.WRONG_PER_SIGN_IN_S)
     ctx["claude_wrong_codes_all"] = RateLimit(clock, claude_codes.WRONG_PER_MINUTE)
     for path, name, view, method in (
             (RESOURCE_METADATA, "claude_resource", resource_metadata, "GET"),
             ("/.well-known/oauth-protected-resource", "claude_resource_short",
              resource_metadata, "GET"),
             ("/.well-known/oauth-authorization-server", "claude_server", server_metadata, "GET"),
+            ("/claude/connect", "claude_connect", connect, "GET"),
             ("/claude/token", "claude_token", token, "POST"),
             ("/api/claude", "claude_read", claude_read, "GET"),
             ("/api/claude/code", "claude_code", claude_code, "POST"),
             ("/api/claude/connections/<connection>", "claude_end", claude_end, "DELETE")):
         app.add_url_rule(path, name, view, methods=[method])
-    app.add_url_rule("/claude/connect", "claude_connect", connect, methods=["GET", "POST"])
 
 
 # Metadata.
@@ -119,7 +122,7 @@ def server_metadata():
         "scopes_supported": [SCOPE, "offline_access"]})
 
 
-# The connecting page.
+# Making a Claude sign-in.
 
 def _goes_back(client, redirect_uri):
     """Whether an answer may go to `redirect_uri`: one of the client's, exactly, but for the
@@ -131,9 +134,10 @@ def _goes_back(client, redirect_uri):
 
 
 def connect():
-    """`GET` and `POST /claude/connect`: the page, and the connection code typed on it. A
-    request of a program or an address not in the table is answered here and nowhere else; any
-    other fault goes back to the program, as OAuth asks."""
+    """`GET /claude/connect`: a new Claude sign-in, answered at once with the way back to the
+    program. A request of a program or an address not in the table is answered here and nowhere
+    else, and so is one that a browser makes for something other than a page of its own, such as a
+    picture or a frame of another site; any other fault goes back to the program, as OAuth asks."""
     ctx = context()
     settings = ctx["settings"]
     asked = parse_qs(request.query_string.decode("latin-1"), keep_blank_values=True)
@@ -145,6 +149,9 @@ def connect():
         _refused_line(ctx, "client" if client is None else "repeated" if repeated
                       else "redirect_uri", client_id, redirect_uri)
         return claude_page.refusal(claude_page.UNKNOWN_CLIENT, 400)
+    if request.headers.get("Sec-Fetch-Dest", "document") != "document":
+        _refused_line(ctx, "not_a_page", client_id, redirect_uri)
+        return claude_page.refusal(claude_page.NOT_A_PAGE, 403)
 
     def back(**answer):
         state = {"state": asked["state"]} if "state" in asked else {}
@@ -158,27 +165,9 @@ def connect():
         error, why = fault
         _refused_line(ctx, why, client_id, redirect_uri)
         return back(error=error, error_description=why)
-    shown = (client.name, urlsplit(client_id).hostname, urlsplit(redirect_uri).hostname,
-             _ON_THIS_COMPUTER.fullmatch(redirect_uri) is not None)
-    if request.method == "GET":
-        return claude_page.form(*shown)
-    elsewhere = from_elsewhere()
-    if elsewhere is not None:
-        write_refused(elsewhere)
-        return claude_page.refusal(claude_page.FROM_ELSEWHERE, 403)
-    typed = _form().get("code", "")
-    hold(lambda: [typed])
-    try:
-        taken = claude_codes.take(ctx, typed, client_of(request.environ, settings)[0])
-        connection = claude_users.add_connection(ctx, taken, client.word)
-    except NotTaken as exc:
-        ctx["log"].write("claude_connection", what="code_wrong", client=client.word, why=exc.why)
-        return claude_page.form(*shown, not_taken=exc.why)
-    except (BucketUnavailable, UnreadableRecord) as exc:
-        _not_reached(ctx, exc)
-        return claude_page.refusal(claude_page.NOT_NOW, 503)
+    connection = "cc_" + "".join(secrets.choice(_ID_CHARACTERS) for _ in range(16))
     return back(code=claude_tokens.authorization_code(
-        ctx, taken["user"], connection, client.word, redirect_uri, asked["code_challenge"]))
+        ctx, connection, client.word, redirect_uri, asked["code_challenge"]))
 
 
 def _fault(settings, asked):

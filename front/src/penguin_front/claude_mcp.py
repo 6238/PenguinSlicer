@@ -8,9 +8,11 @@ calls: the sign-in's check, files that come with a tool call, and work that is a
 
 - `/mcp` is routed before the rules of a page's request (`routing`). Without a plate engine, or with
   nobody let in, it is not there.
-- Each request carries an access token. One that is none of ours, or of an ended connection, is
-  `401` with the header that tells Claude where to sign in. A person who is not let in, or has to
-  open PenguinSlicer once, connects as anybody does, and each tool call says so.
+- Each request carries an access token. One that is none of ours, or of a Claude sign-in that ended,
+  is `401` with the header that tells Claude where to sign in. A Claude sign-in connected to nobody is
+  given the introduction and the list of tools; `connect_to_penguinslicer` connects it
+  (claude_connecting.py), and every other tool says that it is not connected, before the plate engine
+  is asked. A person who is not let in, or has to open PenguinSlicer once, is told so by each tool.
 - A tool call runs on a thread of its own (claude_calls.py); the loop only passes it on.
 """
 
@@ -24,15 +26,16 @@ from mcp.server.lowlevel import Server
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.exceptions import MCPError
 from mcp.types import RequestParams
+from penguin_delivery_relay.relay import CODE_LENGTH, normalize_code
 from pydantic import ConfigDict
 
-from . import claude_users
-from .claude_calls import Call, Calls, client_error, result_of
+from . import claude_connecting, claude_users, sentry
+from .claude_calls import Call, Calls, Refusal, client_error, result_of
 from .claude_files import BadState
 from .claude_signin import challenge
 from .claude_users import Refused
 from .connector_routes import own_headers
-from .errors import FrontError, claude_report
+from .errors import FrontError
 from .log import withholding
 
 PATH = "/mcp"
@@ -42,11 +45,14 @@ CAPABILITIES = "io.modelcontextprotocol/clientCapabilities"
 INVALID_PARAMS, INTERNAL_ERROR, NOT_DECLARED = -32602, -32603, -32021
 #: How long the list waits for an engine that is starting.
 LIST_WAIT_S = 1.5
-#: The keys of the environment a request's sign-in stands under; no request can set one.
+#: The keys of the environment that whose token a request carries stands under, or the `Refused`;
+#: no request can set one.
 FOUND, REFUSED = "penguin.claude_found", "penguin.claude_refused"
 
 INSTRUCTIONS = (
     "PenguinSlicer slices parts for 3D printing and prints them on the person's own printers. "
+    "connect_to_penguinslicer comes first, once: it takes the connection code that PenguinSlicer shows "
+    "the person under Claude in its settings. "
     "A plate holds the parts of one print with their places and settings. Usual order: "
     "make_plate; make_upload_address, and send the design file (3MF or STL) to the address; "
     "add_parts; see_printers and see_filaments; choose_settings; arrange_plate if parts must move; "
@@ -55,7 +61,8 @@ INSTRUCTIONS = (
     "the tool that changes it. Ids come from the results; a printer, filament or profile can also be "
     "given by its name.")
 
-_WHY = {"not_let_in": "claude.not_let_in", "open_penguinslicer": "claude.open_penguinslicer"}
+#: Why a token that is good is not let through to a tool; each other reason is a `401`.
+_TOLD = frozenset({"not_connected", "not_let_in", "open_penguinslicer"})
 
 
 class TaskParams(RequestParams):
@@ -124,6 +131,7 @@ class ClaudeMcp:
     """The address and everything that runs for it."""
 
     def __init__(self, app, ctx):
+        self._app = app
         self._ctx = ctx
         self._settings = ctx["settings"]
         self.calls = Calls(app, ctx)
@@ -227,11 +235,11 @@ class ClaudeMcp:
                 raise Refused("token")
             environ[FOUND] = claude_users.connection_of(self._ctx, token.strip())
         except Refused as exc:
-            if exc.why not in _WHY:
+            if exc.why not in _TOLD:
                 error = {"error": "invalid_token"} if token else {"error": "no_token"}
                 header = challenge(self._settings) + (', error="invalid_token"' if token else "")
                 return answer("401 Unauthorized", error, [("WWW-Authenticate", header)])
-            environ[REFUSED] = exc.why
+            environ[REFUSED] = exc
         except FrontError as exc:
             self._ctx["log"].write("error", code=exc.report["code"], status=exc.status,
                                    method="POST", path=PATH, detail=exc.report.get("detail"))
@@ -276,33 +284,60 @@ class ClaudeMcp:
         return tools
 
     def _input_schema(self, name):
-        tools = self._ctx["claude_engine"].tools()
+        tools = [claude_connecting.DEFINITION, *(self._ctx["claude_engine"].tools() or ())]
         return next((as_listed(tool, self._settings.claude_files)["inputSchema"]
-                     for tool in tools or () if tool["name"] == name), None)
+                     for tool in tools if tool["name"] == name), None)
 
     async def _list(self, _request, _params):
         tools = await self._in_thread(self._definitions)
         return {"resultType": "complete", "ttlMs": 0, "cacheScope": "private",
-                "tools": [as_listed(tool, self._settings.claude_files) for tool in tools]}
+                "tools": [as_listed(tool, self._settings.claude_files)
+                          for tool in (claude_connecting.DEFINITION, *tools)]}
 
     async def _call(self, request, params):
         environ = request.request.scope["wsgi_environ"]
         return await self._in_thread(self._run, environ, params)
 
     def _call_of(self, environ, tool, arguments):
-        return Call(found=environ[FOUND], tool=tool, arguments=arguments,
-                    began=self._ctx["clock"].now())
+        refused, found = environ.get(REFUSED), environ.get(FOUND)
+        return Call(sign_in=(refused or found).sign_in, tool=tool, arguments=arguments,
+                    began=self._ctx["clock"].now(), found=found)
 
     def _not_through(self, environ, tool):
-        """The refusal of a person who may not use the tools now, or None."""
-        why = environ.get(REFUSED)
-        if why is None:
+        """The refusal of a Claude sign-in that may not use the tools now, or None."""
+        refused = environ.get(REFUSED)
+        if refused is None:
             return None
-        code = _WHY[why]
-        self._ctx["log"].write("claude_tool_call", tool=tool, outcome="refused", code=code)
-        return result_of({"error": client_error(claude_report(code, why))}, failed=True)
+        report = claude_connecting.report_of(refused)
+        self._ctx["log"].write("claude_tool_call", tool=tool, outcome="refused",
+                               code=report["code"], connection=refused.sign_in.connection,
+                               client=refused.sign_in.client)
+        return result_of({"error": client_error(report)}, failed=True)
+
+    def _connect(self, environ, params):
+        """`connect_to_penguinslicer`, which the front server runs itself. What it was given is held
+        while it runs: no line and nothing Sentry is sent carries any of it."""
+        call = self._call_of(environ, params.name, dict(params.arguments or {}))
+        told = call.arguments.get("code")
+        told = told if isinstance(told, str) else ""
+        code = normalize_code(told) or ""
+        texts = (told.strip(), code, f"{code[:4]}-{code[4:]}",
+                 *(value for value in call.arguments.values() if isinstance(value, str)))
+        held = [text for text in texts if len(text) >= CODE_LENGTH]
+
+        def work(call):
+            try:
+                call.found = claude_connecting.connect(self._ctx, call.sign_in, told)
+            except Refused as exc:
+                raise Refusal(claude_connecting.report_of(exc)) from None
+            return result_of(claude_connecting.answer(self._app, call.found))
+
+        with withholding(lambda: held), sentry.holding(lambda: held):
+            return self.calls.take(call, work)
 
     def _run(self, environ, params):
+        if params.name == claude_connecting.TOOL:
+            return self._connect(environ, params)
         refused = self._not_through(environ, params.name)
         if refused is not None:
             return refused
@@ -370,7 +405,7 @@ class ClaudeMcp:
     def _task_user(self, environ):
         refused = environ.get(REFUSED)
         if refused is not None:
-            raise MCPError(INVALID_PARAMS, claude_report(_WHY[refused], refused)["message"])
+            raise MCPError(INVALID_PARAMS, claude_connecting.report_of(refused)["message"])
         return environ[FOUND].user
 
     def _task(self, environ, following):

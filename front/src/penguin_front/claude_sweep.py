@@ -6,7 +6,9 @@ server alone.
 - uploads and addresses past theirs, an upload nothing was sent to with the line `claude_file`
   `never_arrived`, which is how a workspace that may not reach the address shows;
 - followings after `FOLLOWING_KEPT_S`;
-- Claude connections left `waiting`, and those ended a week ago; and a Claude record with none;
+- Claude sign-ins that ended by themselves a week ago, and those connected to nobody that were not
+  renewed for a week; then the Claude connections on a person's list whose sign-in is gone or is not
+  theirs, and a Claude record with none;
 - plates unused for a week, and each person's past the `PLATES_KEPT` last used.
 
 A record of a newer format is left alone. One that fails writes `claude_sweep_failed`, and the rest
@@ -23,8 +25,9 @@ from .records import UnreadableRecord, read_record
 
 EVERY_S = 600
 FOLLOWING_KEPT_S = 8 * 86_400
-#: How long a connection waits for its exchange, and how long an ended one stays on the list.
-WAITING_KEPT_S, ENDED_KEPT_S = 600, 7 * 86_400
+#: How long an ended Claude connection stays on the list, and its sign-in's record with it; and how
+#: old one on the list without a sign-in must be: connecting writes the list first.
+ENDED_KEPT_S, LISTED_ALONE_S = 7 * 86_400, 600
 PLATE_UNUSED_S, PLATES_KEPT = 7 * 86_400, 20
 #: How old a part's bytes without a plate must be: a plate's parts are written before it is.
 PART_ALONE_S = 3600
@@ -46,7 +49,8 @@ class ClaudeSweep:
             return None
         removed = {name: self._each(name, work) for name, work in (
             ("codes", self._codes), ("uploads", self._uploads), ("addresses", self._addresses),
-            ("followings", self._followings), ("connections", self._connections),
+            ("followings", self._followings), ("signins", self._signins),
+            ("connections", self._connections),
             ("plates", self._plates))}
         if any(removed.values()):
             self._log.write("claude_sweep", **removed)
@@ -120,33 +124,42 @@ class ClaudeSweep:
         return self._records(claude_following.PREFIX, claude_following.KIND,
                              lambda record, _e: now >= record["made_at"] + FOLLOWING_KEPT_S)
 
-    def _connections(self):
+    def _signins(self):
         now = self._clock.now()
 
-        def over(connection):
-            if connection["state"] == claude_users.WAITING:
-                return now >= connection["made_at"] + WAITING_KEPT_S
-            return connection["state"] == claude_users.ENDED \
-                and now >= connection["ended_at"] + ENDED_KEPT_S
+        def past(record, _entry):
+            if record["state"] == claude_users.ENDED:
+                return now >= record["ended_at"] + ENDED_KEPT_S
+            return record["user"] is None and now >= ENDED_KEPT_S + max(
+                record["step_at"], record["ended_at"] or 0)
 
-        def without(record):
-            if record is None or not any(map(over, record["connections"])):
-                return None
-            return {**record, "connections": [c for c in record["connections"] if not over(c)]}
+        return self._records(claude_users.SIGN_INS, claude_users.SIGN_IN, past)
 
+    def _connections(self):
+        now = self._clock.now()
         for entry in self._bucket.list(USERS):
             user = unquote(entry.name.removeprefix(USERS).removesuffix(_RECORD))
 
             def one(entry=entry, user=user):
                 record, _marker = claude_users.read(self._ctx, user)
-                changed = without(record) is not None
-                if changed:
+                over = [c for c in record["connections"] if now >= c["made_at"] + LISTED_ALONE_S
+                        and not self._is_theirs(c["id"], user)]
+
+                def without(record):
+                    return record and {**record, "connections": [
+                        c for c in record["connections"] if c not in over]}
+
+                if over:
                     record = claude_users.change(self._ctx, user, without)
                 if record is not None and not record["connections"]:
                     self._bucket.delete(entry.name)
-                return changed
+                return bool(over)
 
             yield one
+
+    def _is_theirs(self, connection, user):
+        kept, _marker = claude_users.read_sign_in(self._ctx, connection)
+        return kept is not None and kept["user"] == user
 
     def _plates(self):
         now, people = self._clock.now(), {}

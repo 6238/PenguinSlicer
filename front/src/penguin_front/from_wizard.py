@@ -29,9 +29,8 @@ from .errors import FrontError
 MARK_HEADER = "X-PenguinSlicer-Wizard"
 MARK = "1"
 #: The endpoints that no page of the wizard's asks, each with a check of its own: a script with
-#: the owner's signature, Claude's connecting page (`from_elsewhere`), and Claude with a sealed
-#: code, a token or a secret address.
-EXEMPT = frozenset({SIGNING, "claude_connect", "claude_token", "claude_file"})
+#: the owner's signature, and Claude with a sealed code, a token or a secret address.
+EXEMPT = frozenset({SIGNING, "claude_token", "claude_file"})
 #: The methods that change nothing, and so need no mark.
 UNCHANGING = ("GET", "HEAD")
 #: The most of a value from the browser a refusal line holds.
@@ -55,19 +54,18 @@ def check():
     if request.method in UNCHANGING or request.url_rule is None or request.endpoint in EXEMPT \
             or not settings.base_url.startswith("https://"):
         return
-    why = "no wizard's mark" if request.headers.get(MARK_HEADER) != MARK else from_elsewhere()
+    why = "no wizard's mark" if request.headers.get(MARK_HEADER) != MARK \
+        else _from_elsewhere(settings)
     if why is None:
         return
-    write_refused(why)
+    _write_refused(why)
     raise FrontError("front.not_from_wizard", f"{request.method} {target_path()}: {why}")
 
 
-def from_elsewhere():
-    """Why the request did not come from the front server's own address, or None when it did,
-    and always on one machine."""
-    settings = context()["settings"]
+def _from_elsewhere(settings):
+    """Why the request did not come from the front server's own address, or None when it did."""
     origin = request.headers.get("Origin")
-    if not settings.hosted or origin == settings.base_url:
+    if origin == settings.base_url:
         return None
     if origin is not None:
         return "an Origin other than the front server's own address"
@@ -76,7 +74,7 @@ def from_elsewhere():
     return None
 
 
-def write_refused(why):
+def _write_refused(why):
     """The line of a request refused as not from the front server's own address."""
     context()["log"].write(
         "refused", reason="not_from_wizard", why=why, method=request.method, path=target_path(),

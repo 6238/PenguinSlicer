@@ -1,5 +1,5 @@
-"""Claude's sign-in follows the protocol: metadata, the connecting page, the exchange, the
-renewal, and every refusal."""
+"""Claude's sign-in follows the protocol: metadata, the sign-in made at once, the exchange, the
+renewal, and every refusal; and the Claude screen's requests."""
 
 import json
 from pathlib import Path
@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from claude_helpers import (ANNA, BEN, CALLBACK, CLAUDE, CLAUDE_CODE, HOSTED, answer_of,
-                            ask_tokens, browser, claude_front, connect_path, connected, context_of,
-                            exchange, new_code, renew, type_code)
+                            ask_tokens, authorization, browser, claude_front, connect_path,
+                            connected, context_of, end, exchange, new_code, renew, signed_in, use)
 from front_helpers import Lines, front
 from penguin_front import claude_page, claude_signin
 from penguin_front.buckets import BucketUnavailable
@@ -17,7 +17,7 @@ BASE = "http://127.0.0.1:8600"
 PATHS = [("GET", "/.well-known/oauth-protected-resource/mcp"),
          ("GET", "/.well-known/oauth-protected-resource"),
          ("GET", "/.well-known/oauth-authorization-server"), ("GET", connect_path()),
-         ("POST", connect_path()), ("POST", "/claude/token"), ("GET", "/api/claude"),
+         ("POST", "/claude/token"), ("POST", "/mcp"), ("GET", "/api/claude"),
          ("POST", "/api/claude/code"), ("DELETE", "/api/claude/connections/cc_x")]
 
 
@@ -83,26 +83,28 @@ def test_the_clients_are_those_of_the_recorded_documents():
         for address, client in claude_signin.CLIENTS.items()}
 
 
-# The connecting page.
+# Making a Claude sign-in.
 
-def test_the_page_says_who_asks_and_where_the_answer_goes(app):
-    answer = app.test_client().get(connect_path())
-    page = answer.get_data(as_text=True)
-    assert "Claude (claude.ai) asks to use PenguinSlicer for you." in page
-    assert "The answer goes to claude.ai." in page and "this computer" not in page
-    policy = answer.headers["Content-Security-Policy"]
-    assert "default-src 'none'" in policy and "frame-ancestors 'none'" in policy
-    assert "<script" not in page and "Set-Cookie" not in answer.headers
+def test_a_sign_in_is_made_at_once_reaches_nobody_and_writes_nothing(app):
+    """Also in the browser of somebody signed in to PenguinSlicer: it is not theirs."""
+    answer = browser(app, ANNA).get(connect_path(resource=BASE + "/mcp"))
+    back = answer_of(answer)
+    assert answer.headers["Location"].startswith(CALLBACK + "?") and not answer.data
+    assert (back["state"], back["iss"]) == ("a state/&", BASE)
+    assert "Set-Cookie" not in answer.headers
+    tokens = exchange(app, back["code"]).get_json()
+    assert use(app, tokens) == "not_connected"
+    assert list(context_of(app)["state_bucket"].list("claude/")) == []
+
+
+def test_an_answer_carries_no_state_when_none_was_sent(app):
+    assert set(answer_of(app.test_client().get(connect_path(state=None)))) == {"code", "iss"}
 
 
 @pytest.mark.parametrize("address", ["http://localhost/callback", "http://localhost:51234/callback",
                                      "http://127.0.0.1:8/callback"])
 def test_claude_code_is_answered_on_this_computer_at_any_port(app, address):
-    path = connect_path(CLAUDE_CODE, address)
-    page = app.test_client().get(path).get_data(as_text=True)
-    assert "The answer goes to a program on this computer" in page
-    assert "Go on only if you started this from Claude Code." in page
-    answer = type_code(app, new_code(browser(app, ANNA)), path)
+    answer = app.test_client().get(connect_path(CLAUDE_CODE, address))
     assert answer.headers["Location"].startswith(address + "?")
     tokens = exchange(app, answer_of(answer)["code"], client_id=CLAUDE_CODE, redirect_uri=address)
     assert tokens.status_code == 200
@@ -122,15 +124,13 @@ def test_claude_code_is_answered_on_this_computer_at_any_port(app, address):
     (CLAUDE_CODE, "https://localhost:80/callback", "redirect_uri")])
 def test_a_program_or_an_address_not_in_the_table_is_never_answered(app, log, client_id, redirect_uri,
                                                                     why):
-    code = new_code(browser(app, ANNA))
-    path = connect_path(client_id, redirect_uri)
-    for answer in (app.test_client().get(path), type_code(app, code, path)):
-        assert answer.status_code == 400 and "Location" not in answer.headers
-        assert claude_page.UNKNOWN_CLIENT[0] in answer.get_data(as_text=True)
-    (line, _again) = log.events("claude_signin_refused")
+    answer = app.test_client().get(connect_path(client_id, redirect_uri))
+    assert answer.status_code == 400 and "Location" not in answer.headers
+    assert claude_page.UNKNOWN_CLIENT[0] in answer.get_data(as_text=True)
+    policy = answer.headers["Content-Security-Policy"]
+    assert "default-src 'none'" in policy and "frame-ancestors 'none'" in policy
+    (line,) = log.events("claude_signin_refused")
     assert (line["why"], line["client_id"]) == (why, client_id or "")
-    # The code was not looked at: it is still good.
-    assert answer_of(type_code(app, code))["code"]
 
 
 def test_an_address_named_twice_is_never_answered(app, log):
@@ -143,6 +143,24 @@ def test_a_line_of_a_refusal_holds_no_more_than_200_characters_of_each(app, log)
     app.test_client().get(connect_path("x" * 5000, "https://" + "y" * 5000 + "/"))
     (line,) = log.events("claude_signin_refused")
     assert (line["client_id"], line["redirect_host"]) == ("x" * 200, "y" * 200)
+
+
+@pytest.mark.parametrize("marks, made", [
+    ({"Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "cross-site"}, True),   # from claude.ai
+    ({}, True),                                                               # an older browser
+    ({"Sec-Fetch-Dest": "image", "Sec-Fetch-Site": "cross-site"}, False),
+    ({"Sec-Fetch-Dest": "iframe"}, False), ({"Sec-Fetch-Dest": "frame"}, False),
+    ({"Sec-Fetch-Dest": "empty"}, False), ({"Sec-Fetch-Dest": ""}, False)])
+def test_hosted_a_sign_in_is_made_for_a_page_of_the_browsers_own_alone(
+        tmp_path, clock, log, marks, made):
+    app = claude_front(tmp_path, clock, log, **HOSTED)
+    answer = app.test_client().get(connect_path(), headers=marks)
+    if made:
+        assert exchange(app, answer_of(answer)["code"]).status_code == 200   # Claude's own: no mark
+    else:
+        assert answer.status_code == 403 and "Location" not in answer.headers
+        assert claude_page.NOT_A_PAGE[0] in answer.get_data(as_text=True)
+        assert log.events("claude_signin_refused")[0]["why"] == "not_a_page"
 
 
 @pytest.mark.parametrize("changed, error", [
@@ -158,55 +176,27 @@ def test_another_fault_goes_back_to_claude(app, changed, error):
     assert "code" not in answer
 
 
-def test_the_answer_carries_the_state_as_sent_and_who_answers(app):
-    answer = answer_of(type_code(app, new_code(browser(app, ANNA)),
-                                 connect_path(resource=BASE + "/mcp")))
-    assert (answer["state"], answer["iss"]) == ("a state/&", BASE)
-    without = answer_of(type_code(app, new_code(browser(app, ANNA)), connect_path(state=None)))
-    assert set(without) == {"code", "iss"}
-
-
-@pytest.mark.parametrize("headers, taken", [
-    ({"Origin": HOSTED["PENGUIN_BASE_URL"]}, True), ({"Sec-Fetch-Site": "same-origin"}, True),
-    ({"Origin": "https://other.example"}, False), ({"Origin": "null"}, False),
-    ({"Sec-Fetch-Site": "cross-site"}, False), ({}, False)])
-def test_hosted_a_code_is_taken_from_the_page_alone(tmp_path, clock, log, headers, taken):
-    app = claude_front(tmp_path, clock, log, **HOSTED)
-    answer = browser(app, ANNA).post("/api/claude/code", json={"time_zone": "UTC"}, headers={
-        "X-PenguinSlicer-Wizard": "1", "Origin": HOSTED["PENGUIN_BASE_URL"]})
-    answer = type_code(app, answer.get_json()["code"], headers=headers)
-    if taken:
-        code = answer_of(answer)["code"]
-        assert exchange(app, code).status_code == 200      # Claude's own request: no mark
-    else:
-        assert answer.status_code == 403 and "Location" not in answer.headers
-        assert log.events("refused")[0]["reason"] == "not_from_wizard"
-
-
-def test_a_state_bucket_that_does_not_answer_is_said_on_the_page_and_to_claude(app, monkeypatch):
-    client = browser(app, ANNA)
-    code, tokens = new_code(client), connected(app)
+def test_a_state_bucket_that_does_not_answer_ends_no_sign_in(app, monkeypatch):
+    client, tokens = browser(app, ANNA), connected(app)
 
     def unreachable(*_args, **_kwargs):
         raise BucketUnavailable("planted by the test")
 
     monkeypatch.setattr(context_of(app)["state_bucket"], "get", unreachable)
-    answer = type_code(app, code)
-    assert answer.status_code == 503
-    assert claude_page.NOT_NOW[0] in answer.get_data(as_text=True)
-    answer = renew(app, tokens["refresh_token"])       # not the end of the connection
-    assert (answer.status_code, answer.get_json()) == (503, {"error": "temporarily_unavailable"})
+    for answer in (renew(app, tokens["refresh_token"]), exchange(app, authorization(app))):
+        assert (answer.status_code, answer.get_json()) == (503, {"error": "temporarily_unavailable"})
     assert client.get("/api/claude").get_json()["code"] == "front.state_bucket_unreachable"
 
 
 # The exchange and the renewal.
 
 def test_the_exchange_gives_the_two_tokens(app, log):
-    tokens = connected(app)
+    tokens = signed_in(app)
     assert set(tokens) == {"access_token", "token_type", "expires_in", "refresh_token", "scope"}
     assert (tokens["token_type"], tokens["expires_in"], tokens["scope"]) == ("Bearer", 3600, "print")
-    made = log.events("claude_connection")[-1]
-    assert (made["what"], made["client"], made["connection"][:3]) == ("made", "claude", "cc_")
+    (made,) = log.events("claude_connection")
+    assert (made["what"], made["client"], made["connection"][:3]) == ("signed_in", "claude", "cc_")
+    assert made.get("user_key") is None
 
 
 @pytest.mark.parametrize("changed", [
@@ -214,7 +204,7 @@ def test_the_exchange_gives_the_two_tokens(app, log):
     {"redirect_uri": "https://other.example/"}, {"code_verifier": "b" * 50},
     {"code_verifier": "é" * 50}, {"resource": "https://other.example/mcp"}])
 def test_a_code_sent_by_another_or_with_something_else_gives_nothing_and_stays_good(app, log, changed):
-    code = answer_of(type_code(app, new_code(browser(app, ANNA))))["code"]
+    code = authorization(app)
     answer = exchange(app, code, **changed)
     assert (answer.status_code, answer.get_json()) == (400, {"error": "invalid_grant"})
     assert log.events("claude_connection")[-1]["what"] == "refused"
@@ -222,16 +212,15 @@ def test_a_code_sent_by_another_or_with_something_else_gives_nothing_and_stays_g
 
 
 def test_an_altered_code_and_what_is_no_code_give_nothing(app):
-    code = answer_of(type_code(app, new_code(browser(app, ANNA))))["code"]
+    code = authorization(app)
     for other in (code[:-3] + ("AAA" if code[-3:] != "AAA" else "BBB"), code[:40], "x", "é", code * 99):
         assert exchange(app, other).get_json() == {"error": "invalid_grant"}
 
 
 def test_a_code_past_its_minute_gives_nothing(app, clock):
-    code = answer_of(type_code(app, new_code(browser(app, ANNA))))["code"]
+    code = authorization(app)
     clock.advance(60)
     assert exchange(app, code).get_json() == {"error": "invalid_grant"}
-    assert browser(app, ANNA).get("/api/claude").get_json()["connections"] == []
 
 
 def test_a_request_for_tokens_that_is_none(app):
@@ -255,8 +244,7 @@ def test_the_screen_lists_and_ends_a_persons_own_connections(tmp_path, clock, lo
     clock.advance(600)
     renew(app, tokens["refresh_token"])
     connected(app)
-    new_code(anna)
-    type_code(app, new_code(anna))          # typed, and never exchanged: not listed
+    signed_in(app)                          # reaches nobody: on nobody's list
     shown = anna.get("/api/claude").get_json()
     assert shown["code"] is None
     newer, older = shown["connections"]
@@ -264,7 +252,7 @@ def test_the_screen_lists_and_ends_a_persons_own_connections(tmp_path, clock, lo
                      "last_used_at": "2026-11-27T22:24:05Z", "ended": None}
     path = "/api/claude/connections/" + older["id"]
     assert ben.get("/api/claude").get_json()["connections"] == []
-    assert ben.delete(path).status_code == 204            # unknown to him, and nothing ended
+    assert ben.delete(path).status_code == 204            # unknown to them, and nothing ended
     assert anna.get("/api/claude").get_json()["connections"] == [newer, older]
     for _ in range(2):                                     # also when it is gone
         answer = anna.delete(path)
@@ -272,3 +260,18 @@ def test_the_screen_lists_and_ends_a_persons_own_connections(tmp_path, clock, lo
     assert anna.get("/api/claude").get_json()["connections"] == [newer]
     (line,) = [line for line in log.events("claude_connection") if line["what"] == "ended"]
     assert (line["connection"], line["user_key"]) == (older["id"], "person-a")
+
+
+def test_a_connection_made_again_after_end_is_listed_as_new(app, clock):
+    tokens = connected(app)
+    end(app, tokens)
+    clock.advance(600)
+    connected(app, tokens=tokens)
+    (again,) = browser(app, ANNA).get("/api/claude").get_json()["connections"]
+    assert again["made_at"] == again["last_used_at"] == "2026-11-27T22:24:05Z"
+
+
+def test_a_code_that_is_good_is_said_with_its_time_alone(app):
+    client = browser(app, ANNA)
+    new_code(client)
+    assert client.get("/api/claude").get_json()["code"] == {"good_until": "2026-11-27T22:29:05Z"}
