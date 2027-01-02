@@ -36,18 +36,17 @@
 // `put_back` or `from_file`; after each save, and after a 409, it has the area read the
 // configuration again (configuration.reload), so the next save of any section is based on it.
 import { el, message } from '../../panel/telling.js';
-import { SERVICE_WORDS } from '../../service-words.js';
 import { FORM_CANCEL, FORM_SAVING, LINE_SENTENCE } from '../../sentences/config-sentences.js';
 import {
   HISTORY_DOWNLOAD, HISTORY_FILE_NOT_CONFIGURATION, HISTORY_FILE_UNREADABLE, HISTORY_FILE_UNREADABLE_TODO, HISTORY_FROM_FILE, HISTORY_LABEL, HISTORY_NONE,
-  HISTORY_PUT_BACK, HISTORY_PUT_BACK_QUESTION, HISTORY_SAVED_AFTER_OPENED, HISTORY_SAVED_AFTER_OPENED_UNKNOWN, HISTORY_SAVED_FILE, PUT_BACK_DEFAULT_MOVED,
+  HISTORY_PUT_BACK, HISTORY_PUT_BACK_QUESTION, HISTORY_SAVED_FILE, PUT_BACK_DEFAULT_MOVED,
 } from '../../sentences/history-sentences.js';
-import { createConfigSaving, makeSaveId, savedWhen } from '../saving.js';
+import { createConfigSaving, makeSaveId } from '../saving.js';
 import { HISTORY_SCREENS, STAGE_3_SECTIONS } from '../sections.js';
 import { fileNameOf, fileQuestion, fileRefusal, fromFileOf, previewOf, readChosenFile } from './history-file.js';
-import { HISTORY_PATH, entryPath, entryWhen, filePath, historyView } from './history-model.js';
+import { HISTORY_PATH, entryWhen, filePath, historyView } from './history-model.js';
+import { isConflict, putBackFailure, putBackFields, putBackLine, readEntry, savedAfterWords, sendSave } from './put-back.js';
 
-const SAVE_PATH = '/api/configuration';
 const PREVIEW_PATH = '/api/configuration/file-preview';
 
 export function createHistorySection(deps = {}) {
@@ -198,15 +197,6 @@ export function createHistorySection(deps = {}) {
       return got.ok;
     }
 
-    // "<name> saved a change at <time>, after you opened the History.", from the newer read's `saved`
-    function savedAfter() {
-      const saved = read && read.differences && read.differences.saved;
-      const who = saved && saved.by && typeof saved.by.name === 'string' && saved.by.name ? saved.by.name : null;
-      const atMs = saved && typeof saved.at === 'string' ? Date.parse(saved.at) : NaN;
-      if (who === null || !Number.isFinite(atMs)) return HISTORY_SAVED_AFTER_OPENED_UNKNOWN;
-      return HISTORY_SAVED_AFTER_OPENED(who, savedWhen(atMs, now(), offsetMin));
-    }
-
     // ---- Download
     function downloadEntry(entry) {
       saveFile(api.link(filePath(entry.entry)), entry.download.name);
@@ -222,23 +212,21 @@ export function createHistorySection(deps = {}) {
       const asking = { kind: 'put_back', entry, differences: null, moved: false, conflict: null, failure: null, busy: false };
       notice = asking;
       draw();
-      const [got, file] = await Promise.all([api.get(entryPath(entry.entry), { group }), api.get(filePath(entry.entry), { group })]);
+      const got = await readEntry({ api, entry: entry.entry, group, read });
       if (left || notice !== asking) return;
       if (!got.ok) {
         if (!got.stopped) asking.failure = { what: got.report.message, todo: got.report.remedy };
       } else {
-        asking.differences = got.body.differences;
-        asking.moved = Boolean(file.ok && file.body && read && file.body.default_version !== read.default_version);
+        asking.differences = got.differences;
+        asking.moved = got.moved;
       }
       draw();
     }
 
     async function putBack(asking) {
       if (asking.busy) return;
-      // (an entry whose time the page cannot read gives the line no value: "…after an earlier save.")
-      const readable = entryWhen(asking.entry.at, now(), offsetMin) !== null;
-      const line = { what: 'put_back', how: 'changed', name: read ? read.name : '', ...(readable ? { value: asking.entry.at } : {}) };
-      await save(asking, { differences: asking.differences, put_back: asking.entry.entry }, line, (report) => saveFailure(report));
+      const line = putBackLine({ at: asking.entry.at, name: read ? read.name : '' }, { nowMs: now(), offsetMin });
+      await save(asking, putBackFields(asking.entry.entry, asking.differences), line, (report) => saveFailure(report));
     }
 
     // ---- Put back from a file
@@ -312,7 +300,7 @@ export function createHistorySection(deps = {}) {
       open.busy = true;
       open.conflict = null;
       draw();
-      const got = await api.put(SAVE_PATH, { json: { ...fields, based_on: read ? read.revision ?? null : null, save: newSaveId() }, group });
+      const got = await sendSave({ api, group, read, fields, newSaveId });
       if (left || notice !== open) return;
       open.busy = false;
       if (got.ok) {
@@ -325,10 +313,10 @@ export function createHistorySection(deps = {}) {
         return;
       }
       if (got.stopped) { draw(); return; }
-      if (got.status === 409 && got.report.code === 'front.configuration_changed') {
+      if (isConflict(got)) {
         await readConfiguration();
         if (left || notice !== open) return;
-        open.conflict = savedAfter();
+        open.conflict = savedAfterWords(read, { nowMs: now(), offsetMin });
         await readHistory();
         return;
       }
@@ -338,9 +326,7 @@ export function createHistorySection(deps = {}) {
 
     function saveFailure(report) {
       if (!notice || notice.kind !== 'put_back') return;
-      notice.failure = report.code === 'front.configuration_invalid'
-        ? { what: SERVICE_WORDS.message, todo: SERVICE_WORDS.remedy, details: report.detail || null }
-        : { what: report.message, todo: report.remedy, details: null };
+      notice.failure = putBackFailure(report);
     }
 
     opener.addEventListener('click', choose);

@@ -27,7 +27,7 @@ import {
   ADD_FILAMENT_YOUR_PRINTERS, FILAMENTS_HIGH_FLOW_STANDARD,
 } from '../../sentences/filaments-sentences.js';
 import { newFilament } from '../differences.js';
-import { modelOfPrinter } from '../for-download.js';
+import { modelOfPrinter } from '../download-types.js';
 import { FILAMENTS_MAX, NAME_MAX, folded, shownName } from './filament-model.js';
 
 const PURPOSE_MAX = 120;

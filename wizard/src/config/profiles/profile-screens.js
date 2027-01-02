@@ -22,20 +22,21 @@ import { el } from '../../panel/telling.js';
 import { ADVANCED_ALSO_SET_BY } from '../../sentences/advanced-sentences.js';
 import {
   PROFILES_ADD, PROFILES_ADD_BUTTON, PROFILES_ADD_LINE, PROFILES_CHANGES, PROFILES_DROP, PROFILES_EDIT_ADVANCED, PROFILES_KEEP,
-  PROFILES_LAYERS, PROFILES_NAME, PROFILES_NOTHING_YET, PROFILES_OF, PROFILES_ONLY, PROFILES_PURPOSE, PROFILES_REMOVE,
+  PROFILES_LAYERS, PROFILES_NAME, PROFILES_NOTHING_YET, PROFILES_OF, PROFILES_PURPOSE, PROFILES_REMOVE,
   PROFILES_REMOVE_YES, PROFILES_START_FROM, PROFILES_STARTS_WITH,
 } from '../../sentences/profiles-sentences.js';
 import { LAYERS_WORDS } from '../../sentences/profile-words-sentences.js';
 import { contextOf } from '../../plate-target.js';
-import { addProfile, changeProfile, filamentOf, newItemId, profileOf, removeProfile } from '../differences.js';
+import { filamentOf, newItemId, profileOf } from '../differences.js';
 import { groupScopeOf } from '../filaments/catalog-search.js';
 import { catalogLine, shownName } from '../filaments/filament-model.js';
 import { FILAMENT_SCREENS, filamentSectionId } from '../sections.js';
 import {
-  LAYERS, NAME_MAX, PURPOSE_MAX, addLine, changeList, changeOf, cleanTyped, draftDirty, draftOf, exampleLine, exampleTarget,
-  nameProblem, newProfileEntry, purposeProblem, removeLine, removeQuestion, saveLine,
+  LAYERS, NAME_MAX, PURPOSE_MAX, changeList, cleanTyped, draftDirty, draftOf, exampleLine, exampleTarget,
+  nameProblem, purposeProblem, removeQuestion,
 } from './profile-model.js';
 import { drawProfileAdvanced } from './profile-advanced.js';
+import { editSave, nameOfProfile, newProfileSave, profileReady, profileRemoval, removalOff } from './profile-saves.js';
 
 const ENTRIES_PATH = '/api/catalog/entries';
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -153,40 +154,22 @@ export function createProfileScreens(deps = {}) {
   function formOf(host, { filament, profile }, draft, { remove, redraw }) {
     const configuration = host.context.configuration;
     const { table } = seenBy(host);
-    const fid = filament.id;
-    const pid = profile.id;
-    const sectionId = filamentSectionId(fid);
-    const itemName = `${profile.name} of ${filament.name}`;
     const spec = {
-      name: itemName,
+      name: nameOfProfile(filament, profile),
       dirty: () => !crossing && draftDirty(draft, profile),
-      valid: () => nameProblem(draft.name, filament, pid) === null && purposeProblem(draft.purpose) === null,
+      valid: () => profileReady(draft, filament, profile.id),
       revert: () => { Object.assign(draft, draftOf(profile)); redraw(); host.changed(); },
-      save: () => {
-        const change = changeOf(draft, profile, table());
-        return configuration.save({
-          apply: (differences, at) => changeProfile(differences, at.configuration, fid, pid, change),
-          // the line as the read the save applies to has the profile (another user's change at Save again)
-          line: (at) => saveLine(draft, profileOf(at.configuration, fid, pid) ?? profile, filamentOf(at.configuration, fid) ?? filament)
-            ?? saveLine(draft, profile, filament),
-          item: (c) => profileOf(c, fid, pid), itemName, onItem: true,
-        });
-      },
+      save: () => configuration.save(editSave({ draft, filament, profile, table: table() })),
     };
     if (remove) {
-      const only = list(filament.profiles).length <= 1;
+      const off = removalOff(filament);
       spec.remove = {
         label: PROFILES_REMOVE,
-        off: only ? PROFILES_ONLY(filament.name) : null,
-        confirm: only ? null : {
+        off,
+        confirm: off ? null : {
           question: removeQuestion(filament, profile),
           yes: PROFILES_REMOVE_YES,
-          onYes: () => configuration.save({
-            apply: (differences, at) => removeProfile(differences, at.configuration, fid, pid),
-            line: removeLine(profile, filament),
-            item: (c) => profileOf(c, fid, pid), itemName, onItem: true,
-            then: { section: sectionId, screen: null },
-          }),
+          onYes: () => configuration.save({ ...profileRemoval({ filament, profile }), then: { section: filamentSectionId(filament.id), screen: null } }),
         },
       };
     }
@@ -344,20 +327,13 @@ export function createProfileScreens(deps = {}) {
       task: PROFILES_ADD,
       button: PROFILES_ADD_BUTTON,
       dirty: () => Boolean(typed.name.trim() || typed.purpose.trim()),
-      valid: () => Boolean(start()) && nameProblem(typed.name, filament, null) === null && purposeProblem(typed.purpose) === null,
+      valid: () => Boolean(start()) && profileReady(typed, filament, null),
       revert: () => {},
       save: () => {
         // one id for the press, so that Save again adds the same profile
         const id = newItemId();
-        const wanted = { name: typed.name.trim(), purpose: typed.purpose.trim(), from: typed.from };
         return configuration.save({
-          apply: (differences, now) => {
-            const f = filamentOf(now.configuration, fid);
-            const base = profileOf(now.configuration, fid, wanted.from) ?? list(f && f.profiles)[0] ?? {};
-            return addProfile(differences, now.configuration, fid, newProfileEntry({ id, name: wanted.name, purpose: wanted.purpose, from: base }));
-          },
-          line: addLine(wanted.name, filament),
-          item: (c) => filamentOf(c, fid), itemName: shownName(filament), onItem: false,
+          ...newProfileSave({ filament, id, name: typed.name, purpose: typed.purpose, from: typed.from }),
           then: { section: sectionId, screen: FILAMENT_SCREENS.profile, params: { filament: fid, profile: id } },
         });
       },
