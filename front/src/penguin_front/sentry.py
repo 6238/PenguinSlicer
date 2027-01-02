@@ -726,6 +726,7 @@ ROUTES = {
         "claude_signin_refused": Row(_claude_signin_refused, "claude sign-in refused"),
         "claude_connection": NONE, "claude_file": NONE, "claude_design_read": NONE,
         "claude_engine": NONE, "claude_reach_not_noted": ERROR,
+        "claude_sweep": NONE, "claude_sweep_failed": ERROR,
         "sign_in_failing": Row(_sign_in_failing, "sign-in failing"),
         "refused": Row(_refused, "refused"),
         "load": NONE,

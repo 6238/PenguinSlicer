@@ -45,6 +45,7 @@ BEHAVIOURS = {
     "makes the same call again with requestState once every file was taken": (BELIEVED, FILES_PAGE),
     "makes no second call when a file was not taken": (BELIEVED, FILES_PAGE),
     "may make the first call twice": (BELIEVED, FILES_PAGE),
+    "may never read an answer": (BELIEVED, FILES_PAGE),
     "asks after long work at the interval it is given": (BELIEVED, TASKS_PAGE),
 }
 
@@ -212,6 +213,10 @@ class Claude:
     # The protocol.
 
     def _post(self, method, params, token):
+        return self.send("POST", self.address, *self._request(method, params, token))
+
+    def _request(self, method, params, token):
+        """(the headers, the body) of a request of the protocol's."""
         self._id += 1
         headers = {"Content-Type": "application/json",
                    "Accept": "application/json, text/event-stream",
@@ -227,8 +232,20 @@ class Claude:
                 "io.modelcontextprotocol/protocolVersion": self.version,
                 "io.modelcontextprotocol/clientInfo": {"name": "claude-standin", "version": "1"},
                 "io.modelcontextprotocol/clientCapabilities": {"extensions": self.extensions}}}
-        return self.send("POST", self.address, headers, json.dumps(
-            {"jsonrpc": "2.0", "id": self._id, "method": method, "params": params}).encode())
+        return headers, json.dumps({"jsonrpc": "2.0", "id": self._id, "method": method,
+                                    "params": params}).encode()
+
+    def leave(self, method, params, until):
+        """Send a request over a real connection and close it after `until()`, its answer never
+        read."""
+        headers, body = self._request(method, params, self.tokens["access_token"])
+        at = urlsplit(self.address)
+        connection = http.client.HTTPConnection(at.hostname, at.port)
+        try:
+            connection.request("POST", at.path, body, headers)
+            until()
+        finally:
+            connection.close()
 
     def ask(self, method, params=None):
         """The result of one request, made again with new tokens after a 401."""

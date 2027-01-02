@@ -16,6 +16,7 @@ calls: the sign-in's check, files that come with a tool call, and work that is a
 
 import asyncio
 import json
+import socket
 import threading
 from contextlib import nullcontext
 
@@ -26,7 +27,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import RequestParams
 from pydantic import ConfigDict
 
-from . import claude_following, claude_users
+from . import claude_users
 from .claude_calls import Call, Calls, client_error, result_of
 from .claude_files import BadState
 from .claude_signin import challenge
@@ -118,6 +119,26 @@ def announced(arguments, names):
     if len({file["id"] for file in files}) < len(files):
         raise MCPError(INVALID_PARAMS, "Two files have the same id.")
     return files
+
+
+def gone_of(environ):
+    """What tells whether whoever asked has closed the connection. The web server itself tells it
+    only when it reads ahead on every connection, which would change how every request is served; so
+    its connection is looked at here, and nothing is taken from it."""
+    told = environ.get("waitress.client_disconnected")
+    if told is None:                         # another web server, as in the tests
+        return lambda: False
+    channel = told.__self__
+
+    def gone():
+        try:
+            return told() or channel.socket.recv(1, socket.MSG_PEEK | socket.MSG_DONTWAIT) == b""
+        except BlockingIOError:              # nothing sent, and not closed
+            return False
+        except OSError:
+            return True
+
+    return gone
 
 
 class ClaudeMcp:
@@ -291,8 +312,7 @@ class ClaudeMcp:
 
     def _call_of(self, environ, tool, arguments):
         return Call(found=environ[FOUND], tool=tool, arguments=arguments,
-                    began=self._ctx["clock"].now(),
-                    gone=environ.get("waitress.client_disconnected") or (lambda: False))
+                    began=self._ctx["clock"].now(), gone=gone_of(environ))
 
     def _not_through(self, environ, tool):
         """The refusal of a person who may not use the tools now, or None."""

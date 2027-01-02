@@ -38,6 +38,8 @@ LIMITS = {
     "penguin_front.server": ("FINISH_STORING_S", "CONNECTOR_ANSWERS_S", "FINISH_REQUESTS_S",
                              "FINISH_BACKGROUND_S", "DISPATCHER_S"),
     "penguin_front.slice_client": ("SLICE_TIMEOUT_S",),
+    "penguin_front.claude_engine": ("CALL_S",),
+    "penguin_front.claude_mcp": ("LIST_WAIT_S",),
     "penguin_slice.__main__": ("STOP_ANSWERS_S", "GATHER_BOUND_S"),
     "penguin_slice.slicer": ("DEFAULT_TIMEOUT_S", "STOP_GRACE_S", "ORCA_SWEEP_TIMEOUT_S"),
 }
