@@ -9,7 +9,8 @@ nothing until the next start. A folder with no connector version is right: each 
 answers "not found", and a Rust connector goes on with the code it has. A folder with half of
 one, or one whose bytes differ from its `version.json`, stops the start, and so does a signature
 (`version.json.minisig`) that is not valid. The folder's own `waiting/` holds the connector version that
-waits for a signature, when one does (connector_signing.py).
+waits for a signature, when one does, and its `waited/` the one that did until this deploy
+(connector_signing.py); nothing in those two ever stops the start.
 
 The program of one system may be of an earlier code than the others (`version.json`'s `earlier`):
 GitHub had no Mac free. It is served at its address, but left out of `files` in the answer of
@@ -37,6 +38,8 @@ VERSION_FILE = "version.json"
 SIGNATURE_FILE = "version.json.minisig"
 #: The folder of the one that waits for a signature, inside the folder of the one offered.
 WAITING = "waiting"
+#: The folder of the one that waited until this deploy, whose signature may have come during it.
+WAITED = "waited"
 #: The one other file the folder may hold.
 README = "README.md"
 CODE = re.compile(r"[0-9a-f]{12}")
@@ -155,7 +158,7 @@ def load(folder, keys=()):
 
     names = {d.file for d in DOWNLOADS}
     try:
-        found = {path.name for path in folder.iterdir()} - {README, WAITING}
+        found = {path.name for path in folder.iterdir()} - {README, WAITING, WAITED}
     except FileNotFoundError:
         raise SettingError(SETTING, f"there is no folder {folder}") from None
     if not found:

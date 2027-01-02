@@ -275,7 +275,7 @@ def test_the_contracts_example_of_the_report_is_what_the_folder_takes(tmp_path):
 
 # The deploy check's step, against the front server's own answers.
 
-def step(app, expected, mac=None, waiting=None):
+def step(app, expected, mac=None, waiting=()):
     out = io.StringIO()
     client = httpx.Client(transport=httpx.WSGITransport(app=app))
     check = deploy_check.Check("http://print.example.org", "1a2b3c4", out, client)
@@ -312,7 +312,7 @@ def test_the_deploy_check_reads_the_connector_version_it_is_given(tmp_path, cloc
     assert not good and f"naming '{CODE}', expected ba9876543210" in said
     assert not step(app, "none")[0]
     # The one that waited may have its signature by now.
-    assert step(app, "ba9876543210", waiting=CODE)[0]
+    assert step(app, "ba9876543210", waiting=["c" * 12, CODE])[0]
 
 
 def test_the_deploy_check_names_a_file_that_is_not_the_one_said(clock):

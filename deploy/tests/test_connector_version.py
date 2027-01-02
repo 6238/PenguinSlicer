@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from fakes import (FakeCloudflare, FakeConnectorBucket, FakeGit, FakeGitHub, FakeHosted,
-                   connector_files, version_name)
+                   built_at, connector_files, version_name)
 from penguin_deploy import connector_version, web
 from penguin_deploy.__main__ import main
 from penguin_deploy.cloudflare import CloudflareError
@@ -38,12 +38,13 @@ ENVIRON = {**SECRETS, "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "made-up-account"
 
 class Git(FakeGit):
     """Exports into a real folder, and remembers what was in it when the deploy was done:
-    `sent` the connector version to offer, `put_up` the one that waits for a signature."""
+    `sent` the connector version to offer, `put_up` the one that waits for a signature, `went_too` the
+    one that waited until then."""
 
     def __init__(self, tmp_path):
         super().__init__(CHANGES, main=[BEFORE, OLD, NEW, AFTER, SLICED])
-        self.connector, self.tmp_path = CONNECTOR, tmp_path
-        self.sent, self.put_up = [], []
+        self.connector, self.tmp_path, self.tip = CONNECTOR, tmp_path, AFTER
+        self.sent, self.put_up, self.went_too = [], [], []
         self.trees = 0
 
     def export(self, full):
@@ -54,7 +55,8 @@ class Git(FakeGit):
 
     def discard(self, tree):
         folder = tree / "front" / "connector-version"
-        for where, found in ((folder, self.sent), (folder / "waiting", self.put_up)):
+        for where, found in ((folder, self.sent), (folder / "waiting", self.put_up),
+                             (folder / "waited", self.went_too)):
             found.append({file.name: file.read_bytes() for file in where.glob("*")
                           if file.is_file()})
 
@@ -150,11 +152,31 @@ def test_before_the_first_signature_the_one_served_goes_on_being_offered(world):
     world.bucket.versions.clear()
     world.bucket.hold(FIRST, world.old)
     world.bucket.hold(TWO, world.new)
+    # Another under its name in the bucket is not what the addresses name.
+    world.bucket.hold(ONE, connector_files(FIRST, OLD, inside=b" another"))
     shipping = world.go(NEW, require=True)
     assert (shipping.code, shipping.waiting) == (FIRST, SECOND)
     [sent] = world.git.sent
     assert {k: v for k, v in sent.items() if k != "version.json"} == \
         {k: v for k, v in world.old.items() if k != "version.json"}
+
+
+def test_one_signed_before_and_lost_by_the_front_server_is_offered_again_by_the_next_deploy(world):
+    signed = connector_files(SECOND, NEW, signed=True)
+    world.bucket.hold(TWO, signed)
+    shipping = world.go(AFTER)
+    assert (shipping.code, shipping.waiting, world.checked) == (SECOND, None, [SECOND])
+    assert world.git.sent == [signed] and world.git.put_up == [{}]
+
+
+def test_the_one_that_waited_goes_too_since_it_may_be_signed_during_the_deploy(world):
+    world.hosted.waiting = connector_files(THIRD, NEW)
+    world.bucket.hold(version_name(THIRD, NEW), world.hosted.waiting)
+    world.bucket.hold(TWO, world.new)
+    shipping = world.go(AFTER)
+    assert (shipping.code, shipping.waiting) == (FIRST, SECOND)
+    assert shipping.may_be_signed == [SECOND, THIRD]
+    assert world.git.put_up == [world.new] and world.git.went_too == [world.hosted.waiting]
 
 
 def test_an_unsigned_one_gives_way_to_a_signed_one_of_the_bucket(world):
@@ -258,35 +280,39 @@ def test_results_github_no_longer_keeps_are_built_again_with_the_option(world):
     world.github.add_run(NEW, conclusion="failure", created_at="2026-12-01T00:00:00Z")
     assert "no longer keeps" in shipped_without(world)
     world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
-    # The build asked for runs on main's newest commit; its report names the commit asked for.
-    again = connector_files(SECOND, NEW, inside=b" built again")
-    world.github.on_ask = lambda commit: world.github.add_run(
-        commit, event="workflow_dispatch", head_sha=AFTER, files=again)
+    # The build asked for is of main's newest commit, which holds the same connector.
+    again = connector_files(SECOND, AFTER, built=built_at(NEW), inside=b" built again")
+    world.github.on_ask = lambda: world.github.add_run(
+        AFTER, event="workflow_dispatch", files=again)
     assert world.go(AFTER, require=True).waiting == SECOND
-    assert world.github.asked == [NEW] and world.git.put_up[-1] == again
+    assert world.github.asked == ["main"] and world.git.put_up[-1] == again
 
 
 def test_a_build_asked_for_that_fails_stops_the_deploy_and_none_is_asked_for_twice(world):
-    world.github.on_ask = lambda commit: world.github.add_run(
-        commit, event="workflow_dispatch", conclusion="failure")
+    world.github.on_ask = lambda: world.github.add_run(
+        AFTER, event="workflow_dispatch", conclusion="failure")
     assert "did not succeed" in stopped(world)
     world.github.runs.clear()
-    world.github.on_ask = lambda commit: None              # Asked for, and never seen.
+    world.github.on_ask = lambda: None                     # Asked for, and never seen.
     stopped(world)
-    assert world.github.asked == [NEW, NEW]
+    assert world.github.asked == ["main", "main"]
+
+
+def test_no_build_is_asked_for_once_main_holds_a_later_connector(world):
+    world.git.tip = BRANCH
+    assert "that holds a later one" in stopped(world) and world.github.asked == []
 
 
 def test_a_request_for_a_build_that_github_does_not_take_stops_the_deploy(world):
-    def lost(commit):
+    def lost():
         raise web.WebError(None, "timed out")
 
     world.github.on_ask = lost
     assert "GitHub did not answer" in stopped(world)
 
 
-def test_a_hand_asked_build_naming_another_commit_in_its_report_is_refused(world):
-    world.github.add_run(NEW, event="workflow_dispatch", head_sha=AFTER,
-                         files=connector_files(SECOND, OLD))
+def test_a_hand_asked_build_whose_report_names_another_commit_than_its_own_is_refused(world):
+    world.github.add_run(AFTER, event="workflow_dispatch", files=world.new)
     assert "was refused: the build's report names another commit" in stopped(world)
 
 
@@ -366,10 +392,10 @@ def test_a_build_without_its_mac_past_githubs_day_is_built_whole_again_not_half(
     run = world.github.add_run_without_mac(NEW, world.new)
     for kept in world.github.artifacts[run["id"]]:
         kept["expired"] = True
-    world.github.on_ask = lambda commit: world.github.add_run(
-        commit, event="workflow_dispatch", head_sha=AFTER, files=world.new)
+    world.github.on_ask = lambda: world.github.add_run(
+        AFTER, event="workflow_dispatch", files=connector_files(SECOND, AFTER, built=built_at(NEW)))
     assert world.go(NEW, require=True).waiting == SECOND
-    assert world.github.asked == [NEW] and world.github.again == []
+    assert world.github.asked == ["main"] and world.github.again == []
 
 
 # What is offered already.
@@ -645,7 +671,7 @@ def test_a_failed_walk_a_busy_slicer_and_the_option_keep_their_own_statuses(worl
 def test_the_command_makes_its_own_and_asks_the_check_for_what_it_ships(world, monkeypatch):
     given = []
     monkeypatch.setattr("penguin_deploy.deploy.run_check",
-                        lambda *args, **kwargs: given.append(kwargs["connector"] + " " + kwargs["waiting"]) or 0)
+                        lambda *args, **kwargs: given.append(f"{kwargs['connector']} {kwargs['waiting']}") or 0)
     monkeypatch.setitem(ConnectorVersions.__init__.__kwdefaults__, "fetch", world.hosted)
     monkeypatch.setitem(Bucket.__init__.__kwdefaults__, "run", world.bucket)
     monkeypatch.setitem(GitHub.__init__.__kwdefaults__, "fetch", world.github)
@@ -655,5 +681,5 @@ def test_the_command_makes_its_own_and_asks_the_check_for_what_it_ships(world, m
                 clients=(world.railway, world.cloudflare), git=world.git,
                 walk=lambda railway: 0, found=lambda tool: True, clock=world.clock,
                 sleep=world.clock.sleep, settings=SETTINGS) == 0
-    assert given == [f"{FIRST} {SECOND}"]
+    assert given == [f"{FIRST} {[SECOND]}"]
     assert not any(secret in out.getvalue() for secret in SECRETS.values())

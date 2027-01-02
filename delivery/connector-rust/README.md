@@ -234,10 +234,9 @@ gives a new one, and so a new connector version. The build time is the time of t
 on the first-parent line that changed the folder. Neither depends on the computer that builds.
 
 [The build workflow](../../.github/workflows/connector.yml) calls `scripts/build.sh <system>
---release` on a computer of each system and then `scripts/pack.py`, for commits however old, so the
-form of those two calls does not change. A job beside them runs `scripts/harness.sh` on a Mac and on Linux; it installs
+--release` on a computer of each system and then `scripts/pack.py`. A job beside them runs `scripts/harness.sh` on a Mac and on Linux; it installs
 Python packages, so it makes no released file. The workflow starts for a change to any file the tests here read,
-which `tests/test_workflow.py` holds. For a build of `main`, one more job has GitHub attest `version.json`
+which `tests/test_workflow.py` holds. A run builds the commit it runs at and no other. For a build of `main`, one more job has GitHub attest `version.json`
 (`gh attestation verify`), which the owner's script checks before it signs. The files themselves are signed with
 nobody's name; `scripts/build.sh` has the place for it.
 

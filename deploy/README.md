@@ -113,7 +113,9 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
 
 - **Two are shipped.** The one **offered** is signed by the owner, and is what downloads and updates give. The
   commit's own **waits for a signature** in the folder's `waiting/` while it is newer than that, until the owner
-  has signed it ([below](#signing-a-connector-version)).
+  has signed it ([below](#signing-a-connector-version)). When it replaces another that waits, that one goes too, in
+  `waited/`: its signature may come while the deploy runs, and the new front server then offers it. One that
+  the bucket holds with its signature is offered at once.
 - **Which one is the commit's own.** Its code id is the first twelve digits of git's hash of
   `delivery/connector-rust/` at the commit, and its build time that of the last commit that changed the folder.
   In the bucket it is named by both, so code that comes back by undoing a change is another connector version. It is put
@@ -132,8 +134,9 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
   cannot be stored are not shipped.
 - **Which build is accepted** (`penguin_deploy/github.py`): a run of
   [the workflow](../.github/workflows/connector.yml) from this repository's own `main`, started by a
-  push or by a request that names the commit; it succeeded; its commit is on `main`; the results
-  match the digest GitHub gives; the report names the commit, the code id and the build time; every file has the
+  push or by a request; it succeeded; it ran at the commit that last changed the folder, or at a later one of `main`
+  with the same folder; the results
+  match the digest GitHub gives; the report names the commit the run was at, the code id and the build time; every file has the
   report's size and SHA-256, and each program carries that code id and no other. When several runs
   are of the commit, an accepted one is taken, else the newest speaks for them.
 - **When the commit's own cannot be had**, the front server ships with the one offered now, and the one that waits
@@ -142,7 +145,9 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
   front server ship with none to offer, which a line beginning `WARNING` says.
 - **`--require-connector`** stops with status 1, before either service is touched, unless the
   commit's own can be had. It waits at most 30 minutes for a build that is running, asking every
-  30 seconds, and asks GitHub for a build once when there is none or its results are gone. A build
+  30 seconds, and asks GitHub for a build once when there is none or its results are gone. Such a build is of
+  `main`'s newest commit, since the workflow builds only the commit it runs at; when that one holds a later
+  printer connector, none is asked for. A build
   that failed only because GitHub had no computer free for a job is asked for again, at most three
   times. Any other failed build is not asked for again: run it again at GitHub, then deploy again.
 - **Without a Mac.** A build for which GitHub had no Mac free is never used in part. With `--require-connector` the
@@ -167,8 +172,9 @@ arguments:
 ~/sign-connector.sh
 ```
 
-It says which connector version waits, or that none does; has GitHub confirm that it built this from `main`; prints the
-build time and the address of the changes since the one signed last; lets minisign ask for the
+It says which connector version waits, or that none does; has GitHub confirm that `connector.yml` built this on `main`, and
+at which commit; refuses one that names another commit, or a build time still to come; prints the
+build time and the address of all changes since the one signed last, those to the workflow among them; lets minisign ask for the
 password; sends the signature, and prints PenguinSlicer's one-line answer. The password and the key are seen
 by minisign alone. It keeps the commit it signed last in `~/.minisign/penguinslicer-last-signed`.
 
@@ -192,7 +198,8 @@ Keep a backup of the key file, and the password, where neither will be lost: nob
 
 Its test (`tests/test_sign_connector.py`) has stand-ins for minisign, `gh`, `curl` and macOS's `date`. On Sat
 2027-01-02 it was also run by hand with the real minisign 2.0.1 against a real front server on one Linux machine.
-It has not yet run on a Mac, nor met a real attestation.
+It has not yet run on a Mac, nor met a real attestation of this workflow. What it asks of `gh` was tried that day on an
+attested file of another public repository.
 
 ## Sentry
 

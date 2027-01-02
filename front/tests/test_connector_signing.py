@@ -2,8 +2,6 @@
 (penguin_front/connector_signing.py; contracts/wizard-front-server.md, "The signature of a connector
 version")."""
 
-import json
-
 import pytest
 
 from penguin_front.buckets import BucketUnavailable
@@ -137,9 +135,40 @@ def test_a_version_offered_with_a_bad_signature_and_keys_of_another_form_stop_th
     read_keys(CHECKOUT / "delivery" / "connector-rust" / "public-keys.txt")
 
 
-def test_a_waiting_version_that_is_not_whole_stops_the_start(tmp_path, clock):
+@pytest.mark.parametrize("name, data", [
+    ("mac", b"half"), ("version.json", b"{"), ("version.json.minisig", b"not a signature")])
+def test_nothing_that_waits_stops_the_start_or_what_is_offered(tmp_path, clock, name, data):
     folder = folders(tmp_path)
-    (folder / "waiting" / "mac").unlink()
-    with pytest.raises(SettingError, match="mac is missing"):
-        start(tmp_path, clock, folder)
-    assert json.loads((folder / "waiting" / "version.json").read_bytes())["code"] == NEWER
+    (folder / "waiting" / name).write_bytes(data)
+    app = start(tmp_path, clock, folder)
+    assert offers(app) == CODE
+    assert app.test_client().get("/connector/waiting").status_code == 204
+
+
+def test_one_that_waits_with_its_signature_beside_it_is_offered_at_the_start(tmp_path, clock):
+    folder = folders(tmp_path)
+    waiting = folder / "waiting"
+    (waiting / "version.json.minisig").write_bytes(signed_by("ours", waiting))
+    assert offers(start(tmp_path, clock, folder)) == NEWER
+
+
+def test_a_signature_taken_while_a_deploy_ran_is_used_by_the_front_server_after_it(tmp_path, clock):
+    for name in ("before", "after"):
+        (tmp_path / name).mkdir()
+    before = start(tmp_path, clock, folders(tmp_path / "before"))
+    signed = signed_by("ours", tmp_path / "before" / "version" / "waiting")
+    # The deploy brings a newer one to wait, and the one that waited until now.
+    folder = folders(tmp_path / "after", waits=False)
+    newest = "c" * 12
+    make_version(folder / "waiting", code=newest, built="2026-12-25T16:00:00Z")
+    make_version(folder / "waited", NEWER_FILES, code=NEWER, built=NEWER_BUILT)
+    after = start(tmp_path, clock, folder)
+    assert offers(after) == CODE
+    assert before.test_client().post("/connector/waiting", data=signed).status_code == 200
+    versions = after.extensions[EXTENSION]["connector_files"].versions
+    versions.look()
+    assert offers(after) == NEWER and versions.waiting.code == newest
+    # Once the newest is offered, no earlier one takes its place.
+    after.test_client().post("/connector/waiting", data=signed_by("ours", folder / "waiting"))
+    versions.look()
+    assert offers(after) == newest

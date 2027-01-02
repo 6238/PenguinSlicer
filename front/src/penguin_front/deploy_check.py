@@ -253,10 +253,10 @@ class Check:
                     (f" with Cache-Control {cache!r}" if asset.status_code == 200 else "")
                     + ", expected 200 with a year's cache"))
 
-    def connector(self, expected, mac=None, waiting=None):
+    def connector(self, expected, mac=None, waiting=()):
         """The connector version `expected`, a code id, or "none"; `mac` the earlier code the Mac's
-        program is of, None when it is of `expected` too; `waiting` the code id of the one that waits
-        for a signature, which may have come by now."""
+        program is of, None when it is of `expected` too; `waiting` the code ids of those
+        whose signature may have come by now."""
         answer = self.ask("connector", "GET", "/connector/current")
         if answer is None:
             return
@@ -270,8 +270,8 @@ class Check:
             code, files = said.get("code"), said.get("files")
         except (ValueError, AttributeError):
             code, files = None, None
-        if waiting is not None and code == waiting:
-            expected, mac = waiting, None
+        if code in waiting:
+            expected, mac = code, None
         if code != expected or not isinstance(files, dict) or not self._versioned(answer):
             self.say("connector", False, f"GET /connector/current answered {answer.status_code} "
                                          f"naming {code!r:.40}, expected {expected}")
@@ -461,7 +461,7 @@ def parser():
     parse.add_argument("--connector-mac",
                        help="the earlier code id the Mac's program is expected to be of, when it "
                             "is not of the connector version's")
-    parse.add_argument("--connector-waiting",
+    parse.add_argument("--connector-waiting", action="append", default=[],
                        help="the code id of the connector version that waits for a signature, which "
                             "is offered instead once it has one")
     parse.add_argument("--wait-s", type=float, default=150)

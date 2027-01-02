@@ -164,7 +164,7 @@ def run_credentials_check(settings, environ, *, run=subprocess.run,
 
 
 def run_check(settings, commits, environ, *, whole=False, connector=None, mac=None,
-              waiting=None, run=subprocess.run, front=config.REPOSITORY / "front"):
+              waiting=(), run=subprocess.run, front=config.REPOSITORY / "front"):
     """The deploy check (the front server's `check-deploy`), given the commit each service
     runs, and the connector version to be served (`connector`, a code id or "none"; None asks
     nothing of it; `mac` the earlier code its Mac program is of, if any; `waiting` the one that waits for a
@@ -180,6 +180,6 @@ def run_check(settings, commits, environ, *, whole=False, connector=None, mac=No
                 "--expect-slice", commits[SLICE], *(["--whole"] if whole else []),
                 *(["--connector-version", connector] if connector else []),
                 *(["--connector-mac", mac] if mac else []),
-                *(["--connector-waiting", waiting] if waiting else [])],
+                *(word for code in waiting for word in ("--connector-waiting", code))],
                env=child, stdout=sys.stdout, stderr=sys.stderr)
     return done.returncode

@@ -2,7 +2,10 @@
 # file that `minisign -G -E` writes. Every printer connector and the front server take a connector version only
 # with a signature by one of them (README.md, "Signing").
 #
-# A key is added here before the first connector version signed with it alone, and taken out only
-# once the connector version offered is signed with another of these.
+# To add or change a key, in this order, or every printer connector in use is left behind for good:
+#   1. Add the new key on a line of its own and keep the old one. Release it.
+#   2. Sign THAT connector version with the OLD key: the printer connectors in use know no other.
+#   3. Once they have taken it, sign the next ones with the new key.
+#   4. Take the old key out only once the connector version offered is signed with the new one.
 #
 # There is none yet. No printer connector is built for release before there is one.

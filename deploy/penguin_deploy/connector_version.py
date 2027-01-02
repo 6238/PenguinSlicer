@@ -53,8 +53,9 @@ ABILITY = re.compile(r"[a-z][a-z0-9_]{0,63}")
 ADDRESSES = {"mac": "mac", "mac.zip": "mac.zip", "windows": "windows.exe", "linux": "linux",
              "names.json": "names.json"}
 FOLDER = "front/connector-version"
-#: In that folder, the connector version that waits for a signature; in each, the signature.
-WAITING = "waiting"
+#: In that folder, the connector version that waits for a signature, and the one that did until this
+#: deploy; in each, the signature.
+WAITING, WAITED = "waiting", "waited"
 SIGNATURE = "version.json.minisig"
 #: The status of a deploy that passed and did not ship its commit's own connector version.
 NOT_ITS_OWN = 4
@@ -184,7 +185,8 @@ class Shipping:
     server for them; `code` the one offered once the deploy is done (None for none, or not known);
     `known` whether `code` is known, so that the deploy check can ask for it; `folder` its
     files, when the front server is deployed with one; `waiting` the code id of the one that waits
-    for a signature, `waiting_folder` its files; `short` why the commit's own is neither; `mac` the
+    for a signature, `waiting_folder` its files; `waited` and `waited_folder` the
+    same of the one that waited until now, whose signature may come while the deploy runs; `short` why the commit's own is neither; `mac` the
     earlier code the Mac's program offered is of, None when that is of `code` too, which only an
     unsigned one of before can be."""
     front: bool
@@ -193,6 +195,8 @@ class Shipping:
     folder: Path | None = None
     waiting: str | None = None
     waiting_folder: Path | None = None
+    waited: str | None = None
+    waited_folder: Path | None = None
     short: str | None = None
     mac: str | None = None
 
@@ -200,6 +204,11 @@ class Shipping:
     def expected(self):
         """What the deploy check is told to find, None to ask nothing."""
         return (self.code or "none") if self.known else None
+
+    @property
+    def may_be_signed(self):
+        """The code ids of those that are offered instead once their signature has come."""
+        return [code for code in (self.waiting, self.waited) if code]
 
 
 @dataclass(frozen=True)
@@ -283,11 +292,17 @@ class ConnectorVersions:
                 "waits for a signature already" if own else f"nothing to do, since {why}"))
             return Shipping(False, served and served.code, known=answered,
                             waiting=own and own.code, mac=_mac_of(current))
-        waiting = short = None
+        waiting = waited = short = None
         if own:
             try:
                 waiting = self._find(own, full)
-                self._say(f"connector version {wanted}: found, and waits for a signature")
+                if (waiting / SIGNATURE).exists():
+                    self._say(f"connector version {wanted}: found with its signature, and offered")
+                    folder, waiting = waiting, None
+                else:
+                    self._say(f"connector version {wanted}: found, and waits for a signature")
+                    if waits not in (None, own):
+                        waited = self._still(waits, "goes too, in case it is signed meanwhile")
             except NotHad as exc:
                 short = str(exc)
                 if self._require:
@@ -299,13 +314,13 @@ class ConnectorVersions:
                     self._say("the front server is not deployed for it")
                     return Shipping(False, served and served.code, known=answered, short=short,
                                     waiting=waits and waits.code, mac=_mac_of(current))
-                waiting = self._still(waits)
+                waiting = self._still(waits, "goes on waiting for a signature")
         if folder is None and answered and served:
             folder = self._offered(current)
         report = _report(folder) if folder else {}
         return Shipping(True, report.get("code"), folder=folder, short=short,
                         waiting=waiting and _report(waiting)["code"], waiting_folder=waiting,
-                        mac=_mac_of(report))
+                        waited=waited and waits.code, waited_folder=waited, mac=_mac_of(report))
 
     def _own(self, full, offered):
         """`(the commit's own `Version` when it is to wait for a signature, why or why not)`, given the
@@ -341,8 +356,8 @@ class ConnectorVersions:
         `NotHad` when it cannot be, `NoMac` when only for want of a Mac."""
         self._find(Version(self._git.connector_code(full), self._git.connector_built(full)), full)
 
-    def _still(self, waits):
-        """The files of the connector version that waits now, or None."""
+    def _still(self, waits, said):
+        """The files of the connector version that waits at the front server now, or None."""
         if waits is None:
             return None
         try:
@@ -351,7 +366,7 @@ class ConnectorVersions:
             self._say(f"connector version {waits.code}, which waits for a signature, cannot be had "
                       f"either: {exc or 'it is not in the connector bucket'}")
             return None
-        self._say(f"connector version {waits.code} goes on waiting for a signature")
+        self._say(f"connector version {waits.code} {said}")
         return folder
 
     def _offered(self, current):
@@ -464,12 +479,8 @@ class ConnectorVersions:
 
     @_stops_no_deploy
     def _served_files(self, current):
-        """The files of the unsigned connector version served now: from the connector bucket, else
-        from PenguinSlicer's own download addresses, held to the SHA-256 given there."""
-        try:
-            return self._from_bucket(_version_of(current))
-        except (Absent, NotHad):
-            pass
+        """The files of the unsigned connector version served now: from PenguinSlicer's own download
+        addresses, held to the SHA-256 given there."""
         files, mac = self._downloaded(current), current.get("earlier", {}).get("mac")
         earlier = {"earlier": {"mac": {k: mac[k] for k in ("code", "built")}}} if mac else {}
         report = {"format": github_module.FORMAT, "code": current["code"],
@@ -541,9 +552,14 @@ class ConnectorVersions:
     def _ask_again(self, run, commit, mac_alone):
         # Past a day a job run again finds nothing of the other systems to pack: a new build then.
         if mac_alone and not self._github.keeps_the_others(run):
-            self._github.ask_for_build(commit)
+            self._ask_for_build(commit)
         else:
             self._github.run_again(run["id"])
+
+    def _ask_for_build(self, commit):
+        if self._git.connector_commit(self._git.main_tip()) != commit:
+            raise NotHad("GitHub builds main's newest commit alone, and that holds a later one")
+        self._github.ask_for_build()
 
     def _built(self, version, full):
         """The files of the accepted build, waited for and asked for with the option only. `NoMac`
@@ -568,11 +584,11 @@ class ConnectorVersions:
                 raise NotHad(why if state == "no_computer" else found)
             if state == "gone" and not asked:
                 try:
-                    self._github.ask_for_build(commit)
+                    self._ask_for_build(commit)
                 except GitHubError as exc:
                     raise NotHad(str(exc)) from None
                 asked = True
-                self._say(f"connector version {code}: asked GitHub to build {commit[:12]}")
+                self._say(f"connector version {code}: asked GitHub to build it again")
             if state == "no_computer":
                 # Its number and its attempt: one asked for again is a moment in being seen so.
                 attempt = (run["id"], run.get("run_attempt"))
@@ -611,16 +627,16 @@ class ConnectorVersions:
         build failed or gave results refused; "gone", no build has results GitHub still keeps;
         and "no_computer" with the run, its reason and whether only Macs were missing: GitHub had no
         computer free for a job of the newest build, and nothing else failed."""
-        on_main = {commit: True}
+        known = {commit: True}
 
-        def is_on_main(head):
-            if head not in on_main:
-                on_main[head] = re.fullmatch(r"[0-9a-f]{40}", head) is not None \
-                    and self._git.on_main(head)
-            return on_main[head]
+        def of_main(head):
+            if head not in known:
+                known[head] = re.fullmatch(r"[0-9a-f]{40}", head) is not None \
+                    and self._git.on_main(head) and self._git.connector_commit(head) == commit
+            return known[head]
 
         runs = [run for run in self._github.runs(commit)
-                if refusal(run, commit, is_on_main) is None]
+                if refusal(run, commit, of_main) is None]
         states = []
         for run in sorted(runs, key=lambda run: str(run.get("created_at")), reverse=True):
             name = f"GitHub's build {run.get('id')} of {commit[:12]}"
@@ -636,7 +652,7 @@ class ConnectorVersions:
             else:
                 try:
                     return "accepted", accepted_files(self._github.results(run), *version,
-                                                      commit)
+                                                      run["head_sha"])
                 except Gone:
                     states.append(("gone", f"GitHub no longer keeps the results of {name}"))
                 except NotAccepted as exc:
@@ -650,7 +666,8 @@ class ConnectorVersions:
         """Put the files among those sent to Railway."""
         folder = Path(tree) / FOLDER
         for found, where in ((self.shipping.folder, folder),
-                             (self.shipping.waiting_folder, folder / WAITING)):
+                             (self.shipping.waiting_folder, folder / WAITING),
+                             (self.shipping.waited_folder, folder / WAITED)):
             if found is not None:
                 where.mkdir(parents=True, exist_ok=True)
                 for file in found.iterdir():
@@ -659,7 +676,8 @@ class ConnectorVersions:
     def clear_up(self):
         """After a deploy that shipped a connector version: delete all but the newest `KEPT` and
         those shipped. A failure is said and stops nothing."""
-        shipped = [each for each in (self.shipping.folder, self.shipping.waiting_folder) if each]
+        shipped = [each for each in (self.shipping.folder, self.shipping.waiting_folder,
+                                     self.shipping.waited_folder) if each]
         if not shipped:
             return
         try:

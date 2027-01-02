@@ -266,7 +266,7 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             whole=setup_module.owner_values_complete(settings, environ),
             connector=connector.shipping.expected if connector else None,
             mac=connector.shipping.mac if connector else None,
-            waiting=connector.shipping.waiting if connector else None))
+            waiting=connector.shipping.may_be_signed if connector else ()))
         try_credentials = try_credentials or (
             lambda: deploy_module.run_credentials_check(settings, environ))
         walk = walk or (lambda client: walk_module.walk(settings, client, environ, say=say))
@@ -420,7 +420,8 @@ def _release(args, settings, environ, railway, cloudflare, git, walk, say, redac
             lambda commits: deploy_module.run_check(settings, commits, environ, whole=True,
                                                     connector=connector.shipping.expected,
                                                     mac=connector.shipping.mac,
-                                                    waiting=connector.shipping.waiting, run=quietly),
+                                                    waiting=connector.shipping.may_be_signed,
+                                                    run=quietly),
             walk or (lambda client: walk_module.walk(settings, client, environ, say=say)),
             say, redactor, opener=opener, now=now, clock=clock, sleep=sleep, connector=connector)
         return status, connector.shipping

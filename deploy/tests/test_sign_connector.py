@@ -32,6 +32,7 @@ here, given = pathlib.Path(__file__).parent, sys.argv[1:]
 body = given[given.index("--data-binary") + 1] if "--data-binary" in given else None
 with open(here / "asked", "a") as asked:
     print("POST" if body else "GET", given[-1], file=asked)
+assert given[given.index("--max-filesize") + 1] == "65536"
 waiting, out = here / "waiting", pathlib.Path(given[given.index("-o") + 1])
 if body is None:
     status = (here / "status").read_text()
@@ -41,23 +42,28 @@ else:
     (here / "sent").write_text(sent)
     right = sent.endswith(waiting.read_text()) and not (here / "refuses").exists()
     status = "200" if right else "400"
-    out.write_text("PenguinSlicer now offers it." if right else "The signature is not valid.")
+    out.write_text("PenguinSlicer now offers it." if right else "The \\x1b[2Jsignature\\x07 is not valid.")
 print(status, end="")
 """
+#: GitHub's certificate names the commit `certified`. SEEN with gh 2.101.0 on a file of cli/cli's (Sat
+#: 2027-01-02): the field's name; the whole identity taken, and refused with `Trunk` for `trunk`.
 GH = """
 import pathlib, sys
 here = pathlib.Path(__file__).parent
 (here / "verified").write_text(" ".join(sys.argv[1:]))
-same = (here / "attested").read_text() == pathlib.Path(sys.argv[3]).read_text()
-sys.exit(0 if same else "gh: no attestation")
+if (here / "attested").read_text() != pathlib.Path(sys.argv[3]).read_text():
+    sys.exit("gh: no attestation")
+print((here / "certified").read_text())
 """
-#: macOS's date in the two forms the script uses, in a place at UTC-8 (BELIEVED: its manual).
+#: macOS's date in the three forms the script uses, in a place at UTC-8 (BELIEVED: its manual).
 DATE = """
 import calendar, sys, time
 given = sys.argv[1:]
 if given[:3] == ["-j", "-u", "-f"]:
     assert given[5] == "+%s"
     print(calendar.timegm(time.strptime(given[4], given[3])))
+elif given == ["+%s"]:
+    print(calendar.timegm((2026, 12, 30, 0, 0, 0)))
 else:
     assert given[0] == "-r"
     print(time.strftime(given[2][1:], time.gmtime(int(given[1]) - 8 * 3600)))
@@ -79,10 +85,12 @@ class Mac:
             file.chmod(0o755)
         self.waits(STATEMENT)
 
-    def waits(self, statement, *, status="200", attested=None):
+    def waits(self, statement, *, status="200", attested=None, certified=None):
         (self.folder / "waiting").write_text(statement)
         (self.folder / "status").write_text(status)
         (self.folder / "attested").write_text(attested or statement)
+        (self.folder / "certified").write_text(
+            certified if certified is not None else json.loads(statement or "{}").get("commit", ""))
 
     def sign(self, typed="made up words"):
         done = subprocess.run(
@@ -101,14 +109,16 @@ def test_what_waits_is_shown_signed_sent_and_offered(tmp_path):
     done = mac.sign()
     assert done.returncode == 0, done.stderr
     assert f"Connector version {CODE}, built Tue 2026-12-29 08:20." in done.stdout
-    assert f"https://github.com/6238/PenguinSlicer/commits/{COMMIT}/delivery/connector-rust\n" \
+    assert f"https://github.com/6238/PenguinSlicer/commits/{COMMIT}\n" \
         in done.stdout
     assert done.stdout.endswith("PenguinSlicer now offers it.\n")
     assert (tmp_path / "asked").read_text() == f"GET {WAITING}\nPOST {WAITING}\n"
     assert (tmp_path / "sent").read_text() == f"signed by 7: {STATEMENT}"
     assert (tmp_path / "verified").read_text() == (
-        "attestation verify version.json --repo 6238/PenguinSlicer --signer-workflow "
-        "6238/PenguinSlicer/.github/workflows/connector.yml --source-ref refs/heads/main")
+        "attestation verify version.json --repo 6238/PenguinSlicer --cert-identity "
+        "https://github.com/6238/PenguinSlicer/.github/workflows/connector.yml@refs/heads/main "
+        "--format json --jq "
+        ".[0].verificationResult.signature.certificate.sourceRepositoryDigest")
     assert "made up words" not in done.stdout + done.stderr
 
 
@@ -129,6 +139,9 @@ def test_when_nothing_waits_it_says_so(tmp_path):
 
 @pytest.mark.parametrize("given, said", [
     ({"attested": "what GitHub built"}, "GitHub does not confirm"),
+    # Built by another commit's workflow than the one whose changes would be shown.
+    ({"certified": "b" * 40}, "GitHub does not confirm"),
+    ({"certified": ""}, "GitHub does not confirm"),
     ({"status": "502"}, "PenguinSlicer answered 502")])
 def test_nothing_is_signed_that_github_did_not_build_or_the_server_did_not_give(
         tmp_path, given, said):
@@ -138,14 +151,21 @@ def test_nothing_is_signed_that_github_did_not_build_or_the_server_did_not_give(
     assert done.returncode == 1 and said in done.stderr and not mac.sent()
 
 
+def test_a_build_time_still_to_come_is_not_signed(tmp_path):
+    mac = Mac(tmp_path)
+    mac.waits(STATEMENT.replace("2026-12-29T16", "2036-12-29T16"))
+    done = mac.sign()
+    assert done.returncode == 1 and "is still to come" in done.stderr and not mac.sent()
+
+
 def test_a_password_that_is_not_taken_sends_nothing(tmp_path):
     mac = Mac(tmp_path)
     assert mac.sign(typed="").returncode != 0 and not mac.sent()
 
 
-def test_a_refused_signature_is_said_and_not_remembered_as_signed(tmp_path):
+def test_a_refused_signature_is_said_in_plain_text_and_not_remembered_as_signed(tmp_path):
     mac = Mac(tmp_path)
     (tmp_path / "refuses").write_text("")
     done = mac.sign()
-    assert done.returncode == 1 and done.stdout.endswith("The signature is not valid.\n")
+    assert done.returncode == 1 and done.stdout.endswith("The [2Jsignature is not valid.\n")
     assert not (mac.keys / "penguinslicer-last-signed").exists()

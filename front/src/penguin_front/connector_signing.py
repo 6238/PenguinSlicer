@@ -72,12 +72,13 @@ def checked(statement, signature, keys):
 
 
 class Versions:
-    """The connector version offered, and the one that waits for a signature; None for neither."""
+    """The connector version offered, the one that waits for a signature, and the one that waited until
+    the last deploy, whose signature may have been taken while it ran; None for none."""
 
-    def __init__(self, offered, waiting, *, keys, bucket, log):
+    def __init__(self, offered, waiting, waited=None, *, keys, bucket, log):
         self._keys, self._bucket, self._log = keys, bucket, log
         self._changing = threading.Lock()
-        self.offered, self.waiting = offered, waiting
+        self.offered, self.waiting, self.waited = offered, waiting, waited
 
     def __bool__(self):
         return bool(self.offered or self.waiting)
@@ -87,18 +88,18 @@ class Versions:
         return None if offered is None else offered.abilities_on(os)
 
     def look(self):
-        """Offer the version that waits, once its signature is in the state bucket."""
-        waiting = self.waiting
-        if waiting is None:
-            return
-        try:
-            signature, _marker = self._bucket.get(_name(waiting))
-            self._offer(waiting, checked(waiting.statement, signature, self._keys))
-        except NotFound:
-            return
-        except (BucketUnavailable, NotValid) as exc:
-            self._log.write("connector_signature_not_read", code_of=waiting.code,
-                            detail=str(exc) or "it is not valid")
+        """Offer a version that is not offered yet once its signature is there: in the state bucket, or
+        beside it as the deploy brought it."""
+        for version in filter(None, (self.waiting, self.waited)):
+            try:
+                signature = version.signature.encode() if version.signature else \
+                    self._bucket.get(_name(version))[0]
+                self._offer(version, checked(version.statement, signature, self._keys))
+            except NotFound:
+                continue
+            except (BucketUnavailable, NotValid) as exc:
+                self._log.write("connector_signature_not_read", code_of=version.code,
+                                detail=str(exc) or "it is not valid")
 
     def accept(self, waiting, signature):
         """Keep the signature of the version that waits, and offer that version. `NotValid`,
@@ -107,12 +108,16 @@ class Versions:
         self._bucket.put(_name(waiting), signature.encode())
         self._offer(waiting, signature)
 
-    def _offer(self, waiting, signature):
+    def _offer(self, version, signature):
         with self._changing:
-            if self.waiting is not waiting:
+            if version is self.waiting:
+                self.waiting = self.waited = None
+            elif version is self.waited:
+                self.waited = None
+            else:
                 return
-            self.offered, self.waiting = replace(waiting, signature=signature), None
-        self._log.write("connector_version_offered", code_of=waiting.code, built=waiting.built)
+            self.offered = replace(version, signature=signature)
+        self._log.write("connector_version_offered", code_of=version.code, built=version.built)
 
 
 def _name(version):

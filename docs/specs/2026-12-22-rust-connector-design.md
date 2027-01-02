@@ -290,13 +290,14 @@ flowchart TB
 - **A release never waits for a signature.** It goes out with the signed connector version offered
   already, and its last line names the one that waits. People who download the program meanwhile get the
   signed one.
-- **The owner's script** has GitHub confirm that its own build of `main` made the statement, shows
-  the address of the changes, signs, and sends the signature. So neither the front server nor the connector
+- **The owner's script** has GitHub confirm that its own build of `main` made the statement, and at which
+  commit; refuses a build time still to come; shows the address of all changes up to that commit, to the
+  program and to the workflow; signs, and sends the signature. So neither the front server nor the connector
   bucket can have it sign anything else. It is one file, kept on the owner's computer, and never updates
   itself.
 - **The signature needs no sign-in,** since the front server checks it with the same public keys. It keeps it in
   the state bucket, offers the connector version from then on without another release, and does so after a restart.
-  The next deploy stores the signature beside the files in the connector bucket.
+  One signed while a deploy replaces it is offered by the new front server too. The next deploy stores the signature beside the files in the connector bucket.
 - **Several public keys** may be built in, and any one suffices, so a key can be replaced. A build for
   release fails while there is none.
 
@@ -338,24 +339,26 @@ says, and a test holds it to these:
 - it may read the repository and nothing else (`permissions: contents: read`), and holds no
   credential of PenguinSlicer's. One job alone may also have GitHub attest the build's report; it runs only for
   `main`, never for a pull request, and runs no code of the repository's or of a library's;
-- it starts only on a push to `main`, on a pull request, and on a request that names a commit
+- it starts only on a push to `main`, on a pull request, and on a request
   (`push`, `pull_request`, `workflow_dispatch`), never on `pull_request_target` or `workflow_run`;
 - every action it uses is named by its full commit;
 - the libraries are the ones in the lock file, and a build that would change it fails;
-- it only checks out a commit and calls the scripts in the Rust connector's folder. The tests that need
+- a run builds the commit it runs at and no other, so GitHub's attestation, which names that commit, covers
+  the program's code and the workflow that built it;
+- it only checks out that commit and calls the scripts in the Rust connector's folder. The tests that need
   Python packages run in a job of their own, which makes no file that is released.
 
 ### Which build is accepted
 
 Anyone may open a pull request, and its results can carry any name. So the deploy command never
 looks for results by name across the repository. It finds the commit on `main` that last changed the
-Rust connector's folder, following merges only (`--first-parent`), asks for this workflow's runs of
-that commit, and accepts a run only when all of these hold:
+Rust connector's folder, following merges only (`--first-parent`), asks for this workflow's runs at
+that commit, or at a later one of `main` with the same folder, and accepts a run only when all of these hold:
 
 - it is a run of this workflow's file, started by `push` or `workflow_dispatch`;
 - its code came from this repository, not from a fork, and from the branch `main`;
 - it succeeded, and its commit is on `main`;
-- the build's report names the commit asked for, and the code id worked out from that commit here;
+- the build's report names the commit the run was at, and the code id worked out from it here;
 - each file has the SHA-256 the report gives, and carries that code id.
 
 It takes the results from that run alone, and checks the digest GitHub gives for them. A fork's
@@ -386,7 +389,8 @@ The files of the connector version offered now come from the connector bucket. W
 read, they come from PenguinSlicer's own download addresses. Either way they are checked against the signed
 statement. When those fail too, or PenguinSlicer does not say what it offers, the newest signed connector
 version of the connector bucket is shipped. One lost answer therefore never takes the downloads away.
-Before the first signature there is no signed one, and the one served until then goes on being offered.
+Before the first signature there is no signed one, and the one served until then goes on being offered,
+taken from the download addresses and checked against the SHA-256 given there.
 
 **Only whole connector versions are signed.** When GitHub had no Mac free, the release goes on without the
 new connector version, and the same release command run later brings it out.
@@ -394,10 +398,10 @@ new connector version, and the same release command run later brings it out.
 **A change to the connector alone is deployed too.** The front server counts as changed when the
 connector version that waits for a signature is another than before.
 
-**Building an old commit again.** GitHub starts a build only from a branch, and runs a finished one
-again only within 30 days. So the deploy command asks for a build on `main` and gives it the commit.
-The build checks out that commit and calls that commit's own build script. The deploy command checks
-first that the commit is on `main`. The files may differ byte for byte from the first ones, and have
+**Building a connector version again.** GitHub starts a build only from a branch, and runs a finished one
+again only within 30 days. So the deploy command asks for a build of `main`'s newest commit, which holds
+the same connector unless a later change to it was merged. Then none is asked for: the later one is the one to
+release. The files may differ byte for byte from the first ones, and have
 the same code id.
 
 **Putting an earlier release back** leaves the signed connector version offered, since no printer

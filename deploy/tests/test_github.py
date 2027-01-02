@@ -27,8 +27,9 @@ def refused(run):
 
 def test_a_push_to_main_and_a_build_asked_for_by_hand_are_builds_of_the_commit():
     assert refused(run_of()) is None
-    # A build asked for runs on main's newest commit and says which commit it was given.
-    assert refused(run_of(event="workflow_dispatch", head_sha=LATER)) is None
+    # A build asked for is of main's newest commit, which holds the same connector.
+    assert refused(run_of(event="workflow_dispatch", head_sha=LATER,
+                          display_title=f"Connector {LATER}")) is None
 
 
 FORK = {"full_name": "someone/PenguinSlicer"}
@@ -44,9 +45,11 @@ FORK = {"full_name": "someone/PenguinSlicer"}
     ({"path": ".github/workflows/other.yml"}, "a run of another workflow"),
     ({"head_branch": "feature"}, "its code came from another branch"),
     ({"head_sha": LATER}, "a run of another commit"),
-    ({"event": "workflow_dispatch", "head_sha": LATER, "display_title": f"Connector {LATER}"},
-     "asked to build another commit"),
-    ({"event": "workflow_dispatch", "head_sha": OTHER}, "its commit is not on main"),
+    # One of before, given another commit to build than the one whose workflow ran.
+    ({"event": "workflow_dispatch", "head_sha": LATER},
+     "asked to build another commit than its own"),
+    ({"event": "workflow_dispatch", "head_sha": OTHER, "display_title": f"Connector {OTHER}"},
+     "its commit is not on main with this connector"),
     ({"head_sha": None}, "a run of another commit"),
     ({"id": "../7"}, "not of a run's form")])
 def test_a_run_missing_one_condition_is_refused(fields, why):
@@ -54,7 +57,8 @@ def test_a_run_missing_one_condition_is_refused(fields, why):
 
 
 def test_a_commit_not_on_main_is_refused_whatever_its_run_says():
-    assert refusal(run_of(), COMMIT, lambda commit: False) == "its commit is not on main"
+    assert refusal(run_of(), COMMIT, lambda commit: False) == \
+        "its commit is not on main with this connector"
 
 
 def test_the_whole_connector_version_is_accepted():
@@ -164,7 +168,7 @@ def test_an_answer_of_another_kind_is_said_with_no_signed_address(answers, raise
 
 def test_a_refused_request_for_a_build_and_a_missing_token_are_said():
     with pytest.raises(GitHubError, match="answered 422 when asked to build"):
-        GitHub("t", fetch=answering((422, {}, b""))).ask_for_build(COMMIT)
+        GitHub("t", fetch=answering((422, {}, b""))).ask_for_build()
     with pytest.raises(GitHubError, match="GH_TOKEN is not given"):
         GitHub(None, fetch=None).runs(COMMIT)
 

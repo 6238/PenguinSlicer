@@ -19,7 +19,6 @@ ATTEST = {"needs": "pack", "if": "github.ref == 'refs/heads/main'", "runs-on": "
           "timeout-minutes": "10",
           "permissions": {"contents": "read", "id-token": "write", "attestations": "write"}}
 ATTEST_STEPS = [
-    "actions/checkout", "git merge-base --is-ancestor HEAD origin/main",
     ("actions/download-artifact", {"name": "connector-version", "path": "connector-version"}),
     ("actions/attest", {"subject-path": "connector-version/version.json"})]
 RUNS = {
@@ -27,7 +26,7 @@ RUNS = {
     "delivery/connector-rust/scripts/harness.sh",
     "python3 delivery/connector-rust/scripts/pack.py --from systems --to connector-version",
 }
-COMMIT = "${{ inputs.commit || github.sha }}"
+COMMIT = "${{ github.sha }}"
 CHECKOUT = {"ref": COMMIT, "fetch-depth": "0", "persist-credentials": "false"}
 PIN = re.compile("[0-9a-f]{40}")
 #: Every expression the file may hold: none names a secret or a token.
@@ -109,7 +108,7 @@ def faults(text):
         found.add("credentials")
     on = file.get("on")
     if not isinstance(on, dict) or set(on) != {"push", "pull_request", "workflow_dispatch"} or \
-            on["push"].get("branches") != ["main"]:
+            on["push"].get("branches") != ["main"] or on["workflow_dispatch"] is not None:
         found.add("triggers")
     jobs = dict(file["jobs"])
     found |= attest_faults(jobs.pop("attest", {}))
@@ -138,14 +137,11 @@ def faults(text):
 
 def attest_faults(job):
     """What in the job that attests is other than `ATTEST` and `ATTEST_STEPS`."""
-    steps = job.get("steps", [])
     done = []
-    for step in steps:
+    for step in job.get("steps", []):
         action, _, at = step.get("uses", "").partition("@")
-        with_ = step.get("with")
-        plain = "run" in step or action == "actions/checkout" and with_ == CHECKOUT
-        done.append(step.get("run") or (action if plain else (action, with_)))
-        if action and not PIN.fullmatch(at) or set(step) - {"uses", "run", "with"}:
+        done.append((action, step.get("with")))
+        if not PIN.fullmatch(at) or set(step) != {"uses", "with"}:
             return {"attested"}
     rest = {key: value for key, value in job.items() if key != "steps"}
     return set() if rest == ATTEST and done == ATTEST_STEPS else {"attested"}
@@ -206,6 +202,9 @@ class Workflow(unittest.TestCase):
             ("triggers", pull, "  pull_request_target:\n"),
             ("triggers", pull, "  workflow_run:\n    workflows: [x]\n" + pull),
             ("triggers", "branches: [main]", "branches: [main, work]"),
+            # A run asked for by hand builds its own commit, which the attestation names.
+            ("triggers", "  workflow_dispatch:\n",
+             "  workflow_dispatch:\n    inputs:\n      commit:\n        type: string\n"),
             ("all systems", "fail-fast: false", "fail-fast: true"),
             ("actions", "@3d3c42e5aac5ba805825da76410c181273ba90b1", "@v7"),
             ("actions", "actions/checkout@", "somebody/checkout@"),
@@ -217,7 +216,6 @@ class Workflow(unittest.TestCase):
             ("attested", "refs/heads/main'", "refs/heads/main' || github.event_name == 'pull_request'"),
             ("attested", "attestations: write", "attestations: write\n      packages: write"),
             ("attested", "subject-path: connector-version/version.json", "subject-path: connector-version/*"),
-            ("attested", "      - run: git merge-base --is-ancestor HEAD origin/main\n", ""),
             ("attested", "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6", "actions/attest@v4"),
             ("form", "- run: python3", "- run: |\n          python3"),
             ("form", "    needs: [build, harness]", "    container: x\n    needs: [build, harness]"),

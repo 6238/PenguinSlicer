@@ -460,8 +460,8 @@ class FakeGitHub:
         self.runs, self.artifacts, self.zips = [], {}, {}
         self.requests, self.asked = [], []
         self.down = False
-        #: Called with each commit asked for, to play what GitHub then does.
-        self.on_ask = lambda commit: None
+        #: Called at each build asked for, to play what GitHub then does.
+        self.on_ask = lambda: None
         self.pulls, self.paths, self.check_runs, self.jobs = {}, {}, {}, {}
         self.annotations, self.run_of = {}, {}
         #: The runs asked for again, and what GitHub then does.
@@ -594,8 +594,9 @@ class FakeGitHub:
         path = path.removeprefix("actions/")
         if method == "POST":
             assert path == "workflows/connector.yml/dispatches" and body["ref"] == "main"
-            self.asked.append(body["inputs"]["commit"])
-            self.on_ask(body["inputs"]["commit"])
+            assert set(body) == {"ref"}                    # The workflow takes no input.
+            self.asked.append(body["ref"])
+            self.on_ask()
             return 204, {}, b""
         if path == "workflows/connector.yml/runs":
             runs = [run for run in self.runs if run["event"] == query["event"]

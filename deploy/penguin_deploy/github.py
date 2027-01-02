@@ -178,17 +178,18 @@ class GitHub:
     # The Rust connector's builds.
 
     def runs(self, commit):
-        """The workflow's runs that say they are of `commit`, a push's and those asked for by
-        hand: not yet held to the rule (`refusal`)."""
+        """The workflow's runs that a push of `commit` started, and every one asked for by hand: not
+        yet held to the rule (`refusal`)."""
         runs = f"actions/workflows/{WORKFLOW}/runs?per_page=100&branch={BRANCH}"
         return [*self._list(f"{runs}&event=push&head_sha={commit}", "workflow_runs"),
                 *self._list(f"{runs}&event=workflow_dispatch", "workflow_runs")]
 
-    def ask_for_build(self, commit):
+    def ask_for_build(self):
+        """Ask for a build of `main`'s newest commit: the workflow builds the commit it runs at alone."""
         status, _, _ = self._ask("POST", f"actions/workflows/{WORKFLOW}/dispatches",
-                                 body={"ref": BRANCH, "inputs": {"commit": commit}})
+                                 body={"ref": BRANCH})
         if status not in (200, 204):
-            raise GitHubError(f"GitHub answered {status} when asked to build {commit[:12]}")
+            raise GitHubError(f"GitHub answered {status} when asked to build {BRANCH}")
 
     def _kept(self, run, name):
         """The run's results called `name` that GitHub still keeps."""
@@ -227,9 +228,10 @@ class GitHub:
         return data
 
 
-def refusal(run, commit, on_main):
-    """Why `run` is no build of `commit` to be accepted, or None: the conditions that hold
-    whether or not it has finished. `on_main(commit)` tells whether a commit is on `main`."""
+def refusal(run, commit, of_main):
+    """Why `run` is no build of the connector that `commit` last changed, or None: the conditions that
+    hold whether or not it has finished. A run builds the commit it runs at, its head. `of_main(head)`
+    tells whether a commit is on `main` and holds that connector."""
     def full_name(key):
         named = run.get(key)
         return named.get("full_name") if isinstance(named, dict) else None
@@ -247,10 +249,11 @@ def refusal(run, commit, on_main):
         return "its code came from another branch"
     if event == "push" and head != commit:
         return "a run of another commit"
-    if event == "workflow_dispatch" and run.get("display_title") != f"Connector {commit}":
-        return "asked to build another commit"
-    if not on_main(head):
-        return "its commit is not on main"
+    # One of before was given the commit to build, and has that one's name.
+    if run.get("display_title") != f"Connector {head}":
+        return "asked to build another commit than its own"
+    if not of_main(head):
+        return "its commit is not on main with this connector"
     return None
 
 
