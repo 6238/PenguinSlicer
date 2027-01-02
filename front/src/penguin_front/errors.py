@@ -287,8 +287,7 @@ CLAUDE_REPORTS = {
     },
     "claude.busy": {
         "status": None, "retryable": True, "kind": USER,
-        "message": "PenguinSlicer is already working on as many requests from Claude as it "
-                   "takes at once.",
+        "message": "PenguinSlicer is already doing as many things for Claude as it can at once.",
         "remedy": "Wait a few seconds, then try again.",
     },
     "claude.took_too_long": {
@@ -315,7 +314,7 @@ CLAUDE_REPORTS = {
     },
     "claude.plate_changed": {
         "status": None, "retryable": True, "kind": USER,
-        "message": "The parts or their settings were changed by another request meanwhile.",
+        "message": "The parts or their settings were changed in the meantime.",
         "remedy": "Look at them as they are now, then decide again.",
     },
     "claude.no_upload": {

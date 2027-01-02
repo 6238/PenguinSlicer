@@ -26,7 +26,7 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, catalog_routes, claude_signin, configuration, connector_versions,
+from . import (asking, catalog_routes, claude_files, claude_signin, claude_sweep, configuration, connector_versions,
                connector_routes, docs, failure_check, from_wizard, groups_again, guides, history_routes, hosting,
                identity, joints, landing, pages, panel, panel_lines, parts, picks, printer, reports,
                requests_timing, sentry, settings_table, signing_in, slices, streams)
@@ -38,6 +38,11 @@ from .streams import Streams
 from .sweep import Sweeper
 from .answers import json_body, page_file, target_path as _path  # noqa: F401 - used by tests
 from .buckets import FolderBucket
+from .claude_engine import MAIN as ENGINE_MAIN
+from .claude_engine import Engine
+from .claude_files import ClaudeFiles
+from .claude_following import Followings
+from .claude_plates import ClaudePlates
 from .collecting import Collector
 from .context import EXTENSION
 from .cookie import CookieKey
@@ -59,7 +64,7 @@ MADE_KEY_BYTES = 32
 
 
 def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_client=None,
-               relay_package=None, sentry_sender=None):
+               relay_package=None, sentry_sender=None, claude_engine=None):
     """The front server's application. `log` takes `write(event, **fields)`; `version` is
     the release's, or else the settings', or else the one made from this moment;
     `state_bucket` is the state bucket, or else the folder of the settings; `slice_client`
@@ -78,7 +83,11 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
 
     `sentry_sender` is the sender to Sentry (`sentry.Sender`) whose record of faults sent the
     running server read before making the application; else one is made here, its record
-    unread. A real log (`log.Log`) routes every line to it."""
+    unread. A real log (`log.Log`) routes every line to it.
+
+    `claude_engine` is the plate engine for Claude's tools, or else the one of the settings,
+    started by the running server; made, with all that is Claude's, only when the settings let
+    somebody in."""
     app = Flask("penguin_front", static_folder=None)
     version = version or settings.version or version_at(clock.now())
     state_bucket = state_bucket or hosting.state_bucket(settings, clock)
@@ -187,6 +196,21 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     if ctx["relay"] is not None:
         newest.on_stand_down(ctx["relay"].stand_down)
         newest.on_take_up(ctx["relay"].take_up)
+    # PenguinSlicer through Claude (claude_mcp.py): None where nobody can be let in.
+    ctx["claude_mcp"] = None
+    if settings.claude_offered:
+        # Imported only here: the protocol's package takes longer to read than all the rest.
+        from .claude_mcp import ClaudeMcp
+
+        kept = {"bucket": ctx["state_bucket"], "clock": clock, "log": log}
+        ctx["claude_engine"] = claude_engine or Engine([settings.engine, ENGINE_MAIN],
+                                                       clock=clock, log=log)
+        ctx["claude_plates"] = ClaudePlates(**kept)
+        ctx["claude_files"] = ClaudeFiles(**kept, base_url=settings.base_url)
+        ctx["claude_followings"] = Followings(**kept)
+        ctx["claude_sweep"] = claude_sweep.register(ctx)
+        ctx["claude_mcp"] = ClaudeMcp(app, ctx)
+        claude_files.register(app)
     # Every routes module, each adding its own routes in its `register`: a new route is added
     # inside its module, never here (`catalog_routes` and `history_routes` are filled so).
     for part in (pages, identity, signing_in, configuration, history_routes, settings_table,
@@ -201,6 +225,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # The connector's requests, every path under /printer/, go to the relay before any rule of
     # a page's request is applied.
     app.wsgi_app = connector_routes.routing(app.wsgi_app, ctx)
+    # So do Claude's, at /mcp, to the protocol's own server.
+    if ctx["claude_mcp"] is not None:
+        app.wsgi_app = ctx["claude_mcp"].routing(app.wsgi_app)
 
     @app.before_request
     def not_offered():
@@ -215,7 +242,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         if request.method == "OPTIONS" or not sent.startswith("/") or "//" in sent \
                 or "%2f" in sent.lower() or "//" in request.environ.get("PATH_INFO", ""):
             raise FrontError("front.no_such_request",
-                             f"{request.method} {_path()} is not offered")
+                             f"{request.method} {_shown()} is not offered")
 
     # After the check of what is offered, so that a request not offered is answered `404`.
     from_wizard.register(app)
@@ -236,7 +263,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     def failed(exc):
         if isinstance(exc, (NotFound, MethodNotAllowed)):
             return _answer_report(log, 404, error_report(
-                "front.no_such_request", f"{request.method} {_path()} is not offered"))
+                "front.no_such_request", f"{request.method} {_shown()} is not offered"))
         if isinstance(exc, HTTPException) and exc.code < 500:
             return _answer_report(log, 400, error_report(
                 "front.bad_request", f"{exc.code} {exc.name}: {exc.description}"))
@@ -277,11 +304,17 @@ def onshape_client(settings, *, clock, log):
                    recorder=recorder)
 
 
+def _shown():
+    """The path of the request in hand as a line or a report may hold it: of an address whose path
+    is a secret, the route alone."""
+    return connector_routes.logged_path(request.environ)
+
+
 def _answer_report(log, status, report, body=None, **extra):
     """Answer `report` (as `body` when another component's bytes are passed unchanged),
     writing its `error` line, with the user key and the current group when known."""
     line = {"code": report["code"], "status": status, "method": request.method,
-            "path": _path()}
+            "path": _shown()}
     page_id = request_page_id(request.headers)
     if page_id is not None:
         line["page_id"] = page_id
