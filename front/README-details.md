@@ -6760,7 +6760,7 @@ every limit and record is in
 | `claude_following.py` | The following of a print, one record each and no thread |
 | `claude_plates.py` | Claude plates, each change written with the marker of the record it was made from |
 | `claude_sweep.py` | What is past its time under `claude/`, every ten minutes, by the newest front server |
-| `camera_still.py` | The printer's frame of video as a picture, in a process of its own |
+| `camera_still.py` | The printer's frame of video as a picture, decoded in a process of its own by PyAV 19.2.0, whose wheel is 28.4 MB on aarch64 and 30.1 MB on x86_64, about 65 MB installed |
 | `claude_report.py` | The log's report `claude`: `make -C front log ARGS="--report claude --since 2h"` |
 
 **Settings:** `PENGUIN_CLAUDE_USERS` (user ids separated by commas, or `everyone`), `PENGUIN_ENGINE` (the path of
