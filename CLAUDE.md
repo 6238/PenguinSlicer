@@ -62,6 +62,8 @@ says.
   [the plate configuration](contracts/plate-configuration.md),
   [the sliced file](contracts/sliced-file.md),
   [the slice service's HTTP interface](contracts/slice-http-interface.md),
+  [Claude and PenguinSlicer](contracts/claude.md),
+  [the front server and the plate engine](contracts/plate-engine.md),
   [the relay and its caller](contracts/relay-caller.md) (phase 5),
   [the connector and the relay](contracts/connector-relay.md) (phase 5),
   [the Onshape integration and the front server](contracts/onshape-front-server.md) (phase 4),
@@ -254,6 +256,12 @@ at hand.
   the printer reported ([the line of a send](contracts/relay-caller.md#the-line-of-a-send)).
 - **Who runs which printer connector** is read with `make -C front log ARGS="--report connectors --since 7d"`:
   one line for each printer connector heard, with its code, its system and when it was last heard.
+- **What Claude did for a user** is read with `make -C front log ARGS="--report claude --since 2h"`: the tool calls
+  of each Claude connection in order, then the codes and sign-ins that made none. A design file that never
+  arrived shows as `claude_file` `never_arrived`: that user's Claude may not reach the website yet.
+- **The wizard's decisions run on the server too,** in the plate engine (`wizard/engine/`), for Claude's tools
+  ([its details](wizard/README-details.md#the-plate-engine)). A file of `wizard/src/` that the engine loads
+  touches no page element, and a sentence changed there changes what Claude is told.
 - **The printer connector is one Rust program,** [delivery/connector-rust/](delivery/connector-rust/README.md). The tests of
   the relay and the connector together (`delivery/tests/`) run its test build as a process, in `make -C delivery test` and,
   on GitHub, in `delivery/connector-rust/scripts/harness.sh`.
@@ -315,6 +323,9 @@ sliced by the slice service; the **wizard** is the code in the browser and the *
 behind its address (never "the wizard's server side"); a **slice service process** is one running slice service,
 holding its slice jobs in its memory (never called an "instance"); the **HTTP interface**
 is the slice service's web routes;
+a **Claude connection** is the link of one user's Claude account with PenguinSlicer, made with a **connection code**
+(never "pairing code", which is a printer connector's); the **plate engine** is the program that runs the wizard's
+code on the server for Claude, and a **Claude plate** the plate it works on;
 **PenguinSlicer** is the repository and the product. "Copy" means duplicating bytes or a
 file, nothing else.
 

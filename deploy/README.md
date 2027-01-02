@@ -28,6 +28,11 @@ only the services whose folders changed, which `deploy/` is not one of. After a 
 to the settings file the release command does both. By hand it is `python -m penguin_deploy setup`,
 then `python -m penguin_deploy deploy --commit <the commit that runs> --every-service`.
 
+**A setting that identifies people** is under `private_variables`: the settings file gives the name of the variable
+it arrives in, and `setup` sets it without printing it and leaves Railway's alone when it is not given.
+`PENGUIN_CLAUDE_USERS`, who may use Claude, is the one there is
+([Who may use Claude](../docs/guides/hosting.md#who-may-use-claude)).
+
 The DNS zone, the hosted address and its two records are constants of the code
 (`config.ZONE`, `config.HOST`, `config.DNS_NAMES`), which the settings file may only repeat.
 The record of the commit each service runs is `PENGUIN_DEPLOYED_COMMIT`, written only once

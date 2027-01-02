@@ -6,3 +6,4 @@
 #wizard .cfg-claude-code .cfg-note { margin: 0 0 8px; }
 #wizard .cfg-claude-said .msg { margin-top: 12px; }
 #wizard .cfg-claude-list .cfg-row { align-items: flex-start; }
+#wizard .cfg-claude-line + .cfg-note { margin-top: 4px; }
