@@ -220,3 +220,13 @@ test('an answer too long loses the end of its longest list, and says how many we
   assert.ok(JSON.stringify(cut).length <= 2000);
   assert.equal(cut.instances.length + cut.more.instances, 100);
 });
+
+test('an instance in the corner that the printer keeps clear is said to be there, and by how much', async () => {
+  const on = await setUp();
+  await addBoxes(on, ['block', [20, 20, 10]]);
+  const own = await on.ask('choose_settings', { printer_type: 'X1 Carbon' });
+  assert.deepEqual(own.room.keep_clear_mm, { min: [0, 0], max: [21, 31] }, JSON.stringify([own.refused, own.printer]));
+  const there = await on.ask('arrange_plate', { steps: [{ do: 'move', instances: [1], x: 26, y: 30 }] });
+  assert.deepEqual(there.problems.map(({ line: _line, ...p }) => p), [{ kind: 'off_plate', instances: [1], over_mm: 5, side: 'kept_clear_corner' }]);
+  assert.ok(there.problems[0].line);
+});
