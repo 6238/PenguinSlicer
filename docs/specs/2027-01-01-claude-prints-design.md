@@ -34,7 +34,7 @@ the printer's camera.
 | Term | Meaning |
 |---|---|
 | **Claude connection** | One person's link between their Claude account and PenguinSlicer. A person can have several |
-| **connection code** | The one-time code the wizard shows for making a Claude connection. The code that pairs a printer connector stays the **pairing code** |
+| **connection code** | The one-time code the wizard shows, which the person tells Claude to make a Claude connection. The code that pairs a printer connector stays the **pairing code** |
 | **tool** | One thing Claude can ask PenguinSlicer to do. A **tool call** is one such request |
 | **plate engine** | The program on the server that runs the wizard's own code for Claude, with no browser |
 | **Claude plate** | A plate Claude works on: its parts, layout, choices and slice. It is kept on the server, where a wizard's plate is kept in the browser |
@@ -62,41 +62,42 @@ sequenceDiagram
     participant W as Wizard
     participant C as Claude
     participant S as PenguinSlicer's server
-    P->>C: adds PenguinSlicer, presses Connect
-    C->>P: opens PenguinSlicer's connecting page
+    P->>C: presses Add to Claude, then Connect
+    C->>S: signs in
+    S-->>C: tokens, which reach nobody's printers yet
     P->>W: presses Show a connection code
     W-->>P: shows the code
-    P->>S: types the code on the connecting page
-    S-->>C: gives Claude its tokens
+    P->>C: "connect to PenguinSlicer, code K7QM-2XRD"
+    C->>S: connect_to_penguinslicer, with the code
+    S-->>C: whose account, and its printers
     W-->>P: lists the new Claude connection
 ```
 
-1. The **Claude** screen shows PenguinSlicer's address for Claude, with a Copy button, and the
-   button **Show a connection code**.
-2. In Claude, the person adds PenguinSlicer by that address, or from the directory once it is
-   listed there, and presses Connect. Claude opens the **connecting page**, which is
-   PenguinSlicer's. It says which address is asking and which address the answer goes to, where the
-   code is found, with a link to PenguinSlicer, and it has one field.
+1. The **Claude** screen has the button **Add to Claude**, PenguinSlicer's address for Claude with a Copy
+   button, and the button **Show a connection code**.
+2. **Add to Claude** opens Claude's own page with the name and the address filled in. The person presses
+   Add, then Connect. Nothing else is asked. The address is for Claude Code, and for adding it by hand.
 3. The person presses **Show a connection code**. The code is eight letters and figures, in the
    form of a pairing code, with the time it is good until: 15 minutes. It works once. Asking for
-   another ends the one before.
-4. The person types it on the connecting page and presses **Connect**. Claude says it is connected,
-   and the Claude screen lists the connection.
+   another ends the one before. Its Copy button takes the whole sentence, "connect to PenguinSlicer,
+   code K7QM-2XRD".
+4. The person gives Claude that sentence in any chat. Claude says whose account it is connected to and
+   which printers it reaches, and the Claude screen lists the connection.
 
-The link is for a person who pressed Connect in the directory and has not seen the Claude screen.
-Claude Code takes the answer at an address on the person's own computer. The page then says so, and
-that the person should go on only if they started this from Claude Code.
+This is done once: a Claude connection holds in every chat of that Claude account, on the phone too, and
+Claude Code has one of its own. A person who starts in Claude is told the same: until it is connected, every
+tool answers that Claude should ask the person for the code, and where the person finds it.
 
-The connecting page asks for nothing else and needs no sign-in, so it works on a phone while the
-wizard is open inside Onshape on a computer. A wrong code, or one no longer good, keeps the person
-on the page with a sentence saying which. The steps in Claude's own settings are in the user
-documentation, which the screen links to.
+A wrong code, or one no longer good, is answered with what to ask the person. A code of the person who is
+connected already changes nothing. A code of anybody else is refused until the person who is connected has
+pressed End. The steps are in the user documentation, which the screen links to.
 
 ### Seeing and ending Claude connections
 
 The Claude screen lists each Claude connection: who it was made for ("Claude" or "Claude Code"),
 when it was made and about when it was last used, with **End**. Ending takes effect at Claude's next
-tool call. A print that is going goes on. A Claude connection that ended by itself stays on the list for
+tool call, which answers that it is not connected; a new connection code told to Claude connects it again.
+A print that is going goes on. A Claude connection that ended by itself stays on the list for
 seven days, with when and why it ended.
 
 Signing out of the wizard ends no Claude connection, and pressing Disconnect in Claude does not
@@ -163,7 +164,7 @@ Claude has to go by, and the tool says so.
 
 ## What Claude can do
 
-There are 30 tools. Twenty take a design to a finished part. Ten look after filaments, profiles and
+There are 31 tools. `connect_to_penguinslicer` takes [the connection code](#connecting). Twenty take a design to a finished part. Ten look after filaments, profiles and
 printers. Each matches a piece of work, not a request of the server's. Inputs, results and
 marks in full are in [the details](2027-01-01-claude-prints-design-details.md#the-tools). A short
 introduction that goes with the list says what PenguinSlicer does and in which order the tools are
@@ -578,6 +579,7 @@ plate changed.
 |---|---|---|
 | Claude record: a person's Claude connections, name, time zone, configurations and when those were read | State bucket | Until the last Claude connection on the person's list is gone |
 | Connection code, as a hash | State bucket | 15 minutes, once |
+| Claude sign-in: whose it is, once a connection code was used, and how often it was renewed | State bucket | As its Claude connection, and seven days after that ended. One that never had a person is not kept at all |
 | Claude plate and its parts | State bucket | 7 days after last use; a person's 20 most recently used |
 | An upload, and the tool call a file of route 2 belongs to | State bucket | An hour; two when a call carries several files |
 | A following, with its answer | State bucket | Eight days |
@@ -594,8 +596,10 @@ stand in each other's way.
 
 ### Sign-in and tokens
 
-Claude uses the protocol's own sign-in, OAuth: it opens the connecting page, and after the
-connection code is taken it gets two tokens.
+Claude uses the protocol's own sign-in, OAuth. Connect in Claude makes a **Claude sign-in** at once, with no
+page to fill in, and gives Claude two tokens. A Claude sign-in by itself belongs to nobody and reaches
+nothing: Claude sees the tools, and each answers that it is not connected and what to ask the person for.
+The connection code ties the Claude sign-in to the person who was shown it, and that is the Claude connection.
 
 - The **access token** goes with each tool call and lasts an hour.
 - The **renewal token** gets the next pair and is replaced each time it is used. Used again within
@@ -666,7 +670,7 @@ the person's page, with the same figures. Claude cannot make the page refuse.
 
 | Entity | Identifier | Lasts | If a name changes |
 |---|---|---|---|
-| Claude connection | `cc_` and 16 random characters, made by the server | Until it ends | It has no name of its own |
+| Claude sign-in, and the Claude connection made with it | `cc_` and 16 random characters, made by the server at Connect | The Claude connection until it ends | It has no name of its own |
 | Claude record | The id of PenguinSlicer's signed-in person, today the Onshape user id. Nothing reads its form | Until the last Claude connection on the list is gone | The person's name is a copy, renewed when they open PenguinSlicer |
 | Connection code | Eight symbols, 40 random bits. Kept as a hash | 15 minutes | |
 | Claude plate | The wizard's plate id, in the wizard's form | 7 days unused | |
@@ -691,8 +695,9 @@ decision of Fri 2027-01-01. Everything else about who may do what is enforced in
 
 | Who, or what | What they could do | What bounds it |
 |---|---|---|
-| Someone who guesses a connection code | Make a connection to that person's printers | 40 random bits, 15 minutes, one use, ten wrong tries a minute from one address and sixty in all |
-| Someone who talks a person into giving them a code, or into typing one on a page they opened | The same | The Claude screen lists the connection with when it was made, and End. The connecting page cannot tell the two apart: it names Claude in either case |
+| Someone who guesses a connection code | Make a connection to that person's printers | 40 random bits, 15 minutes, one use, five wrong tries in ten minutes by one Claude sign-in and sixty a minute in all. Someone who keeps the sixty used up stops new Claude connections meanwhile, and none that exist |
+| Someone who talks a person into giving them a code | The same | The Claude screen lists the connection with when it was made, and End |
+| Text in a file, a name or a web page that tells Claude to use a stranger's code | The same as the next row | Once connected, Claude cannot be moved to another person by a code: that person must press End first, and no tool ends a connection. Before that, only the tool's own words, which tell Claude to use no code but one the person gave in the chat |
 | Someone who gives a person a code of their own | The person's Claude works on that other person's printers, and its plates are theirs to see | The person asked PenguinSlicer for no code. Claude's answers name printers and configurations that are not the person's |
 | Someone with a stolen access token | What Claude can do for that person | An hour at most; ends at once with End |
 | Someone with a stolen renewal token | The same, for longer | The first renewal by the other side ends the connection |
@@ -774,7 +779,7 @@ Anthropic's and the protocol's pages, read Sat 2027-01-02. In the order of what 
 | The file transfers stay as published | They are marked experimental. They are in one module; route 1 does not use them |
 | Claude follows long work in chats | `see_print` is asked when the person writes. Nothing else changes |
 | The chat shows the person a tool's pictures | Only Claude sees them, and it tells the person what it sees |
-| Claude takes the connecting page with no sign-in of its own | The page would need a sign-in step before the code |
+| A sign-in that asks nothing, and a code told to Claude in the chat. Seen with PenguinConnect, which connects this way, in Claude, Claude Code and (Fri 2027-01-01) ChatGPT; not yet with PenguinSlicer | The code would be typed on a page of PenguinSlicer's during Connect |
 | The directory's check accepts our marks (plate tools not marked destructive) and an answer that names Claude's setting for websites | The mark or the text is changed for the listing |
 | Claude shows a tool's inputs when it asks the person | The person sees less when approving. Nothing else changes |
 
@@ -811,7 +816,7 @@ The listing needs the owner's Claude account, which submits it and accepts Anthr
 which then owns it. After it is published, the same account asks in the listing's settings for
 PenguinSlicer's address to be approved for files; until then no file moves by route 2. And a person who
 added PenguinSlicer by its address gets no route 2: they remove it in Claude, add it from the directory
-and type a new connection code. Route 1 goes on working for those who do not.
+and tell Claude a new connection code. Route 1 goes on working for those who do not.
 
 Everything else is prepared with the build: the texts, the icon, three example
 requests, the documentation page on Claude, the addition to the privacy page, a contact for support
@@ -835,7 +840,7 @@ details](2027-01-01-claude-prints-design-details.md#files-of-each-unit).
 | 3. Print tools | `see_printers`, `see_print_choices`, and all from `take_camera_picture` to `stop_following_print` | Tool module |
 | 4. Configuration tools | The ten others, and the decisions moved out of drawing files | Tool module |
 | 5. Pictures | The plate, the faces, a layer, the camera's frame | Pictures |
-| 6. Sign-in | Connecting page, codes, tokens, Claude record, who is let in | Claude record, acting for a person |
+| 6. Sign-in | Claude sign-ins, codes, connecting by a code, tokens, Claude record, who is let in | Claude record, acting for a person |
 | 7. Protocol | The address for Claude, running the engine, uploads and file exchange, following a print, plates and parts in the bucket, clearing up | Engine messages, acting for a person |
 | 8. Caller | Requests made for a person without a cookie, separate counts, `via` in the relay, records and log, the report `claude` | Acting for a person |
 | 9. Wizard | The Claude screen, "with Claude" on prints and the History | The page's requests |
@@ -866,7 +871,8 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | Guarantee | Test | Suite |
 |---|---|---|
 | A connection code works once, for 15 minutes, and wrong tries are limited | `front/tests/test_claude_codes.py` | front |
-| Sign-in follows the protocol: metadata, connecting page, exchange, renewal, every refusal | `front/tests/test_claude_signin.py` | front |
+| A Claude sign-in with no person reaches nothing, and a connected one cannot be moved to another person by a code | `front/tests/test_claude_codes.py` | front |
+| Sign-in follows the protocol: metadata, the answer at once, exchange, renewal, every refusal | `front/tests/test_claude_signin.py` | front |
 | A renewal token used late ends the connection and leaves a line on the list; used again within five minutes it does not, nor does the first exchange repeated | `front/tests/test_claude_tokens.py` | front |
 | Ending, being taken off the setting, leaving a group and 30 days each take effect at the next call | `front/tests/test_claude_reach.py` | front |
 | For every request the engine may make, and every id of a plate, upload, slice, print and following, another person's is answered as unknown | `front/tests/test_claude_other_people.py` | front |
@@ -923,6 +929,7 @@ What must change elsewhere when this is built:
 
 | Where | Change |
 |---|---|
+| Sign-in as first built on the branches `claude/sign-in`, `claude/protocol` and `claude/words`, with a page that asks for the code | Becomes [connecting by a code told to Claude](#connecting). One agent builds it on the branch `claude/connect-by-code`. Whoever joins the branches merges that one last, waits for its commit "Connecting by a code is complete", and does not build it a second time. That commit takes this row out |
 | [The architecture](../architecture.md) | The plate engine in the front server's container; the Claude record; Claude plates in the state bucket; "nothing about a session is kept on the front server" |
 | [Front server](../../front/README.md), [wizard](../../wizard/README.md), [printer delivery](../../delivery/README.md) guides and details | Their parts of this design. The wizard's guide says that its code also runs on the server |
 | [Contracts](../../contracts/README.md) | A contract for Claude's side and one for the plate engine; in the part set's, that the plate engine makes part sets too, from a design file, writing each part's STL itself; `via` in the relay's and the History's; `claude` in `GET /api/me`; the three requests of the Claude screen. In the plate configuration's, a part's own settings; in the table of settings', which settings one part can have and the kept-clear corner |
