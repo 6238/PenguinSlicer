@@ -5,11 +5,13 @@ from pathlib import Path
 TESTS = Path(sys.argv[1]).resolve()
 MINUTES, SHARD = float(sys.argv[2]), int(sys.argv[3])
 ONLY = sys.argv[4] if len(sys.argv) > 4 else ""
+FIRST = int(os.environ.get("FIRST", "0"))  # only so many tests of each order, then end
 STALL_S = 90
 OUT = Path("dumps").resolve(); OUT.mkdir(exist_ok=True)
 sys.path.insert(0, str(TESTS))
 current = ["", time.monotonic()]
 stalled = []
+MINUTES_LEFT = [1]
 
 def note(*a): print(*a, file=sys.__stderr__, flush=True)
 
@@ -34,11 +36,11 @@ def ps(script):
 def dump():
     note("==== STALL in", current[0], "after", time.monotonic() - current[1])
     faulthandler.dump_traceback(file=sys.__stderr__)
-    note(ps("Get-CimInstance Win32_Process | Where-Object {$_.Name -match 'python|penguin|stand-in|connector|hears|looks|sends|conhost'} | "
+    note(ps("Get-CimInstance Win32_Process | Where-Object {$_.Name -match 'python|penguin|stand-in|connector|hears|looks|sends|conhost|openssl|bash|ping|arp|route|codesign'} | "
             "Select-Object ProcessId,ParentProcessId,CreationDate,ThreadCount,KernelModeTime,UserModeTime,CommandLine | Format-List | Out-String -Width 400"))
     note(ps("Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object {$_.LocalAddress -eq '127.0.0.1'} | Select-Object LocalPort,RemotePort,State,OwningProcess | Format-Table | Out-String -Width 200"))
     cdbs = glob.glob(r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe")
-    pids = ps("Get-CimInstance Win32_Process | Where-Object {$_.ExecutablePath -match 'connector|stand-in|hears-a|looks-at|sends-its'} | ForEach-Object {$_.ProcessId}").split()
+    pids = ps("Get-CimInstance Win32_Process | Where-Object {$_.ExecutablePath -match 'connector|stand-in|hears-a|looks-at|sends-its|openssl'} | ForEach-Object {$_.ProcessId}").split()
     pids.append(str(os.getpid()))
     for pid in pids:
         note("---- process", pid)
@@ -71,11 +73,12 @@ def watch():
 def main():
     threading.Thread(target=watch, daemon=True).start()
     began, passes, failures = time.monotonic(), 0, 0
-    while time.monotonic() - began < MINUTES * 60:
+    while time.monotonic() - began < MINUTES * 60 * MINUTES_LEFT[0]:
         seed = random.randrange(10**6)
         tests = sorted(each(unittest.defaultTestLoader.discover(str(TESTS), top_level_dir=str(TESTS))), key=lambda t: t.id())
         tests = [t for t in tests if ONLY in t.id()]
         random.Random(seed).shuffle(tests)
+        tests = [t for t in tests if "test_workflow" not in t.id()][:FIRST or None]
         Result.names = []
         with open("run.log", "w", encoding="utf-8", errors="replace") as log:
             err, sys.stderr = sys.stderr, log
@@ -83,6 +86,7 @@ def main():
             ended = unittest.TextTestRunner(stream=log, verbosity=1, resultclass=Result).run(unittest.TestSuite(tests))
             sys.stderr = err
         passes += 1
+        if FIRST or os.environ.get("ONCE"): MINUTES_LEFT[0] = 0
         note(f"pass {passes} seed {seed}: {ended.testsRun} tests {time.monotonic()-t0:.0f} s, failures {len(ended.failures)}, errors {len(ended.errors)}")
         for test, text in ended.failures + ended.errors:
             failures += 1
