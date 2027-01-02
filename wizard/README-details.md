@@ -3512,7 +3512,8 @@ so that Arrange can place it; an instance moved to the nearest free spot after a
 The slice service's own rules
 ([Checks](../contracts/plate-configuration.md#checks), step 5), so that a plate the wizard
 passes is one the slice service accepts: every instance's footprint at least `MARGIN_MM`
-(3 mm) inside the printable area, no instance taller than the printable height less what a raft
+(3 mm) inside the printable area and, on a printer whose table entry has `keep_clear` (the P1P,
+P1S, X1, X1 Carbon and X1E), as far from that area, no instance taller than the printable height less what a raft
 lifts it ([Bed adhesion](#bed-adhesion)), and
 `SPACING_SUPPORTS_MM` (12 mm) between shadows with supports on, `SPACING_RAFT_MM` (8 mm) with a
 raft and supports off, `SPACING_MM` (5 mm) with neither. The messages below then say "with a
@@ -3533,6 +3534,8 @@ Next is off while any rule is broken.
 | Many instances too close | One message for all of them: "23 instances are closer than 12 mm with supports on. Press Arrange, or drag them apart." Each stays marked in the view | Arrange |
 | Across the plate's edge | "Gusset Plate #3 is not fully on the plate: it crosses the left edge. Drag it inward, or press Arrange." | Arrange |
 | Longer or wider than the plate takes as it is turned | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Press Turn it to fit to turn it and arrange the plate again." Where it still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange: turns it as on arrival and arranges again |
+| Too near the corner the printer keeps clear (`NEAR_CORNER`) | "Gusset Plate #3 is too close to the plate's front left corner, which must stay empty on this printer. Drag it away, or press Arrange." | Arrange |
+| Reaching that corner wherever it lies, as it is turned (`OVER_CORNER`) | "Gusset Plate #3 does not fit as it is turned: the plate's front left corner must stay empty on this printer. Press Turn it to fit to turn it and arrange the plate again." | Turn it to fit |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | Too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
@@ -3990,6 +3993,11 @@ packer (largest first, every free spot on a `PILE_GRID_MM` grid near the pile, t
 none is free there, scored by the pile's area, how square it stays and how near the middle, the
 best refined at `PILE_REFINE_MM`, the pile centred). Fewer instances left beside the plate wins;
 the smaller pile breaks a tie. An instance left beside the plate is put to its right, clear of it.
+On a printer with `keep_clear`, a spot is free only where `clearOfCorner` (`geometry/placement.js`)
+finds the footprint the margin and `ARRANGE_SLACK_MM` from that area; each scan also tries the last
+spot of its rows and columns, where a part nearly as large as the plate has its only clear one;
+`turnToFit` tries the area too; and where centring the pile would bring an instance to it, the pile
+makes the largest part of that move, in sixteenths each way, that keeps every instance clear.
 A curved or L-shaped part takes up its hollow side too, so Arrange never nests; a user nests by
 hand, which the placement check passes, and Arrange packing shadows is future work in
 [the plan](../docs/plans/penguin-slicer-plan.md). A shadow lies inside its footprint, so
@@ -4017,7 +4025,8 @@ plate the wizard shows green and the slice service refuses is a defect in one of
 `checkPlate` in `geometry/placement.js` gives the problems in the slice service's order (every
 instance across the margin, then every one too tall, then every pair too close, `i < j`), each
 `{rule, instances}` with what the Layout step's messages need: the `edges` crossed (`left`,
-`right`, `front`, `back`) and the footprint's `size` for `off_plate`, the `height` for
+`right`, `front`, `back`; none when the instance is only too near the area the printer keeps
+clear) and the footprint's `size` for `off_plate`, the `height` for
 `too_tall`, the `distance` (between shadows) for `too_close`. It takes `parts`, mapping each
 part key to `{points, positions}`: the hull's corners, from which footprints are made, and the
 triangles, from which shadows are (`pointsOf(parts)` gives the corners alone, which `arrangePlate`,

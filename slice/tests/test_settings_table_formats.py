@@ -72,6 +72,18 @@ class TestFormat2:
             "default_process": "0.30mm Standard @BBL H2S 0.6 nozzle", "offered": True,
             "build_plates": ["textured_plate", "hot_plate", "eng_plate", "supertack_plate"]}
 
+    def test_the_five_printer_types_that_keep_their_front_left_corner_clear_say_so(self):
+        """The sentence of a part there names the front left corner, so no other area may come
+        with a new catalog unseen."""
+        corner = [[0, 0], [18, 0], [18, 28], [0, 28]]
+        printers = table_printers(load_catalog())
+        assert {p["model"] for p in printers if "keep_clear" in p} == {
+            f"Bambu Lab {model}" for model in ("P1P", "P1S", "X1", "X1 Carbon", "X1E")}
+        assert all(p["keep_clear"] == corner and p["usable_area"][0] == [0, 0]
+                   for p in printers if "keep_clear" in p)
+        models = {p["model"] for p in printers if "keep_clear" in p}
+        assert all("keep_clear" in p for p in printers if p["model"] in models)
+
     def test_a_pair_the_offered_list_names_is_not_offered(self):
         catalog = Catalog.load()                   # its own, not the process's
         catalog.not_offered_pairs = {(H2S_06, "standard")}

@@ -26,6 +26,33 @@ function pileBounds(pc, points, placedFlags) {
   return bounds(all);
 }
 
+// A printer that keeps the front left corner of its plate clear.
+const P1S = { min: [0, 0], max: [256, 256], height: 250, keep_clear: [[0, 0], [18, 0], [18, 28], [0, 28]] };
+
+for (const supports of [false, true]) {
+  test(`a full plate leaves the corner a printer keeps clear empty, supports ${supports ? 'on' : 'off'}`, () => {
+    const parts = { block: geometryOf(box(20, 20, 10)), slab: geometryOf(box(60, 45, 10)) };
+    const pc = { parts: { block: { name: 'Block' }, slab: { name: 'Slab' } }, instances: [...plateOfMany('slab', 9).instances, ...plateOfMany('block', 80).instances] };
+    const result = arrangePlate(pc, pointsOf(parts), plateOf(P1S, supports));
+    const on = result.plateConfiguration.instances.filter((_, i) => result.placed[i]);
+    assert.ok(on.length >= 20 && on.length < 89, `placed ${on.length}`);
+    assert.deepEqual(checkPlate({ ...pc, instances: on }, parts, plateOf(P1S, supports)), []);
+    // and the corner costs no more than the room it takes: without it, hardly more fit
+    const whole = arrangePlate(pc, pointsOf(parts), plateOf({ ...P1S, keep_clear: undefined }, supports));
+    assert.ok(whole.placed.filter(Boolean).length - on.length <= 3, `${whole.placed.filter(Boolean).length} against ${on.length}`);
+  });
+}
+
+test('an instance that clears the corner only against the far edge is put there, as near the middle as it clears', () => {
+  // 228 mm wide and the whole depth: clear only with its left side past 21 mm
+  const parts = { slab: geometryOf(box(228, 245, 5)) };
+  const result = arrangePlate(plateOfMany('slab', 1), pointsOf(parts), plateOf(P1S, false));
+  assert.deepEqual(result.placed, [true]);
+  assert.deepEqual(checkPlate(result.plateConfiguration, parts, plateOf(P1S, false)), []);
+  const [{ x }] = result.plateConfiguration.instances;
+  assert.ok(x - 114 >= 21 && x - 114 < 22, `its left side is at ${x - 114}`);
+});
+
 test('one instance goes to the plate\'s middle', () => {
   const points = { block: convexHull(box(40, 20, 10).positions).points };
   const result = arrangePlate(plateOfMany('block', 1), points, plain());

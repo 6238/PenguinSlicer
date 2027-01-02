@@ -22,7 +22,7 @@ component's code. Standard library only, so any Python 3 runs it:
     python3 contracts/scripts/make_nesting_plates.py --check   # compare, and check every plate
 
 `--check` fails when a file this script writes differs from its output, or when any plate of
-contracts/examples/placement/ (the slice service's seventeen included) has an `expected` that
+contracts/examples/placement/ (the slice service's nineteen included) has an `expected` that
 the shadow rule does not give, or decides a spacing less than 0.01 mm - 1e-6 mm from its
 figure. Deterministic: the checked-in files equal the output byte for byte.
 """
