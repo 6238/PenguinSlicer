@@ -148,7 +148,6 @@ refusal: `see_slice` answers with the `state` `failed`.
 | `claude.cannot_print_now` | The printer cannot take a print: what the page's Send step says while Send is off |
 | `claude.print_not_there` | The print named is not the one on the printer now |
 | `claude.person_answers_warning` | `answer_printer_warning` with `ignore`, or for a warning that offers no `try_again` |
-| `claude.print_cannot_stop` | This print cannot be stopped from PenguinSlicer |
 | `claude.print_not_followed` | The print was not sent from PenguinSlicer |
 | `claude.unexpected` | Anything unexpected |
 

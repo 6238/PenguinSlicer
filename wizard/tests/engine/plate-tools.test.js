@@ -255,3 +255,15 @@ test('an instance in the corner that the printer keeps clear is said to be there
   assert.deepEqual(there.problems.map(({ line: _line, ...p }) => p), [{ kind: 'off_plate', instances: [1], over_mm: 5, side: 'kept_clear_corner' }]);
   assert.ok(there.problems[0].line);
 });
+
+test('the log has one line of a design file read, with no name in it and no value', async () => {
+  const { bench, ask } = await setUp();
+  await ask('add_parts', {}, BRACKET);
+  await ask('add_parts', {}, { files: [{ name: 'signs.3mf', bytes: designFile('colors.3mf') }] });
+  const read = bench.lines.filter((l) => l.event === 'claude_design_read').map(({ call, ...line }) => line);
+  assert.deepEqual(read[0], { event: 'claude_design_read', kind: '3mf', parts: 3, not_added: 0, placed: true, program: null, settings_not_taken: [], settings_not_known: 0, user_key: ALEX.id });
+  assert.deepEqual(read[1], {
+    event: 'claude_design_read', kind: '3mf', parts: 4, not_added: 1, placed: false, program: 'BambuStudio-02.05.00.66',
+    settings_not_taken: ['layer_height', 'travel_speed', 'nozzle_temperature', 'wall_loops'], settings_not_known: 6, user_key: ALEX.id,
+  });
+});

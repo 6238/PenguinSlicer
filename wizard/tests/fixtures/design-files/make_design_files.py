@@ -33,8 +33,8 @@ def wedge(x=30, y=10, z=5, at=(0, 0, 0), paint=""):
             + "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"{paint}/>' for a, b, c in faces) + "</triangles></mesh>")
 
 
-def model(objects, items, unit="millimeter", before=""):
-    return (f'<?xml version="1.0" encoding="UTF-8"?>{before}<model unit="{unit}" xmlns="{CORE}" xmlns:p="{PRODUCTION}"><resources>{objects}</resources>'
+def model(objects, items, unit="millimeter", before="", about=""):
+    return (f'<?xml version="1.0" encoding="UTF-8"?>{before}<model unit="{unit}" xmlns="{CORE}" xmlns:p="{PRODUCTION}">{about}<resources>{objects}</resources>'
             f"<build>{items}</build></model>")
 
 
@@ -80,6 +80,7 @@ write("colors.3mf", [
         + f'<object id="7" name="Painted">{wedge(12, 7, 3, paint=chr(32) + "paint_color=" + chr(34) + "4" + chr(34))}</object>',
         '<item objectid="1"/><item objectid="2" transform="1 0 0 0 1 0 0 0 1 40 0 0"/><item objectid="5" transform="1 0 0 0 1 0 0 0 1 80 0 0"/>'
         '<item objectid="6" transform="1 0 0 0 1 0 0 0 1 120 0 0"/><item objectid="7" transform="1 0 0 0 1 0 0 0 1 160 0 0"/>',
+        about='<metadata name="Application">BambuStudio-02.05.00.66</metadata>',
     )),
     (MODEL_SETTINGS, config(
         f'<object id="1">{metadata(name="Base", extruder=1, wall_loops=4, travel_speed=300, nozzle_temperature=250, wall_loop_color="x", layer_height="thick", source_file="a/b.stl")}'

@@ -1,6 +1,9 @@
 """The plate engine's process as the front server runs it (claude_engine.py): its messages, the calls
 it loses when it ends, and its being started again. The process is `engine_standin.py`."""
 
+import base64
+import io
+import json
 import os
 import sys
 import threading
@@ -14,6 +17,7 @@ from penguin_front import claude_engine
 from penguin_front.claude_engine import Engine, EngineStopped, TookTooLong
 
 STANDIN = [sys.executable, "-S", str(Path(__file__).with_name("engine_standin.py"))]
+EXAMPLES = Path(__file__).parents[2] / "contracts" / "examples" / "plate-engine"
 USER = {"id": "u1", "name": "A Person", "time_zone": "America/Los_Angeles", "configurations": []}
 
 
@@ -76,7 +80,50 @@ def test_a_changed_plate_its_new_parts_the_pictures_and_the_wait_come_back(ran):
     done = ran.call("draw", part=lambda sha, units: (200, {}, f"{sha[:2]}.{units}".encode()))
     assert done.pictures == [({"mime_type": "image/png"}, b"a picture")]
     assert done.plate == ({"stored": {"n": 2}}, [("cd" * 32, "in", b"ab.mm!")])
-    assert done.wait == {"for": "slice", "id": "j1", "seen": "waiting"}
+    assert done.wait == {"for": "slice", "id": "j1", "seen": "running"}
+
+
+def test_the_contracts_message_is_the_bytes_this_side_writes_and_reads():
+    wire = json.loads((EXAMPLES / "wire.json").read_text())
+    data, head = base64.b64decode(wire["wire"]), wire["head"]
+    bodies = [base64.b64decode(body) for body in wire["bodies"]]
+    assert claude_engine.read_message(io.BytesIO(data)) == (head, bodies)
+    assert claude_engine.read_message(io.BytesIO(claude_engine.encode(head, bodies))) == (head, bodies)
+
+
+def test_each_message_of_the_engines_in_the_contract_is_taken_as_it_says(ran):
+    told = [one for one in json.loads((EXAMPLES / "messages.json").read_text())
+            if one["from"] == "engine" and one["head"]["kind"] != "ready"]
+    asking = [one for one in told if one["head"]["kind"] != "done"]
+    answers = [one for one in told if one["head"]["kind"] == "done"]
+    assert {one["head"]["kind"] for one in asking} == {"request", "part"} and len(answers) > 2
+    ran.engine.start()
+    asked = []
+
+    def ask(method, path, headers, body):
+        asked.append({"method": method, "path": path, "headers": headers, "body": body})
+        return 200, {}, b""
+
+    def part(sha256, units):
+        asked.append({"sha256": sha256, "units": units})
+        return 200, {}, b""
+
+    for answer in answers:
+        asked.clear()
+        done = ran.call("example", {"messages": [
+            [one["head"], [base64.b64decode(body).hex() for body in one["bodies"]]]
+            for one in (*asking, answer)]}, ask=ask, part=part)
+        assert asked == [
+            {key: value for key, value in one["head"].items() if key not in ("kind", "call", "request")}
+            | ({"body": b"".join(map(base64.b64decode, one["bodies"]))} if one["head"]["kind"] == "request" else {})
+            for one in asking]
+        head, bodies = answer["head"], [base64.b64decode(body) for body in answer["bodies"]]
+        assert (done.structured, done.error, done.wait) == (
+            head["structured"], head.get("error"), head.get("wait")), answer["what"]
+        assert done.pictures == list(zip(head["pictures"], bodies))
+        if "plate" in head:
+            [new] = head["plate"]["new_parts"]
+            assert done.plate == (head["plate"]["document"], [(new["sha256"], new["units"], bodies[-1])])
 
 
 def test_a_call_is_ended_after_its_time_and_the_engine_told(ran):
