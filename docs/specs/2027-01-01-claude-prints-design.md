@@ -368,6 +368,26 @@ PenguinSlicer does the matching, by plain rules, and Claude does the choosing:
 A material the printer holds and the configuration has no filament for is in the answer as such, with
 where in the wizard the person adds one.
 
+### What is on the printer can be changed
+
+The nozzle and the filament on the printer now are where things stand, not a limit. Claude may recommend
+another nozzle of the printer's list, or another filament, and says why. The person decides, and changes
+it at the printer.
+
+1. Claude compares the profiles for the other nozzle, then lays the parts out and slices them for it. None
+   of this waits for the change.
+2. The person changes the nozzle or the filament and says so.
+3. Claude looks at the printer again and sees what it now reports, with the time.
+4. Claude sends the same slice. Until the printer reports the nozzle that the plate was sliced for, a send
+   is refused, and the refusal names both ways on: change the nozzle and look again, or slice for the one
+   that is on the printer. Where no filament source holds the plate's filament, the answer names both
+   ways too.
+
+PenguinSlicer knows the nozzles listed for the printer and the filaments set up in its configuration, not
+what lies on the person's shelf, so Claude asks. A nozzle that the person owns and the list lacks is added
+by the person on the printer's screen in the wizard. Once it is on the printer and the printer reports it,
+it can be chosen without that.
+
 ### After laying out and slicing, back to the design
 
 A problem comes with its size, so that Claude can change the design rather than try again:

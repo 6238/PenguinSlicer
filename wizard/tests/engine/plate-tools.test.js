@@ -8,6 +8,7 @@ import { tools as plateTools } from '../../engine/tools/plate.js';
 import { tools as settingsTools } from '../../engine/tools/settings.js';
 import { withinSize } from '../../engine/tools/plate-view.js';
 import { designFile } from './design-files.js';
+import { choosingExample, steps } from '../fakes/front_server.js';
 import { ALEX, addBox, tool } from './bench.js';
 import { SHOP_H2S, boxOf, plateBench } from './plate-bench.js';
 
@@ -42,6 +43,24 @@ test('a new plate is for the printer used last, with what there is to choose fro
   assert.deepEqual([begun.parts, begun.next.slice, begun.slice], [[], { ready: false, why: 'Parts first: add a part.' }, null]);
   assert.ok(begun.choices.printers.some((p) => p.id === SHOP_H2S) && begun.choices.build_plates.some((p) => p.name === 'Textured PEI'));
   assert.deepEqual(names(begun.choices.filaments.find((f) => f.id === 'dpetg').profiles), ['Structural', 'Pulley', 'Mount', 'Draft']);
+});
+
+test('a nozzle that is not on the printer can be chosen and stays; one not in its list can be once it is fitted', async () => {
+  const { ask, front } = await setUp();
+  const list = structuredClone(choosingExample('wizard-front/printers-every-configuration.json'));
+  const shop = list.printers.find((p) => p.id === SHOP_H2S);
+  const own = front.unscripted;
+  front.unscripted = (method, path, ...rest) => (method === 'GET' && path.startsWith('/api/printers?') ? steps.answer(200, list) : own(method, path, ...rest));
+  const chosen = (flow) => ask('choose_settings', { nozzle: { diameter_mm: 0.4, flow } });
+  const listed = await chosen('standard');
+  assert.deepEqual([listed.refused, listed.nozzle], [[], { diameter_mm: 0.4, flow: 'standard' }]);
+  const not = await chosen('high_flow');
+  assert.equal(not.refused[0].why, 'The nozzles to choose from are 0.6 mm High Flow, 0.4 mm standard. The 0.6 mm High Flow nozzle is on Shop H2S now. Once a 0.4 mm High Flow nozzle is on Shop H2S, it can be chosen too.');
+  // the person fits it: the nozzle chosen before stays until Claude chooses the other one
+  shop.nozzle = { diameter_mm: 0.4, flow: 'high_flow' };
+  assert.deepEqual((await ask('see_plate')).nozzle, { diameter_mm: 0.4, flow: 'standard' });
+  const fitted = await chosen('high_flow');
+  assert.deepEqual([fitted.refused, fitted.nozzle], [[], { diameter_mm: 0.4, flow: 'high_flow' }]);
 });
 
 test('a design file lies as it was designed, is added once, and nothing it asks for is in use until asked', async () => {

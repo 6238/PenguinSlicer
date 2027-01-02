@@ -58,7 +58,9 @@ INSTRUCTIONS = (
     "add_parts; see_printers and see_filaments; choose_settings; arrange_plate if parts must move; "
     "slice_plate and see_slice; see_print_choices; start_print, which starts the real printer; "
     "see_print until it ends. Each result says in `lines` what PenguinSlicer found, and `fix` names "
-    "the tool that changes it. No tool changes a filament, a profile, a printer or a printer connector: "
+    "the tool that changes it. The nozzle and the filament on a printer are where things stand, not a "
+    "limit: another may be better, with your reason, if the person has it. The person changes it at the "
+    "printer, and see_printers or see_print_choices then shows it. No tool changes a filament, a profile, a printer or a printer connector: "
     "the person does that in PenguinSlicer, behind the gear at the top. Ids come from the results; a "
     "printer, filament or profile can also be given by its name.")
 

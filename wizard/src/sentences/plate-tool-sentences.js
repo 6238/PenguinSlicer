@@ -16,6 +16,8 @@ export const SLICED_AGAIN_LOST = 'The slice was lost in a restart of PenguinSlic
 // ---- why a value is not taken
 export const NOT_IN_USE_YET = (name) => `${name} cannot be used from PenguinSlicer yet.`;
 export const NOZZLES_ARE = (nozzles) => `The nozzles to choose from are ${nozzles}.`;
+export const NOZZLE_ON_IT_NOW = (name, words) => `The ${words} nozzle is on ${name} now.`;
+export const NOZZLE_ONCE_FITTED = (words, name) => `Once a ${words} nozzle is on ${name}, it can be chosen too.`;
 export const NOT_A_FILAMENT_SETTING = (label) => `${label} is not a filament setting.`;
 export const NO_ONE_PART = (label) => `${label} is the same for all parts printed together, so one part cannot have its own value.`;
 export const NO_PART_SETTINGS = 'PenguinSlicer cannot give one part settings of its own yet.';

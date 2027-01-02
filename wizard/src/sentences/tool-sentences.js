@@ -76,6 +76,14 @@ export const chooseSource = (printer, found) => ({
   found,
 });
 
+// The same, where the printer reports the plate's material in none of its sources. It can still print
+// from one that the user says holds it.
+export const noSourceHolds = (printer, material, todo, found) => ({
+  ...chooseSource(printer, found),
+  message: `${printer} reports ${material} in none of its filament sources.`,
+  remedy: `${todo} If one of them does hold ${material}, choose it and start the print again.`,
+});
+
 export const designUnreadable = (file, detail = null) => ({
   code: DESIGN_UNREADABLE,
   message: `PenguinSlicer could not read ${file} as a 3MF or a binary STL.`,

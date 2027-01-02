@@ -3,13 +3,13 @@
 // settings do, through the page's own modules of the call (`call.wizard`).
 import { buildPlateField, chooseBuildPlate, offeredBuildPlates } from '../../src/build-plate.js';
 import { filamentValuesPath } from '../../src/panel/advanced-rules.js';
-import { contextOf, filamentLost } from '../../src/plate-target.js';
+import { contextOf, filamentLost, nozzleWords } from '../../src/plate-target.js';
 import { targetFor } from '../../src/printer-choice.js';
 import { choiceEntries, entryKey } from '../../src/printer-rows.js';
 import { nozzlesOf, printerTypeAndNozzle } from '../../src/printer-type.js';
 import { chooseNozzle, chooseTarget, filamentField, nozzleField, printerField } from '../../src/settings-choice.js';
 import {
-  CHANGES_CLEARED, NOTHING_ASKED, NOT_A_FILAMENT_SETTING, NOT_IN_USE_YET, NOZZLES_ARE, NOT_A_PRINT_SETTING, NO_ONE_PART, NO_PART_SETTINGS, NO_SUCH_SETTING, PART_SETTINGS_CLEARED,
+  CHANGES_CLEARED, NOTHING_ASKED, NOT_A_FILAMENT_SETTING, NOT_IN_USE_YET, NOZZLES_ARE, NOZZLE_ONCE_FITTED, NOZZLE_ON_IT_NOW, NOT_A_PRINT_SETTING, NO_ONE_PART, NO_PART_SETTINGS, NO_SUCH_SETTING, PART_SETTINGS_CLEARED,
 } from '../../src/sentences/plate-tool-sentences.js';
 import { BUILD_PLATE_NAMES } from '../../src/sentences/profile-words-sentences.js';
 import { BUILD_PLATE_NOT_FOR_FILAMENT, BUILD_PLATE_NOT_ON_PRINTER, CANNOT_BE_PRINTED_ON, CAN_NO_LONGER_BE_SLICED } from '../../src/sentences/settings-sentences.js';
@@ -193,12 +193,23 @@ function createChoosing(call) {
     return true;
   }
 
+  // What is on the printer can be changed: which nozzle is on it now, and, for one that its model takes,
+  // that it can be chosen once it is fitted.
+  function onThePrinter(rows) {
+    const { catalogPrinters, printers } = contextOf(store.get());
+    const printer = printers.find((p) => p.id === store.get().plate.target?.printer);
+    if (!printer) return [];
+    const now = rows.find((r) => r.stateCls === 'green');
+    const [taken] = wantedNozzle(nozzlesOf(catalogPrinters, printer.model), input.nozzle);
+    return [now && NOZZLE_ON_IT_NOW(printer.name, now.label), taken && NOZZLE_ONCE_FITTED(nozzleWords(taken), printer.name)].filter(Boolean);
+  }
+
   async function nozzle() {
     const { rows, chosen } = nozzleField(store.get());
     const keys = rows.map((r) => { const [size, flow] = r.key.split('|'); return { diameter_mm: Number(size), flow, key: r.key }; });
     const fitting = wantedNozzle(keys, input.nozzle);
     const one = fitting.find((n) => n.key === chosen) ?? fitting[0];
-    if (!one) return refusedAs('nozzle', input.nozzle, NOZZLES_ARE(rows.map((r) => r.label).join(', ')));
+    if (!one) return refusedAs('nozzle', input.nozzle, [NOZZLES_ARE(rows.map((r) => r.label).join(', ')), ...onThePrinter(rows)].join(' '));
     await keepingTrack(async () => store.set(chooseNozzle(store.get(), one.key)));
     return true;
   }
@@ -382,7 +393,7 @@ const ANY = { description: 'As it was given.' };
 export const tools = [
   {
     name: 'see_filaments', title: 'See filaments and profiles', readOnly: true, destructive: false, idempotent: true, needsPlate: false,
-    description: 'Lists the filaments of a printer\'s configuration and their profiles: the material, whether the filament can be used on the printer and nozzle, what each profile is for, and its layer height, line width, walls, infill, supports and bed adhesion, worked out for the nozzle. Without printer and configuration it takes the printer a new plate would be laid out for; without nozzle, the one fitted. With profile, the settings that the profile sets itself are listed too. The ids are those choose_settings takes; they stay until the filament or profile is removed.',
+    description: 'Lists the filaments of a printer\'s configuration and their profiles: the material, whether the filament can be used on the printer and nozzle, what each profile is for, and its layer height, line width, walls, infill, supports and bed adhesion, worked out for the nozzle. Without printer and configuration it takes the printer a new plate would be laid out for; without nozzle, the one fitted. Give nozzle to compare the profiles for another one before the person changes it. With profile, the settings that the profile sets itself are listed too. The ids are those choose_settings takes; they stay until the filament or profile is removed.',
     inputSchema: inputOf({
       printer: text('A printer\'s id or name, or its model such as H2S.'), configuration: text('A configuration\'s id or name.'), nozzle: NOZZLE,
       filament: text('A filament\'s id or name, or a material such as PETG.'), profile: text('A profile\'s id or name.'),

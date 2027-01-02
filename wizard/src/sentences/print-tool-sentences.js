@@ -28,5 +28,9 @@ export const CHOOSE_A_PRINTER = 'Choose the printer to print on.';
 export const STOP_ASKED = (printer) => `PenguinSlicer asked ${printer} to stop this print. The printer has not said yet that it stopped.`;
 export const SEND_CANCELLED = 'The print is cancelled. It had not started.';
 export const SEND_CANCEL_ASKED = 'The print is being cancelled. It has not started.';
+// What is on the printer can be changed, or the parts sliced for what is on it: both ways stay open.
+export const LOOK_AFTER_FITTING = (words) => `Look again once the ${words} nozzle is on the printer.`;
+export const OR_SLICE_FOR = (words) => `Or slice the parts for the ${words} nozzle, which is on the printer now.`;
+export const LOAD_OR_SLICE_FOR = (material) => `Load ${material} and look again, or choose a filament that is loaded and slice the parts for it.`;
 export const PRINT_ENDED_ALREADY = 'This print had ended already.';
 export const PRINTING_ALREADY = (printer) => `${printer} has this print already, so it is not sent again.`;

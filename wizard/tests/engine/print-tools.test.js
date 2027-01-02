@@ -254,6 +254,41 @@ test('no print starts from a source that nobody chose, from another slice, or fr
   assert.equal(sends().length, 0);
 });
 
+test('a plate sliced for another nozzle than the one fitted is held with both ways open, and sent as it is after the swap', async () => {
+  const { sliced, onPlate, printers, sends, front } = setUp();
+  printers[SHOP].nozzle = { diameter_mm: 0.4, flow: 'standard' };
+  await sliced();
+  const held = await onPlate('see_print_choices');
+  const fix = { tool: 'choose_settings', arguments: { plate: 'a', nozzle: { diameter_mm: 0.4, flow: 'standard' } } };
+  assert.deepEqual([held.can_print, held.refusal.message], [false, 'Shop H2S has a 0.4 mm standard nozzle. Fit the 0.6 mm High Flow nozzle.']);
+  assert.deepEqual(held.lines.find((l) => l.fix).fix, fix);
+  const refused = await onPlate('start_print', { slice: SLICE, printer: SHOP });
+  assert.deepEqual([refused.remedy, refused.fix], ['Look again once the 0.6 mm High Flow nozzle is on the printer. Or slice the parts for the 0.4 mm standard nozzle, which is on the printer now.', fix]);
+  assert.deepEqual(sends(), []);
+
+  printers[SHOP].nozzle = HIGH_FLOW;
+  assert.equal((await onPlate('see_print_choices')).can_print, true);
+  assert.equal((await onPlate('start_print', { slice: SLICE, printer: SHOP })).state, 'sending');
+  assert.equal(sends().length, 1);
+  assert.equal(front.made('POST', '/api/slices').length, 1);
+});
+
+test('filament that is changed shows at the next look, and with none that fits both ways stay open', async () => {
+  const { sliced, onPlate, printers } = setUp();
+  await sliced();
+  const PLA = 'The printer reports this spool as PLA.';
+  const warnings = SOURCES.map(({ place }) => ({ place, message: PLA }));
+  Object.assign(printers[SHOP], { filament_sources: SOURCES.map((s) => ({ ...s, material: 'PLA' })), for_plate: verdict({ print_from: null, warnings }) });
+  const none = await onPlate('start_print', { slice: SLICE, printer: SHOP });
+  assert.deepEqual([none.code, none.message], ['claude.choose_source', 'Shop H2S reports PETG in none of its filament sources.']);
+  assert.match(none.remedy, /^Load PETG and look again, or choose a filament that is loaded and slice the parts for it\. /);
+  assert.ok(texts(await onPlate('see_print_choices')).includes(`${none.message} ${none.remedy}`));
+
+  Object.assign(printers[SHOP], { filament_sources: SOURCES, for_plate: verdict() });
+  const loaded = await onPlate('see_print_choices');
+  assert.deepEqual(loaded.sources.map((s) => [s.material, s.preselected]), [['PETG', true], ['PLA', false]]);
+});
+
 test('a start asked for again while the print goes on gives the same print and sends nothing', async () => {
   const { sliced, onPlate, sends, front, printers } = setUp();
   await sliced();

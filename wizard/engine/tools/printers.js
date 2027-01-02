@@ -79,7 +79,7 @@ export const tools = [{
   name: 'see_printers', title: 'See printers',
   description: 'The person\'s 3D printers: the largest part each can print, its nozzle, filament sources, filaments with their profiles, state, and last print. '
     + 'Call it before designing something to print, since the sizes, the walls and the layers come from here. Design to printable_mm, which is smaller than the build plate. '
-    + 'A value that is null is not known to PenguinSlicer. A printer can be named by its id, its name or its model. With several printers, the profiles of the filaments come when one printer is named.',
+    + 'A value that is null is not known to PenguinSlicer. A printer can be named by its id, its name or its model. The nozzle and the filaments on the printer are as they stand now, at heard_at, and the person can change them: call it again afterwards. With several printers, the profiles of the filaments come when one printer is named.',
   readOnly: true, destructive: false, idempotent: true, needsPlate: false,
   inputSchema: inputOf({
     printer: { type: 'string', maxLength: 200, description: 'A printer\'s id, name or model. Left out: every printer.' },

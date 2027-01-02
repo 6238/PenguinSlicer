@@ -15,18 +15,19 @@ import { sliceKey } from '../../src/printer-choice.js';
 import { filamentSourcesOf, forPlateOf, stateIcon, stateOf } from '../../src/printer-model.js';
 import { choiceEntries, entryKey } from '../../src/printer-rows.js';
 import { trackOf } from '../../src/printing.js';
-import { contextOf } from '../../src/plate-target.js';
-import { changeOutcome } from '../../src/send-choice.js';
+import { contextOf, nozzleWords } from '../../src/plate-target.js';
+import { changeOutcome, nozzleLineOf } from '../../src/send-choice.js';
 import { sendLinesOf } from '../../src/send-lines.js';
 import { createSending } from '../../src/sending.js';
 import {
-  CANNOT_TAKE_A_PRINT, CHANGE_THEN_SLICE, CHOOSE_A_PRINTER, NOT_FOR_A_PRINTER, PRINTING_ALREADY, PRINT_ENDED_ALREADY, SEND_CANCELLED, SEND_CANCEL_ASKED, STOP_ASKED,
+  CANNOT_TAKE_A_PRINT, CHANGE_THEN_SLICE, CHOOSE_A_PRINTER, LOAD_OR_SLICE_FOR, LOOK_AFTER_FITTING, NOT_FOR_A_PRINTER, OR_SLICE_FOR, PRINTING_ALREADY, PRINT_ENDED_ALREADY, SEND_CANCELLED, SEND_CANCEL_ASKED, STOP_ASKED,
   cannotPrintNow, notSliced, printNotFollowed, printNotThere, slicedAgain,
 } from '../../src/sentences/print-tool-sentences.js';
 import { EXTERNAL_SPOOL } from '../../src/printer-sentences.js';
 import { BUILD_PLATE_NAMES } from '../../src/sentences/profile-words-sentences.js';
-import { badInput, chooseSource, noSuchName } from '../../src/sentences/tool-sentences.js';
+import { badInput, chooseSource, noSourceHolds, noSuchName } from '../../src/sentences/tool-sentences.js';
 import { createStore } from '../../src/state.js';
+import { materialOf } from '../profile-facts.js';
 import { ENDING_PROPERTIES, SOURCE_PROPERTIES, caseLines, endingFacts, endingLines, heardAt, printIdOf, sourceFacts } from '../printer-facts.js';
 import { inputOf, isoOf, named, orNull, outputOf, readPrinters, refuse } from '../profile-facts.js';
 import { findNamed } from '../words.js';
@@ -137,6 +138,25 @@ const sourcesOf = ({ model }) => (model.printerChoice?.holdsCard ? [] : list(mod
   fits: s.empty || s.warning ? false : s.material === null ? null : true,
 }));
 
+// Why no source is preselected, as a report: none holds the plate's material, as far as the printer
+// reports, or PenguinSlicer cannot tell.
+function sourceToChoose({ printer, store }, found) {
+  const { plate, configuration, catalogEntries } = store.get();
+  const filament = configuration.filaments.find((f) => f.name === plate.filament);
+  const material = filament ? materialOf(filament, catalogEntries) : null;
+  const none = material !== null && found.every((s) => s.fits === false);
+  return none ? noSourceHolds(printer.name, material, LOAD_OR_SLICE_FOR(material), found) : chooseSource(printer.name, found);
+}
+
+// Where the sliced file is for another nozzle than the one on the printer: {chosen, on}, `on` null when
+// the parts cannot be sliced for the one that is on it; else null.
+function otherNozzleOn({ printer, store }) {
+  const { nozzle } = store.get().plate;
+  const line = printer ? nozzleLineOf(printer, nozzle, contextOf(store.get()).catalogPrinters) : null;
+  return line?.kind === 'mismatch' ? { chosen: nozzle, on: line.instead?.nozzle ?? null } : null;
+}
+const sliceForIt = (plate, other) => (other?.on ? { tool: 'choose_settings', arguments: { plate, nozzle: other.on } } : null);
+
 const canPrint = ({ model }) => model.view.kind === 'ready' && !model.printerChoice?.sendOff && !model.printerChoice?.download;
 
 // Why the Send step would not send, as a report.
@@ -147,10 +167,12 @@ function refusalOf(step) {
   if (change) return cannotPrintNow(change.what, change.todo ?? CHANGE_THEN_SLICE(printer?.name));
   if (!printer) return cannotPrintNow(NOT_FOR_A_PRINTER, CHOOSE_A_PRINTER);
   const verdict = forPlateOf(printer)?.refusal;
-  if (model.view.kind === 'nozzle' && verdict) return verdict;
+  const other = otherNozzleOn(step);
+  const bothWays = other && joined(LOOK_AFTER_FITTING(nozzleWords(other.chosen)), other.on && OR_SLICE_FOR(nozzleWords(other.on)));
+  if (model.view.kind === 'nozzle' && verdict) return bothWays ? { ...verdict, remedy: bothWays } : verdict;
   const own = model.printerChoice.lines.nozzle;
   const line = own ?? model.view.message ?? (model.view.line ? { what: model.view.line, todo: model.view.lineTodo } : null);
-  return cannotPrintNow(line?.what ?? CANNOT_TAKE_A_PRINT(printer.name), line?.todo ?? undefined);
+  return cannotPrintNow(line?.what ?? CANNOT_TAKE_A_PRINT(printer.name), (own && bothWays) ?? line?.todo ?? undefined);
 }
 
 const buildPlateFacts = (state) => {
@@ -180,7 +202,12 @@ async function seeChoices(call) {
   if (needed && !lines.some((l) => l.text.startsWith(needed.what))) lines.unshift(problem(joined(needed.what, needed.todo)));
   const fix = needed && printer ? { tool: 'choose_settings', arguments: { plate: input.plate, printer: printer.id } } : null;
   if (fix) lines.find((l) => l.text.startsWith(needed.what)).fix = fix;
-  if (!refusal && sources.length && !sources.some((s) => s.preselected)) lines.push(note(chooseSource(printer.name, []).message));
+  const otherNozzle = needed ? null : otherNozzleOn(step);
+  if (otherNozzle?.on) lines.push({ ...note(OR_SLICE_FOR(nozzleWords(otherNozzle.on))), fix: sliceForIt(input.plate, otherNozzle) });
+  if (!refusal && sources.length && !sources.some((s) => s.preselected)) {
+    const { message, remedy } = sourceToChoose(step, sources);
+    lines.push(note(sources.every((s) => s.fits === false) ? joined(message, remedy) : message));
+  }
   // the line of a free printer that prints the same sliced file: what its button chooses
   const free = step.model.printerChoice?.lines.free;
   let other = null;
@@ -244,7 +271,8 @@ async function startPrint(call) {
   const refusal = refusalOf(step);
   if (refusal) {
     const needed = changesOf(step);
-    refuse(refusal, needed ? { fix: { tool: 'choose_settings', arguments: { plate, printer: asked.id } } } : {});
+    const fix = needed ? { tool: 'choose_settings', arguments: { plate, printer: asked.id } } : sliceForIt(plate, otherNozzleOn(step));
+    refuse(refusal, fix ? { fix } : {});
   }
   // a printer that reports no filament sources prints from its external spool, as a send that names none does
   const reported = Boolean(filamentSourcesOf(printer));
@@ -252,7 +280,7 @@ async function startPrint(call) {
   if (reported && input.source !== undefined) sending.pick(sourceKey(input.source, step, printer));
   const chosen = sending.model();
   // where the printer reports sources, one is always named: a send that names none means the external spool
-  if (reported && !chosen.choice) refuse(chooseSource(printer.name, sourcesOf(step)), { fix: { tool: 'see_print_choices', arguments: { plate, printer: printer.id } } });
+  if (reported && !chosen.choice) refuse(sourceToChoose(step, sourcesOf(step)), { fix: { tool: 'see_print_choices', arguments: { plate, printer: printer.id } } });
   const source = reported ? sourceFacts(chosen.view.sources.find((s) => s.key === chosen.choice)) : EXTERNAL;
   const sent = await sending.send();
   if (!sent.ok) {
@@ -472,7 +500,7 @@ const WARNING_ANSWERS = { type: 'string', enum: ['try_again', 'ignore'] };
 export const tools = [{
   name: 'see_print_choices', title: 'See print choices',
   description: 'What can be chosen and what is in the way before a sliced plate is printed: whether the printer can print it now and why not, the build plate, the filament sources with the one preselected, '
-    + 'another printer that is free, and what has to change first. It changes nothing. With no printer, it is for the printer that the plate is set up for.',
+    + 'another printer that is free, and what has to change first. It changes nothing. Call it again after the person says that they changed the nozzle or the filament: it gives what the printer reports now. With no printer, it is for the printer that the plate is set up for.',
   readOnly: true, destructive: false, idempotent: true, needsPlate: true,
   inputSchema: inputOf({ plate, printer }, ['plate']),
   outputSchema: outputOf({
