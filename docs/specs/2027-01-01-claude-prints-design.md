@@ -106,8 +106,7 @@ take it off this list: nothing published says that Claude tells the server.
 ### What others see
 
 A print that Claude started carries the person's name with "with Claude" after it, wherever the
-wizard says who sent a print. So do a stop, an answer to a printer's warning and an entry of the
-configuration's History.
+wizard says who sent a print. So do a stop and an answer to a printer's warning.
 
 ### An example, from a design to a finished part
 
@@ -164,8 +163,9 @@ Claude has to go by, and the tool says so.
 
 ## What Claude can do
 
-There are 31 tools. `connect_to_penguinslicer` takes [the connection code](#connecting). Twenty take a design to a finished part. Ten look after filaments, profiles and
-printers. Each matches a piece of work, not a request of the server's. Inputs, results and
+There are 23 tools. `connect_to_penguinslicer` takes [the connection code](#connecting). Twenty take a design to a finished part. Two
+read more about filaments and configurations. **Claude changes plates and prints, and nothing else:** it reads every filament,
+profile, printer and printer connector the person has, and changes none of them. Each matches a piece of work, not a request of the server's. Inputs, results and
 marks in full are in [the details](2027-01-01-claude-prints-design-details.md#the-tools). A short
 introduction that goes with the list says what PenguinSlicer does and in which order the tools are
 used.
@@ -176,8 +176,7 @@ plate also take [a printer's model or a material](#who-matches-the-words). The t
 on a printer take its name, so that Claude's question to the person can show it.
 
 **Marks.** *Looks* changes no plate, print or configuration. *Plate* changes only a Claude plate or
-an upload. *Real* has an effect outside it: on a printer, or on a configuration that other people
-use. Claude's approval settings treat these differently.
+an upload. *Real* has an effect outside it: on a printer. Claude's approval settings treat these differently.
 
 ### From a design to a finished part
 
@@ -204,20 +203,12 @@ use. Claude's approval settings treat these differently.
 | `stop_print` | Cancel a send, or stop the print once it has started | Stopped, asked, or not stopped | Real |
 | `stop_following_print` | Give up a print whose printer has gone silent | That it is no longer followed | Real |
 
-### Filaments, profiles and printers
+### More to read
 
 | Tool | What it is for | Mark |
 |---|---|---|
-| `search_filament_catalog` | Find a filament to add, by text, brand, material or printer | Looks |
+| `search_filament_catalog` | The filaments PenguinSlicer knows, by text, brand, material or printer, so that Claude can name one for the person to add | Looks |
 | `see_configuration_history` | The newest 100 saves: what changed, who, when | Looks |
-| `save_filament` | Add a filament from the catalog, or rename one | Real |
-| `save_profile` | Add or change a profile: name, purpose, Layers, settings; also from the plate's own changes | Real |
-| `import_slicer_files` | Filaments and profiles from Bambu Studio or Orca Slicer files that Claude has sent | Real |
-| `delete_from_configuration` | Remove a filament, a profile or a printer type For download | Real |
-| `put_back_configuration` | Put back an entry of the History | Real |
-| `add_printer_connector` | Pair a printer connector by its pairing code | Real |
-| `change_printers` | Rename a printer or printer connector, set a printer's nozzles, move a printer connector to another configuration, add a printer type For download | Real |
-| `remove_printer` | Remove a printer or a printer connector | Real |
 
 ### How Claude gets the wizard's feedback
 
@@ -239,8 +230,8 @@ refused, nothing is set on the plate for the printer before.
 is refused, with `slice_plate` as the fix. When no filament source is preselected, because none holds
 the plate's material, and Claude named none, it is refused with the list of sources.
 
-When the configuration was changed by someone else meanwhile, a save is refused with who changed it
-and when. Claude reads again and decides.
+Where the wizard's button changes a filament, a profile or a printer, the line says where in the wizard the
+person finds it, and names no tool.
 
 ### Settings for one part
 
@@ -296,9 +287,10 @@ code, not in Claude's settings.
 | Left out | Why |
 |---|---|
 | Picking a part in an Onshape document | It is a click in Onshape's page, which Claude does not have open |
-| Adding a printer, and typing a printer's access code, address or login | For now the person does this on the wizard's Printers screen. An access code typed in the chat, or shown in a photo of the printer's screen, would stay in the conversation at Anthropic; typed in the wizard it is kept only on the printer connector's computer. Claude does the rest with printers and says where that screen is |
+| Typing a printer's access code, address or login | The person does this on the wizard's Printers screen. An access code typed in the chat, or shown in a photo of the printer's screen, would stay in the conversation at Anthropic; typed in the wizard it is kept only on the printer connector's computer. |
 | Seeing or changing part settings in the wizard | They are Claude's alone for now |
-| Downloading the History as a file, and putting a configuration back from such a file | They carry a configuration by hand between places. Putting back an entry is there |
+| Adding, changing and removing filaments, profiles, printers and printer connectors; importing from Bambu Studio or Orca Slicer; putting back an entry of the History | The first version is for slicing and printing. Claude reads all of it and says where in the wizard the person changes it. [Known future work](../plans/penguin-slicer-plan.md#claude-changes-configurations) |
+| Downloading the History as a file | It carries a configuration by hand between places |
 | Signing in and out, help texts, the mark that says an ending was seen | They belong to the page |
 | Going on in spite of a printer's warning | [A person decides it](#a-printers-warning-is-passed-over-only-by-a-person) |
 | Cancelling a slice | The wizard has no such thing either |
@@ -374,7 +366,7 @@ PenguinSlicer does the matching, by plain rules, and Claude does the choosing:
 5. None is a refusal that lists what there is. PenguinSlicer never takes the nearest thing instead.
 
 A material the printer holds and the configuration has no filament for is in the answer as such, with
-`save_filament` as the way to add one.
+where in the wizard the person adds one.
 
 ### After laying out and slicing, back to the design
 
@@ -681,7 +673,7 @@ the person's page, with the same figures. Claude cannot make the page refuse.
 | Design file on a plate | The SHA-256 of its bytes, kept with the Claude plate, and with it what it asks for each part | While a part of it is on the plate | A part's name on the plate is a copy of the object's |
 | Part settings | The part they belong to, on its Claude plate. In a plate configuration, its part's key | As the part; cleared with the plate's changes | |
 
-Two fields are new in existing records. A print, a stop, an answer to a warning and a History entry may
+Two fields are new in existing records. A print, a stop and an answer to a warning may
 carry `via` with the value `claude`; its absence means the page. A part of a plate configuration may
 carry its own settings; their absence means the plate's. The forms are fixed in
 [the details](2027-01-01-claude-prints-design-details.md#records).
@@ -731,9 +723,10 @@ Onshape group the person is in, and Claude acts in all of them. So what such tex
 anything the tools do, in any configuration the person reaches, as far as the person's approval setting
 lets Claude do it unasked.
 
-Two things are held in code. The tool and inputs that a line offers as a fix are made from ids and the
-plate's own values, never from text that people wrote. And no tool reads a secret, reaches beyond the
-person's own configurations or deletes a History, so a changed configuration can be put back.
+Three things are held in code. The tool and inputs that a line offers as a fix are made from ids and the
+plate's own values, never from text that people wrote. No tool reads a secret or reaches beyond the
+person's own configurations. And the front server refuses every request made for Claude that would change a
+configuration, a printer or a printer connector, whatever a tool asks.
 
 ### Several people share one plate engine
 
@@ -843,7 +836,7 @@ details](2027-01-01-claude-prints-design-details.md#files-of-each-unit).
 | 6. Sign-in | Claude sign-ins, codes, connecting by a code, tokens, Claude record, who is let in | Claude record, acting for a person |
 | 7. Protocol | The address for Claude, running the engine, uploads and file exchange, following a print, plates and parts in the bucket, clearing up | Engine messages, acting for a person |
 | 8. Caller | Requests made for a person without a cookie, separate counts, `via` in the relay, records and log, the report `claude` | Acting for a person |
-| 9. Wizard | The Claude screen, "with Claude" on prints and the History | The page's requests |
+| 9. Wizard | The Claude screen, "with Claude" on prints | The page's requests |
 | 10. Hosting | Node in the image, the settings, the deploy's lists | Names of settings |
 | 11. Fake Claude | Claude's side of sign-in, tools, files and long work, each behaviour marked seen or believed; the joined test | The protocol's published form |
 | 12. Words | User documentation, privacy page, contracts but the two of unit 14, architecture, the listing's texts | The tools' names |
@@ -889,6 +882,7 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | No code, token or upload address in any line or report | `front/tests/test_claude_no_secrets.py` | front |
 | A camera frame becomes a picture; a broken one is refused in bounded time | `front/tests/test_camera_still.py` | front |
 | Every tool has a title, a mark, a description within limits and inputs that are checked | `wizard/tests/engine/tool-list.test.js` | wizard |
+| Nothing asked through Claude changes a configuration, a printer or a printer connector | `front/tests/test_acting_for.py` | front |
 | Each tool gives the same outcome and words as the page for the same plate | `wizard/tests/engine/plate-tools.test.js`, `print-tools.test.js`, `configuration-tools.test.js` | wizard |
 | Claude is told of a printer's warning at once and to send the person to the printer, and cannot pass it over, by its tool or by a request made for it | `wizard/tests/engine/print-tools.test.js`, `front/tests/test_acting_for.py` | wizard, front |
 | Every button the wizard offers as a fix has a tool, and no fix holds text that people wrote | `wizard/tests/engine/fixes.test.js` | wizard |
@@ -932,7 +926,7 @@ What must change elsewhere when this is built:
 | Sign-in as first built on the branches `claude/sign-in`, `claude/protocol` and `claude/words`, with a page that asks for the code | Becomes [connecting by a code told to Claude](#connecting). One agent builds it on the branch `claude/connect-by-code`. Whoever joins the branches merges that one last, waits for its commit "Connecting by a code is complete", and does not build it a second time. That commit takes this row out |
 | [The architecture](../architecture.md) | The plate engine in the front server's container; the Claude record; Claude plates in the state bucket; "nothing about a session is kept on the front server" |
 | [Front server](../../front/README.md), [wizard](../../wizard/README.md), [printer delivery](../../delivery/README.md) guides and details | Their parts of this design. The wizard's guide says that its code also runs on the server |
-| [Contracts](../../contracts/README.md) | A contract for Claude's side and one for the plate engine; in the part set's, that the plate engine makes part sets too, from a design file, writing each part's STL itself; `via` in the relay's and the History's; `claude` in `GET /api/me`; the three requests of the Claude screen. In the plate configuration's, a part's own settings; in the table of settings', which settings one part can have and the kept-clear corner |
+| [Contracts](../../contracts/README.md) | A contract for Claude's side and one for the plate engine; in the part set's, that the plate engine makes part sets too, from a design file, writing each part's STL itself; `via` in the relay's; `claude` in `GET /api/me`; the three requests of the Claude screen. In the plate configuration's, a part's own settings; in the table of settings', which settings one part can have and the kept-clear corner |
 | [Slice service](../../slice/README.md) guide and details | Part settings; the kept-clear corner. The source files of Orca that the table of settings is made from become four |
 | The wizard's Layout step, for everyone with a P1P, P1S, X1, X1 Carbon or X1E | A part on the kept-clear corner is a problem there, and arranging avoids it. Today the layout passes, and the slice fails with "The slicer could not slice this plate." |
 | User documentation | A page on Claude, with Claude's setting for websites, the mode Auto and where to set Always ask; the configuration area's new item; privacy: what is kept for a Claude connection and that Claude plates stay 7 days; limits; words for `via` |

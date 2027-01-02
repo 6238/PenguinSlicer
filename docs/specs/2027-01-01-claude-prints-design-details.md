@@ -76,21 +76,13 @@ R, D and I are `readOnlyHint`, `destructiveHint` and `idempotentHint`. "Plate vi
 | `stop_following_print` | `print` | `state` | 0 1 1 |
 | `search_filament_catalog` | `configuration`, `words?`, `brand?`, `material?`, `printer?` | `filaments [{catalog_id, name, brand, material, fits}]`, at most 50 | 1 0 1 |
 | `see_configuration_history` | `configuration`, `entry?`, `before?` | `entries [{entry, at, by, via, lines}]`, 20 at a time | 1 0 1 |
-| `save_filament` | `configuration`, `catalog_id` with `name?`, or `filament` with `name` | The filament as `see_filaments` gives it | 0 1 1 |
-| `save_profile` | `configuration`, `filament`, `profile?`, `name?`, `purpose?`, `layers?`, `settings?`, `filament_settings?`, `flow?`, `lost_settings?`, `from_plate?` | The profile | 0 1 1 |
-| `import_slicer_files` | `configuration`, one of `uploads` (ids) and `files` (array of the file object), `take?` | `found [{key, kind, name, cannot?}]` with no `take`; what was added with it | 0 1 1 |
-| `delete_from_configuration` | `configuration`, one of `filament`, `profile`, `printer_type` | What was removed, the History's entry | 0 1 1 |
-| `put_back_configuration` | `configuration`, `entry` | The History's new entry | 0 1 1 |
-| `add_printer_connector` | `configuration`, `name`, `pairing_code` | The printer connector, and whether it took its token | 0 1 0 |
-| `change_printers` | one of `printer {id, name?, nozzles?}`, `printer_connector {id, name?, configuration?}`, `download_type {configuration, printer_type}` | The thing changed | 0 1 1 |
-| `remove_printer` | `printer` or `printer_connector` | What was removed | 0 1 1 |
 
 Notes:
 
 - **`add_parts` is marked destructive** because Anthropic's page on files asks it of a tool that
   saves a file. The plate tools are not, though they can remove a part from a plate; whether the
   directory's check agrees is believed.
-- **`file` and `files`** are in the schemas only when `PENGUIN_CLAUDE_FILES` is on.
+- **`file`** is in the schema only when `PENGUIN_CLAUDE_FILES` is on.
 - **`if_refused`** is the text for Claude when its workspace may not reach the address: what the
   refusal looks like ("no rule or network setting allows this host", status 403), that the person
   adds the address's host under Settings, Capabilities, to the websites Claude may reach, that on a
@@ -123,10 +115,6 @@ Notes:
   `wizard/tests/engine/print-tools.test.js` and `front/tests/test_acting_for.py`.
 - **`answer_printer_warning` and `stop_print`** take the printer for the person's sake, who may be
   asked to approve the call. A `print` that is not on that printer is refused.
-- **`import_slicer_files`** is called twice with the same uploads: first to see what is in them,
-  then with `take`. `.json`, `.zip`, `.bbscfg`, `.bbsflmt`, `.orca_printer` and `.orca_filament`. An
-  upload stays for its hour and may be read again.
-- **The pairing code** of `add_printer_connector` is used once and is withheld from the log.
 - **`choose_settings`** takes its values in this order: printer or printer type, nozzle, filament,
   profile, build plate, quick changes, `settings`, `filament_settings`; `reset` first of the
   changes; then `as_designed`, then `for_parts`, each entry's `reset` before its values. So "as
@@ -138,10 +126,6 @@ Notes:
   A change of filament or profile does the same, as the page clears the plate's, and `replaced` names
   them. `as_designed` may be given again then: what the file asks for stays with the plate. A part
   that no file asked anything for is refused by name.
-- **`save_profile` with `from_plate`** takes the plate's changes, and names the part settings left out
-  in `not_taken [{part, labels}]`.
-- **A configuration's save** sends the revision read in the same call. A conflict is refused with
-  who and when; nothing is merged by guess.
 - **`print`** is the delivery job's id, or `printer.<printer>.<current.print>` for a print PenguinSlicer
   did not send. `see_printers` gives it too. `stop_print` and `answer_printer_warning` take only a
   `print`, so a print that began after Claude looked is never stopped in place of the one it saw.
@@ -254,7 +238,8 @@ files by its own rules.
 ### From a button to a tool
 
 `wizard/engine/fixes.js` holds one table from each action the page's messages and failures carry
-(`ARRANGE`, `LAY_BEST`, `failureButtons`, `changeOutcome`'s steps, and so on) to `{tool, arguments}`.
+(`ARRANGE`, `LAY_BEST`, `failureButtons`, `changeOutcome`'s steps, and so on) to `{tool, arguments}`, or to the
+place in the wizard where the person does it when it changes a configuration or a printer.
 Its test walks every action those modules can give and fails for one with no row.
 
 ## Fixed interfaces
@@ -421,8 +406,11 @@ def acting_now() -> Acting | None      # of the request in hand
 key `penguin.acting`. A request from the network cannot set such a key: its headers arrive as
 `HTTP_…`. `identity.identity_or_none()` returns `acting_now().identity` when there is one, before it
 looks for a cookie, and no cookie is ever set on such an answer. `from_wizard.check` lets such a
-request through. Only these paths are allowed, by a list: the `/api/` requests the page makes, but
-`/api/signout`, `/api/claude/…`, `/api/onshape/…` and the page's reports.
+request through. Only these requests are allowed, by a list of path and method: those that read, and those that upload a
+part, submit a slice, send, follow and stop a print, ask for a camera picture and answer a warning. Every one that
+writes a configuration, a printer or a printer connector, or previews or checks a file for such a write, is
+refused, and so are `/api/signout`, `/api/claude/…`, `/api/onshape/…` and the page's reports. A test walks every
+`/api/` route and fails for one that is on neither list.
 
 `current_group` works unchanged: the engine's `api.js` sends `X-PenguinSlicer-Group`, and it is
 checked against the identity's configurations.
@@ -611,8 +599,8 @@ hash is the SHA-256 of the code in its read form, or of the address's secret. Th
 its address's secret are two strings, so the id may stand in a log line.
 
 `via` is added with the value `claude`, and left out otherwise, in: the delivery job's record and
-its `sender`, `stopped_by`, the answer to a warning, the printer object's `current`, `last_ending`,
-and a History entry. An older front server ignores it.
+its `sender`, `stopped_by`, the answer to a warning, and the printer object's `current` and
+`last_ending`. An older front server ignores it.
 
 **Clearing up** is a round of its own, every 10 minutes, run only by the newest front server
 (`newest.may_work`), registered in `ctx["loops"]`: codes past their time, uploads after an hour (two
@@ -652,9 +640,8 @@ It makes the same uploads, so what follows the second call is as in route 1.
 
 1. The capability `io.modelcontextprotocol/files` `{"upload": {}}` is stated.
 2. `add_parts`' `file` has `x-mcp-file` `{"accept": ["model/3mf", "model/stl"], "maxSize": 7864320}`
-   and the properties the page lists, `digest` required. `import_slicer_files`' `files` accepts
-   `application/json`, `text/plain` and `application/zip`. `application/octet-stream` is accepted
-   everywhere; the bytes decide.
+   and the properties the page lists, `digest` required. `application/octet-stream` is accepted
+   too; the bytes decide.
 3. The first call is checked (person, plate, size), then answered `input_required` with an upload
    address for each file, `credentials` `omit`, and `requestState` a random id. Addresses are good
    for 30 minutes and the state for an hour; with several files, 75 minutes and two hours, as the
