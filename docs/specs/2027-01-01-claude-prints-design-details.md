@@ -240,6 +240,7 @@ files by its own rules.
 | `claude.person_answers_warning` | Claude tried to pass over a printer's warning | the same |
 | `claude.ambiguous_name`, `claude.no_such_name`, `claude.choose_source` | A name, model or material that several have, or none; no source chosen | the same |
 | `claude.design_unreadable`, `claude.design_too_large`, `claude.design_empty`, `claude.units_needed` | A design file | the same |
+| `claude.bad_input`, `claude.slice_not_current`, `claude.cannot_print_now`, `claude.print_not_there`, `claude.print_not_followed` | An input of the wrong form; a start with a slice not of the plate as it is, or that the page's Send step would hold; a print that is not on the printer, or was not sent from PenguinSlicer | the same |
 
 ### From a button to a tool
 
@@ -381,9 +382,10 @@ lists by length. What the engine prints to standard error becomes log lines. The
 | Front server | `end` | `call`: give up the call |
 
 - `wait` is `{for: "slice" | "print", id, seen}`. The engine has answered with the state now, and the
-  front server may ask the same tool again when the state moves past `seen`. **Waiting is the front
+  front server asks again once a slice has ended (always with `see_slice`, so that one that failed is told and not
+  submitted again) or a print has news. **Waiting is the front
   server's,** so a wait holds no call of the engine's. It asks the state every 2 s, up to 45 s, or
-  until `seen` is passed, the front server is asked to stop, or the caller is gone.
+  until then, or the front server is asked to stop, or the caller is gone.
 - The engine never opens a progress stream: its transport answers a path ending `/events` with
   `429 front.too_many_streams`, at which `src/following.js` asks every 2 s instead.
 - The front server runs one call's requests one after another, on the call's own thread.
