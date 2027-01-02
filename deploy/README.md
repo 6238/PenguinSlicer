@@ -64,7 +64,7 @@ Railway and the hosted address where the release is, and goes on from there.
    a stop.
    - Only GitHub's conclusion `success` on the head commit is a pass. Every check on it must pass, and
      those the changed paths call for must be there.
-   - Jobs skipped by design are named in `SKIPPED_BY_DESIGN` there: none today.
+   - Jobs skipped by design are named in `SKIPPED_BY_DESIGN` there: `attest`, which runs for `main` alone.
    - A job GitHub gave up on because no computer was free is asked for again, at most three times. A
      job a person cancelled is not.
    - **When only Mac jobs had no computer** (the workflow Connector's two, and `pack` skipped for want of
