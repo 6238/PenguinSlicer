@@ -146,7 +146,9 @@ def test_once_signed_at_the_front_server_it_is_offered_and_its_signature_stored(
     assert world.bucket.versions[TWO] == signed
 
 
-def test_before_the_first_signature_the_one_served_goes_on_being_offered(world):
+@pytest.mark.parametrize("of_before", [False, True])
+def test_before_the_first_signature_the_one_served_goes_on_being_offered(world, of_before):
+    world.hosted.of_before = of_before
     # As the bucket of before held it, under its code id alone: it comes from the addresses.
     world.old = world.hosted.files = connector_files(FIRST, OLD)
     world.bucket.versions.clear()
@@ -156,6 +158,9 @@ def test_before_the_first_signature_the_one_served_goes_on_being_offered(world):
     world.bucket.hold(ONE, connector_files(FIRST, OLD, inside=b" another"))
     shipping = world.go(NEW, require=True)
     assert (shipping.code, shipping.waiting) == (FIRST, SECOND)
+    # The Windows program is asked for once, by its former name only where its own is not answered.
+    assert [name for name in world.hosted.requests if name.startswith("windows")] == [
+        "windows" if of_before else "windows.exe"]
     [sent] = world.git.sent
     assert {k: v for k, v in sent.items() if k != "version.json"} == \
         {k: v for k, v in world.old.items() if k != "version.json"}

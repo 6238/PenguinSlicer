@@ -106,7 +106,7 @@ The rest is as on a Mac. It runs on 64-bit Intel and AMD processors.
 
 You can also download the program with a browser, without a sign-in:
 
-- For Windows: `https://penguinslicer.popcornpenguins.com/connector/windows`
+- For Windows: `https://penguinslicer.popcornpenguins.com/connector/windows.exe`
 - For a Mac, as a zip file: `https://penguinslicer.popcornpenguins.com/connector/mac.zip`
 
 Move it into a folder of its own before you start it, since it keeps its settings beside itself.

@@ -35,7 +35,7 @@ BUCKET = "penguinslicer-connector"
 SETTINGS = ("PENGUIN_R2_ENDPOINT", "PENGUIN_R2_ACCESS_KEY_ID", "PENGUIN_R2_SECRET_ACCESS_KEY",
             "PENGUIN_CONNECTOR_BUCKET")
 PREFIX = "versions/"
-FILES = (*(download.file for download in connector_versions.DOWNLOADS),
+FILES = (*(download.name for download in connector_versions.DOWNLOADS),
          connector_versions.VERSION_FILE)
 SIGNATURE = connector_versions.SIGNATURE_FILE
 NAME = re.compile(r"[0-9a-f]{12}-\d{8}T\d{6}Z")

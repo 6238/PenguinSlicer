@@ -9,8 +9,8 @@ use serde_json::Value;
 
 use crate::version;
 
-/// This system's file in the statement.
-const FILE: &str = if cfg!(windows) {
+/// This system's file, by its one name: in the statement and in its download address.
+pub const FILE: &str = if cfg!(windows) {
     "windows.exe"
 } else if cfg!(target_os = "macos") {
     "mac"

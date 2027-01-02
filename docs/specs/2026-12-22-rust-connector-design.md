@@ -39,7 +39,7 @@ mkdir -p ~/penguinslicer && cd ~/penguinslicer && curl -fLo download https://pen
 Windows:
 
 ```
-& { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
+& { $ErrorActionPreference='Stop'; mkdir -Force ~\penguinslicer | Out-Null; cd ~\penguinslicer; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows.exe -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
 ```
 
 Each line downloads to another name first and stops at the first error, so a download cut short, or
@@ -448,7 +448,7 @@ which the connector saves at its first start and uses from then on.
 | `versions/<code id>-<build time>/` | One connector version in it: `mac`, `mac.zip`, `windows.exe`, `linux`, `names.json` (the names for Sentry) and `version.json` (the build's report), which is written last. Without it, the rest counts as absent. `version.json.minisig`, the signature, comes later |
 | `/connector/current` | What is offered now: the code id, the build time, each file's size and SHA-256, and the signed statement with its signature |
 | `/connector/waiting` | The statement of the connector version that waits for a signature, and the address its signature is sent to |
-| `/connector/mac`, `/connector/mac.zip`, `/connector/windows`, `/connector/linux`, `/connector/names.json` | The files. The zip is for the browser |
+| `/connector/mac`, `/connector/mac.zip`, `/connector/windows.exe`, `/connector/linux`, `/connector/names.json` | The files. The zip is for the browser |
 
 ## Moving from the Python connector, by hand
 
@@ -473,7 +473,7 @@ These steps go on the documentation page. A print already going on the printer g
    Windows:
 
    ```
-   & { $ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
+   & { $ErrorActionPreference='Stop'; Invoke-WebRequest -UseBasicParsing -Uri https://penguinslicer.popcornpenguins.com/connector/windows.exe -OutFile download.exe; Move-Item -Force download.exe penguinslicer-connector.exe; .\penguinslicer-connector.exe }
    ```
 
 3. The window says the printer connector is running and names the printers. If it shows a pairing

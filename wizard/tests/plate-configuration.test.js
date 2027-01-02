@@ -243,13 +243,13 @@ test('the body\'s size is counted in bytes of UTF-8, against the 1 MB of one sub
   assert.equal(MAX_PLATE_CONFIGURATION_BYTES, 1_048_576);
 });
 
-// The twenty-five shared plates: each plate's instances, kept in the stored plate's form, come back
+// The twenty-seven shared plates: each plate's instances, kept in the stored plate's form, come back
 // from the page as the plate gives them: the same orientation or rotation, angle and position.
 const PLACEMENT = join(EXAMPLES, 'placement');
 const SHARED = readdirSync(PLACEMENT).filter((f) => f.endsWith('.json'));
 
-test('there are twenty-five shared plates', () => {
-  assert.equal(SHARED.length, 25);
+test('there are twenty-seven shared plates', () => {
+  assert.equal(SHARED.length, 27);
 });
 
 for (const name of SHARED) {

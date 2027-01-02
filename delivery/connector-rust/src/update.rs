@@ -24,12 +24,12 @@ use crate::limits::limit;
 use crate::relay_client::{in_words, over_https};
 use crate::run_lock::RunLock;
 use crate::screen::say;
-use crate::signed::{self, Signed};
+use crate::signed::{self, FILE, Signed};
 use crate::swap::{self, NotSwapped};
 use crate::trial::{self, Shown};
 use crate::{interrupt, version};
 
-/// This system's name in the download addresses.
+/// This system's name in the header that says which program each system is served.
 pub const SYSTEM: &str = if cfg!(windows) {
     "windows"
 } else if cfg!(target_os = "macos") {
@@ -416,7 +416,7 @@ fn download(address: &str, current: &Signed, new: &Path, limits: Limits) -> Resu
         let _ = std::fs::remove_file(new);
         let mut file = create(new).map_err(|error| NotFetched::Final(cannot_write(&error)))?;
         let (mut sum, mut size, mut beginning) = (Sha256::new(), 0u64, Vec::new());
-        let done = fetch(&format!("{address}/connector/{SYSTEM}"), limits, &mut |piece| {
+        let done = fetch(&format!("{address}/connector/{FILE}"), limits, &mut |piece| {
             size += piece.len() as u64;
             if size > current.size {
                 return Err(String::new()); // not the one named: nothing more is read or kept

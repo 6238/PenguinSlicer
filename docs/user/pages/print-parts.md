@@ -117,7 +117,8 @@ What you can do here:
 The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
 instance must sit at least 3 mm inside the build plate's edge, be no taller than the printer
 prints, and keep its distance from every other instance: 12 mm with supports on, 5 mm with them
-off, or 8 mm with a raft and supports off. When a rule is broken, the instances concerned turn red and the status line says what is
+off, or 8 mm with a raft and supports off. A few printers also keep
+[one corner of the plate empty](layout-step.md#placement-rules). When a rule is broken, the instances concerned turn red and the status line says what is
 wrong. A message under the view says what to do, usually with a button that fixes it. **Next**
 stays off until every rule holds. If there are more instances than fit, the message suggests
 lowering some quantities and printing the rest later.

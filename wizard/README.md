@@ -2057,6 +2057,10 @@ with neither. A raft's own height comes off what the printer prints. Every profi
 the built-in default has supports on, so with it the 12 mm applies until the user turns
 supports off. Next is off while any rule is broken.
 
+Five Bambu Lab printers, the P1P, P1S, X1, X1 Carbon and X1E, keep the front left corner of
+their plate clear, 18 mm wide and 28 mm deep, and Orca refuses a plate with a part there. On
+them every instance must also stay 3 mm from that corner, and Arrange leaves it empty.
+
 Two shapes of an instance seen from above, as it lies and is turned, carry these rules. Its
 **shadow** is the shape the whole part would cast on the plate in light from straight
 overhead, the part's true shape seen from above: every height of it counted, its hollows and
@@ -2077,6 +2081,8 @@ plate's straight edges exactly where the shadow does.
 | Many instances too close | One message for all of them: "23 instances are closer than 12 mm with supports on. Press Arrange, or drag them apart." Each stays marked in the view | Arrange |
 | An instance across the plate's edge | "Gusset Plate #3 is not fully on the plate: it crosses the left edge. Drag it inward, or press Arrange." | Arrange |
 | An instance longer or wider than the plate takes, as it is turned (the user squared it with the rotation handle, say) | "Shooter Hood Rib #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm. Press Turn it to fit to turn it and arrange the plate again." Where such an instance still stands on the plate, the message opens with "not fully on the plate" and goes on with the same sentences | **Turn it to fit**, in place of Arrange, since Arrange never turns. It turns the instance as on arrival and arranges again |
+| An instance too near the corner the printer keeps clear | "Gusset Plate #3 is too close to the plate's front left corner, which must stay empty on this printer. Drag it away, or press Arrange." | Arrange |
+| An instance that reaches that corner wherever it lies, as it is turned | "Gusset Plate #3 does not fit as it is turned: the plate's front left corner must stay empty on this printer. Press Turn it to fit to turn it and arrange the plate again." | Turn it to fit |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | An instance too tall | "Shooter Hood Rib #1 stands 352.7 mm (13.885 in) tall; the printer prints up to 340 mm. Lay it down another way, or press Auto-orient." | Auto-orient |
 
@@ -3480,7 +3486,9 @@ one. It packs the footprint as Orca does, grown by the spacing. Two simple packe
 
 The result that leaves fewer instances beside the plate wins, the smaller pile breaking a
 tie. Instances that fit nowhere wait beside the plate. The pile sits in the plate's middle
-because that is where the bed heats most evenly.
+because that is where the bed heats most evenly. On a printer that keeps a corner of its plate
+clear, no packer uses that corner, and a pile so large that the middle would bring it there
+stops short of the middle.
 
 What it costs: because it packs footprints, a curved or L-shaped part takes up its
 hollow side too, so Arrange never tucks one L into another or one curved rib inside the

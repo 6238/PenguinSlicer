@@ -39,7 +39,7 @@ to each (`delivery/tests/test_connector_relay_contract.py` and the tests each ro
 | [printer-values-answer-prusa.json](printer-values-answer-prusa.json) | The connector's answer for a Prusa's three values |
 | [ack-start-refused-prusa.json](ack-start-refused-prusa.json) | An acknowledgement of a start PrusaLink refused, with its status and its words |
 | [telemetry-prusa.json](telemetry-prusa.json) | Telemetry holding one of PrusaLink's answers |
-| [connector-current.json](connector-current.json) | The answer of `GET /connector/current`: the connector version served, each file by its download address |
+| [connector-current.json](connector-current.json) | The answer of `GET /connector/current`: the connector version served, each file by its name, `windows.exe` by its former one too |
 | [connector-version.json](connector-version.json) | `version.json`, a connector version's own report, with what its programs can do, each file by its name in the connector bucket |
 
 The ids, names and times are those of the printer's files in

@@ -11,9 +11,11 @@
 // marked when an outline grown by half the spacing (and a little slack) touches it. Two outlines
 // whose grown shapes share no square are at least the spacing apart, so a plate Arrange makes
 // always passes the placement check; it may leave up to about a millimetre more than the spacing.
+// On a printer that keeps an area of its plate clear, a spot within the margin of that area is
+// not free, and the finished pile moves to the plate's middle only as far as that stays so.
 import { ARRANGE_CELL_MM, ARRANGE_SLACK_MM, BESIDE_GAP_MM, PILE_GRID_MM, PILE_REFINE_MM } from './constants.js';
 import { area as outlineArea, bounds, grown } from './outline.js';
-import { checkPlate, pointsOf, turnedFootprint } from './placement.js';
+import { checkPlate, clearOfCorner, pointsOf, turnedFootprint } from './placement.js';
 
 // The rows of the map's squares that the convex `outline` (in squares, about its centre at a
 // spot on a corner of the squares) touches: [row, first column, last column], relative to the spot.
@@ -99,7 +101,22 @@ function frame(plate) {
   const x0 = plate.min[0] + plate.margin, y0 = plate.min[1] + plate.margin;
   const x1 = plate.max[0] - plate.margin, y1 = plate.max[1] - plate.margin;
   const width = (x1 - x0) * K, depth = (y1 - y0) * K;
-  return { x0, y0, width, depth, w: Math.ceil(width), h: Math.ceil(depth) };
+  return { x0, y0, width, depth, w: Math.ceil(width), h: Math.ceil(depth), plate };
+}
+
+// Whether the item's outline at the spot (i, j) is free of every other one and clear of the area
+// the printer keeps clear.
+const freeAt = (map, item, i, j, f) => map.free(item.mask, i, j)
+  && clearOfCorner(item.fp, f.x0 + i / K, f.y0 + j / K, f.plate, ARRANGE_SLACK_MM);
+
+// The spots of a scan from `start` to `last`, PILE_GRID_MM apart; on a printer that keeps an
+// area clear `last` is one of them, since a large part's only clear spots lie against the edge
+// away from that area.
+function steps(start, last, f) {
+  const out = [];
+  for (let v = start; v <= last; v += GRID) out.push(v);
+  if (f.plate.keep_clear && out.length && out[out.length - 1] < last) out.push(last);
+  return out;
 }
 
 // The spots at which the item's outline stays inside the frame.
@@ -122,18 +139,18 @@ function shelf(items, f) {
   for (const item of items) {
     const { i0, i1, j0, j1 } = range(item, f);
     let found = null;
-    for (let j = j0; j <= j1 && !found; j += GRID) {
-      for (let i = i0; i <= i1; i += GRID) {
-        if (map.free(item.mask, i, j)) { found = [i, j]; break; }
-      }
+    const across = steps(i0, i1, f);
+    for (const j of steps(j0, j1, f)) {
+      const i = across.find((v) => freeAt(map, item, v, j, f));
+      if (i !== undefined) { found = [i, j]; break; }
     }
     if (!found) continue;
     // Slide it towards the front-left corner a square at a time while the spot stays free.
     let [i, j] = found;
     for (let moved = true; moved;) {
       moved = false;
-      while (j - 1 >= j0 && map.free(item.mask, i, j - 1)) { j -= 1; moved = true; }
-      while (i - 1 >= i0 && map.free(item.mask, i - 1, j)) { i -= 1; moved = true; }
+      while (j - 1 >= j0 && freeAt(map, item, i, j - 1, f)) { j -= 1; moved = true; }
+      while (i - 1 >= i0 && freeAt(map, item, i - 1, j, f)) { i -= 1; moved = true; }
     }
     map.take(item.mask, i, j);
     spots.set(item.index, [i, j]);
@@ -158,21 +175,22 @@ function pileOf(items, f) {
     if (i0 > i1 || j0 > j1) continue;
     let best = null;
     const consider = (i, j) => {
-      if (i < i0 || i > i1 || j < j0 || j > j1 || !map.free(item.mask, i, j)) return;
+      if (i < i0 || i > i1 || j < j0 || j > j1 || !freeAt(map, item, i, j, f)) return;
       const s = pileScore(union(pile, boxOf(item, i, j)), f);
       if (!best || s < best[2]) best = [i, j, s];
     };
+    const scan = (a0, a1, b0, b1) => {
+      const across = steps(Math.ceil(a0 / GRID) * GRID, a1, f);
+      for (const j of steps(Math.ceil(b0 / GRID) * GRID, b1, f)) for (const i of across) consider(i, j);
+    };
     if (!pile) {
       consider(Math.min(i1, Math.max(i0, midI)), Math.min(j1, Math.max(j0, midJ)));
+      // (only the area a printer keeps clear can take the middle from the first one)
+      if (!best) scan(i0, i1, j0, j1);
     } else {
       // Every grid spot near the pile first; the whole plate only when none of those is free.
       const [bx0, by0, bx1, by1] = item.bounds;
       const window = [pile[0] - bx1 - GRID, pile[1] - by1 - GRID, pile[2] - bx0 + GRID, pile[3] - by0 + GRID];
-      const scan = (a0, a1, b0, b1) => {
-        const s0 = Math.ceil(a0 / GRID) * GRID;
-        const t0 = Math.ceil(b0 / GRID) * GRID;
-        for (let j = t0; j <= b1; j += GRID) for (let i = s0; i <= a1; i += GRID) consider(i, j);
-      };
       scan(Math.max(i0, window[0]), Math.min(i1, window[2]), Math.max(j0, window[1]), Math.min(j1, window[3]));
       if (!best) scan(i0, i1, j0, j1);
     }
@@ -200,11 +218,16 @@ export const FIT_TURNS = [90, 45, 135];
 const turned = (instance, add) => ({ ...instance, angle: (((instance.angle + add) % 360) + 360) % 360 });
 
 // Whether the instance's footprint, as it is turned, fits inside the printable area less the
-// margin at some place: its width and depth no larger than the frame's.
+// margin at some place: its width and depth no larger than the frame's, and, against one of the
+// frame's corners, clear of the area the printer keeps clear. (That area reaches into a corner of
+// the plate, so a footprint that clears it anywhere clears it against the corner farthest off.)
 function fitsFrame(instance, pointsByPart, plate, cache) {
-  const [x0, y0, x1, y1] = turnedFootprint(instance, pointsByPart, cache).bounds;
+  const fp = turnedFootprint(instance, pointsByPart, cache);
+  const [x0, y0, x1, y1] = fp.bounds;
   const f = frame(plate);
-  return x1 - x0 <= f.width / K + 1e-9 && y1 - y0 <= f.depth / K + 1e-9;
+  if (x1 - x0 > f.width / K + 1e-9 || y1 - y0 > f.depth / K + 1e-9) return false;
+  return [f.x0 - x0, f.x0 + f.width / K - x1].some((x) => [f.y0 - y0, f.y0 + f.depth / K - y1]
+    .some((y) => clearOfCorner(fp, x, y, plate)));
 }
 
 // {fits: true, angle} with the instance's own angle when it fits the plate as it is turned, or
@@ -244,7 +267,7 @@ export function placeNear(plateConfiguration, pointsByPart, plate, index, target
   const instance = plateConfiguration.instances[index];
   const fp = turnedFootprint(instance, pointsByPart, cache);
   const mask = spans(grown(fp.coarse, (plate.spacing + ARRANGE_SLACK_MM) / 2).map(([x, y]) => [x * K, y * K]));
-  const item = { bounds: fp.bounds.map((v) => v * K) };
+  const item = { fp, mask, bounds: fp.bounds.map((v) => v * K) };
   const { i0, i1, j0, j1 } = range(item, f);
   if (i0 > i1 || j0 > j1) return null;
   const ti = (target[0] - f.x0) * K, tj = (target[1] - f.y0) * K;
@@ -252,18 +275,17 @@ export function placeNear(plateConfiguration, pointsByPart, plate, index, target
   const clampI = (i) => Math.min(i1, Math.max(i0, i));
   const clampJ = (j) => Math.min(j1, Math.max(j0, j));
   const spots = [[clampI(Math.round(ti)), clampJ(Math.round(tj))]];
-  for (let j = Math.ceil(j0 / GRID) * GRID; j <= j1; j += GRID) {
-    for (let i = Math.ceil(i0 / GRID) * GRID; i <= i1; i += GRID) spots.push([i, j]);
-  }
+  const across = steps(Math.ceil(i0 / GRID) * GRID, i1, f);
+  for (const j of steps(Math.ceil(j0 / GRID) * GRID, j1, f)) for (const i of across) spots.push([i, j]);
   spots.sort((a, b) => near(a[0], a[1]) - near(b[0], b[1]));
-  const found = spots.find(([i, j]) => map.free(mask, i, j));
+  const found = spots.find(([i, j]) => freeAt(map, item, i, j, f));
   if (!found) return null;
   let best = found;
   for (let dj = -GRID; dj <= GRID; dj++) {
     for (let di = -GRID; di <= GRID; di++) {
       const i = found[0] + di, j = found[1] + dj;
       if (i < i0 || i > i1 || j < j0 || j > j1) continue;
-      if (near(i, j) < near(best[0], best[1]) && map.free(mask, i, j)) best = [i, j];
+      if (near(i, j) < near(best[0], best[1]) && freeAt(map, item, i, j, f)) best = [i, j];
     }
   }
   return { x: round3(f.x0 + best[0] / K), y: round3(f.y0 + best[1] / K) };
@@ -311,6 +333,29 @@ export function settleInstance(plateConfiguration, parts, plate, index, cache = 
 const pileArea = (pile) => (pile ? ((pile[2] - pile[0]) * (pile[3] - pile[1])) / (K * K) : 0);
 const round3 = (v) => Math.round(v * 1000) / 1000;
 
+// How far the whole pile moves, in millimetres, to stand about the plate's middle. Where that
+// would bring an instance near the area the printer keeps clear: the move, of those that take
+// each way a whole number of CENTRING_PARTS of it, that leaves the pile nearest the middle with
+// every instance clear. No move at all is one of them, and each instance's spot is clear.
+const CENTRING_PARTS = 16;
+function centring({ spots, pile }, items, f) {
+  const whole = [(f.width - pile[0] - pile[2]) / (2 * K), (f.depth - pile[1] - pile[3]) / (2 * K)];
+  const on = items.filter((item) => spots.has(item.index));
+  const clear = ([dx, dy]) => on.every((item) => {
+    const [i, j] = spots.get(item.index);
+    return clearOfCorner(item.fp, f.x0 + i / K + dx, f.y0 + j / K + dy, f.plate, ARRANGE_SLACK_MM / 2);
+  });
+  if (clear(whole)) return whole;
+  const moves = [];
+  for (let a = 0; a <= CENTRING_PARTS; a++) {
+    for (let b = 0; b <= CENTRING_PARTS; b++) {
+      moves.push([(whole[0] * a) / CENTRING_PARTS, (whole[1] * b) / CENTRING_PARTS]);
+    }
+  }
+  const short = ([dx, dy]) => (whole[0] - dx) ** 2 + (whole[1] - dy) ** 2;
+  return moves.sort((p, q) => short(p) - short(q)).find(clear);
+}
+
 // The plate configuration with every instance's `x` and `y` set by Arrange, nothing else of it
 // changed. `placed[i]` says whether instance i is on the plate; one that is not waits beside
 // the plate, to its right. `packer` names the packer whose result was kept, `tried` both.
@@ -321,12 +366,7 @@ export function arrangePlate(plateConfiguration, pointsByPart, plate) {
     packer, ...r, placed: r.spots.size, area: pileArea(r.pile),
   }));
   const [kept] = results.slice().sort((a, b) => b.placed - a.placed || a.area - b.area);
-  // The pile, centred on the plate's middle.
-  let dx = 0, dy = 0;
-  if (kept.pile) {
-    dx = (f.width - kept.pile[0] - kept.pile[2]) / (2 * K);
-    dy = (f.depth - kept.pile[1] - kept.pile[3]) / (2 * K);
-  }
+  const [dx, dy] = kept.pile ? centring(kept, items, f) : [0, 0];
   const instances = plateConfiguration.instances.map((instance) => ({ ...instance }));
   const placed = instances.map(() => false);
   let besideY = plate.min[1];

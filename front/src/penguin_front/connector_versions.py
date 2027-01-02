@@ -54,25 +54,30 @@ BINARY = "application/octet-stream"
 
 @dataclass(frozen=True)
 class Download:
-    """One download address: its name under `/connector/`, the file of the connector version it
-    serves, its media type and the name a browser saves it under (None for none)."""
-    address: str
-    file: str
+    """One file of the connector version: its name, which is also its download address's under
+    `/connector/`, its media type and the name a browser saves it under (None for none)."""
+    name: str
     media_type: str
     saved_as: str | None
 
 
 DOWNLOADS = (
-    Download("mac", "mac", BINARY, "penguinslicer-connector"),
-    Download("mac.zip", "mac.zip", "application/zip", "penguinslicer-connector-mac.zip"),
-    Download("windows", "windows.exe", BINARY, "penguinslicer-connector.exe"),
-    Download("linux", "linux", BINARY, "penguinslicer-connector"),
-    Download("names.json", "names.json", "application/json", None),
+    Download("mac", BINARY, "penguinslicer-connector"),
+    Download("mac.zip", "application/zip", "penguinslicer-connector-mac.zip"),
+    Download("windows.exe", BINARY, "penguinslicer-connector.exe"),
+    Download("linux", BINARY, "penguinslicer-connector"),
+    Download("names.json", "application/json", None),
 )
+#: The former name of `windows.exe` in the answer of `/connector/current` and as a download address, still
+#: answered in both, for the printer connectors already on people's Windows computers. The one of
+#: 19128e7db129, and every one before it, finds its size and SHA-256 under it and downloads from it; the one
+#: of b2da336e6e71 reads the signed statement, and only downloads from it. Nothing new uses it.
+#: It ends, here and everywhere, once `--report connectors` names no Windows computer with either or an
+#: earlier one: one that still ran could never update again.
+FORMER_NAMES = {"windows": "windows.exe"}
 
-
-#: Each system's download addresses, its program first.
-SYSTEMS = {"mac": ("mac", "mac.zip"), "windows": ("windows",), "linux": ("linux",)}
+#: Each system's files, its program first.
+SYSTEMS = {"mac": ("mac", "mac.zip"), "windows": ("windows.exe",), "linux": ("linux",)}
 #: The systems by the word a printer connector's telemetry has for each (`platform.os`).
 REPORTED_AS = {"macOS": "mac", "Windows": "windows", "Linux": "linux"}
 
@@ -133,16 +138,22 @@ class Version:
 
     def current(self):
         """The answer of `/connector/current`."""
-        files = {d.address: {"size": len(self.files[d.file]),
-                             "sha256": _sha256(self.files[d.file])} for d in DOWNLOADS}
+        apart = {name for system in self.earlier for name in SYSTEMS[system]}
         earlier = {system: {"code": program.code, "built": program.built,
-                            "files": {address: files.pop(address) for address in SYSTEMS[system]}}
+                            "files": self._said(SYSTEMS[system])}
                    for system, program in self.earlier.items()}
-        return {"code": self.code, "built": self.built, "files": files,
+        return {"code": self.code, "built": self.built,
+                "files": self._said(d.name for d in DOWNLOADS if d.name not in apart),
                 **({"earlier": earlier} if earlier else {}),
                 **({"abilities": sorted(self.abilities)} if self.abilities else {}),
                 **({"signed": {"statement": self.statement.decode(), "signature": self.signature}}
                    if self.signature else {})}
+
+    def _said(self, names):
+        """The size and SHA-256 of each of these files by its name, and by its former one."""
+        files = {name: {"size": len(self.files[name]), "sha256": _sha256(self.files[name])}
+                 for name in names}
+        return files | {former: files[name] for former, name in FORMER_NAMES.items() if name in files}
 
 
 def _sha256(data):
@@ -156,7 +167,7 @@ def load(folder, keys=()):
         return SettingError(SETTING, f"the folder {folder} holds no whole connector version: "
                                      f"{what}")
 
-    names = {d.file for d in DOWNLOADS}
+    names = {d.name for d in DOWNLOADS}
     try:
         found = {path.name for path in folder.iterdir()} - {README, WAITING, WAITED}
     except FileNotFoundError:
@@ -256,8 +267,10 @@ def _names(data):
 def register(app):
     """Offer the addresses; called only with a relay."""
     app.add_url_rule("/connector/current", "connector_current", current, methods=["GET"])
-    for download in DOWNLOADS:
-        app.add_url_rule(f"/connector/{download.address}", "connector_" + download.address.replace(".", "_"),
+    by_name = {download.name: download for download in DOWNLOADS}
+    former = {name: by_name[now] for name, now in FORMER_NAMES.items()}
+    for name, download in (by_name | former).items():
+        app.add_url_rule(f"/connector/{name}", "connector_" + name.replace(".", "_"),
                          lambda download=download: _file(download), methods=["GET"])
     connector_signing.register(app)
 
@@ -281,7 +294,7 @@ def current():
 
 
 def _file(download):
-    response = Response(_served().files[download.file], 200, content_type=download.media_type)
+    response = Response(_served().files[download.name], 200, content_type=download.media_type)
     if download.saved_as is not None:
         response.headers["Content-Disposition"] = \
             f'attachment; filename="{download.saved_as}"'

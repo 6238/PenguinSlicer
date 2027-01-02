@@ -103,6 +103,8 @@ class Pack(Scratch):
                          {"format": 1, "code": CODE, "built": BUILT, "commit": COMMIT,
                           "abilities": example("connector-version.json")["abilities"]})
         self.assertEqual({f.name for f in to.iterdir()}, {*version["files"], "version.json"})
+        # One name for each file: the contract's, which the front server and the deploy command are held to.
+        self.assertEqual(set(version["files"]), set(example("connector-version.json")["files"]))
         for name, file in version["files"].items():
             self.assertEqual(file["size"], (to / name).stat().st_size)
         with zipfile.ZipFile(to / "mac.zip") as file:

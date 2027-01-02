@@ -6,10 +6,10 @@ import os
 import threading
 import unittest
 
-from programs import (BUILT, EXE, LATER, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, RUNS, SYSTEM, THIRD,
+from programs import (BUILT, DOWNLOAD, EXE, LATER, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, RUNS, SYSTEM, THIRD,
                       WINDOWS, ProgramCase, connector, stand_in)
 
-CURRENT, FILE = "/connector/current", "/connector/" + SYSTEM
+CURRENT = "/connector/current"
 #: Short waits for a server that stays silent.
 SHORT = ("--update-silence-seconds", "0.1")
 
@@ -96,7 +96,7 @@ class Update(ProgramCase):
         self.server.answers[CURRENT] = current
         status, said = self.run_it()
         self.assertEqual(status, 0)
-        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT])
+        self.assertEqual(self.server.asked, [CURRENT, DOWNLOAD, CURRENT])
         self.assertEqual(said.count(RUNS), 1)
 
     def test_a_deploy_between_the_question_and_the_download_is_asked_about_once_more(self):
@@ -110,7 +110,7 @@ class Update(ProgramCase):
 
         self.server.answers[CURRENT] = current
         _, said = self.run_it()
-        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT, FILE, CURRENT])
+        self.assertEqual(self.server.asked, [CURRENT, DOWNLOAD, CURRENT, DOWNLOAD, CURRENT])
         self.assertNotIn(NOT_UPDATED, said)
         self.assertEqual(self.program.read_bytes(), self.server.program)
 
@@ -123,7 +123,7 @@ class Update(ProgramCase):
                 self.server.answers[CURRENT] = lambda request: request.answer(
                     json.dumps(self.server.current(**changed)).encode())
                 _, said = self.run_it()
-                self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT, FILE])
+                self.assertEqual(self.server.asked, [CURRENT, DOWNLOAD, CURRENT, DOWNLOAD])
                 self.assert_kept(said, "not the one PenguinSlicer named")
 
     def test_a_server_that_does_not_answer_as_it_should_leaves_the_connector_as_it_is(self):
@@ -171,9 +171,9 @@ class Update(ProgramCase):
             else:
                 request.answer(whole)
 
-        self.server.answers[FILE] = cut
+        self.server.answers[DOWNLOAD] = cut
         _, said = self.run_it()
-        self.assertEqual(self.server.asked, [CURRENT, FILE, FILE, CURRENT])
+        self.assertEqual(self.server.asked, [CURRENT, DOWNLOAD, DOWNLOAD, CURRENT])
         self.assertNotIn(NOT_UPDATED, said)
         self.assertEqual(self.program.read_bytes(), whole)
 
@@ -184,7 +184,7 @@ class Update(ProgramCase):
             request.answer(self.server.program[:1000], length=len(self.server.program))
             self.server.let_go.wait()
 
-        self.server.answers[FILE] = cut
+        self.server.answers[DOWNLOAD] = cut
         self.assert_kept(self.run_it(*SHORT)[1], "in time")
 
     def test_an_answer_that_never_ends_is_given_up_at_the_first_byte_too_many(self):
@@ -198,10 +198,10 @@ class Update(ProgramCase):
             except OSError:
                 pass
 
-        self.server.answers[FILE] = endless
+        self.server.answers[DOWNLOAD] = endless
         _, said = self.run_it()
         # Taken for a deploy that came in between, so asked about once more.
-        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT, FILE])
+        self.assertEqual(self.server.asked, [CURRENT, DOWNLOAD, CURRENT, DOWNLOAD])
         self.assert_kept(said, "not the one PenguinSlicer named")
 
     def test_an_answer_that_trickles_is_given_up_when_the_updates_time_is_over(self):
@@ -216,7 +216,7 @@ class Update(ProgramCase):
                 pass
 
         # How far it comes in that time is the computer's to say, and it is given up all the same.
-        for path in (CURRENT, FILE):
+        for path in (CURRENT, DOWNLOAD):
             with self.subTest(path):
                 self.server.answers = {path: trickle}
                 _, said = self.run_it("--update-whole-seconds", "0.5")
@@ -293,7 +293,7 @@ class Update(ProgramCase):
             request.answer(self.server.program)
 
         self.addCleanup(go_on.set)
-        self.server.answers[FILE] = file
+        self.server.answers[DOWNLOAD] = file
         first = self.start()
         asked.wait()
         status, said = self.run_it()
@@ -304,7 +304,7 @@ class Update(ProgramCase):
         go_on.set()
         first.stdout.readline()
         self.assertIn("from an update: true", first.stdout.readline())
-        self.assertEqual(self.server.asked, [CURRENT, FILE, CURRENT])
+        self.assertEqual(self.server.asked, [CURRENT, DOWNLOAD, CURRENT])
 
     def test_leftovers_go_at_the_next_start_and_nothing_else_does(self):
         self.server.serve(OWN, self.installed)
@@ -324,7 +324,7 @@ class Update(ProgramCase):
             asked.set()
             self.server.let_go.wait()
 
-        self.server.answers[FILE] = file
+        self.server.answers[DOWNLOAD] = file
         process = self.start()
         asked.wait()
         self.interrupt(process)

@@ -119,6 +119,7 @@ SENTENCE_FILES = [
     "front/src/penguin_front/plain_pages.py",
     "front/src/penguin_front/errors.py",
     "slice/src/penguin_slice/errors.py",
+    "slice/src/penguin_slice/plate.py",
     RELAY_ERRORS,
     "delivery/relay/penguin_delivery_relay/pause_warnings.py",
     ERROR_REPORT,
