@@ -3,7 +3,7 @@
 // limits, its shapes are written out anew, and only settings the table of settings has are taken.
 //
 //   readDesignFile({bytes, name, units, quantity}, {table, api, printer})
-//       resolves to {parts, places, notAdded, asksFor}, or rejects with ToolRefusal. units and quantity
+//       resolves to {parts, places, notAdded, asksFor, program}, or rejects with ToolRefusal. units and quantity
 //       are an STL's alone. table is the table of settings in format 2, api the page's, printer the
 //       plate's printer type and nozzle {printer, nozzle_flow} or null.
 //         parts     [{name, quantity, stl_bytes, units}], as a part set holds them
@@ -16,6 +16,7 @@
 //         asksFor   null for an STL; for a 3MF {parts: [{part, colour, settings, not_said}], printer,
 //                   nozzle_mm, filaments, settings, filament_settings, not_taken: [{part?, why, labels}]},
 //                   `part` the index in parts again
+//         program   what a 3MF says wrote it, or null
 import { ArchiveFault, MAX_UNPACKED_BYTES, entriesOf, isZip, unpacked } from '../../src/archive.js';
 import { MAX_INSTANCES, MAX_PARTS, MAX_PART_BYTES, MAX_PART_TRIANGLES } from '../../src/geometry/constants.js';
 import { GeometryError } from '../../src/geometry/errors.js';
@@ -37,6 +38,8 @@ const WHOLE_SETTINGS = 'Metadata/project_settings.config';
 const NAME_MAX = 200;
 const NOTHING_SAID = { name: '', settings: new Map(), pieces: [] };
 const NO_PLACE = null;
+// Where a model file says what wrote it: before its shapes.
+const HEAD_CHARS = 10_000;
 
 const stlBytes = (triangles) => 84 + 50 * triangles;
 const partName = (name, otherwise) => cleanTyped(name ?? '').trim().slice(0, NAME_MAX).trim() || otherwise;
@@ -61,7 +64,7 @@ function readStl(bytes, { file, units, quantity = 1 }) {
   const own = bytes.slice().buffer;
   readBinaryStl(own, units ?? 'mm');
   if (units === undefined) throw new ToolRefusal(unitsNeeded(file));
-  return { parts: [{ name: partName(file.replace(/\.stl$/i, ''), 'part'), quantity, stl_bytes: own, units }], places: NO_PLACE, notAdded: [], asksFor: null };
+  return { parts: [{ name: partName(file.replace(/\.stl$/i, ''), 'part'), quantity, stl_bytes: own, units }], places: NO_PLACE, notAdded: [], asksFor: null, program: null };
 }
 
 // The archive's entries by name, each unpacked when asked for, all of them held to one limit together.
@@ -136,9 +139,12 @@ function middleOfFile(text) {
 
 async function read3mf(bytes, { table, api, printer }, file) {
   const textOf = archiveOf(bytes);
+  let program = null;
   const model = await readModel(async (path) => {
     if (!/\.model$/i.test(path)) throw new ModelFault(`no model file named ${ROOT_MODEL}`);
-    return textOf(path);
+    const text = await textOf(path);
+    if (path === ROOT_MODEL) program = /<metadata name="Application"[^<>]{0,80}>([^<]{1,60})</.exec(text?.slice(0, HEAD_CHARS))?.[1] ?? null;
+    return text;
   });
   const said = readObjectSettings(await textOf(MODEL_SETTINGS), await textOf(LAYER_RANGES));
   const wholeText = await textOf(WHOLE_SETTINGS);
@@ -215,6 +221,7 @@ async function read3mf(bytes, { table, api, printer }, file) {
     parts: parts.map(({ name, quantity, shape }) => ({ name, quantity, stl_bytes: shape.bytes, units: 'mm' })),
     places: onOthers || instances > MAX_INSTANCES || !places.length ? NO_PLACE : places.map((p) => ({ ...p, x: p.x - middle[0], y: p.y - middle[1] })),
     notAdded: [...notAdded.values()],
+    program,
     asksFor: {
       parts: asked.map(({ colour, asks }, part) => ({ part, colour, settings: asks.settings, not_said: asks.notSaid })),
       printer: whole?.printer ?? null,

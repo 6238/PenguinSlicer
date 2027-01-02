@@ -76,6 +76,7 @@ export function createCalls({ tools, pool, send, clock, log = () => {}, random =
         input, files: (head.files ?? []).map((file, n) => ({ ...file, bytes: bodies[n] })), user, wizard: opened.wizard,
         pictures: createPictures({ wizard: opened.wizard, inThread }),
         now, offsetMin, offsetAt: (ms) => offsetAt(user.timeZone, ms), inThread,
+        log: (line) => log({ ...line, call: id, user_key: user.id }),
       });
       return { given, changed: await opened.changed() };
     }

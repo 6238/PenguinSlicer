@@ -160,6 +160,6 @@ test('the front server\'s refusal of the catalog is the tool\'s', async () => {
 test('an STL is one part with the units given and its own bytes, and is refused without units', async () => {
   const bytes = new Uint8Array(boxFile('a box'));
   const design = await readDesignFile({ bytes, name: 'Spacer.STL', units: 'in', quantity: 4 }, { table, api: null });
-  assert.deepEqual(design, { parts: [{ name: 'Spacer', quantity: 4, stl_bytes: bytes.buffer, units: 'in' }], places: null, notAdded: [], asksFor: null });
+  assert.deepEqual(design, { parts: [{ name: 'Spacer', quantity: 4, stl_bytes: bytes.buffer, units: 'in' }], places: null, notAdded: [], asksFor: null, program: null });
   await assert.rejects(readDesignFile({ bytes, name: 'Spacer.STL' }, { table, api: null }), (e) => e.report.code === 'claude.units_needed');
 });

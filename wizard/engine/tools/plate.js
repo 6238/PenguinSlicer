@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 
 import { MAX_PART_BYTES } from '../../src/geometry/constants.js';
 import { offeredBuildPlates } from '../../src/build-plate.js';
+import { OUTSIDE_NAMES, outsideLabel } from '../../src/config/slicer-import/outside-names.js';
+import { changeName } from '../../src/panel/advanced-rules.js';
 import { contextOf } from '../../src/plate-target.js';
 import { choiceEntries } from '../../src/printer-rows.js';
 import { DESIGN_NOT_TAKEN } from '../../src/sentences/design-sentences.js';
@@ -69,6 +71,21 @@ export function asksForView(wizard, asks) {
 }
 const asksAnything = (asks) => Boolean(asks) && (asks.parts.some((p) => p.settings.length) || asks.settings.length > 0 || asks.filament_settings.length > 0);
 
+const NAMES_TOLD = 100;
+// The line of a design file read, with no name of a part or a file in it and no value: what it held, the
+// program that says it wrote it, and the settings it asked for that were not taken, as far as
+// PenguinSlicer knows their names, with how many others there were.
+function readLine(read, placed, table) {
+  const entries = [...table.settings, ...table.filament_settings];
+  const names = new Map([...OUTSIDE_NAMES.map((name) => [outsideLabel(name), name]), ...entries.map((e) => [changeName(e, table), e.name])]);
+  const labels = [...new Set((read.asksFor?.not_taken ?? []).flatMap((n) => n.labels))];
+  const known = labels.filter((label) => names.has(label)).map((label) => names.get(label));
+  return {
+    event: 'claude_design_read', kind: read.asksFor ? '3mf' : 'stl', parts: read.parts.length, not_added: read.notAdded.length,
+    placed, program: read.program, settings_not_taken: known.slice(0, NAMES_TOLD), settings_not_known: labels.length - known.length,
+  };
+}
+
 // The instances put where the file has them. Their faces are laid first, all of a part together where
 // the file lays them alike, and then each is turned and placed.
 async function placeAs(call, places, keys) {
@@ -132,7 +149,9 @@ async function addParts(call) {
     notAdded.push({ name: part, why: said ? [said.what, said.todo].filter(Boolean).join(' ') : '' });
   });
   const there = keys.filter((key) => rowOf(wizard, key));
-  if (wasEmpty && read.places && there.length && layout.model().printer) await placeAs(call, read.places, keys);
+  const placed = Boolean(wasEmpty && read.places && there.length && layout.model().printer);
+  if (placed) await placeAs(call, read.places, keys);
+  call.log(readLine(read, placed, wizard.store.get().settingsTable));
 
   const asks = read.asksFor && {
     ...read.asksFor,
