@@ -70,14 +70,11 @@ class Call:
     tool: str
     arguments: dict
     began: float
-<<<<<<< HEAD
     #: Whose it is (claude_users.Found); None while the Claude sign-in is connected to nobody,
     #: when only the tool that connects it runs.
     found: object = None
-=======
     #: Whether whoever asked has closed the connection.
     gone: object = lambda: False
->>>>>>> claude/words
     #: The files that came with the call, and its definition.
     files: list = field(default_factory=list)
     definition: dict = field(default_factory=dict)
