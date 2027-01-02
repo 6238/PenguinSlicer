@@ -929,6 +929,7 @@ What must change elsewhere when this is built:
 
 | Where | Change |
 |---|---|
+| Sign-in as first built on the branches `claude/sign-in`, `claude/protocol` and `claude/words`, with a page that asks for the code | Becomes [connecting by a code told to Claude](#connecting). One agent builds it on the branch `claude/connect-by-code`. Whoever joins the branches merges that one last, waits for its commit "Connecting by a code is complete", and does not build it a second time. That commit takes this row out |
 | [The architecture](../architecture.md) | The plate engine in the front server's container; the Claude record; Claude plates in the state bucket; "nothing about a session is kept on the front server" |
 | [Front server](../../front/README.md), [wizard](../../wizard/README.md), [printer delivery](../../delivery/README.md) guides and details | Their parts of this design. The wizard's guide says that its code also runs on the server |
 | [Contracts](../../contracts/README.md) | A contract for Claude's side and one for the plate engine; in the part set's, that the plate engine makes part sets too, from a design file, writing each part's STL itself; `via` in the relay's and the History's; `claude` in `GET /api/me`; the three requests of the Claude screen. In the plate configuration's, a part's own settings; in the table of settings', which settings one part can have and the kept-clear corner |
