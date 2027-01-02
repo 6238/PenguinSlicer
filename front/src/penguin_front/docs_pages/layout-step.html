@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="45a9107eab9517085724d04f4b3808cc2cd7e96df1fbc5c85697123067646b36">
+<meta name="penguin-docs-inputs" content="937695a5c0f6f807067e417be59064817a79e83d126d2488133d6f33a4a90e56">
 <title>The Layout step · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -300,6 +300,8 @@ are sliced (<a href="/docs/send-step#the-printer-choice">The printer choice</a>)
 <p>Every instance must:</p>
 <ul>
 <li>sit at least 3 mm inside the plate's edge;</li>
+<li>on a Bambu Lab P1P, P1S, X1, X1 Carbon or X1E, stay at least 3 mm away from the plate's front left
+corner, an area 18 mm wide and 28 mm deep that these printers keep empty;</li>
 <li>stand no taller than the printer prints, counting the raft when there is one;</li>
 <li>keep its distance from every other instance: 12 mm with supports on, 5 mm with supports off, or
 8 mm with supports off and a raft.</li>
@@ -347,6 +349,16 @@ it names. The messages about distance name what asks for it: supports, or a raft
 <td class="cell-mid">An instance longer or wider than the plate takes, as it is turned</td>
 <td class="cell-text">&quot;Pulley #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm.&quot; then &quot;Press Turn it to fit to turn it and arrange the plate again.&quot; When it still stands on the plate, the message starts by saying that it is not fully on the plate.</td>
 <td class="cell-mid"><strong>Turn it to fit</strong>, which turns it as a new part is turned and arranges again. Arrange never turns, so it cannot help.</td>
+</tr>
+<tr>
+<td class="cell-mid">An instance too close to the corner the printer keeps empty</td>
+<td class="cell-text">&quot;Bracket #1 is too close to the plate's front left corner, which must stay empty on this printer.&quot; then &quot;Drag it away, or press Arrange.&quot;</td>
+<td class="cell-mid"><strong>Arrange</strong></td>
+</tr>
+<tr>
+<td class="cell-mid">An instance so large that, as it is turned, it reaches that corner wherever it lies</td>
+<td class="cell-text">&quot;Bracket #1 does not fit as it is turned: the plate's front left corner must stay empty on this printer.&quot; then &quot;Press Turn it to fit to turn it and arrange the plate again.&quot;</td>
+<td class="cell-mid"><strong>Turn it to fit</strong></td>
 </tr>
 <tr>
 <td class="cell-mid">A part that fits the plate at no turn</td>

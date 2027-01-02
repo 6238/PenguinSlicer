@@ -39,6 +39,11 @@ RAFT = {"raft_layers": "3"}
 # 338.5 mm of the printable height.
 RAFT_HEIGHT = {**RAFT, "raft_contact_distance": "0.1", "initial_layer_print_height": "0.5", "layer_height": "0.24",
                "support_top_z_distance": "0.2"}
+# The printer of the two plates that try the area a printer keeps clear: a square plate, its
+# front left corner kept clear, 18 mm wide and 28 mm deep.
+P1S = {"printer": "Bambu Lab P1S 0.4 nozzle", "nozzle_flow": "standard", "filament": "Generic PETG",
+       "process": "0.20mm Standard @BBL X1C"}
+P1S_SIDE_MM, P1S_KEEP_CLEAR = 256.0, [(0.0, 0.0), (18.0, 0.0), (18.0, 28.0), (0.0, 28.0)]
 STEP_MM = 0.01          # each plate's distance from its rule's figure
 PLACES = 6              # decimals of a computed position: within 1e-6 mm of the distance asked
 
@@ -235,6 +240,15 @@ def _plate(name, description, parts, instances, supports, expected, raft=None):
     return name, {"description": description, "plate_configuration": configuration, "expected": expected}
 
 
+def _check_keep_clear(data, configuration, gap):
+    """The one instance lies inside the P1S's plate, `gap` mm from the area it keeps clear."""
+    (instance,) = configuration["instances"]
+    hull, _ = footprint(data[configuration["parts"][instance["ref"]]["sha256"]], instance)
+    hull = placed(hull, instance["angle"], instance["x"], instance["y"])
+    assert edge_distance(hull) > MARGIN_MM + 1.0 and max(max(p) for p in hull) < P1S_SIDE_MM - MARGIN_MM - 1.0
+    assert abs(distance(hull, P1S_KEEP_CLEAR) - gap) < 1e-5, configuration
+
+
 def _check(data, configuration, rule_ok):
     """Every plate lies inside the plate and its instances apart, by more than STEP_MM,
     except for the one distance the plate tries (`rule_ok` says which are left out)."""
@@ -339,11 +353,29 @@ def make_plates():
                 {"code": "slice.placement_too_close", "instance": "Bracket #1", "other_instance": second},
                 RAFT if rule == "spacing-raft" else None))
 
+    # The area a printer keeps clear: a spacer straight out from the area's inner corner, so that
+    # its distance is measured between two corners, which a check of boxes alone would refuse.
+    hull, _ = footprint(files["spacer.stl"], {"orientation": "+z"})
+    for verdict, gap in (("pass", MARGIN_MM + STEP_MM), ("fail", MARGIN_MM - STEP_MM)):
+        inner = P1S_KEEP_CLEAR[2]
+        x, y = (round(inner[k] + gap / math.sqrt(2) - min(p[k] for p in hull), PLACES) for k in (0, 1))
+        name, plate = _plate(
+            f"keep-clear-{verdict}.json",
+            f"A spacer {gap:.2f} mm from the front left corner a Bambu Lab P1S keeps clear, supports off",
+            {"spacer": part("Spacer", "spacer.stl")},
+            [{"ref": "spacer", "orientation": "+z", "angle": 0, "x": x, "y": y}], False,
+            {"accepted": True} if verdict == "pass" else
+            {"code": "slice.placement_off_plate", "instance": "Spacer #1"})
+        plate["plate_configuration"].update(P1S)
+        _check_keep_clear(data, plate["plate_configuration"], gap)
+        plates.append((name, plate))
+
     texts = {}
     for name, plate in plates:
         rule = name.rsplit("-", 1)[0]
-        _check(data, plate["plate_configuration"],
-               "margin" if rule == "margin" else "height" if rule.startswith("height") else "spacing")
+        if rule != "keep-clear":
+            _check(data, plate["plate_configuration"],
+                   "margin" if rule == "margin" else "height" if rule.startswith("height") else "spacing")
         texts[name] = json.dumps(plate, indent=2) + "\n"
     return texts
 

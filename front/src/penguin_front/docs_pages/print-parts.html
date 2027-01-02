@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="713e5b71d3537400b60b069845b596b126017166d7032e4b3bebd8db4ed04c87">
+<meta name="penguin-docs-inputs" content="98cb578a2ca70706cdd64a2f8bcad4c4f8f7c2f95110220876860165bb5e509d">
 <title>3. Print parts from Onshape · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -167,7 +167,8 @@ never turns an instance.</li>
 <p>The placement rules are the slicer's own, so a layout the step passes is one that slices. Each
 instance must sit at least 3 mm inside the build plate's edge, be no taller than the printer
 prints, and keep its distance from every other instance: 12 mm with supports on, 5 mm with them
-off, or 8 mm with a raft and supports off. When a rule is broken, the instances concerned turn red and the status line says what is
+off, or 8 mm with a raft and supports off. A few printers also keep
+<a href="/docs/layout-step#placement-rules">one corner of the plate empty</a>. When a rule is broken, the instances concerned turn red and the status line says what is
 wrong. A message under the view says what to do, usually with a button that fixes it. <strong>Next</strong>
 stays off until every rule holds. If there are more instances than fit, the message suggests
 lowering some quantities and printing the rest later.</p>
