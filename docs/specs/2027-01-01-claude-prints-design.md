@@ -591,9 +591,9 @@ plate changed.
 |---|---|---|
 | Claude record: a person's Claude connections, name, time zone, configurations and when those were read | State bucket | Until the last Claude connection on the person's list is gone |
 | Connection code, as a hash | State bucket | 15 minutes, once |
-| Claude sign-in: whose it is, once a connection code was used, and how often it was renewed | State bucket | As its Claude connection, and seven days after that ended. One that never had a person is not kept at all |
+| Claude sign-in: whose it is, once a connection code was used, and how often it was renewed | State bucket | As its Claude connection. After End, seven days from its last renewal, and Claude then signs in again. Seven days after it ended by itself. One that never had a person is not kept at all |
 | Claude plate and its parts | State bucket | 7 days after last use; a person's 20 most recently used |
-| An upload, and the tool call a file of route 2 belongs to | State bucket | An hour; two when a call carries several files |
+| An upload, and the tool call a file of route 2 belongs to | State bucket | An hour |
 | A following, with its answer | State bucket | Eight days |
 | Sliced file, print, configuration, printers | As today | As today |
 
@@ -648,7 +648,7 @@ at Onshape.
 
 | What happens | Effect |
 |---|---|
-| The person presses End | It ends at the next tool call |
+| The person presses End | It ends at the next tool call. A code used before never connects it again |
 | A renewal token is used again after its five minutes | It ends. The Claude screen says so, and when |
 | The person is taken off the setting of who is let in | Every call is refused while that holds |
 | The person leaves an Onshape group | That configuration is gone for Claude as soon as PenguinSlicer knows |
@@ -713,7 +713,7 @@ decision of Fri 2027-01-01. Everything else about who may do what is enforced in
 | Someone who gives a person a code of their own | The person's Claude works on that other person's printers, and its plates are theirs to see | The person asked PenguinSlicer for no code. Claude's answers name printers and configurations that are not the person's |
 | Someone with a stolen access token | What Claude can do for that person | An hour at most; ends at once with End |
 | Someone with a stolen renewal token | The same, for longer | The first renewal by the other side ends the connection |
-| Someone with a stolen upload address | Send one file in place of Claude's | One file, 30 minutes (75 when a call carries several), and the file's checks. Nothing is added to a plate until Claude calls the tool |
+| Someone with a stolen upload address | Send one file in place of Claude's | One file, 30 minutes, and the file's checks. Nothing is added to a plate until Claude calls the tool |
 | Someone with a download address | Read one sliced file | 20 minutes |
 | A person in the same Onshape group | Put text meant for Claude in a name or a History entry | See below |
 | Another person's Claude | Nothing of this person's | The person comes from the token alone, never from an input. Every id is looked up under that person, or under the configuration checked for them, and one not found there is answered as unknown |
@@ -851,7 +851,7 @@ details](2027-01-01-claude-prints-design-details.md#files-of-each-unit).
 | 1. Engine | The plate engine's program: taking tool calls, opening a plate, passing requests, geometry threads | Engine messages, tool module |
 | 2. Plate tools | `see_filaments`, `search_settings`, and `make_plate` to `see_slice`, without the pictures and the reading of a design file | Tool module, pictures, design file |
 | 3. Print tools | `see_printers`, `see_print_choices`, and all from `take_camera_picture` to `stop_following_print` | Tool module |
-| 4. Configuration tools | The ten others, and the decisions moved out of drawing files | Tool module |
+| 4. Configuration tools | `search_filament_catalog`, `see_configuration_history`, and the decisions moved out of drawing files | Tool module |
 | 5. Pictures | The plate, the faces, a layer, the camera's frame | Pictures |
 | 6. Sign-in | Claude sign-ins, codes, connecting by a code, tokens, Claude record, who is let in | Claude record, acting for a person |
 | 7. Protocol | The address for Claude, running the engine, uploads and file exchange, following a print, plates and parts in the bucket, clearing up | Engine messages, acting for a person |
@@ -884,6 +884,8 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | Guarantee | Test | Suite |
 |---|---|---|
 | A connection code works once, for 15 minutes, and wrong tries are limited | `front/tests/test_claude_codes.py` | front |
+| Connecting stopped after any of its writes is finished by the same call, and End is never undone by a code used before | `front/tests/test_claude_codes.py` | front |
+| What is on the printer can be changed: a slice for a nozzle not fitted is refused with both ways open and sent after the swap as it is; a nozzle not in the list can be chosen once it is fitted; another filament shows at the next look | `wizard/tests/engine/print-tools.test.js`, `plate-tools.test.js` | wizard |
 | A Claude sign-in with no person reaches nothing, and a connected one cannot be moved to another person by a code | `front/tests/test_claude_codes.py` | front |
 | Sign-in follows the protocol: metadata, the answer at once, exchange, renewal, every refusal | `front/tests/test_claude_signin.py` | front |
 | A renewal token used late ends the connection and leaves a line on the list; used again within five minutes it does not, nor does the first exchange repeated | `front/tests/test_claude_tokens.py` | front |
@@ -891,7 +893,7 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | For every request the engine may make, and every id of a plate, upload, slice, print and following, another person's is answered as unknown | `front/tests/test_claude_other_people.py` | front |
 | A token is good at the address for Claude and nowhere else, and the page's cookie is not good there; after the cookie key is replaced both keys are read | `front/tests/test_claude_tokens.py` | front |
 | The state bucket holds no token, code or upload address that could be used | `front/tests/test_claude_no_secrets.py` | front |
-| Claude's uploads, submissions and saves are counted apart from the page's | `front/tests/test_claude_counts.py` | front |
+| Claude's uploads, submissions and sends are counted apart from the page's | `front/tests/test_claude_counts.py` | front |
 | Nothing but the front server itself can act for a person without a cookie | `front/tests/test_acting_for.py` | front |
 | Either of two front servers answers any call; two changes of one plate are put in order; two looks do not meet; a plate changed during `slice_plate` gives one submission | `front/tests/test_claude_two_front_servers.py` | front |
 | The protocol's two versions, the list of tools, answers, errors | `front/tests/test_claude_protocol.py` | front |
@@ -905,7 +907,7 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | Nothing asked through Claude changes a configuration, a printer or a printer connector | `front/tests/test_acting_for.py` | front |
 | Each tool gives the same outcome and words as the page for the same plate | `wizard/tests/engine/plate-tools.test.js`, `print-tools.test.js`, `configuration-tools.test.js` | wizard |
 | Claude is told of a printer's warning at once and to send the person to the printer, and cannot pass it over, by its tool or by a request made for it | `wizard/tests/engine/print-tools.test.js`, `front/tests/test_acting_for.py` | wizard, front |
-| Every button the wizard offers as a fix has a tool, and no fix holds text that people wrote | `wizard/tests/engine/fixes.test.js` | wizard |
+| Every button the wizard offers as a fix has a tool, or the place in the wizard where the person does it, and no fix holds text that people wrote | `wizard/tests/engine/fixes.test.js` | wizard |
 | Both sides of the engine's messages keep to the contract's examples | `wizard/tests/engine/messages.test.js`, `front/tests/test_claude_engine_process.py` | wizard, front |
 | A plate unused for 6 days opens with its parts | `wizard/tests/engine/opening.test.js` | wizard |
 | A 3MF gives its parts, names, copies and places, and every setting is shown or named as not taken over | `wizard/tests/engine/design-file.test.js` | wizard |
@@ -926,8 +928,9 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | Two people's calls mixed together share nothing | `wizard/tests/engine/two-people.test.js` | wizard |
 | Geometry that takes too long is ended, and other calls go on | `wizard/tests/engine/geometry-threads.test.js` | wizard |
 | Pictures show what the list says, within the size limit | `wizard/tests/engine/pictures.test.js` | wizard |
-| The Claude screen: code, its time, list, End, one that ended by itself, not let in | `wizard/tests/claude-screen.test.js` | wizard |
-| "with Claude" wherever the wizard says who sent, stopped, answered or saved | `wizard/tests/with-claude.test.js` | wizard |
+| The Claude screen: Add to Claude, code, its time, the sentence to copy, list, End, one that ended by itself, not let in | `wizard/tests/claude-screen.test.js` | wizard |
+| Copy copies, in a browser | `wizard/tests_browser/test_claude_screen.py` | wizard, in Chromium |
+| "with Claude" wherever the wizard says who sent, stopped or answered | `wizard/tests/with-claude.test.js` | wizard |
 | Claude's sends are counted apart and carry `via`; a repeated start makes one print | `delivery/tests/test_via_claude.py` | delivery |
 | The setting is set at the host and never printed or written down | `deploy/tests/test_private_variables.py` | deploy |
 | A design goes from the fake Claude to a finished print on the simulated printer, across a restart of the front server | `together/tests/test_claude_prints.py` | together |

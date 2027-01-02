@@ -67,7 +67,7 @@ R, D and I are `readOnlyHint`, `destructiveHint` and `idempotentHint`. "Plate vi
 | `choose_settings` | `plate`, `printer?` or `printer_type?`, `nozzle?`, `build_plate?`, `filament?`, `profile?`, `infill?`, `walls?`, `supports?`, `adhesion?`, `settings?` `{name: value}`, `filament_settings?`, `reset?` (names, or `all`), `as_designed?` (`all`, or a list of `part`), `for_parts?` `[{part, infill?, walls?, supports?, adhesion?, settings?, reset?}]` | Plate view, `matched?`, `taken [{part, name, label, value}]`, `refused [{part?, name, value, why}]`, `not_tried [names]`, `replaced` | 0 0 1 |
 | `slice_plate` | `plate` | As `see_slice` | 0 0 1 |
 | `see_slice` | `plate`, `wait?`, `layer?` (`first`, a number), `download?` | `slice`, `state`, `ahead`, `stage_label`, `percent`, `elapsed_s`; then `time_min`, `grams`, `metres`, `layers`, `warnings`, `good_until`, `current`, `download_address?`; or `failure {code, message, remedy, fix?}`; picture of the layer | 1 0 1 |
-| `see_print_choices` | `plate`, `printer?` | `can_print`, `refusal`, `build_plate`, `sources [source, each with fits, preselected]`, `free_printer?`, `changes_needed` | 1 0 1 |
+| `see_print_choices` | `plate`, `printer?` | `can_print`, `refusal`, `build_plate`, `sources [source, each with fits, preselected]`, `free_printer?`, `changes_needed`, `current`, `slice`, `printer` | 1 0 1 |
 | `take_camera_picture` | `printer` | Picture, `taken_at`, `light` | 1 0 0 |
 | `start_print` | `plate`, `slice`, `printer`, `source?` | `print`, `state`, `printer`, `source`, `build_plate` | 0 1 0 |
 | `see_print` | `print?` or `printer?`, `until?` (`now`, `news`; default `now`) | `print`, `state`, `stage`, `layer`, `total_layers`, `percent`, `remaining_min`, `expected_finish`, `heard_at`, `needs_person`, `warning {id, printer_words, risk, what_to_do, same_again, answers [{answer, question}]}`, `ending {how, at, by, via, last_layer, printer_words, code}` | 1 0 1 |
@@ -75,7 +75,7 @@ R, D and I are `readOnlyHint`, `destructiveHint` and `idempotentHint`. "Plate vi
 | `stop_print` | `printer`, `print` | `outcome` | 0 1 1 |
 | `stop_following_print` | `print` | `state` | 0 1 1 |
 | `search_filament_catalog` | `configuration`, `words?`, `brand?`, `material?`, `printer?` | `filaments [{catalog_id, name, brand, material, fits}]`, at most 50 | 1 0 1 |
-| `see_configuration_history` | `configuration`, `entry?`, `before?` | `entries [{entry, at, by, via, lines}]`, 20 at a time | 1 0 1 |
+| `see_configuration_history` | `configuration`, `entry?`, `before?` | `entries [{entry, at, by, lines}]`, 20 at a time | 1 0 1 |
 
 Notes:
 
@@ -99,6 +99,12 @@ Notes:
   The relay's own rule, that the same slice sent again to the same printer while it prints gives the
   same print, makes a repeated call safe. After a lost answer the engine looks in `GET
   /api/printer/mine` first, as the page does.
+- **What is on the printer can be changed.** `choose_settings` takes each nozzle of the printer's list and the one
+  fitted. Another is refused with the list, the nozzle that is on the printer, and, when the printer's model takes
+  it, that it can be chosen once it is fitted. A nozzle Claude chose is not changed by the printer's report. Where
+  the nozzle fitted is not the one the slice is for, the refusal's `remedy` says to look again once it is fitted or
+  to slice for the one that is on the printer, and `choose_settings` with that nozzle is its `fix`.
+  `claude.choose_source`, where the printer reports the plate's material in no source, names both ways the same.
 - **`answer_printer_warning` never passes a warning over.** `try_again` is its only answer. `ignore` is
   refused by the tool before any request is made, with the code `claude.person_answers_warning`: "Only a
   person can choose Ignore and continue, in PenguinSlicer or on the printer's screen. Tell the person about
@@ -406,11 +412,11 @@ def acting_now() -> Acting | None      # of the request in hand
 key `penguin.acting`. A request from the network cannot set such a key: its headers arrive as
 `HTTP_…`. `identity.identity_or_none()` returns `acting_now().identity` when there is one, before it
 looks for a cookie, and no cookie is ever set on such an answer. `from_wizard.check` lets such a
-request through. Only these requests are allowed, by a list of path and method: those that read, and those that upload a
+request through. Only these requests are allowed, by a list of endpoint and method (`ALLOWED`): those that read, and those that upload a
 part, submit a slice, send, follow and stop a print, ask for a camera picture and answer a warning. Every one that
-writes a configuration, a printer or a printer connector, or previews or checks a file for such a write, is
-refused, and so are `/api/signout`, `/api/claude/…`, `/api/onshape/…` and the page's reports. A test walks every
-`/api/` route and fails for one that is on neither list.
+writes a configuration, a printer or a printer connector, or previews a file for such a write, is
+refused (`POST /api/profiles/check` writes nothing and is among those that read), and so are `/api/signout`, `/api/claude/…`, `/api/onshape/…` and the page's reports. A test walks every
+`/api/` route with each of its methods and fails for one that is on neither list.
 
 `current_group` works unchanged: the engine's `api.js` sends `X-PenguinSlicer-Group`, and it is
 checked against the identity's configurations.
@@ -426,15 +432,17 @@ relay's `Asker` gains `via: str | None = None`, and its `_hit` uses the key `use
 ```python
 def let_in(settings, user_id) -> bool
 def note_reach(ctx, identity)                   # at a sign-in and at GET /api/me
-def connection_of(ctx, access_token) -> Found   # user, Acting; or raises Refused(why)
+def connection_of(ctx, access_token) -> Found   # user, Acting, SignIn; or raises Refused(why)
 def connections(ctx, user_id) -> list
 def end(ctx, user_id, connection)
-def connect(ctx, access_token, code) -> Found   # ties the Claude sign-in to the code's person; or raises Refused(why)
 ```
+
+`front/claude_connecting.py` has `connect(ctx, sign_in, code) -> Found`, which ties the Claude sign-in to the
+code's person or raises `Refused(why)`, and the tool's own definition.
 
 `why` is `token`, `reused`, `not_connected`, `not_let_in` or `open_penguinslicer`, and from `connect` also
 `bad_code`, `too_many_codes` or `connected_to_another`. The first two are answered `401` with
-the protocol's header. The others are an ordinary tool result with `isError`, since a new sign-in
+the protocol's header, so that Claude renews or signs in again. The others are an ordinary tool result with `isError`, since a new sign-in
 would not help.
 
 ### The page's requests (units 6 and 9)
@@ -448,7 +456,8 @@ would not help.
 
 All three act for no configuration and need the cookie. For a person not let in they answer
 `404 front.no_such_request`. While a code is shown, the screen asks `GET /api/claude` every 2 s and
-takes the code off when a new connection is there.
+takes the code off when a connection made since is there: another `id`, or the same with another `made_at`,
+since a sign-in connected again after End keeps its id.
 
 ### Claude plates (units 1 and 7)
 
@@ -517,10 +526,14 @@ is refused, so that no picture or frame of another site makes one.
 - **Authorization code:** sealed, holding the Claude sign-in's id, the client, redirect address,
   challenge, `resource` and a life of 60 s. Nothing is written. The same code with the right verifier again, within its 60 s, gives
   tokens of the first step again. Anything else is `invalid_grant` and changes nothing.
-- **Access token:** sealed `{kind: "access", connection, client, step, resource, until}`. It names no person: the
+- **Access token:** sealed `{kind: "access", connection, client, step, step_at, recorded, resource, until}`,
+  `recorded` whether the sign-in had a record when the token was made. It names no person: the
   record of the Claude sign-in does.
-- **Renewal token:** sealed `{kind: "renewal", connection, client, step}`. While the Claude sign-in has no
-  record, it has reached nobody, and each renewal gives the next step. Its record holds the
+- **Renewal token:** sealed `{kind: "renewal", connection, client, step, recorded}`. While the Claude sign-in has no
+  record, it has reached nobody, and each renewal gives the next step. Claude can therefore be some steps ahead of a
+  record made from an earlier access token: a later step, of a token that is not `recorded`, counts as the current
+  one. A `recorded` token whose record is gone is good for nothing: an access token is answered `401`, and Claude
+  signs in again. Its record holds the
   current `step` and when it was taken. The current step moves it on by one. The step before, within
   300 s, gives tokens of the current step again. Any older one ends the Claude sign-in and its connection: `state` is
   `ended`, with `ended_at` and `ended_why` `reused`, and it stays on the list seven days. All such
@@ -547,8 +560,15 @@ costs no write.
   press Show a connection code and tell you the code. Then call connect_to_penguinslicer with it."
 - **`connect_to_penguinslicer`** is the front server's own tool. It takes the code, writes the record of the
   Claude sign-in with the step its access token carries, and adds the connection to the person's Claude record.
+  Every input of it is withheld from the log, a trace, Sentry and the plate engine.
+- **The order of its writes:** the code is marked used, with the Claude sign-in's id; the connection goes on the
+  person's list; the record of the Claude sign-in names the person and the code. The last is what connects: a
+  sign-in is connected when its record names a person whose list holds it. A call repeated after a stop between two
+  writes goes on from there. End clears the record of the Claude sign-in first, then the list. Whatever two front
+  servers do at once, the worst outcome is a Claude that is not connected.
   The code is used up by the first call that names it, with one exception: the same call again by the same
-  Claude sign-in, after a lost answer, gives the same answer.
+  Claude sign-in, after a lost answer, gives the same answer. After End it does not: a used code never connects
+  again.
 - **Already connected:** a code of the same person answers as connected and adds nothing. A code of another
   person is `claude.connected_to_another` and is used up; the connection stands. No tool ends a connection.
 - **After End** the record of the Claude sign-in stays with `user` null and its step, so that a late renewal
@@ -580,9 +600,9 @@ All in the state bucket, each with its format number in `records.FORMATS`, start
 
 | Name | Holds |
 |---|---|
-| `claude/users/<user>.json` | `name`, `time_zone`, `configurations [{id, name}]`, `reach_read_at`, `connections [{id, client, state, made_at, ended_at, ended_why}]` |
-| `claude/signins/<connection>.json` | `user` or null, `client`, `state`, `step`, `step_at`, and the hash of the last code it used. Written first when a code is used |
-| `claude/codes/<hash>.json` | `user`, `name`, `configurations`, `reach_read_at`, `time_zone`, `good_until`, `used` |
+| `claude/users/<user>.json` | `name`, `time_zone`, `configurations [{id, name}]`, `reach_read_at`, `connections [{id, client, made_at}]` |
+| `claude/signins/<connection>.json` | `user` or null, `client`, `state` (`made`, `ended`), `step`, `step_at`, `codes` (the hash of each code it used, with the code's `good_until`, while that lasts), `ended_at`, `ended_why`. Made when a code is first used |
+| `claude/codes/<hash>.json` | `user`, `name`, `configurations`, `reach_read_at`, `time_zone`, `good_until`, `used`: the id of the Claude sign-in that used it, or null |
 | `claude/code-of/<user>.json` | `hash`: the person's one code, so that a new one ends it |
 | `claude/plates/<user>/<plate>/plate.json` | `document`, `last_used_at` |
 | `claude/plates/<user>/<plate>/parts/<sha256>.<units>` | The part's bytes |
@@ -603,9 +623,10 @@ its `sender`, `stopped_by`, the answer to a warning, and the printer object's `c
 `last_ending`. An older front server ignores it.
 
 **Clearing up** is a round of its own, every 10 minutes, run only by the newest front server
-(`newest.may_work`), registered in `ctx["loops"]`: codes past their time, uploads after an hour (two
-for several files), followings after eight days, connections left `waiting` and those ended seven
-days ago, plates 7 days unused or past the person's 20, and a Claude record with no connection.
+(`newest.may_work`), registered in `ctx["loops"]`: codes past their time, uploads after an hour,
+followings after eight days, Claude sign-ins that ended by themselves seven days ago and those connected to nobody
+that were not renewed for seven days, connections on a list with no Claude sign-in of that person's after ten minutes,
+plates 7 days unused or past the person's 20, and a Claude record with no connection.
 
 ## The protocol, exactly
 
@@ -643,9 +664,8 @@ It makes the same uploads, so what follows the second call is as in route 1.
    and the properties the page lists, `digest` required. `application/octet-stream` is accepted
    too; the bytes decide.
 3. The first call is checked (person, plate, size), then answered `input_required` with an upload
-   address for each file, `credentials` `omit`, and `requestState` a random id. Addresses are good
-   for 30 minutes and the state for an hour; with several files, 75 minutes and two hours, as the
-   page asks.
+   address for the file, `credentials` `omit`, and `requestState` a random id. Addresses are good
+   for 30 minutes and the state for an hour.
 4. The bytes arrive as in route 1.
 5. The second call is checked in the page's order: the state is ours, in time, the same tool, inputs
    and person, then the bytes' size and digest. The state is marked used, and the tool runs.
@@ -796,11 +816,12 @@ Each new file's base name is one no other file under `wizard/src/` has, as the b
 
 - `claude_tool_call`: `tool`, `connection`, `client`, `user_key`, `user_name`, `group`, `plate`,
   `slice`, `delivery`, `printer`, `following`, `ms`, `outcome` (`ok`, `refused`, `failed`, `task`),
-  `code`, `inputs`. `inputs` is withheld for a configuration whose record is reduced; `pairing_code`
-  always.
-- `claude_connection`: `what` (`code_made`, `code_wrong`, `made`, `renewed`, `renewed_again`, `ended`,
-  `ended_reused`, `refused`), `connection`, `client`, `why`. Never a code or a token.
-- `claude_signin_refused`: `why`, `client_id`, the host of `redirect_uri`, each cut to 200 characters.
+  `code`, `inputs`. `inputs` is withheld for a configuration whose record is reduced, and always for
+  `connect_to_penguinslicer`.
+- `claude_connection`: `what` (`code_made`, `code_wrong`, `signed_in`, `made`, `renewed`, `renewed_again`, `ended`,
+  `ended_reused`, `refused`), `connection`, `client`, `why`. For `code_wrong`, `why` is `wrong`, `no_longer_good`, `too_many` or
+  `another_person`. Never a code or a token.
+- `claude_signin_refused`: `why` (`not_a_page` for a picture or a frame), `client_id`, the host of `redirect_uri`, each cut to 200 characters.
 - `claude_file`: `what` (`address_made`, `arrived`, `never_arrived`, `refused`), `upload`, `route`
   (`address`, `with_call`), `bytes`, `ms`, `why`. An address made with no file after it is how a
   workspace that may not reach us shows.
@@ -828,7 +849,7 @@ Each new file's base name is one no other file under `wizard/src/` has, as the b
 | 3 | `wizard/engine/tools/printers.js`, `printing.js`; `src/send-lines.js`; `wizard/tests/engine/print-tools` | `src/panel/send-step.js` |
 | 4 | `wizard/engine/tools/configuration.js`; the files of [the table above](#decisions-moved-out-of-drawing-files); `wizard/tests/engine/configuration-tools` | the drawing files of that table |
 | 5 | `wizard/engine/pictures/*.js`; `front/camera_still.py`; `wizard/tests/engine/pictures`, `front/tests/test_camera_still.py` | `src/geometry/picture.js` |
-| 6 | `front/claude_signin.py`, `claude_codes.py`, `claude_tokens.py`, `claude_users.py`; tests `test_claude_codes`, `_signin`, `_tokens`, `_reach` | `front/signing_in.py`, `identity.py` (`me`), `settings.py`, `records.py` |
+| 6 | `front/claude_signin.py`, `claude_connecting.py`, `claude_page.py`, `claude_codes.py`, `claude_tokens.py`, `claude_users.py`; tests `test_claude_codes`, `_signin`, `_tokens`, `_reach` | `front/signing_in.py`, `identity.py` (`me`), `settings.py`, `records.py` |
 | 7 | `front/claude_mcp.py`, `claude_engine.py`, `claude_files.py`, `claude_following.py`, `claude_plates.py`, `claude_sweep.py`; tests `test_claude_protocol`, `_files`, `_following`, `_engine_process`, `_sweep`, `_two_front_servers`, `_other_people` | `front/app.py`, `server.py`, `errors.py`, `front/pyproject.toml`, `uv.lock` |
 | 8 | `front/acting.py`, `claude_report.py`; `test_acting_for`, `test_claude_no_secrets`, `test_claude_counts`; `delivery/tests/test_via_claude.py` | `front/from_wizard.py`, `parts.py`, `slices.py`, `printer.py`, `configuration.py`, `configuration_history.py`, `reduced_log.py`, `log_reading.py`, `sentry.py`; `relay/contract.py`, `service.py`, `endings.py`, `warning_answers.py` |
 | 9 | `src/config/claude/claude-section.js`, `claude-model.js`, `src/sentences/claude-sentences.js`, `src/css/claude.css`; `wizard/tests/claude-screen.test.js`, `with-claude.test.js` | `src/config/wiring.js`, `index.html`, `printing.js`, `last-ending.js`, `config/history/history-model.js` |
