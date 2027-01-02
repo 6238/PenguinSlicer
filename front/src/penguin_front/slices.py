@@ -34,6 +34,7 @@ import re
 from flask import request
 
 from . import sliced
+from .acting import counted_as, via_now
 from .buckets import BucketUnavailable, NotFound
 from .configuration import DEFAULT_BYTES, parse
 from .context import context
@@ -82,7 +83,7 @@ def submit():
     if length is not None and length > limit:
         raise passed(413, over_size(f"plate configuration Content-Length {length:,} bytes, "
                                     f"cap {limit:,}"))
-    wait = ctx["submissions"].take(identity.user_id)
+    wait = ctx["submissions"].take(counted_as(identity))
     if wait is not None:
         raise FrontError("front.too_many_requests",
                          f"more than {ctx['submissions_per_minute']} plate configurations "
@@ -116,7 +117,7 @@ def submit():
         "fields": {"job": job, "override_count": len(plate["overrides"]) if plate else 0,
                    "plate_id": accepted.get("plate_id"),
                    "submission_id": accepted.get("submission_id"),
-                   "user_name": identity.user_name},
+                   "user_name": identity.user_name, **via_now()},
         "profile": lambda: accepted_profile(bucket, group, plate)})
     progress = follower.as_pages_see(identity.user_id, job, accepted["progress"])
     ctx["log"].write("slice_submitted", user_key=identity.user_id, group=group, slice=job,
@@ -124,7 +125,7 @@ def submit():
                      submission_id=accepted.get("submission_id"), state=progress.get("state"),
                      repeat=not started, process=plate["process"] if plate else None,
                      filament_overrides=filament_overrides_count(body),
-                     **names)
+                     **names, **via_now())
     return {"slice": {"id": job, "plate_id": accepted.get("plate_id"),
                       "submission_id": accepted.get("submission_id"),
                       "progress": progress}}, 202

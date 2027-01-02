@@ -26,6 +26,7 @@ from .context import EXTENSION, context
 from .errors import FrontError
 from .from_wizard import from_elsewhere, write_refused
 from .identity import signed_in
+from .printer import hold
 from .ratelimit import RateLimit
 from .records import UnreadableRecord
 from .sliced import utc
@@ -166,6 +167,7 @@ def connect():
         write_refused(elsewhere)
         return claude_page.refusal(claude_page.FROM_ELSEWHERE, 403)
     typed = _form().get("code", "")
+    hold(lambda: [typed])
     try:
         taken = claude_codes.take(ctx, typed, client_of(request.environ, settings)[0])
         connection = claude_users.add_connection(ctx, taken, client.word)
@@ -226,6 +228,7 @@ def token():
     """`POST /claude/token`: the tokens for an authorization code or a renewal token."""
     ctx = context()
     form = _form()
+    hold(lambda: [form.get(name) for name in ("code", "refresh_token", "code_verifier")])
     kind, client_id = form.get("grant_type"), form.get("client_id")
     # The client's word; None when none is named, and the word of no client for one not known.
     word = CLIENTS[client_id].word if client_id in CLIENTS else None if client_id is None else ""
@@ -296,6 +299,7 @@ def claude_code():
     if not isinstance(time_zone, str) or not _TIME_ZONE.fullmatch(time_zone):
         raise FrontError("front.bad_request", "time_zone is not the name of a time zone")
     code, until = _reaching(lambda: claude_codes.make(context(), identity, time_zone))
+    hold(lambda: [code])
     return {"code": code, "good_until": utc(until)}, 201
 
 
