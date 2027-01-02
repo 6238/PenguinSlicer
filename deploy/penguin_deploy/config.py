@@ -147,6 +147,7 @@ class Service:
     draining_s: int
     variables: dict
     owner_secrets: dict = field(default_factory=dict)
+    private_variables: dict = field(default_factory=dict)
     made_keys: dict = field(default_factory=dict)
     sentry_dsn: bool = False
 
@@ -274,6 +275,11 @@ class Settings:
         """{variable at Railway: variable the owner's secret arrives in}."""
         return dict(self.services[service].owner_secrets)
 
+    def private_variables(self, service):
+        """{variable at Railway: variable its value arrives in}: no secrets, but values that
+        identify people, so never in the settings file and never printed."""
+        return dict(self.services[service].private_variables)
+
     def service_of(self, path):
         """The services whose image a changed file (a path from the repository's root)
         belongs to."""
@@ -315,7 +321,7 @@ def load(path=SETTINGS):
     services = {}
     for name, svc in raw["services"].items():
         guard_service(name)
-        for table in ("variables", "owner_secrets", "made_keys"):
+        for table in ("variables", "owner_secrets", "private_variables", "made_keys"):
             for variable in svc.get(table, {}):
                 if not _NAME.fullmatch(variable) or variable.startswith("RAILWAY_"):
                     raise Refused(f"{name}: the variable name {variable!r} is refused")
@@ -332,6 +338,7 @@ def load(path=SETTINGS):
             health_path=svc["health_path"], health_timeout_s=svc["health_timeout_s"],
             draining_s=svc["draining_s"], variables=dict(svc.get("variables", {})),
             owner_secrets=dict(svc.get("owner_secrets", {})),
+            private_variables=dict(svc.get("private_variables", {})),
             made_keys=dict(svc.get("made_keys", {})), sentry_dsn=svc["sentry_dsn"])
     if set(services) != set(SERVICES):
         raise Refused("the settings file must name exactly the services " + " and ".join(SERVICES))
