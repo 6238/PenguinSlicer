@@ -168,7 +168,7 @@ export function createSettingsStep({
   flowLines.id = 'p-flow-lines';
   $('.setup-grid').after(replacedBox, orcaLine, flowLines, heldLine);
   function choose(patch) { if (patch) store.set(patch); }
-  const watch = createSettingsWatch({ store, api, report, changes: () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value])) });
+  const watch = createSettingsWatch({ store, api, report, changes: () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value])), withPartChanges: () => settings.withPartChanges() });
 
   function drawChoices() {
     const state = store.get();

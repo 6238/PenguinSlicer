@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { arrangePlate } from '../../src/geometry/arrange.js';
+import { arrangePlate, settleInstance } from '../../src/geometry/arrange.js';
 import { checkPlate, placedOutlines, plateOf, pointsOf } from '../../src/geometry/placement.js';
 import { bounds } from '../../src/geometry/outline.js';
 import { convexHull } from '../../src/geometry/hull.js';
@@ -74,6 +74,30 @@ test('with supports on the instances are spaced 12 mm, and the plate passes', ()
   assert.equal(result.placed.filter(Boolean).length, 20);
   assert.deepEqual(checkPlate(result.plateConfiguration, parts, plain(true)), []);
   // At 5 mm they would be too close for supports: the check with 12 mm is the one that passed.
+});
+
+test('with one part\'s own supports every instance is packed at its 12 mm, and that part off the plate at 5 mm', () => {
+  const parts = { block: geometryOf(box(30, 30, 10)), held: geometryOf(box(20, 20, 10)) };
+  const plate = plateOf(H2S, false, false, { held: { supports: true, lift: 0 } });
+  const mixed = { parts: { block: { name: 'Block' }, held: { name: 'Held' } }, instances: [...plateOfMany('block', 12).instances, ...plateOfMany('held', 2).instances] };
+  const result = arrangePlate(mixed, pointsOf(parts), plate);
+  assert.ok(result.placed.every(Boolean));
+  assert.deepEqual(checkPlate(result.plateConfiguration, parts, plate), []);
+  assert.deepEqual(checkPlate(result.plateConfiguration, parts, plain(true)), []);
+  const alone = plateOfMany('block', 12);
+  assert.deepEqual(arrangePlate(alone, pointsOf(parts), plate), arrangePlate(alone, pointsOf(parts), plain()));
+});
+
+test('an instance laid down is moved for the spacing its own part asks for, and for no other', () => {
+  const parts = { block: geometryOf(box(30, 30, 10)), held: geometryOf(box(20, 20, 10)) };
+  const plate = plateOf(H2S, false, false, { held: { supports: true, lift: 0 } });
+  const at = (ref, x) => ({ ref, orientation: '+z', angle: 0, x, y: 160 });
+  // 6 mm between the two blocks, then 8 mm to the held part
+  const pc = { parts: { block: { name: 'Block' }, held: { name: 'Held' } }, instances: [at('block', 100), at('block', 136), at('held', 169)] };
+  assert.equal(settleInstance(pc, parts, plate, 0).how, 'fits');
+  const { how, instance } = settleInstance(pc, parts, plate, 2);
+  assert.equal(how, 'moved');
+  assert.deepEqual(checkPlate({ ...pc, instances: [...pc.instances.slice(0, 2), instance] }, parts, plate), []);
 });
 
 test('the pile sits about the plate\'s middle', () => {

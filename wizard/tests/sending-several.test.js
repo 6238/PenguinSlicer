@@ -78,7 +78,7 @@ function fakeApi({ check = { problems: [] }, send = { ok: true, status: 202, bod
 function setUp({
   printers = [printer(SHOP, 'Shop H2S'), printer(GARAGE, 'Garage H2S'), printer(X1C, 'Alex X1C', { model: 'Bambu Lab X1 Carbon' })],
   connectors = [{ id: 'd3f8a61c09b27e450', name: 'Shop' }], removed = [], target = { printer: SHOP, name: 'Shop H2S', model: 'Bambu Lab H2S' },
-  nozzle = ST4, nozzlePreselected = false, api = fakeApi(), fitCheck = null, targetGone = null, sliceFor = H2S_ST4, printing = null,
+  nozzle = ST4, nozzlePreselected = false, api = fakeApi(), fitCheck = null, targetGone = null, sliceFor = H2S_ST4, printing = null, withPartChanges,
 } = {}) {
   const clock = new FakeClock();
   const store = createStore();
@@ -103,7 +103,7 @@ function setUp({
   const slicing = fakeSlicing();
   const sending = createSending({
     api, clock, store, slicing, printerStatus: { refresh: async () => store.get().printerStatus }, offsetMin: 0, fitCheck, printing,
-    changes: () => ({ outer_wall_acceleration: '20000' }), printerChosen: (line) => lines.push(line), goTo: (step) => went.push(step),
+    changes: () => ({ outer_wall_acceleration: '20000' }), withPartChanges, printerChosen: (line) => lines.push(line), goTo: (step) => went.push(step),
   });
   return { clock, store, api, list, slicing, sending, lines, went };
 }
@@ -189,6 +189,14 @@ test('a print followed on one printer holds Send there only: another printer tak
   await p.sending.send();
   const sent = p.api.calls.filter(([m, path]) => m === 'POST' && path === '/api/printer/deliveries').map((c) => c[2].printer);
   assert.deepEqual(sent, [SHOP, GARAGE]);
+});
+
+test('the check for another printer type is asked about each part\'s own settings too, after the plate\'s', async () => {
+  const p = setUp({ withPartChanges: () => [{ outer_wall_acceleration: '20000', layer_height: '0.3' }] });
+  p.sending.choosePrinter(`p:${X1C}`);
+  await settle();
+  assert.deepEqual(p.api.calls.filter(([, path]) => path === '/api/profiles/check').map(([, , body]) => body.plate_overrides),
+    [{ outer_wall_acceleration: '20000' }, { outer_wall_acceleration: '20000', layer_height: '0.3' }]);
 });
 
 test('another printer of the same printer type with the nozzle chosen: the same sliced file, and the page line same_slice', () => {

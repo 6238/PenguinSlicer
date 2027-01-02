@@ -4,7 +4,8 @@
 //   plate_id        the stored plate's id
 //   submission_id   the submission's value, made by the caller each time the page decides to slice
 //   parts           each part an instance names, under the page's own key (p1, p2… in the order of
-//                   the plate's parts), with its name, sha256 and units
+//                   the plate's parts), with its name, sha256 and units, and `overrides`, its own
+//                   changes, only where it has any
 //   instances       the Layout step's instances, each with its ref, orientation or rotation, angle
 //                   and the centre of its footprint (the stored plate keeps them in the form
 //                   p_plate = Rz(angle) M p_part + t, which instanceTurn writes as the contract asks)
@@ -44,10 +45,12 @@ const wholeAngle = (deg) => ((Math.round(deg) % 360) + 360) % 360;
 const two = (n) => String(n).padStart(2, '0');
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// The browser's own clock, as YYYYMMDD-HHMM in the browser's time zone.
-export function localTime(ms) {
-  const d = new Date(ms);
-  return `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
+// A moment as YYYYMMDD-HHMM in the browser's time zone, or in the one `offsetMin` minutes behind
+// UTC (as Date's getTimezoneOffset counts them), for a user whose clock is not this machine's.
+export function localTime(ms, offsetMin = new Date(ms).getTimezoneOffset()) {
+  // the local time's own figures, read as if they were UTC's
+  const local = new Date(ms - offsetMin * 60_000);
+  return `${local.getUTCFullYear()}${two(local.getUTCMonth() + 1)}${two(local.getUTCDate())}-${two(local.getUTCHours())}${two(local.getUTCMinutes())}`;
 }
 
 // The chosen filament and profile of the configuration, by the stored plate's ids first, then by
@@ -93,11 +96,11 @@ export function profileRefusal(profile, table) {
   };
 }
 
-// plateConfiguration({plate, configuration, plateId, submissionId, now, table}) is {configuration,
+// plateConfiguration({plate, configuration, plateId, submissionId, now, offsetMin, table}) is {configuration,
 // problem}: the plate configuration, or null with what stops the page making one (and `report`, the
 // error report to show, when the profile is refused). `table` is the table of settings, null when
-// not read.
-export function plateConfiguration({ plate, configuration, plateId, submissionId, now, table = null }) {
+// not read; `offsetMin` is localTime's.
+export function plateConfiguration({ plate, configuration, plateId, submissionId, now, offsetMin, table = null }) {
   if (!configuration) return { configuration: null, problem: 'the configuration is not read yet' };
   const settings = plate.settings ?? {};
   const found = chosen(configuration, settings);
@@ -124,7 +127,10 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
     if (!named.has(key) || refs.has(key)) continue;
     const ref = `p${refs.size + 1}`;
     refs.set(key, ref);
-    parts[ref] = { name: String(part.name ?? 'part').slice(0, NAME_CHARS) || 'part', sha256: part.sha256, units: part.units };
+    parts[ref] = {
+      name: String(part.name ?? 'part').slice(0, NAME_CHARS) || 'part', sha256: part.sha256, units: part.units,
+      ...(isObject(part.changes) && Object.keys(part.changes).length ? { overrides: { ...part.changes } } : {}),
+    };
   }
   const instances = placed.map((i) => ({ ref: refs.get(i.part), ...instanceTurn(i.lay, wholeAngle(i.angle)), x: i.x, y: i.y }));
   return {
@@ -140,7 +146,7 @@ export function plateConfiguration({ plate, configuration, plateId, submissionId
       process: profile.process,
       overrides: { ...(profile.overrides ?? {}), ...own.overrides },
       ...(Object.keys(filamentOverrides).length ? { filament_overrides: filamentOverrides } : {}),
-      local_time: localTime(now),
+      local_time: localTime(now, offsetMin),
       ...(filament.id && profile.id ? { config_filament_id: filament.id, config_profile_id: profile.id } : {}),
     },
     problem: null,
