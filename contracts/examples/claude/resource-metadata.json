@@ -1,0 +1,13 @@
+{
+  "resource": "https://penguinslicer.popcornpenguins.com/mcp",
+  "resource_name": "PenguinSlicer",
+  "authorization_servers": [
+    "https://penguinslicer.popcornpenguins.com"
+  ],
+  "scopes_supported": [
+    "print"
+  ],
+  "bearer_methods_supported": [
+    "header"
+  ]
+}

@@ -197,12 +197,14 @@ never raises, never blocks for long and never calls the relay.
 Each takes the asker first:
 
 ```python
-Asker(user_key: str, user_name: str, group: str)
+Asker(user_key: str, user_name: str, group: str, via: str | None = None)
 ```
 
 the signed-in user's user key and display name from the cookie, and the current group's id,
 which the front server has checked against the cookie. The relay trusts all three and checks
-none of them again.
+none of them again. `via` is `claude` for what the user asked through Claude and `None` for what was asked on
+the page: the relay keeps it in the records beside the user's name, leaves it out when it is `None`, and counts
+such requests apart from the page's ([What was asked through Claude](wizard-front-server.md#what-was-asked-through-claude)).
 
 Each returns an `Answer(status: int, body: dict, headers: dict[str, str])`. The front server
 answers the page with that status, that body as JSON and those headers (only `Retry-After`,
@@ -547,7 +549,7 @@ print going on, from a relay before the marks of what was seen of the print),
 | `connector` | string | The connector it was sent to |
 | `slice` | string | The slice job whose sliced file it uses |
 | `file`, `size_bytes`, `sha256` | string, integer, string | The sliced file's name, size and SHA-256, as the send gave them |
-| `sender` | object | `{"user_key", "name"}` of the user who sent it |
+| `sender` | object | `{"user_key", "name"}` of the user who sent it, and `via` when it was sent through Claude |
 | `description` | string | The one-line description of the plate |
 | `sent_at` | string | When the send was accepted |
 | `collected_at` | string or null | When the connector collected it; with `sent_at`, what the 3 and the 15 minutes count from across a restart |
@@ -563,7 +565,7 @@ print going on, from a relay before the marks of what was seen of the print),
 | `printer_stages_seen` | list of strings | The stable names of the printer's stages this print has passed, in the order first seen, never a stage of a wait; left out until the first. One of the class printing (`printing`) among them says the print's layers have begun, so that a relay restarted reports `printing` and not `preparing` |
 | `figures_first` | object | `{"percent": <number or null>, "layer": <number or null>}`, the first value of each read after the start was allowed, each taken when it is first read (`null` until then); left out until either is read |
 | `figures_given` | `true` | Present once the figures are this print's (a stage of the printer's preparation seen while the printer shows this print, or the figures moved from the first ones read: the rule of [this print's figures](wizard-front-server.md#the-printer-object)), and from then on for the rest of the print; left out before |
-| `stopped_by` | object | Who stopped the print: `{"kind": "printer"}` for a stop at the printer's screen, `{"kind": "user", "user_key", "name"}` for a print stop from PenguinSlicer; only with `ended` `"cancelled"`, and left out otherwise. A stopped print's record has `ended` `"cancelled"` with `stopped_by`, never a new value of `ended`, so that a relay of the previous deploy can read it ([delivery-record-stopped.json](examples/relay-caller/delivery-record-stopped.json)) |
+| `stopped_by` | object | Who stopped the print: `{"kind": "printer"}` for a stop at the printer's screen, `{"kind": "user", "user_key", "name"}`, and perhaps `via`, for a print stop from PenguinSlicer; only with `ended` `"cancelled"`, and left out otherwise. A stopped print's record has `ended` `"cancelled"` with `stopped_by`, never a new value of `ended`, so that a relay of the previous deploy can read it ([delivery-record-stopped.json](examples/relay-caller/delivery-record-stopped.json)) |
 | `print_from` | object | The filament source the send named, `{"kind": "external"}` or `{"kind": "ams", "unit", "slot"}`; left out when the send named none, which means the external spool ([delivery-record-print-from.json](examples/relay-caller/delivery-record-print-from.json)) |
 | `needs` | object | What the plate needs, as the send gave it: `{"material", "nozzle_diameter_mm", "nozzle_flow"}`, each as `PlateNeeds` has it (a number JSON cannot hold is `null`), and `build_plate` for another build plate than Textured PEI; left out when the sliced file carried no needs |
 | `printer_file` | string | The name the connector wrote on the printer, as its acknowledgement gave it; left out until then, and for good when the connector does not say it |
@@ -939,7 +941,7 @@ records](#the-records)); a removal ends the printer record, which keeps no endin
 | `ended_at`, `ended_after` | string or null | As the page's, RFC 3339 in UTC to the second |
 
 The relay hands the record's ending to the page as `last_ending`, adding `ended_age_s`, and
-turning `sender` and a user's `stopped_by` into `{"name", "you"}`.
+turning `sender` and a user's `stopped_by` into `{"name", "you"}`, with their `via` when they have one.
 
 ### The printer notice, in memory
 

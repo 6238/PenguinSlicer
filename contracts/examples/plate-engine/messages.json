@@ -1,0 +1,355 @@
+[
+  {
+    "what": "the engine is ready",
+    "from": "engine",
+    "head": {
+      "kind": "ready",
+      "code": "0f1e2d3c4b5a",
+      "tools": [
+        {
+          "name": "see_slice",
+          "title": "See a slice",
+          "description": "How a slice is going, or its result.",
+          "readOnly": true,
+          "destructive": false,
+          "idempotent": true,
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "plate": {
+                "type": "string"
+              },
+              "wait": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "plate"
+            ]
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "needsPlate": true
+        }
+      ]
+    },
+    "bodies": []
+  },
+  {
+    "what": "a call on a plate",
+    "from": "front server",
+    "head": {
+      "kind": "call",
+      "call": 7,
+      "tool": "slice_plate",
+      "input": {
+        "plate": "6f1d2c3b-4a59-4687-9b0c-1d2e3f405162"
+      },
+      "user": {
+        "id": "5f0c2a9e1b7d4c3a8e6f1234",
+        "name": "Alex Chen",
+        "time_zone": "America/Los_Angeles",
+        "configurations": [
+          {
+            "id": "5f0c2a9e1b7d4c3a8e6f1234",
+            "name": "Only me"
+          },
+          {
+            "id": "61a9c0d2e4b7f80012345678",
+            "name": "6238 (Popcorn Penguins)"
+          }
+        ]
+      },
+      "plate": {
+        "stored": {
+          "format": 1,
+          "plate_id": "6f1d2c3b-4a59-4687-9b0c-1d2e3f405162",
+          "parts": [
+            {
+              "name": "Hook"
+            }
+          ],
+          "instances": [
+            {},
+            {}
+          ]
+        },
+        "numbers": {
+          "given": [
+            1,
+            2
+          ],
+          "next": 3
+        },
+        "files": []
+      }
+    },
+    "bodies": []
+  },
+  {
+    "what": "a call with a file",
+    "from": "front server",
+    "head": {
+      "kind": "call",
+      "call": 8,
+      "tool": "add_parts",
+      "input": {
+        "plate": "6f1d2c3b-4a59-4687-9b0c-1d2e3f405162",
+        "upload": "up_3k9x1m5c7v2b8n4q"
+      },
+      "user": {
+        "id": "5f0c2a9e1b7d4c3a8e6f1234",
+        "name": "Alex Chen",
+        "time_zone": "America/Los_Angeles",
+        "configurations": [
+          {
+            "id": "5f0c2a9e1b7d4c3a8e6f1234",
+            "name": "Only me"
+          },
+          {
+            "id": "61a9c0d2e4b7f80012345678",
+            "name": "6238 (Popcorn Penguins)"
+          }
+        ]
+      },
+      "plate": {
+        "stored": {
+          "format": 1,
+          "plate_id": "6f1d2c3b-4a59-4687-9b0c-1d2e3f405162",
+          "parts": [
+            {
+              "name": "Hook"
+            }
+          ],
+          "instances": [
+            {},
+            {}
+          ]
+        },
+        "numbers": {
+          "given": [
+            1,
+            2
+          ],
+          "next": 3
+        },
+        "files": []
+      },
+      "files": [
+        {
+          "name": "hook.3mf",
+          "sha256": "0aa38c5dbe2da0195c922a58e1d1e7460a4432f3255ce6b9591a01fd82c904f0"
+        }
+      ]
+    },
+    "bodies": [
+      "YSBkZXNpZ24gZmlsZQ=="
+    ]
+  },
+  {
+    "what": "a request of the wizard's with a body",
+    "from": "engine",
+    "head": {
+      "kind": "request",
+      "call": 7,
+      "request": 1,
+      "method": "POST",
+      "path": "/api/profiles/check",
+      "headers": {
+        "Content-Type": "application/json",
+        "X-PenguinSlicer-Group": "61a9c0d2e4b7f80012345678"
+      }
+    },
+    "bodies": [
+      "e30="
+    ]
+  },
+  {
+    "what": "a request with no body",
+    "from": "engine",
+    "head": {
+      "kind": "request",
+      "call": 7,
+      "request": 2,
+      "method": "GET",
+      "path": "/api/settings-table?format=2",
+      "headers": {}
+    },
+    "bodies": []
+  },
+  {
+    "what": "a part of the plate asked for",
+    "from": "engine",
+    "head": {
+      "kind": "part",
+      "call": 7,
+      "request": 3,
+      "sha256": "e94967471b25f94742a501dfb9118007e7e3c24a4d6468f1e1ece21b40f4c62c",
+      "units": "mm"
+    },
+    "bodies": []
+  },
+  {
+    "what": "an answer with a body",
+    "from": "front server",
+    "head": {
+      "kind": "answer",
+      "call": 7,
+      "request": 3,
+      "status": 200,
+      "headers": {}
+    },
+    "bodies": [
+      "dGhlIGJ5dGVzIG9mIGFuIFNUTA=="
+    ]
+  },
+  {
+    "what": "an answer with no body",
+    "from": "front server",
+    "head": {
+      "kind": "answer",
+      "call": 7,
+      "request": 2,
+      "status": 304,
+      "headers": {
+        "X-PenguinSlicer-Version": "0123abc"
+      }
+    },
+    "bodies": []
+  },
+  {
+    "what": "a result with a picture, a changed plate with a new part, and something to wait for",
+    "from": "engine",
+    "head": {
+      "kind": "done",
+      "call": 7,
+      "structured": {
+        "lines": [
+          {
+            "kind": "note",
+            "text": "Slicing"
+          }
+        ],
+        "state": "running"
+      },
+      "pictures": [
+        {
+          "mime_type": "image/png"
+        }
+      ],
+      "plate": {
+        "document": {
+          "stored": {
+            "format": 1,
+            "plate_id": "6f1d2c3b-4a59-4687-9b0c-1d2e3f405162",
+            "parts": [
+              {
+                "name": "Hook"
+              }
+            ],
+            "instances": [
+              {},
+              {}
+            ]
+          },
+          "numbers": {
+            "given": [
+              1,
+              2
+            ],
+            "next": 3
+          },
+          "files": []
+        },
+        "new_parts": [
+          {
+            "sha256": "e94967471b25f94742a501dfb9118007e7e3c24a4d6468f1e1ece21b40f4c62c",
+            "units": "mm"
+          }
+        ]
+      },
+      "wait": {
+        "for": "slice",
+        "id": "5e2b8c19",
+        "seen": "running"
+      }
+    },
+    "bodies": [
+      "YSBwaWN0dXJl",
+      "dGhlIGJ5dGVzIG9mIGFuIFNUTA=="
+    ]
+  },
+  {
+    "what": "a result with a printer's own camera picture",
+    "from": "engine",
+    "head": {
+      "kind": "done",
+      "call": 9,
+      "structured": {
+        "lines": [],
+        "light": "on"
+      },
+      "pictures": [
+        {
+          "format": "h264"
+        }
+      ]
+    },
+    "bodies": [
+      "YSBmcmFtZQ=="
+    ]
+  },
+  {
+    "what": "a refusal with what there is to choose from",
+    "from": "engine",
+    "head": {
+      "kind": "done",
+      "call": 10,
+      "structured": null,
+      "pictures": [],
+      "error": {
+        "code": "claude.ambiguous_name",
+        "message": "More than one printer fits H2S.",
+        "remedy": "Choose one of the printers listed by its id.",
+        "retryable": false,
+        "found": [
+          {
+            "id": "p2179899153f1b1a3",
+            "name": "Shop H2S"
+          },
+          {
+            "id": "p31c5a90d7e2b4f68",
+            "name": "Back room H2S"
+          }
+        ]
+      }
+    },
+    "bodies": []
+  },
+  {
+    "what": "a fault of the engine's own",
+    "from": "engine",
+    "head": {
+      "kind": "done",
+      "call": 11,
+      "structured": null,
+      "pictures": [],
+      "error": {
+        "code": "claude.unexpected",
+        "detail": "TypeError: parts is not iterable"
+      }
+    },
+    "bodies": []
+  },
+  {
+    "what": "a call given up",
+    "from": "front server",
+    "head": {
+      "kind": "end",
+      "call": 7
+    },
+    "bodies": []
+  }
+]

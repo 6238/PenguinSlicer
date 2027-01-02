@@ -1,0 +1,35 @@
+{
+  "resultType": "complete",
+  "structuredContent": {
+    "lines": [
+      {
+        "kind": "problem",
+        "text": "2 instances are closer than 12 mm with supports on.",
+        "fix": {
+          "tool": "arrange_plate",
+          "arguments": {
+            "plate": "6f1d2c3b-4a59-4687-9b0c-1d2e3f405162",
+            "steps": [
+              {
+                "do": "arrange"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "plate": "6f1d2c3b-4a59-4687-9b0c-1d2e3f405162"
+  },
+  "isError": false,
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"lines\": [{\"kind\": \"problem\", \"text\": \"2 instances are closer than 12 mm with supports on.\", \"fix\": {\"tool\": \"arrange_plate\", \"arguments\": {\"plate\": \"6f1d2c3b-4a59-4687-9b0c-1d2e3f405162\", \"steps\": [{\"do\": \"arrange\"}]}}}], \"plate\": \"6f1d2c3b-4a59-4687-9b0c-1d2e3f405162\"}"
+    },
+    {
+      "type": "image",
+      "mimeType": "image/png",
+      "data": "YSBwaWN0dXJl"
+    }
+  ]
+}
