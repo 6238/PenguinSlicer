@@ -243,6 +243,15 @@ def test_of_two_persons_codes_at_once_one_connects_and_the_other_is_refused(app,
     assert record["connections"] == []
 
 
+def test_end_pressed_while_connecting_leaves_it_ended(app, monkeypatch):
+    code, claude, client = coded(app), signed_in(app), browser(app, ANNA)
+    path = "/api/claude/connections/" + sign_in_of(app, claude).connection
+    first(app, monkeypatch, "claude/signins/", lambda: client.delete(path))
+    assert tell(app, claude, code) == "not_connected"
+    assert (use(app, claude), listed(app)) == ("not_connected", [])
+    assert tell(app, claude, coded(app)) == "ok"
+
+
 def test_a_renewal_while_connecting_loses_neither(app, monkeypatch):
     claude, got = signed_in(app), []
     first(app, monkeypatch, "claude/signins/", lambda: got.append(renewed(app, claude)))
