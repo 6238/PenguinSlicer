@@ -30,10 +30,8 @@ FILES = (*PROGRAMS, "mac.zip", "names.json")
 IN_ZIP = "penguinslicer-connector"
 FORMAT = 1
 MARK = re.compile(rb"penguinslicer-connector code ([0-9a-f]{12})")
-#: The results of one system each, which `pack` joins (.github/workflows/connector.yml).
-OTHERS = {"windows.exe": "system-windows", "linux": "system-linux"}
-#: The mark with the build time behind it, as each program holds them.
-STAMP = re.compile(MARK.pattern + rb" built (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)")
+#: The results of the systems but the Mac, which `pack` joins (.github/workflows/connector.yml).
+OTHERS = ("system-windows", "system-linux")
 BUILT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 #: The largest file and the largest results taken (*proposed*): far above the 10 to 15 MB a
 #: connector version is estimated at, and a bound on what is held in memory.
@@ -180,17 +178,18 @@ class GitHub:
     # The Rust connector's builds.
 
     def runs(self, commit):
-        """The workflow's runs that say they are of `commit`, a push's and those asked for by
-        hand: not yet held to the rule (`refusal`)."""
+        """The workflow's runs that a push of `commit` started, and every one asked for by hand: not
+        yet held to the rule (`refusal`)."""
         runs = f"actions/workflows/{WORKFLOW}/runs?per_page=100&branch={BRANCH}"
         return [*self._list(f"{runs}&event=push&head_sha={commit}", "workflow_runs"),
                 *self._list(f"{runs}&event=workflow_dispatch", "workflow_runs")]
 
-    def ask_for_build(self, commit):
+    def ask_for_build(self):
+        """Ask for a build of `main`'s newest commit: the workflow builds the commit it runs at alone."""
         status, _, _ = self._ask("POST", f"actions/workflows/{WORKFLOW}/dispatches",
-                                 body={"ref": BRANCH, "inputs": {"commit": commit}})
+                                 body={"ref": BRANCH})
         if status not in (200, 204):
-            raise GitHubError(f"GitHub answered {status} when asked to build {commit[:12]}")
+            raise GitHubError(f"GitHub answered {status} when asked to build {BRANCH}")
 
     def _kept(self, run, name):
         """The run's results called `name` that GitHub still keeps."""
@@ -202,22 +201,11 @@ class GitHub:
     def keeps_the_others(self, run):
         """Whether GitHub still keeps what the run built for Windows and for Linux, which is a day:
         without them a Mac job run again leaves nothing to pack."""
-        return all(self._kept(run, name) for name in OTHERS.values())
+        return all(self._kept(run, name) for name in OTHERS)
 
-    def without_mac(self, run, code):
-        """`({name: bytes}, build time)`: the programs for Windows and Linux of a run whose Mac jobs
-        alone did not run, each of the code id `code`. `Gone`, `NotAccepted`."""
-        files, stamps = {}, set()
-        for name, results in OTHERS.items():
-            files |= _unzipped(self.results(run, results), {name})
-            stamps |= set(STAMP.findall(files[name]))
-        if len(stamps) != 1 or {stamp[0].decode() for stamp in stamps} != {code}:
-            raise NotAccepted(f"its programs for Windows and Linux do not carry the code id {code}")
-        return files, stamps.pop()[1].decode()
-
-    def results(self, run, name=RESULTS):
+    def results(self, run):
         """The zip of the run's own results, held to the digest GitHub gives; `Gone`."""
-        kept = self._kept(run, name)
+        kept = self._kept(run, RESULTS)
         if not kept:
             raise Gone
         newest = max(kept, key=lambda each: str(each.get("created_at")))
@@ -240,9 +228,10 @@ class GitHub:
         return data
 
 
-def refusal(run, commit, on_main):
-    """Why `run` is no build of `commit` to be accepted, or None: the conditions that hold
-    whether or not it has finished. `on_main(commit)` tells whether a commit is on `main`."""
+def refusal(run, commit, of_main):
+    """Why `run` is no build of the connector that `commit` last changed, or None: the conditions that
+    hold whether or not it has finished. A run builds the commit it runs at, its head. `of_main(head)`
+    tells whether a commit is on `main` and holds that connector."""
     def full_name(key):
         named = run.get(key)
         return named.get("full_name") if isinstance(named, dict) else None
@@ -260,16 +249,18 @@ def refusal(run, commit, on_main):
         return "its code came from another branch"
     if event == "push" and head != commit:
         return "a run of another commit"
-    if event == "workflow_dispatch" and run.get("display_title") != f"Connector {commit}":
-        return "asked to build another commit"
-    if not on_main(head):
-        return "its commit is not on main"
+    # One of before was given the commit to build, and has that one's name.
+    if run.get("display_title") != f"Connector {head}":
+        return "asked to build another commit than its own"
+    if not of_main(head):
+        return "its commit is not on main with this connector"
     return None
 
 
-def accepted_files(data, code, commit):
+def accepted_files(data, code, built, commit):
     """The connector version in the results' zip, {name: bytes}, `version.json` among them;
-    `NotAccepted` unless it is whole, of the code id `code`, and built from `commit`."""
+    `NotAccepted` unless it is whole, of the code id `code` and the build time `built`, and built
+    from `commit`."""
     files = _unzipped(data, {*FILES, REPORT})
     try:
         report = json.loads(files[REPORT])
@@ -283,6 +274,8 @@ def accepted_files(data, code, commit):
         raise NotAccepted("the build's report names another commit")
     if report.get("code") != code:
         raise NotAccepted("the build's report names another code id")
+    if report["built"] != built:
+        raise NotAccepted("the build's report names another build time")
     for name in FILES:
         if report["files"][name] != sized(files[name]):
             raise NotAccepted(f"{name} is not the file the build's report names")

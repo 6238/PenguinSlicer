@@ -99,7 +99,7 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 PenguinSlicer names the program it serves in every answer
 ([the contract](../../contracts/connector-relay.md#the-update-of-a-connector-that-runs)), so the connector asks
 nothing more to hear of a newer one. It takes it after a wait drawn from 0 to 10 minutes, in the steps of the update at a
-start: download, check, try, rename, start. On a Mac and on Linux the new program takes over the process; on Windows the
+start: the signature, download, check, try, rename, start. On a Mac and on Linux the new program takes over the process; on Windows the
 old one starts it in the same window and waits for it to end.
 
 **It is idle** when it is paired, PenguinSlicer answers, no sync is on its way, nothing is untold, and none of these
@@ -120,23 +120,41 @@ A file is removed from a printer on the main loop's own thread, which is also th
 
 **The trial** (`src/trial.rs`), the same at a start: before the new program is put in place, the old one starts it once,
 beside itself. With its own code the new one reads the settings, writing nothing and taking no lock, and has one
-answer from PenguinSlicer. Only one that did both is put in place. When it had no answer, the old one asks PenguinSlicer
+answer from PenguinSlicer, whose signature it accepts. Only one that did both is put in place. When it had no answer, the old one asks PenguinSlicer
 itself: without an answer either, PenguinSlicer is away, and the update is tried again later. With one, the new program is
-tried once more, and then it fails by itself. An earlier release of before the trial, served again, is taken at a start
-by its code alone.
+tried once more, and then it fails by itself.
 
 **When it fails,** the connector goes on as it is, and says so once for each newer program:
 
 | What failed | What follows |
 |---|---|
-| The download, PenguinSlicer's answer, the disk, or a new program that did not answer in time | Tried again after an hour, then after twice as long each time, up to a day |
-| The new program by itself: in its trial, by a build time of its own that is not later, or when it does not start in the place of this one | Not tried again until the connector is restarted |
+| The signature, the download, PenguinSlicer's answer, the disk, or a new program that did not answer in time | Tried again after an hour, then after twice as long each time, up to a day |
+| The new program by itself: in its trial, or when it does not start in the place of this one | Not tried again until the connector is restarted |
 | PenguinSlicer does not serve the program it named, as while a deploy has two front servers | Nothing is said, and it is asked for again after 10 minutes. The second time it is a failure as in the first row |
 
 A program that was fetched and waits for an idle moment is dropped when PenguinSlicer names another. One that
 starts and then ends by itself is not put back: the connector stays stopped, as after the update at a start.
 
 The log has `update_noticed`, `update_put_off`, `update_taken` and `update_failed`, with the codes and the reason.
+
+## The signature of an update
+
+The printer connector installs an update only when the owner has signed it
+([the contract](../../contracts/connector-relay.md#a-connector-version)). `src/signed.rs` checks the
+signature with the library `minisign-verify`; the code here holds no cryptography of its own. What decides is
+the signed statement alone: its code id, its build time, and the size and SHA-256 of this system's file. The
+file is held to them before it is started for its trial.
+
+**`public-keys.txt` is the one place for the public keys,** one a line, and any one of them suffices. The
+program is built with them, and the front server and the deploy command read the same file. A key is the second
+line of minisign's `.pub` file, made with `minisign -G -E`, and begins `RW`. `scripts/shipped.py` refuses a
+released file while there is no key in `public-keys.txt`, or when the file does not hold each of them, or when it
+knows the setting by which the tests give a made-up key. So no release can be built without a key.
+
+**To change the key,** add the new public key beside the old one and release. Sign that connector
+version with the old key. Take the old key out only once a connector version signed with the new one is offered:
+the front server and the deploy command hold what is offered to the keys of `public-keys.txt`. A printer
+connector that was off meanwhile knows the old key alone; whoever runs it downloads the program again.
 
 ## Rules the code keeps
 
@@ -215,11 +233,11 @@ gives a new one, and so a new connector version. The build time is the time of t
 on the first-parent line that changed the folder. Neither depends on the computer that builds.
 
 [The build workflow](../../.github/workflows/connector.yml) calls `scripts/build.sh <system>
---release` on a computer of each system and then `scripts/pack.py`, for commits however old, so the
-form of those two calls does not change. A job beside them runs `scripts/harness.sh` on a Mac and on Linux; it installs
+--release` on a computer of each system and then `scripts/pack.py`. A job beside them runs `scripts/harness.sh` on a Mac and on Linux; it installs
 Python packages, so it makes no released file. The workflow starts for a change to any file the tests here read,
-which `tests/test_workflow.py` holds. The files are signed with nobody's name;
-`scripts/build.sh` has the place for it.
+which `tests/test_workflow.py` holds. A run builds the commit it runs at and no other. For a build of `main`, one more job has GitHub attest `version.json`
+(`gh attestation verify`), which the owner's script checks before it signs. The files themselves are signed with
+nobody's name; `scripts/build.sh` has the place for it.
 
 ## Seen and believed
 

@@ -51,7 +51,8 @@ an argument refused), so whatever runs it can tell the owner.
    `--round-s` seconds (10) for at most `--wait-s` (150), then names each joint still broken.
 7. `connector`, with `--connector-version` only: `GET /connector/current` names the connector
    version given, and each of its files is served with the size and SHA-256 said there; or,
-   given `none`, answers `404`. The Mac's program is of the earlier code `--connector-mac` names,
+   given `none`, answers `404`. It may name the one of `--connector-waiting` instead, whose signature can
+   come at any moment. The Mac's program is of the earlier code `--connector-mac` names,
    or, without it, of the same code as the others.
 8. `whole`, with `--whole` only: the front server runs whole, nothing reduced.
 
@@ -252,13 +253,14 @@ class Check:
                     (f" with Cache-Control {cache!r}" if asset.status_code == 200 else "")
                     + ", expected 200 with a year's cache"))
 
-    def connector(self, expected, mac=None):
+    def connector(self, expected, mac=None, waiting=()):
         """The connector version `expected`, a code id, or "none"; `mac` the earlier code the Mac's
-        program is of, None when it is of `expected` too."""
+        program is of, None when it is of `expected` too; `waiting` the code ids of those
+        whose signature may have come by now."""
         answer = self.ask("connector", "GET", "/connector/current")
         if answer is None:
             return
-        if expected == "none":
+        if expected == "none" and not (waiting and answer.status_code == 200):
             self.say("connector", answer.status_code == 404 and self._versioned(answer),
                      f"GET /connector/current answered {answer.status_code}, expected 404: this "
                      "release holds no connector version")
@@ -268,6 +270,8 @@ class Check:
             code, files = said.get("code"), said.get("files")
         except (ValueError, AttributeError):
             code, files = None, None
+        if code in waiting:
+            expected, mac = code, None
         if code != expected or not isinstance(files, dict) or not self._versioned(answer):
             self.say("connector", False, f"GET /connector/current answered {answer.status_code} "
                                          f"naming {code!r:.40}, expected {expected}")
@@ -457,6 +461,9 @@ def parser():
     parse.add_argument("--connector-mac",
                        help="the earlier code id the Mac's program is expected to be of, when it "
                             "is not of the connector version's")
+    parse.add_argument("--connector-waiting", action="append", default=[],
+                       help="the code id of the connector version that waits for a signature, which "
+                            "is offered instead once it has one")
     parse.add_argument("--wait-s", type=float, default=150)
     parse.add_argument("--round-s", type=float, default=10)
     return parse
@@ -495,7 +502,7 @@ def main(argv, *, environ, stdout, stderr, clock, wait=None, client=None):
                      check.signed_out, check.docs):
             step()
         if args.connector_version is not None:
-            check.connector(args.connector_version, args.connector_mac)
+            check.connector(args.connector_version, args.connector_mac, args.connector_waiting)
         rounds = max(1, int(args.wait_s // args.round_s) + 1)
         for turn in range(rounds):
             broken, seen, report = _joints(check, args)

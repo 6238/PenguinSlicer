@@ -36,7 +36,7 @@ Status: 0 done; 1 failed (a deploy, a check or the walk failed, something is mis
 Railway, Cloudflare or Sentry refused or was asked too often); 2 refused (an argument, a name or
 a state the commands will not act on); 3 the walk not finished because the slicer was busy
 with a user's slice, which is not a failure of the release; 4 all of it passed, and the front
-server does not serve the commit's own connector version, which could not be had. The release command (release.py) ends with one line, `release: ok ...` (0) or `release: STOPPED at ...` (1). Guide: docs/guides/hosting.md.
+server was not given the commit's own connector version, which could not be had. The release command (release.py) ends with one line, `release: ok ...` (0) or `release: STOPPED at ...` (1). Guide: docs/guides/hosting.md.
 """
 
 import argparse
@@ -265,7 +265,8 @@ def main(argv=None, *, environ=None, out=None, clients=None, git=None, check=Non
             settings, commits, environ,
             whole=setup_module.owner_values_complete(settings, environ),
             connector=connector.shipping.expected if connector else None,
-            mac=connector.shipping.mac if connector else None))
+            mac=connector.shipping.mac if connector else None,
+            waiting=connector.shipping.may_be_signed if connector else ()))
         try_credentials = try_credentials or (
             lambda: deploy_module.run_credentials_check(settings, environ))
         walk = walk or (lambda client: walk_module.walk(settings, client, environ, say=say))
@@ -418,7 +419,9 @@ def _release(args, settings, environ, railway, cloudflare, git, walk, say, redac
             settings, environ, railway, git,
             lambda commits: deploy_module.run_check(settings, commits, environ, whole=True,
                                                     connector=connector.shipping.expected,
-                                                    mac=connector.shipping.mac, run=quietly),
+                                                    mac=connector.shipping.mac,
+                                                    waiting=connector.shipping.may_be_signed,
+                                                    run=quietly),
             walk or (lambda client: walk_module.walk(settings, client, environ, say=say)),
             say, redactor, opener=opener, now=now, clock=clock, sleep=sleep, connector=connector)
         return status, connector.shipping
@@ -482,7 +485,7 @@ def _deploy(args, settings, environ, railway, git, check, walk, say, redactor, *
         if status == 0 and connector.shipping.short:
             shipping = connector.shipping
             run.say("the deploy passed, without the connector version of its own commit (why is "
-                    "above)" + (f"; it serves {shipping.code or 'NONE'}" if shipping.known else ""))
+                    "above)" + (f"; it offers {shipping.code or 'NONE'}" if shipping.known else ""))
             status = connector_version.NOT_ITS_OWN
         outcome = "ok"
         return status

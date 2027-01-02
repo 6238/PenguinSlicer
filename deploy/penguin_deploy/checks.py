@@ -19,7 +19,7 @@ ALWAYS = (("gitguardian", "GitGuardian Security Checks"),)
 #: that changes one of `CONNECTOR_PATHS`. The suite holds both to .github/workflows/connector.yml.
 CONNECTOR = tuple(("github-actions", name) for name in (
     "build (mac, macos-15)", "build (windows, windows-2022)", "build (linux, ubuntu-24.04)",
-    "harness (macos-15)", "harness (ubuntu-24.04)", "pack"))
+    "harness (macos-15)", "harness (ubuntu-24.04)", "pack", "attest"))
 #: Those of them that need a Mac, and the one that is skipped when any other did not succeed.
 MAC_JOBS = frozenset(name for _, name in CONNECTOR if "macos" in name)
 PACK = "pack"

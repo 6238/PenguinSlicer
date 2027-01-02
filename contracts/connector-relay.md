@@ -594,18 +594,37 @@ built from one state of its folder, `delivery/connector-rust/`. The files built 
 | `mac`, `windows.exe`, `linux` | The program for each system. The Mac's runs on both kinds of Mac |
 | `mac.zip` | The Mac's program in a zip, under the name `penguinslicer-connector` |
 | `names.json` | `functions`, each `module:function`, and `classes`, its types and the kinds it gives its errors: the names of the source, which the front server keeps when it passes a connector's error to Sentry |
-| `version.json` | The build's report of the other five ([example](examples/connector-relay/connector-version.json)) |
+| `version.json` | The build's report of the other five ([example](examples/connector-relay/connector-version.json)): the connector version's **statement** |
+| `version.json.minisig` | The owner's signature of the statement, made with minisign; not there until the owner has signed |
 
 `version.json` holds `format` (1), `code`, `built`, `commit` (the whole commit it was built from),
 `abilities` (what its programs list, in alphabetical order; left out by a version of before Tue 2026-12-29)
 and `files`, the size in bytes and the SHA-256 of each of the other five by its name. In the connector
-bucket the files lie under `versions/<code id>/` and `version.json` is written last, so a connector
-version without it counts as absent; one that has it is never written again.
+bucket the files lie under `versions/<code id>-<build time>/`, the build time as `20261229T162011Z`, and
+`version.json` is written last, so a connector version without it counts as absent; one that has it is never
+written again, but for the signature, which comes later.
 
-**Without a Mac.** When GitHub had no Mac free, the deploy command gives the front server a folder whose
-`mac` and `mac.zip` are of an earlier code. Its `version.json`, made by the deploy command, then has
-`earlier`: `{"mac": {"code": …, "built": …}}`, and `code` is that of the other files. Such a folder is
-never put in the connector bucket. What the front server then answers is in
+**The signature.** A printer connector takes an update, at a start and while it runs, only when all of this
+holds, in this order:
+
+1. The answer of `/connector/current` carries the statement and its signature, and one of the public keys built
+   into the printer connector (`delivery/connector-rust/public-keys.txt`) verifies the signature over the
+   statement's exact bytes. A signature is minisign's with an Ed25519 key, in its prehashed form.
+2. The statement names another code id than its own, and a later build time. So no printer connector ever
+   goes back to an earlier one. To undo a connector version, its change is undone in a new commit: the
+   connector version built of that is another one, with its own build time, even when its code id is one
+   that was released before.
+3. The file downloaded has the size and the SHA-256 that the statement gives for its system. Only then is it
+   started for its trial.
+
+Anything else leaves the running program in its place, with one line on the screen that says why; an earlier
+or equal build time at a start says nothing. Nothing outside the signed statement decides anything: the header
+below only says when to ask. GitHub's build of `main` attests the statement (`gh attestation verify`), which
+the owner's script checks before it signs ([the signing script](../deploy/README.md#signing-a-connector-version)).
+
+**An unsigned connector version** has no `version.json.minisig`. A `version.json` made by the deploy command
+of before the signature may hold `earlier`, `{"mac": {"code": …, "built": …}}`, when its `mac` and `mac.zip` are of an earlier
+code. What the front server answers for either is in
 [the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable).
 
 - **The code id** is the first twelve digits of git's hash of the folder at a commit,
@@ -619,12 +638,13 @@ never put in the connector bucket. What the front server then answers is in
 - **The trial.** An executable about to be replaced starts the new one with `version --trial` and the options it
   was itself started with. The new one prints those two lines, then `settings read`, `settings not there` or
   `settings not read`, then `PenguinSlicer answered` or `no answer from PenguinSlicer: <reason>`, and ends with
-  status 0. It writes nothing, and no line holds anything from the settings. These forms never change. A program of
-  before the trial prints the first two lines only, and is taken only as an earlier release served again.
+  status 0. It writes nothing, and no line holds anything from the settings. These forms never change. An answer
+  counts only with a signature that the new one takes, so a program that could take no later update is never
+  put in place. Its first two lines must be the code id and the build time of the signed statement.
 
-The front server serves one connector version
+The front server offers one connector version
 ([the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable)). The
-executable asks which at each start and takes it when it is not the one that runs.
+executable asks which at each start and takes it when it is signed and newer than the one that runs.
 
 ### The update of a connector that runs
 
@@ -639,14 +659,13 @@ not.
   changes, since connectors already running read it. A reader takes its own system's part, ignores a part it
   does not know, and takes a part of any other form as if it were not there.
 - **When it is newer.** Only a program of another code id that is built later than the one that runs is taken: by
-  the header, and then by the build time the downloaded program gives itself. So two front servers,
-  one of them of before a deploy, never send a connector back and forth, and an earlier release put
-  back reaches a connector at its next start, not while it runs.
+  the header, and then by the signed statement. So two front servers,
+  one of them of before a deploy, never send a connector back and forth.
 - **When it is taken.** At a moment of its own within ten minutes of hearing of it, so that a deploy is not
   followed by every connector's download at once, and only between two syncs, while the connector is paired and nothing
   a restart would cut is under way
   ([what counts](../delivery/connector-rust/README.md#the-update-while-it-runs)). It asks
-  `/connector/current`, and downloads and tries the program as at a start. When that answer does not name the program
+  `/connector/current`, and holds the program to the signed statement and tries it as at a start. When that answer does not name the program
   of the header, as while two front servers answer, it asks again ten minutes later.
 - **What the relay sees.** The `telemetry` report `connector_stopping` with `why` `signal`, then
   `connector_started` and a sync with another `boot` and the new code id, as after any restart. The first

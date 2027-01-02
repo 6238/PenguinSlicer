@@ -32,7 +32,7 @@ from dataclasses import dataclass
 
 from flask import Response, request
 
-from . import connector_versions
+from . import connector_signing, connector_versions
 from .answers import target_path
 from .context import context
 from .errors import FrontError
@@ -77,8 +77,13 @@ class Served:
     #: (sentry.Sender.connector_frames).
     known_functions: frozenset = frozenset()
     known_classes: frozenset = frozenset()
-    #: The printer connector as one executable; None when none is served.
-    version: connector_versions.Version | None = None
+    #: The printer connector as one executable: the connector version offered, and the one that waits.
+    versions: connector_signing.Versions | None = None
+
+    @property
+    def version(self):
+        """The connector version offered now; None when there is none."""
+        return None if self.versions is None else self.versions.offered
 
 
 def _usable(address):
@@ -105,8 +110,9 @@ def strict_address(base_url):
     return base_url
 
 
-def pack(relay_package, settings):
-    """The two answers, from the connector's folder packed by `relay_package`."""
+def pack(relay_package, settings, *, bucket, log):
+    """The two answers, from the connector's folder packed by `relay_package`, and the connector
+    versions, whose signature may be in the state bucket `bucket`."""
     folder = settings.connector_dir
     strict_address(settings.base_url)
     try:
@@ -120,12 +126,30 @@ def pack(relay_package, settings):
     from .sentry import connector_names
 
     functions, classes = connector_names(folder)
-    version = connector_versions.load(settings.connector_version_dir)
-    if version is not None:
+    keys = connector_signing.read_keys(settings.connector_keys_file)
+    folder = settings.connector_version_dir
+    offered = connector_versions.load(folder, keys)
+    waiting, waited = (_unsigned(folder / name, keys, log)
+                       for name in (connector_versions.WAITING, connector_versions.WAITED))
+    for version in filter(None, (offered, waiting, waited)):
         functions, classes = functions | version.known_functions, classes | version.known_classes
+    versions = connector_signing.Versions(offered, waiting, waited, keys=keys, bucket=bucket, log=log)
+    versions.look()
     return Served(template=files.script_template, wheel_name=files.wheel_name,
                   wheel=files.wheel, code_of=files.code_of, build_time=files.build_time,
-                  known_functions=functions, known_classes=classes, version=version)
+                  known_functions=functions, known_classes=classes, versions=versions)
+
+
+def _unsigned(folder, keys, log):
+    """The connector version in `folder` that is not offered yet; None for none, or for one that cannot
+    be used: what is offered already is served whatever lies there."""
+    if not folder.is_dir():
+        return None
+    try:
+        return connector_versions.load(folder, keys)
+    except SettingError as exc:
+        log.write("connector_version_not_read", detail=str(exc))
+        return None
 
 
 def register(app):

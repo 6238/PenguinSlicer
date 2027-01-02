@@ -1540,7 +1540,8 @@ phase 3.
   before other Onshape groups `POST /api/printer/connectors`, `PATCH` and `DELETE
   /api/printer/connectors/<id>`, `POST /api/printer/printers`, `PATCH` and `DELETE
   /api/printer/printers/<id>`, and the retired `POST` and `DELETE /api/printer/pairing`, which
-  answer `404` after the checks. A request that fails either test is answered `403`
+  answer `404` after the checks. `POST /connector/waiting` alone needs neither: a script sends it, no
+  cookie is read, and only [the owner's signature](#the-signature-of-a-connector-version) is taken. A request that fails either test is answered `403`
   `front.not_from_wizard` and logged. No `GET` changes anything.
 - **No reads from other sites.** No answer carries `Access-Control-Allow-Origin` or any
   other header that lets another site read it, the answer to a preflight included.
@@ -3875,7 +3876,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `slice_job_lost` | The slice job's finish line (`run`, `outcome` `lost`, `waited_s`, `duration_s`), and an error `Slice job lost with its slice service process (front server)`, fingerprint `[front, slice_job_lost]`, with `jobs` |
 | `sliced_file_lost` | Error `Sliced file lost before it was stored (front server)`, no finish line (the slice service sent the slice job's) |
 | `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable` (the slice service not answering) | Error `<Log not written, Log lines dropped, Log files or Slice service not answering> failed: <event> (front server)` |
-| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten`, `last_printer_unread`, `last_printer_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
+| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `connector_signature_not_read`, `connector_version_not_read`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten`, `last_printer_unread`, `last_printer_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
 | `unexpected_exit`, `thread_failed` (the excepthooks, below) | An unexpected failure, as `front.unexpected`'s |
 | `loop_guard_tripped` | Error `Loop guard tripped: <where> (front server)`, fingerprint `[front, loop_guard_tripped, <where>]` |
 | `onshape_call` whose `rate_limit_remaining` is under `ONSHAPE_LEFT_ALERT` (250) | One error a Pacific year, `Onshape's allowance nearly spent: <n> calls left (front server)`, fingerprint `[front, onshape_allowance, <year>]`, kept `once` |
@@ -3884,7 +3885,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `sweep_item_failed` | Error `Sweep item failed: <state>, <class> (front server)`, fingerprint `[front, sweep_item_failed, <state>, <class>]`, within its run's limit |
 | `early_warning` | Line `early_warning`, once while it stands, by component, `warning` and `subject` |
 | `slow_request`, `request_summary` | Line `slow` (under the slow ceiling), line `summary` |
-| `start`, `stop`, `front_server_stood_down`, `slice_log_process_changed` | Line `container` |
+| `start`, `stop`, `front_server_stood_down`, `slice_log_process_changed`, `connector_version_offered` | Line `container` |
 | `stop_requests_cut`, `stop_storing_cut`, `stop_background_cut`, `answer_after_stop`, `stop_connector_answers_cut`, `cookie_key_made`, `relay_key_made`, `dev_identity_reachable` | Line `container`, warning |
 | `panel_lines_dropped` | Line `user_failure`, warning, no code |
 | `slice_submitted`, `kept_route_request`, `configuration_edited`, `slice_unknown`, `load`, `sign_in`, `sign_in_trip`, `start_refused`, `front_server_newest`, `front_server_took_up` and every other front event | Nothing (`start_refused` because the sender may not exist yet and the DSN may be the setting refused; Railway's health check reports it) |
@@ -5870,7 +5871,7 @@ code, so a deploy serves the connector's code of the same commit; phase 3 builds
 ### The connector version and its download addresses
 
 Built Wed 2026-12-23 against made-up files ([the plan](../docs/plans/2026-12-23-rust-connector-plan.md),
-B3 and B4); no page links to these addresses, and no real connector version has been served yet. With a
+B3 and B4). With a
 relay, the front server serves the printer connector as one executable, with no sign-in and no
 limit (`penguin_front.connector_versions`,
 [the contract](../contracts/wizard-front-server.md#the-printer-connector-as-one-executable)):
@@ -5884,9 +5885,10 @@ into the files it sends to Railway. `connector_versions.load` reads it once, at 
 memory, so a change of the folder changes nothing until the next start and no name in a request
 ever reaches the disk. A folder holding only its `README.md` holds none: each address answers
 `404 front.no_such_request` and the front server runs. A folder with half of a connector version, or
-one whose sizes, SHA-256 or `names.json` are not what `version.json` says, stops the start with a
-`SettingError` naming the file. The `start` line names the code id served, `connector_version`
-(`null` for none), and in `connector_earlier` the code of each system whose program is of an earlier
+one whose sizes, SHA-256 or `names.json` are not what `version.json` says, or whose signature is not valid,
+stops the start with a `SettingError` naming the file. The `start` line names the code id offered,
+`connector_version` (`null` for none), the one that waits for a signature, `connector_waiting`, and in
+`connector_earlier` the code of each system whose program is of an earlier
 one. The functions and classes in `names.json` join those kept in a connector's frames for Sentry.
 
 **Which code each system is served, inside the process.** `context()["connector_files"].version` is the
@@ -5901,17 +5903,50 @@ runs a code older still, because no released connector takes a program then. It 
 executable alone: `connector.py` takes the wheel at each start, whose code id is
 `connector_files.code_of`.
 
-**The connector bucket.** `python -m penguin_front connector-bucket list`, `get <code id> <folder>`,
-`put <code id> <folder>` and `delete <code id>` (`penguin_front.connector_bucket`) are the deploy
-command's: the running front server never reads that bucket. They take `PENGUIN_R2_ENDPOINT`,
+**The connector bucket.** `python -m penguin_front connector-bucket list`, `get <version> <folder>`,
+`put <version> <folder>`, `delete <version>` and `check <version> <folder>`, which asks the bucket nothing
+(`penguin_front.connector_bucket`), are the deploy
+command's: the running front server never reads that bucket. `<version>` is the code id and the build time,
+`0123456789ab-20261223T160000Z`, since the same code merged again is another connector version. They take `PENGUIN_R2_ENDPOINT`,
 `PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY` and `PENGUIN_CONNECTOR_BUCKET` from the
 environment and refuse any bucket but `penguinslicer-connector`. A connector version lies under
-`versions/<code id>/`; `put` writes `version.json` last and `delete` removes it first, so one
-without it counts as absent, and `put` leaves a stored one as it is. Both `get` and `put` hold the
-files to `connector_versions.load`. Status 0 done, 1 R2 or the files failed, 2 refused, 3 `get`
+`versions/<version>/`; `put` writes `version.json` last and `delete` removes it first, so one
+without it counts as absent, and `put` leaves a stored one as it is, but adds the signature it was given. `get`,
+`put` and `check` hold the files to `connector_versions.load`, a signature to the checkout's public keys. Status 0 done, 1 R2 or the files failed, 2 refused, 3 `get`
 found none. Each request waits at most 10 s (*proposed*).
 
 Tests: `tests/test_connector_versions.py` and `tests/test_connector_bucket.py`.
+
+### The signature of a connector version
+
+`penguin_front.connector_signing`
+([the contract](../contracts/wizard-front-server.md#the-signature-of-a-connector-version)). The printer
+connector takes only a connector version whose `version.json` the owner has signed with minisign, so the front
+server is given two: the one to offer, in the folder above with its `version.json.minisig`, and in the
+folder's `waiting/` the newest when it has no signature yet. In `waited/` lies the one that waited until this
+deploy, when `waiting/` holds another.
+
+- **The public keys** are `delivery/connector-rust/public-keys.txt`, the file built into the printer connector,
+  which the image holds too (`PENGUIN_CONNECTOR_KEYS_FILE` names another). `checked(statement, signature, keys)`
+  is the one place a signature is checked, with the library `py-minisign`: any one key suffices, and only
+  minisign's prehashed form, as in the printer connector. With no key in the file every signature is refused.
+- **`Versions`**, `context()["connector_files"].versions`, holds `offered`, `waiting` and `waited`; `connector_files.version`
+  is the one offered now, which the download addresses, the header `X-PenguinSlicer-Connector` and
+  `abilities_on` read at each request.
+- **`POST /connector/waiting`** takes a signature of the one that waits, of at most `MAX_SIGNATURE` (2,048)
+  bytes: it is written to the state bucket as `connector-signatures/<version>.minisig` first, and then that
+  connector version is offered, with the line `connector_version_offered`. Everything else is refused in one sentence.
+- **A restart and a second front server.** `Versions.look` reads that file at each start and every `LOOK_S`
+  (60 s) at the front server at work, for the one that waits and for the one in `waited/`, whose signature the
+  front server of before may have taken while the deploy ran, and offers the connector version once its signature is there. A bucket that
+  does not answer is the line `connector_signature_not_read` and another look, and never stops the start. Nothing that lies in
+  `waiting/` or `waited/` does: what cannot be used is the line `connector_version_not_read` and left out, and one with
+  its valid signature beside it is offered at the start. The
+  deploy command stores the signature beside the connector version in the connector bucket at its next run.
+- An unsigned connector version is offered as before, without `signed`: on one machine, and hosted until the
+  first signature. A printer connector that checks signatures does not take it.
+
+Tests: `tests/test_connector_signing.py`.
 
 ### Tests
 

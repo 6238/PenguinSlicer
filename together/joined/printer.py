@@ -22,7 +22,7 @@ ports the system chooses, with fresh folders.
   names (`make -C together test CONNECTOR=<path>`): a copy in a folder of its own.
   `connector_for` gives the one the run was asked for.
 - `DownloadedProgram`: the executable as a person gets it, downloaded from the running front
-  server, which serves the version `connector_version` made of it.
+  server, which offers the version `connector_version` made of it.
 - `FetchedConnector`: the Python connector as a person gets it: `connector.py` downloaded from the
   running front server and run with this machine's `uv`, which is told of no package index
   and given the folder of wheels `make -C together install` filled, so that the connector's
@@ -33,6 +33,7 @@ connector from the environment `uv` makes for it. Nothing here imports printer d
 code.
 """
 
+import json
 import os
 import re
 import shutil
@@ -353,15 +354,16 @@ def connector_for(folder, front_url, printer):
 STAMP = b"penguinslicer-connector code "
 
 
-def stamped(data, code):
-    """The program `data` with this code id."""
-    at = data.index(STAMP) + len(STAMP)
-    return data[:at] + code.encode() + data[at + len(code):]
+def stamped(data, code, built):
+    """The program `data` with this code id and build time."""
+    stamp = STAMP + f"{code} built {built}".encode()
+    at = data.index(STAMP)
+    return data[:at] + stamp + data[at + len(stamp):]
 
 
-def connector_version(folder, code):
+def connector_version(folder, code, built):
     """A connector version of this machine's executable, made by the build workflow's own
-    `pack.py`; the folder a front server is given. The three systems' files are the one program:
+    `pack.py`, in `folder`. The three systems' files are the one program:
     only this machine's is ever run."""
     sys.path.insert(0, str(DELIVERY / "connector-rust" / "scripts"))
     try:
@@ -371,10 +373,26 @@ def connector_version(folder, code):
     given = Path(folder) / "built"
     given.mkdir(parents=True)
     for name in pack.SYSTEMS:
-        (given / name).write_bytes(stamped(Path(PROGRAM).read_bytes(), code))
-    pack.pack(given, Path(folder) / "version", code=code, built="2026-12-23T16:00:00Z",
+        (given / name).write_bytes(stamped(Path(PROGRAM).read_bytes(), code, built))
+    pack.pack(given, Path(folder) / "version", code=code, built=built,
               commit="0" * 40, source=DELIVERY / "connector-rust" / "src")
     return Path(folder) / "version"
+
+
+#: Run by the front server's own Python, which holds the library: a made-up key and its signature.
+SIGN = """
+import json, minisign, sys
+pair = minisign.KeyPair.generate()
+print(json.dumps([pair.public_key.to_base64().decode(),
+                  bytes(pair.secret_key.sign(sys.stdin.buffer.read())).decode()]))
+"""
+
+
+def signed(statement):
+    """A made-up public key, and the signature of `statement` with it, as minisign writes them."""
+    python = ROOT / "front" / ".venv" / "bin" / "python"
+    done = subprocess.run([str(python), "-c", SIGN], input=statement, capture_output=True, check=True)
+    return json.loads(done.stdout)
 
 
 class DownloadedProgram(ProgramConnector):

@@ -1209,6 +1209,14 @@ else. How pairing, sending and the connector's requests work is printer delivery
 subject, in [its guide](../delivery/README.md). This section is what the front server
 does so that the relay can run.
 
+**It hands out the printer connector, and only signed updates of it.** The front server offers the program for
+Mac, Windows and Linux, to anyone, and a running printer connector asks it for a newer one. A printer
+connector installs only an update that the owner has signed. So each deploy gives the front server the
+signed version, which it offers, and a newer one when there is one, which waits. The owner signs that on
+their own computer and sends the signature, with no sign-in: the front server checks it with the public keys
+built into the printer connector, refuses anything else, keeps it where a restart does not lose it, and offers the
+new version from then on. Nobody who downloads the program waits for any of this; they get the signed version.
+
 **It tells the relay who is asking.** The relay never looks at a cookie. For each
 request from a page, the front server gives it the signed-in user and the current
 group, already checked against the cookie. When a user types the code a printer connector

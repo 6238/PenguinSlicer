@@ -15,6 +15,7 @@ dependencies = [
     # Printer delivery's relay, run inside the front server's process from phase 5
     # (contracts/relay-caller.md): a path dependency on its own project.
     "penguin-delivery-relay",
+    "py-minisign>=0.21",
 ]
 
 [tool.uv.sources]
