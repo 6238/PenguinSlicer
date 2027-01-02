@@ -538,6 +538,11 @@ built from one state of its folder, `delivery/connector-rust/`. The files built 
 | `version.json` | The build's report of the other five ([example](examples/connector-relay/connector-version.json)): the connector version's **statement** |
 | `version.json.minisig` | The owner's signature of the statement, made with minisign; not there until the owner has signed |
 
+Each of the first five has this one name everywhere: in the statement, in the connector bucket, in the answer of
+`/connector/current` and as its download address. `windows` alone is the system's name, as in the header
+[below](#the-update-of-a-connector-that-runs); of the file it is
+[the former name](wizard-front-server.md#the-former-name-of-windowsexe).
+
 `version.json` holds `format` (1), `code`, `built`, `commit` (the whole commit it was built from),
 `abilities` (what its programs list, in alphabetical order; left out by a version of before Tue 2026-12-29)
 and `files`, the size in bytes and the SHA-256 of each of the other five by its name. In the connector

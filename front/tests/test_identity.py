@@ -125,7 +125,7 @@ def test_a_signed_in_browser_makes_the_trip_as_well_and_gets_a_fresh_cookie(clie
 
 #: The printer connector as one executable, downloaded by a person or by itself.
 CONNECTOR_VERSION = {f"/connector/{name}" for name in (
-    "current", "mac", "mac.zip", "windows", "linux", "names.json", "waiting")}
+    "current", "mac", "mac.zip", "windows.exe", "windows", "linux", "names.json", "waiting")}
 #: The requests that need no signed-in user (README-details.md, "Which requests need a
 #: signed-in user"), each answering in its own way without one.
 NO_SIGN_IN = {"/", "/app", "/app/", "/signin", "/signin/callback", "/api/signout", "/signed-out",

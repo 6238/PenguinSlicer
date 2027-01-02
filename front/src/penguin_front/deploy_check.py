@@ -70,7 +70,7 @@ from datetime import datetime
 
 import httpx
 
-from .connector_versions import CODE as CONNECTOR_CODE, DOWNLOADS
+from .connector_versions import CODE as CONNECTOR_CODE, DOWNLOADS, FORMER_NAMES
 from .docs import ASSET_CACHE as DOCS_ASSET_CACHE, CSP as DOCS_CSP
 from .version import is_version
 
@@ -278,7 +278,11 @@ class Check:
                                          + (f"the Mac's of {mac}" if mac else "none"))
             return
         wrong = []
-        for name in (download.address for download in DOWNLOADS):
+        # Each file under every name it is said by. A front server of before, put back, says the former
+        # name alone.
+        for name in (name for download in DOWNLOADS for name in (
+                [said for said in files if FORMER_NAMES.get(said, said) == download.name]
+                or [download.name])):
             file = self.ask("connector", "GET", f"/connector/{name}")
             if file is None:
                 return

@@ -7,12 +7,11 @@ import json
 import os
 import unittest
 
-from programs import (BUILT, LATER, NAME, NOT_UPDATED, OTHER, OWN, RUNS, SYSTEM, THIRD, WINDOWS, ProgramCase, connector,
+from programs import (BUILT, DOWNLOAD, LATER, NAME, NOT_UPDATED, OTHER, OWN, RUNS, THIRD, WINDOWS, ProgramCase, connector,
                       stand_in)
 from relay_stand_in import Relay
 from test_whole import INTERVALS, PRINTER, Whole
 
-FILE = "/connector/" + SYSTEM
 UPDATING = "The printer connector is updating itself"
 LATEST = "2026-12-25T16:00:00Z"
 
@@ -61,7 +60,7 @@ class UpdateWhenIdle(ProgramCase):
             # It is paired, holds its printer, and never told it as one that cannot be connected to.
             self.assertEqual(entry["printer"], PRINTER)
             self.assertNotEqual(entry["state"], "unreachable")
-        self.assertEqual(self.server.asked.count(FILE), 2)
+        self.assertEqual(self.server.asked.count(DOWNLOAD), 2)
 
         self.server.job("j01234567", PRINTER, b"PK" + os.urandom(1000))
         ack = self.server.wait_for("jobs/j01234567/ack", process=process)
@@ -89,7 +88,7 @@ class UpdateWhenIdle(ProgramCase):
         self.assertEqual(status, 0, said)
         self.assertEqual((said.count(NOT_UPDATED), said.count(RUNS)), (1, 2), said)
         self.assertIn("the new one did not start", said)
-        self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN, OWN], 1))
+        self.assertEqual((self.started(), self.server.asked.count(DOWNLOAD)), ([OWN, OWN], 1))
         self.assertEqual((self.files(), self.program.read_bytes()), ([NAME], self.installed))
 
     def kept_idle(self):
@@ -116,7 +115,7 @@ class UpdateWhenIdle(ProgramCase):
         said = before + said
         self.assertEqual((status, said.count(NOT_UPDATED), said.count(UPDATING)), (0, 1, 0), said)
         self.assertIn("the new one cannot reach PenguinSlicer", said)
-        self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN], 1))
+        self.assertEqual((self.started(), self.server.asked.count(DOWNLOAD)), ([OWN], 1))
         self.assertEqual((self.files(), self.program.read_bytes()), ([NAME], self.installed))
 
     def test_a_program_that_only_the_header_calls_newer_is_not_taken(self):
@@ -131,7 +130,7 @@ class UpdateWhenIdle(ProgramCase):
         self.assertIn("is not newer than this one", before)
         self.kept_idle()
         self.assertEqual(self.stop(process)[0], 0)
-        self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN], 0))
+        self.assertEqual((self.started(), self.server.asked.count(DOWNLOAD)), ([OWN], 0))
         self.assertEqual(self.files(), [NAME])
 
     @unittest.skipIf(WINDOWS or os.geteuid() == 0, "folder modes hold no one here")
@@ -148,7 +147,7 @@ class UpdateWhenIdle(ProgramCase):
         status, said = self.stop(process)
         said = before + said
         self.assertEqual((status, said.count(NOT_UPDATED), said.count(RUNS)), (0, 1, 1), said)
-        self.assertNotIn(FILE, self.server.asked)
+        self.assertNotIn(DOWNLOAD, self.server.asked)
         self.assertEqual(self.program.read_bytes(), self.installed)
 
 

@@ -16,7 +16,8 @@ import relay_fake
 from front_helpers import Lines, environ
 from penguin_front import deploy_check
 from penguin_front.app import create_app
-from penguin_front.connector_versions import load
+from penguin_front.connector_signing import checked
+from penguin_front.connector_versions import DOWNLOADS, FORMER_NAMES, load
 from penguin_front.settings import CHECKOUT, Settings, SettingError
 
 VERSION = "20261127T221405Z-1a2b3c4"
@@ -69,6 +70,7 @@ def app_with(tmp_path, clock, folder=None, **given):
 @pytest.mark.parametrize("address, name, media_type, saved_as", [
     ("mac", "mac", "application/octet-stream", "penguinslicer-connector"),
     ("mac.zip", "mac.zip", "application/zip", "penguinslicer-connector-mac.zip"),
+    ("windows.exe", "windows.exe", "application/octet-stream", "penguinslicer-connector.exe"),
     ("windows", "windows.exe", "application/octet-stream", "penguinslicer-connector.exe"),
     ("linux", "linux", "application/octet-stream", "penguinslicer-connector"),
     ("names.json", "names.json", "application/json", None)])
@@ -84,7 +86,7 @@ def test_each_file_is_served_with_no_sign_in_and_saved_under_its_name(
         saved_as and f'attachment; filename="{saved_as}"')
 
 
-def test_what_is_served_now_is_said_by_address(tmp_path, clock):
+def test_what_is_served_now_is_said_by_name(tmp_path, clock):
     app = app_with(tmp_path, clock, make_version(tmp_path / "version", abilities=["prusa_link"]))
     answer = app.test_client().get("/connector/current")
     assert answer.status_code == 200 and answer.headers["Cache-Control"] == "no-store"
@@ -92,16 +94,20 @@ def test_what_is_served_now_is_said_by_address(tmp_path, clock):
     assert answer.json == {
         "code": CODE, "built": BUILT, "abilities": ["prusa_link"],
         "files": {"mac": sized(FILES["mac"]), "mac.zip": sized(FILES["mac.zip"]),
+                  "windows.exe": sized(FILES["windows.exe"]),
                   "windows": sized(FILES["windows.exe"]), "linux": sized(FILES["linux"]),
                   "names.json": sized(FILES["names.json"])}}
-    # The contract's example has the same shape.
+    # The contract's example has the same shape, and one name for each file in the statement too.
     example = json.loads((EXAMPLES / "connector-current.json").read_text())
     signed = example.pop("signed")
     assert {key: type(value) for key, value in example.items()} == \
         {key: type(value) for key, value in answer.json.items()}
     assert {name: set(file) for name, file in example["files"].items()} == \
         {name: set(file) for name, file in answer.json["files"].items()}
-    assert json.loads(signed["statement"])["code"] == example["code"]
+    statement = json.loads(signed["statement"])
+    assert statement["code"] == example["code"]
+    assert statement["files"] == {name: file for name, file in example["files"].items()
+                                  if name not in FORMER_NAMES}
     assert set(signed) == {"statement", "signature"}
 
 
@@ -144,6 +150,38 @@ def start_of_a_released_connector(client, system, own):
     return own, asked
 
 
+def update_of_19128e7db129(client, system):
+    """What the program of this code takes at an update, held as it holds it: update.rs at commit
+    f440683a, `read_current` and `download`. The one size and SHA-256 are those beside the signed
+    statement, by the system's name."""
+    current = client.get("/connector/current").json
+    own = current if system in current["files"] else current["earlier"][system]
+    return own["code"], own["files"][system], client.get(f"/connector/{system}")
+
+
+def update_of_b2da336e6e71(client, system):
+    """The same of this code: update.rs and signed.rs at commit 91c6c15e, `read_current`, `signed::read`
+    and `download`. Only the signed statement is read, by the file's name; the address has the system's."""
+    signed = client.get("/connector/current").json["signed"]
+    checked(signed["statement"].encode(), signed["signature"].encode(), [key_pair("ours").public_key])
+    statement = json.loads(signed["statement"])
+    file = {"windows": "windows.exe"}.get(system, system)
+    return statement["code"], statement["files"][file], client.get(f"/connector/{system}")
+
+
+@pytest.mark.parametrize("update", [update_of_19128e7db129, update_of_b2da336e6e71])
+@pytest.mark.parametrize("system", ON)
+def test_the_two_printer_connectors_in_peoples_hands_go_on_updating(tmp_path, clock, system, update):
+    """No word of the two readings may follow a later change of the connector: those programs stay."""
+    folder = make_version(tmp_path / "version")
+    (folder / "version.json.minisig").write_bytes(signed_by("ours", folder))
+    app = app_with(tmp_path, clock, folder,
+                   PENGUIN_CONNECTOR_KEYS_FILE=str(write_keys(tmp_path / "keys")))
+    code, named, answer = update(app.test_client(), system)
+    assert (code, answer.status_code, sized(answer.get_data())) == (CODE, 200, named)
+    assert answer.get_data().startswith(ON[system][1])
+
+
 @pytest.mark.parametrize("own", [CODE, EARLIER, OLDEST])
 @pytest.mark.parametrize("system", ON)
 def test_with_an_earlier_mac_program_each_released_connector_goes_on_or_updates_once(
@@ -167,7 +205,8 @@ def test_which_code_each_systems_program_is_of_is_known_and_said(tmp_path, clock
     assert version.restart_brings("Plan 9", OLDEST) is None
     client = app.test_client()
     said = client.get("/connector/current").json
-    assert (said["code"], set(said["files"])) == (CODE, {"windows", "linux", "names.json"})
+    assert (said["code"], set(said["files"])) == (
+        CODE, {"windows.exe", "windows", "linux", "names.json"})
     assert {name: sized(client.get(f"/connector/{name}").get_data())
             for name in ("mac", "mac.zip")} == said["earlier"]["mac"]["files"]
     assert (said["earlier"]["mac"]["code"], said["earlier"]["mac"]["built"]) == (
@@ -202,7 +241,7 @@ def test_with_no_connector_version_each_address_is_not_found(
         tmp_path, clock):
     # The checkout's own folder, which never holds one.
     app = app_with(tmp_path, clock)
-    for name in ("current", "mac", "mac.zip", "windows", "linux", "names.json"):
+    for name in ("current", "mac", "mac.zip", "windows.exe", "windows", "linux", "names.json"):
         answer = app.test_client().get(f"/connector/{name}")
         assert (answer.status_code, answer.json["code"]) == (404, "front.no_such_request")
 
@@ -211,7 +250,7 @@ def test_nothing_else_of_the_folder_is_served_and_a_change_waits_for_the_next_st
         tmp_path, clock):
     folder = make_version(tmp_path / "version")
     client = app_with(tmp_path, clock, folder).test_client()
-    for path in ("version.json", "README.md", "windows.exe", "../version/mac", "%2e%2e/mac",
+    for path in ("version.json", "README.md", "../version/mac", "%2e%2e/mac",
                  "mac/", "MAC", "current/x"):
         assert client.get(f"/connector/{path}").status_code == 404, path
     (folder / "linux").write_bytes(b"changed")
@@ -268,7 +307,8 @@ def test_the_folder_must_be_there_and_the_checkouts_and_the_images_are_the_defau
 def test_the_contracts_example_of_the_report_is_what_the_folder_takes(tmp_path):
     example = json.loads((EXAMPLES / "connector-version.json").read_text())
     made = json.loads((make_version(tmp_path / "version", abilities=["prusa_link"]) / "version.json").read_text())
-    assert set(example) == set(made) and set(example["files"]) == set(made["files"])
+    assert set(example) == set(made)
+    assert set(example["files"]) == {download.name for download in DOWNLOADS}
 
 
 # The deploy check's step, against the front server's own answers.
@@ -314,7 +354,8 @@ def test_the_deploy_check_reads_the_connector_version_it_is_given(tmp_path, cloc
 
 
 def test_the_deploy_check_names_a_file_that_is_not_the_one_said(clock):
-    good = {"mac": b"m", "mac.zip": b"z", "windows": b"w", "linux": b"l", "names.json": b"n"}
+    good = {"mac": b"m", "mac.zip": b"z", "windows.exe": b"w", "windows": b"w", "linux": b"l",
+            "names.json": b"n"}
     said = {"code": CODE, "files": {name: sized(data) for name, data in good.items()}}
     served = {**good, "windows": b"W"}
 
@@ -332,6 +373,27 @@ def test_the_deploy_check_names_a_file_that_is_not_the_one_said(clock):
     check.connector(CODE)
     assert check.failed == ["connector"]
     assert "not served as it says: windows, linux" in out.getvalue()
+
+
+def test_the_deploy_check_takes_a_front_server_of_before_that_says_the_former_name_alone():
+    files = {"mac": b"m", "mac.zip": b"z", "windows": b"w", "linux": b"l", "names.json": b"n"}
+
+    def handle(request):
+        name = request.url.path.removeprefix("/connector/")
+        headers = {"X-PenguinSlicer-Version": VERSION}
+        if name == "current":
+            return httpx.Response(200, headers=headers, json={
+                "code": CODE, "files": {name: sized(data) for name, data in files.items()}})
+        return httpx.Response(200 if name in files else 404, content=files.get(name, b""),
+                              headers=headers)
+
+    check = deploy_check.Check("http://print.example.org", "1a2b3c4", io.StringIO(), httpx.Client(
+        transport=httpx.MockTransport(handle)))
+    check.connector(CODE)
+    assert check.failed == []
+    del files["windows"]
+    check.connector(CODE)
+    assert check.failed == ["connector"]
 
 
 @pytest.mark.parametrize("answer", [
