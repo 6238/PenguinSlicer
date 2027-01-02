@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { CLAUDE_SCREENS, CLAUDE_SECTION, createClaudeSections } from '../src/config/claude/claude-section.js';
 import { withForDownload, ADD_DOWNLOAD_SCREEN } from '../src/config/for-download.js';
 import { createPrintersSection, PRINTERS_SCREENS } from '../src/config/printers/section.js';
 import {
@@ -23,6 +24,9 @@ function registeredScreens() {
   const registry = createSectionRegistry();
   registry.register(createPrintersSection({}));
   registerStage3Sections({ registry, deps: {} });
+  const store = createStore();
+  store.set({ claude: true });
+  registry.registerEach(createClaudeSections({ store }));
   const out = [];
   for (const section of registry.sections(builtInDefaultAnswer('Quillmont Makers'))) {
     const whole = section.id === 'printers' ? withForDownload(section) : section;
@@ -103,6 +107,7 @@ const PAIRING = [
   [area(STAGE_3_SECTIONS.addFilament, ADD_FILAMENT_SCREENS.search), 'config-add-filament'],
   [area(STAGE_3_SECTIONS.slicerImport, SLICER_IMPORT_SCREENS.presets), 'config-slicer-import'],
   [area(STAGE_3_SECTIONS.history, HISTORY_SCREENS.entries), 'config-history'],
+  [area(CLAUDE_SECTION, CLAUDE_SCREENS.connections), 'config-claude'],
 ];
 
 test('each of the screens shows its own help text', () => {
