@@ -1,7 +1,6 @@
 // The import from Bambu Studio or Orca Slicer step by step, apart from its drawing (the design of Fri
 // 2027-01-01): the files read, what each preset is based on found in PenguinSlicer's catalog, and one save
-// of everything chosen. slicer-import.js draws it, and the plate engine's import_slicer_files takes the
-// same steps.
+// of everything chosen. slicer-import.js draws it.
 //
 //   readSlicerFiles({files, api, table, models})
 //       files as a file input gives them ({name, size, arrayBuffer()}); table() the table of settings;

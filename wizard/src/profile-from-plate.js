@@ -1,6 +1,5 @@
 // What Save as profile saves (profiles an Onshape group makes for itself, details' "What a save
-// writes"), as plain data: panel/save-as-profile.js reads and saves for the dialog, and the plate
-// engine's save_profile uses the same.
+// writes"), as plain data: panel/save-as-profile.js reads and saves for the dialog.
 //
 // A save edits the differences of the configuration as read, by id, through the shared edits of
 // src/config/differences.js:

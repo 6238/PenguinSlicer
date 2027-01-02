@@ -39,13 +39,9 @@ IN_HAND, IN_HAND_OF_ONE = 30, 6
 HOLD_S, ASK_EVERY_S = 45, 2
 #: How often a call is made again on a plate that was changed meanwhile.
 AGAIN = 3
-#: The tools whose effect reaches a printer or a configuration, which are never run twice.
+#: The tools whose effect reaches a printer, which are never run twice.
 REAL = frozenset({
-    "start_print", "answer_printer_warning", "stop_print", "stop_following_print",
-    "save_filament", "save_profile", "import_slicer_files", "delete_from_configuration",
-    "put_back_configuration", "add_printer_connector", "change_printers", "remove_printer"})
-#: The inputs no line holds.
-SECRET_INPUTS = frozenset({"pairing_code"})
+    "start_print", "answer_printer_warning", "stop_print", "stop_following_print"})
 
 IF_REFUSED = (
     "If your workspace may not reach this address, the answer has the status 403 and says that no "
@@ -182,15 +178,13 @@ class Calls:
         # Of the tool that takes a connection code nothing is written: a code put in another
         # input, or under another name, is a code all the same.
         given = {"code": WITHHELD} if call.tool == claude_connecting.TOOL else call.arguments
-        inputs = {name: WITHHELD if name in SECRET_INPUTS else value
-                  for name, value in given.items()}
         self._log.write("claude_tool_call", tool=call.tool,
                         connection=call.sign_in.connection, client=call.sign_in.client,
                         user_key=identity and identity.user_id,
                         user_name=identity and identity.user_name, group=call.group,
                         plate=given.get("plate"),
                         ms=round((self._clock.now() - call.began) * 1000), outcome=outcome,
-                        inputs=inputs, **call.line, **more)
+                        inputs=given, **call.line, **more)
 
     # Running a tool.
 
@@ -210,10 +204,8 @@ class Calls:
 
     def _take_uploads(self, call):
         takes = call.definition.get("inputSchema", {}).get("properties", {})
-        named = [call.arguments["upload"]] if "upload" in takes and "upload" in call.arguments \
-            else call.arguments.get("uploads", []) if "uploads" in takes else []
-        for upload in named if isinstance(named, list) else ():
-            call.files.append(self._ctx["claude_files"].taken(call.user, upload))
+        if "upload" in takes and "upload" in call.arguments:
+            call.files.append(self._ctx["claude_files"].taken(call.user, call.arguments["upload"]))
 
     def _on_the_plate(self, call, arguments):
         """Run the tool once on the person's plate as it is, and keep what it changed; again on the

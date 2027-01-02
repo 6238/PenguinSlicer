@@ -105,13 +105,6 @@ def moment(at):
 
 # Writing.
 
-def via_of(who):
-    """`{"via": …}` of a head's user, when what they did was not asked on the page (`claude`),
-    or `{}`."""
-    via = who.get("via") if isinstance(who, dict) else None
-    return {"via": via} if isinstance(via, str) else {}
-
-
 def record_save(bucket, log, *, group, entry, user, revision, based_on, default_version,
                 put_back, from_file, lines, differences, unusable):
     """Write a save's history entry, called after the conditional write of the differences
@@ -122,7 +115,7 @@ def record_save(bucket, log, *, group, entry, user, revision, based_on, default_
 
     `bucket` is the state bucket (`ctx["state_bucket"]`) and `log` the log; `group` the
     Onshape group's id; `entry` the save's id (its `save`, 20 characters of `[a-z0-9]`);
-    `user` `{"id", "name"}`, with `via` when it was asked through Claude; `revision` the marker the write gave and `based_on` the one it
+    `user` `{"id", "name"}`; `revision` the marker the write gave and `based_on` the one it
     started from (or None); `default_version` the built-in default's version the save was
     merged over; `put_back` the entry put back, or None; `from_file` `{"group", "entry"}` of a
     configuration file put back, or None; `lines` the history's lines (`lines_between`, and
@@ -146,7 +139,7 @@ def record_save(bucket, log, *, group, entry, user, revision, based_on, default_
             at = saved.get("at") if isinstance(saved, dict) else None
             head = {"entry": entry,
                     "at": at if isinstance(at, str) and at else _now_text(bucket),
-                    "user": {"id": user.get("id"), "name": user.get("name"), **via_of(user)},
+                    "user": {"id": user.get("id"), "name": user.get("name")},
                     "kind": "save", "revision": revision, "based_on": based_on,
                     "default_version": default_version, "put_back": put_back}
             if from_file is not None:
@@ -167,8 +160,8 @@ def record_printers(bucket, log, *, group, user, entry, lines):
     called in the front server's process by the relay's caller.
 
     `bucket` the state bucket and `log` the log; `group` the Onshape group's id; `user`
-    `{"id", "name"}`, with `via` when it was asked through Claude; `entry` the relay's
-    identifier of the change (20 characters of `[a-z0-9]`, kept with the change so a repeat and a restart name the same entry); `lines`
+    `{"id", "name"}`; `entry` the relay's identifier of the change (20 characters of
+    `[a-z0-9]`, kept with the change so a repeat and a restart name the same entry); `lines`
     the lines of `printer`, `printer_connector` or `nozzle`. It takes no other field: never a
     serial number, an IP address or an access code; a line holding any other field, or a user
     of another shape, is `ValueError`, and nothing is written. An entry already written
@@ -177,9 +170,9 @@ def record_printers(bucket, log, *, group, user, entry, lines):
     and calls again."""
     if not isinstance(entry, str) or not ENTRY_ID.fullmatch(entry):
         raise ValueError("a printer entry's id is 20 characters of [a-z0-9]")
-    if not (isinstance(user, dict) and set(user) - {"via"} == {"id", "name"}
+    if not (isinstance(user, dict) and set(user) == {"id", "name"}
             and all(isinstance(user[key], str) for key in user)):
-        raise ValueError("a printer entry's user is {id, name} and perhaps via, nothing else")
+        raise ValueError("a printer entry's user is {id, name}, nothing else")
     if not isinstance(lines, list):
         raise ValueError("a printer entry's lines are a list")
     for line in lines:
@@ -291,7 +284,7 @@ def heads(bucket, log, group):
 def answer_entry(head):
     """A head in the history route's shape."""
     user = head.get("user") if isinstance(head.get("user"), dict) else {}
-    return {"entry": head.get("entry"), "at": head.get("at"), "by": {"name": user.get("name"), **via_of(user)},
+    return {"entry": head.get("entry"), "at": head.get("at"), "by": {"name": user.get("name")},
             "kind": head.get("kind"), "put_back": head.get("put_back"),
             "has_document": head["has_document"], "lines": head.get("lines", [])}
 

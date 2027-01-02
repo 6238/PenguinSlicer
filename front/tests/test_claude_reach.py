@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from claude_helpers import (ANNA, BEN, ENGINE, browser, claude_front, connected, context_of, new_code,
-                            type_code, use)
+from claude_helpers import (ANNA, BEN, ENGINE, browser, claude_front, connected, context_of, end,
+                            new_code, renewed, signed_in, tell, use)
 from front_helpers import Lines
 from onshape_standin import OnshapeStandIn
 from penguin_front import claude_users
@@ -36,10 +36,8 @@ def reached(app, tokens):
 
 def test_ending_a_connection_ends_its_next_call(app):
     tokens, other = connected(app), connected(app)
-    client = browser(app, ANNA)
-    newer, _older = client.get("/api/claude").get_json()["connections"]
-    client.delete("/api/claude/connections/" + newer["id"])
-    assert (use(app, tokens), use(app, other)) == ("ok", "ended")
+    end(app, other)
+    assert (use(app, tokens), use(app, other)) == ("ok", "not_connected")
 
 
 def test_being_taken_off_the_setting_refuses_the_next_call_while_it_holds(tmp_path, clock, app):
@@ -66,17 +64,16 @@ def test_a_code_made_from_an_older_reading_gives_no_group_back(app, clock):
     old = browser(app, ANNA)
     clock.advance(60)
     connected(app, replace(ANNA, groups=ANNA.groups[1:]))
-    type_code(app, new_code(old))
+    assert tell(app, signed_in(app), new_code(old)) == "ok"
     record, _marker = claude_users.read(context_of(app), "person-a")
     assert [one["id"] for one in record["configurations"]] == ["person-a", "group-2"]
     assert len(record["connections"]) == 2
 
 
 def test_thirty_days_after_the_reading_the_person_opens_penguinslicer(app, clock):
-    from claude_helpers import renew
     tokens = connected(app)
     clock.advance(30 * DAY_S - 1)
-    tokens = renew(app, tokens["refresh_token"]).get_json()
+    tokens = renewed(app, tokens)
     assert use(app, tokens) == "ok"
     clock.advance(1)
     assert use(app, tokens) == "open_penguinslicer"
@@ -95,12 +92,12 @@ def test_a_cookie_that_does_not_say_when_counts_from_its_last_use(clock):
 
 def test_the_development_identity_is_never_old(tmp_path, clock):
     app = claude_front(tmp_path, clock, users="dev-user")
-    from claude_helpers import answer_of, exchange, renew
     client = app.test_client()
     client.get("/signin")
-    tokens = exchange(app, answer_of(type_code(app, new_code(client)))["code"]).get_json()
+    tokens = signed_in(app)
+    assert tell(app, tokens, new_code(client)) == "ok"
     clock.advance(40 * DAY_S)
-    assert use(app, renew(app, tokens["refresh_token"]).get_json()) == "ok"
+    assert use(app, renewed(app, tokens)) == "ok"
 
 
 def test_a_sign_in_brings_the_record_up_to_date(tmp_path, clock, log):

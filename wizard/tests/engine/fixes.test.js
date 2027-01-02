@@ -9,6 +9,8 @@ import { inputFault } from '../../engine/inputs.js';
 import { TOOL_FILES } from '../../engine/tools/index.js';
 import * as L from '../../src/layout-sentences.js';
 import { GO_BACK } from '../../src/pause-warning-sentences.js';
+import { HOW_TO_PAIR } from '../../src/printer-sentences.js';
+import { ADVANCED_SAVE_AS_PROFILE } from '../../src/sentences/advanced-sentences.js';
 import * as S from '../../src/sentences/send-sentences.js';
 import { failureButtons } from '../../src/slicing.js';
 
@@ -47,11 +49,20 @@ test('a fix is an input its tool takes, but for what Claude has to say', async (
   const modules = await Promise.all(TOOL_FILES.filter((f) => f !== 'printers.js' && f !== 'printing.js').map((f) => import(`../../engine/tools/${f}`)));
   const tools = new Map(modules.flatMap((m) => m.tools).map((t) => [t.name, t]));
   for (const action of Object.keys(FIXES)) {
-    const { tool, arguments: input } = fixOf(action, AT);
+    const { tool, arguments: input, place } = fixOf(action, AT);
+    if (place) continue;
     if (tool === 'see_print_choices') continue;              // (the print tools', held by their own test)
     assert.equal(inputFault(tools.get(tool).inputSchema, input), null, action);
   }
   assert.deepEqual(fixOf('LAY_BEST', AT), { tool: 'arrange_plate', arguments: { plate: 'plate-1', steps: [{ do: 'lay_best', instances: [2, 3] }] } });
   assert.deepEqual(fixOf('SLICE_INSTEAD', AT).arguments, { plate: 'plate-1', nozzle: AT.nozzle });
   assert.equal(fixOf('Some other button', AT), null);
+});
+
+test('a button that changes a configuration or a printer gives the place where the person does it, and no tool', () => {
+  for (const [label, place] of [[HOW_TO_PAIR, /choose Printers\.$/], [ADVANCED_SAVE_AS_PROFILE, /press Save as profile\.$/]]) {
+    const fix = fixOf(label, AT);
+    assert.deepEqual(Object.keys(fix), ['place']);
+    assert.match(fix.place, place);
+  }
 });

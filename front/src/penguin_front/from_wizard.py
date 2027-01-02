@@ -10,7 +10,7 @@ request, and must come from the front server's own address: its `Origin`, when p
 that address exactly; when absent, `Sec-Fetch-Site` is `same-origin`. A request failing
 either is answered `403` `front.not_from_wizard`, with a `refused` line. A request the front
 server makes itself for a person (acting.py) needs neither, and is let through only to the
-endpoints of `acting.ALLOWED`.
+endpoints and methods of `acting.ALLOWED`.
 
 On one machine neither is checked, as the guide says ("Requests from other sites"): there is
 no other site and no real cookie to protect, and the address a browser uses there
@@ -47,7 +47,7 @@ def check():
     `404` as any other."""
     settings = context()["settings"]
     if acting_now() is not None:
-        if request.url_rule is not None and request.endpoint not in ALLOWED:
+        if request.url_rule is not None and (request.endpoint, request.method) not in ALLOWED:
             raise FrontError("front.no_such_request",
                              f"{request.method} {target_path()} is not asked for a person")
         return

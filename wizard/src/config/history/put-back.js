@@ -1,6 +1,5 @@
 // Put back (the editing design's "The history"), apart from its drawing: an entry of the history read,
-// saved over the configuration as last read, and a conflict during it. history-section.js draws it,
-// and the plate engine's put_back_configuration does the same.
+// saved over the configuration as last read, and a conflict during it. history-section.js draws it.
 //
 //   readEntry({api, entry, group, read})   the entry's differences, and whether the built-in default
 //                                          moved since that save (its file's default_version: the

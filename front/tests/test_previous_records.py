@@ -42,6 +42,7 @@ RECORDS = {"configuration": "config/dev-group.json",
            "last_printer": "last-printer/dev-user.json",
            # Claude's, written by hand to the form of the Claude design's details, "Records".
            "claude_user": "claude/users/dev-user.json",
+           "claude_signin": "claude/signins/cc_0000000000000000.json",
            "claude_code": "claude/codes/"
                           "3e2b28222c3a4c517eac90e03cc8ba5e1226a6f56b458460efde0c02c988a14e.json",
            "claude_code_of": "claude/code-of/dev-user.json",

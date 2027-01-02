@@ -3,9 +3,9 @@
 import pytest
 
 from claude_case import Case, document
-from claude_helpers import ANNA, BEN, browser, connect_path, new_code
+from claude_helpers import ANNA, BEN, browser, end, new_code
 from claude_standin import SignInNeeded
-from penguin_front import claude_files, claude_sweep
+from penguin_front import claude_files, claude_sweep, claude_users
 from penguin_front.buckets import BucketUnavailable
 from penguin_front.every import Every
 
@@ -63,28 +63,49 @@ def test_a_following_goes_after_eight_days(case):
     assert sweep(case) == {"followings": 1}
 
 
-def test_connections_go_by_their_state_and_the_record_with_the_last(case):
+def test_a_sign_in_whose_connection_was_ended_goes_a_week_after_its_last_renewal(case):
+    claude, other = case.connected(), case.connected(BEN)
+    end(case.app, claude.tokens)
+    case.clock.advance(claude_sweep.ENDED_KEPT_S - 1)
+    assert sweep(case) == {"codes": 4}
+    claude.renew()
+    case.clock.advance(1)
+    assert sweep(case) == {}
+    case.clock.advance(claude_sweep.ENDED_KEPT_S)
+    assert sweep(case) == {"signins": 1}
+    with pytest.raises(SignInNeeded):                # which is how Claude comes to sign in again
+        claude.tools()
+    other.tools()                                    # one with a person stays, however long unused
+
+
+def test_a_connection_that_ended_by_itself_goes_a_week_later_and_the_record_with_the_last(case):
     anna, ben = case.connected(), case.connected(BEN)
-    page = browser(case.app, ANNA)
-    # one begun on the connecting page and never exchanged
-    answer = page.post(connect_path(), data={"code": new_code(page)}, headers={"Origin": case.base})
-    assert answer.status_code == 303
-    case.clock.advance(15 * 60)
-    assert sweep(case)["connections"] == 1
-    # anna's ends when a token of two renewals ago is used once more
-    first = anna.tokens
+    first = anna.tokens                              # a token of two renewals ago, used once more
     anna.renew()
     anna.renew()
     anna.tokens = first
     with pytest.raises(SignInNeeded):
         anna.renew()
     case.clock.advance(claude_sweep.ENDED_KEPT_S - 1)
-    assert sweep(case) == {}
+    sweep(case)
+    assert len(names(case, claude_sweep.USERS)) == 2
     case.clock.advance(1)
-    assert sweep(case) == {"connections": 1}
+    assert sweep(case) == {"signins": 1, "connections": 1}
     [left] = names(case, claude_sweep.USERS)
     assert left.endswith("person-b.json")
     ben.renew()
+
+
+def test_a_connection_on_the_list_alone_goes_once_it_cannot_be_one_in_the_making(case):
+    """A front server that stopped between the two writes of connecting leaves one."""
+    case.connected()
+    [name] = names(case, claude_users.SIGN_INS)
+    case.ctx["state_bucket"].delete(name)
+    case.clock.advance(claude_sweep.LISTED_ALONE_S - 1)
+    assert sweep(case) == {}
+    case.clock.advance(1)
+    assert sweep(case) == {"connections": 1}
+    assert names(case, claude_sweep.USERS) == []
 
 
 def test_plates_unused_for_a_week_and_past_the_twenty_last_used_go_with_their_parts(case):

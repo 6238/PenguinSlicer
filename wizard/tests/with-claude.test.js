@@ -1,11 +1,10 @@
-// "with Claude" after a user's name wherever the wizard says who sent, stopped, answered or saved
+// "with Claude" after a user's name wherever the wizard says who sent, stopped or answered
 // (docs/specs/2027-01-01-claude-prints-design.md, "What others see"), from `via` beside the name
 // (contracts/wizard-front-server.md, "What was asked through Claude"). One row for each place; what
 // each says without `via` is its own test's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { historyView } from '../src/config/history/history-model.js';
 import { removeConnectorQuestion, removePrinterQuestion, stateWord } from '../src/config/printers/printers-model.js';
 import { endingRows, endingSentence, whenOf } from '../src/last-ending.js';
 import { warningParts } from '../src/pause-warning.js';
@@ -89,9 +88,4 @@ test('who answered the printer\'s warning', () => {
   };
   assert.equal(answeredBy(SAM), 'Sam Rivera, with Claude, pressed Try again. Waiting for the printer.');
   assert.equal(answeredBy(YOU), 'You, with Claude, pressed Try again. Waiting for the printer.');
-});
-
-test('who saved, in the History', () => {
-  const view = historyView(file('configuration-history-claude.json'), { groupId: '6238', nowMs: Date.parse('2026-12-16T23:00:00Z'), offsetMin: PT });
-  assert.equal(view.entries[0].head, 'Sam Rivera with Claude · 10:05 am');
 });

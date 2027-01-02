@@ -2915,7 +2915,7 @@ without `file_name`: neither a file's contents nor its name reach the log.
 
 **Storage** in the state bucket, kind `configuration_history`, format 1, under
 `config-history/<group>/`: `<entry>.json`, the head (`format`, `entry`, `at`, `user`
-`{"id", "name", "via"?}`, `kind` `"save"` or `"printers"`, `revision`, `based_on` and
+`{"id", "name"}`, `kind` `"save"` or `"printers"`, `revision`, `based_on` and
 `default_version` for a save, `put_back` or `null`, `from_file` `{"group", "entry"}` or absent,
 `lines`, at most 50 then `{"what": "more", "count": n}`; at most 16 kB);
 `<entry>.document.json`, the differences as saved, for every save; `<entry>.unusable`, an
@@ -2944,7 +2944,7 @@ the page shows a `what` it does not know as "Changed <section>.". `id` is held b
 default's `changes` only.
 
 **`GET /api/configuration/history`** ([configuration-history.json](examples/wizard-front/configuration-history.json)):
-`{"entries": [{"entry", "at", "by": {"name", "via"?}, "kind", "put_back", "has_document", "lines"}]}`,
+`{"entries": [{"entry", "at", "by": {"name"}, "kind", "put_back", "has_document", "lines"}]}`,
 newest first, every kept entry and PenguinSlicer's entries; it reads heads only. The example
 shows the shape only: its PenguinSlicer entry of 2026-12-14 sits below a first head of
 2026-12-15, which the rule above does not show.
@@ -3610,8 +3610,8 @@ A connection is `{"id", "client", "made_at", "last_used_at", "ended"}`:
 | `ended` | `null`, or `{"at", "why"}` for a connection that ended by itself, which stays on the list for seven days. `why` is `reused`: a renewal token of it was used a second time |
 
 A repeat of `POST /api/claude/code` whose answer was lost makes another code. While a code is shown, the
-page asks `GET /api/claude` every 2 seconds and takes the code off when the list has a connection that
-was not there before.
+page asks `GET /api/claude` every 2 seconds and takes the code off once the list has a connection made
+since (a sign-in connected again after End keeps its `id` and has a new `made_at`).
 
 ### What was asked through Claude
 
@@ -3624,7 +3624,7 @@ out, it was done on the page. A page of before passes it over. It may be in:
 - a `stopped_by` whose `kind` is `user`
   ([printer-delivery-stopped-through-claude.json](examples/wizard-front/printer-delivery-stopped-through-claude.json))
 - the `by` of a print stop and of an answer to a printer's warning
-- the `by` of an entry of the history
-  ([configuration-history-claude.json](examples/wizard-front/configuration-history-claude.json))
+
+Claude changes no configuration, so no entry of the history has it.
 
 What is asked through Claude is counted apart from the page's requests, each limit with the same figure.

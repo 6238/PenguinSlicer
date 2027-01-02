@@ -1,7 +1,6 @@
 // What a change of a configuration's filaments saves, as configuration.save takes it ({apply, line,
 // item, itemName, onItem}, src/config/saving.js): a rename, a removal, and adding filaments of
-// PenguinSlicer's catalog. filament-sections.js and add-filament.js draw them, and the plate engine's
-// tools save the same.
+// PenguinSlicer's catalog. filament-sections.js and add-filament.js draw them.
 //
 //   renameSave(filament, name)        the filament `filament` under the name typed
 //   renameReady(filament, name, configuration)

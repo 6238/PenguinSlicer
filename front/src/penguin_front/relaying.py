@@ -371,12 +371,10 @@ def history_writer(bucket, log):
 
     def history(group, user, entry, lines):
         try:
-            if not (isinstance(user, dict) and set(user) - {"via"} == {"user_key", "name"}):
-                raise ValueError("the relay's user is {user_key, name} and perhaps via, "
-                                 "nothing else")
+            if not (isinstance(user, dict) and set(user) == {"user_key", "name"}):
+                raise ValueError("the relay's user is {user_key, name}, nothing else")
             record_printers(bucket, log, group=group,
-                            user={"id": user["user_key"], "name": user["name"],
-                                  **({"via": user["via"]} if "via" in user else {})},
+                            user={"id": user["user_key"], "name": user["name"]},
                             entry=entry, lines=lines)
         except ValueError as exc:
             from .errors import frames_of

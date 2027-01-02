@@ -192,7 +192,6 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [configuration-file-preview-request.json](configuration-file-preview-request.json) | The body of `POST /api/configuration/file-preview` | stage 1 |
 | [configuration-file-preview.json](configuration-file-preview.json) | Its answer | stage 1 |
 | [configuration-history.json](configuration-history.json) | The answer to `GET /api/configuration/history` | stage 1 |
-| [configuration-history-claude.json](configuration-history-claude.json) | The same with one entry, saved through Claude (`via`) | Claude |
 | [configuration-history-entry.json](configuration-history-entry.json) | The answer to `GET /api/configuration/history/<entry>` | stage 1 |
 | [configuration-save-unknown.json](configuration-save-unknown.json) | `front.configuration_save_unknown` | stage 1 |
 | [profiles-check-request.json](profiles-check-request.json) | The body of `POST /api/profiles/check` | stage 1 |

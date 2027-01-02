@@ -29,15 +29,12 @@ TOOLS = [
     definition("see_plate", {"plate": TEXT, "picture": TEXT}, True, readOnly=True),
     definition("make_upload_address", {"file_name": TEXT}),
     definition("add_parts", {"plate": TEXT, "upload": TEXT, "file": FILE}, True, destructive=True),
-    definition("import_slicer_files", {"uploads": {"type": "array", "items": TEXT},
-                                       "files": {"type": "array", "items": FILE}}),
     definition("slice_plate", {"plate": TEXT}, True),
     definition("see_slice", {"plate": TEXT, "wait": {"type": "boolean"},
                              "download": {"type": "boolean"}}, True),
     definition("take_camera_picture", {"printer": TEXT}, readOnly=True),
     definition("start_print", {"plate": TEXT}, True, destructive=True),
-    definition("see_print", {"print": TEXT, "until": TEXT}, readOnly=True, idempotent=True),
-    definition("add_printer_connector", {"pairing_code": TEXT}, destructive=True)]
+    definition("see_print", {"print": TEXT, "until": TEXT}, readOnly=True, idempotent=True)]
 
 
 class StandInEngine:

@@ -4,8 +4,8 @@
 `ask` calls the front server's own application in this process with an `Acting` beside the
 request, under a key of the WSGI environment that no request from the network can set: a
 network request's headers arrive there as `HTTP_…`. `identity.identity_or_none` answers such a
-request's identity from it, `from_wizard.check` lets it through when its endpoint is one of
-`ALLOWED`, and no cookie is set on its answer. Every other rule of a page's request holds
+request's identity from it, `from_wizard.check` lets it through when its endpoint and method are
+on `ALLOWED`, and no cookie is set on its answer. Every other rule of a page's request holds
 unchanged, the check of the current group among them.
 """
 
@@ -24,21 +24,26 @@ KEY = "penguin.acting"
 #: The value of `via` for everything asked through Claude.
 CLAUDE = "claude"
 
-#: The endpoints that may be asked so: the `/api/` requests the page makes, but signing out,
-#: the Claude screen's own, Onshape's and the page's reports; and not a printer's three typed
-#: values, since nothing asked through Claude reads a secret. A test holds every `/api/` route
-#: to be on this list or refused.
+#: The requests that may be asked so, each an endpoint and a method: those that read, and the
+#: writes that slicing and printing need. Nothing asked through Claude changes a configuration, a
+#: printer or a printer connector, or has a file read for such a change; nothing reads a printer's
+#: three typed values. A test walks every `/api/` route and method, and fails for one that is
+#: neither here nor on its own list of those refused.
 ALLOWED = frozenset({
-    "catalog_entries", "catalog_offered", "configuration_read", "configuration_write",
-    "configuration_file_preview", "configuration_history", "configuration_history_entry",
-    "configuration_history_file", "configurations_list", "filament_values", "me", "upload_part",
-    "printer_status", "printer_connection_change", "printer_connector_pair",
-    "printer_connector_rename", "printer_connector_remove", "printer_send", "printer_delivery",
-    "printer_cancel", "printer_delivery_events", "printer_stop_following", "printer_mine",
-    "printer_print_stop", "printer_add", "printer_update", "printer_remove",
-    "printer_ask_picture", "printer_picture", "printer_warning_answer", "printers_list",
-    "profiles_check", "settings_table", "submit_slice", "ask_slice", "slice_events",
-    "sliced_file", "sliced_summary"})
+    # reading
+    ("me", "GET"), ("configurations_list", "GET"), ("configuration_read", "GET"),
+    ("configuration_history", "GET"), ("settings_table", "GET"), ("catalog_offered", "GET"),
+    ("catalog_entries", "POST"), ("filament_values", "GET"), ("profiles_check", "POST"),
+    ("printers_list", "GET"), ("printer_status", "GET"), ("printer_mine", "GET"),
+    ("printer_delivery", "GET"), ("printer_delivery_events", "GET"), ("printer_picture", "GET"),
+    ("ask_slice", "GET"), ("slice_events", "GET"), ("sliced_summary", "GET"),
+    ("sliced_file", "GET"),
+    # slicing
+    ("upload_part", "POST"), ("submit_slice", "POST"),
+    # printing (of a warning's answers only try_again, which printer.py holds)
+    ("printer_send", "POST"), ("printer_cancel", "POST"), ("printer_stop_following", "POST"),
+    ("printer_print_stop", "POST"), ("printer_ask_picture", "POST"),
+    ("printer_warning_answer", "POST")})
 
 
 @dataclass(frozen=True)

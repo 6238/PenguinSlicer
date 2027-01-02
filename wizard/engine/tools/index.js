@@ -33,8 +33,7 @@ export const TOOL_NAMES = [
   'see_printers', 'see_filaments', 'search_settings', 'make_plate', 'see_plate', 'make_upload_address', 'add_parts',
   'change_parts', 'see_faces', 'arrange_plate', 'choose_settings', 'slice_plate', 'see_slice', 'see_print_choices',
   'take_camera_picture', 'start_print', 'see_print', 'answer_printer_warning', 'stop_print', 'stop_following_print',
-  'search_filament_catalog', 'see_configuration_history', 'save_filament', 'save_profile', 'import_slicer_files',
-  'delete_from_configuration', 'put_back_configuration', 'add_printer_connector', 'change_printers', 'remove_printer',
+  'search_filament_catalog', 'see_configuration_history',
 ];
 
 // The tools of the modules, in the list's order; throws when one is missing, twice there or not on

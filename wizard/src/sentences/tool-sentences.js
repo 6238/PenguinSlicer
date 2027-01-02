@@ -30,6 +30,10 @@ const KINDS = {
 const one = (kind) => (KINDS[kind] ?? [String(kind).replaceAll('_', ' ')])[0];
 const many = (kind) => (KINDS[kind] ?? [null, `${one(kind)}s`])[1];
 
+// Where in the page the person does what no tool does.
+export const WHERE_TO_ADD_A_PRINTER = 'To add one, press the gear at the top of PenguinSlicer and choose Printers.';
+export const WHERE_TO_SAVE_A_PROFILE = 'To keep these settings as a profile, open Advanced settings in PenguinSlicer and press Save as profile.';
+
 // A question of geometry, drawing or reading that a thread worked on past its time.
 export const partTooHeavy = (detail = null) => ({
   code: PART_TOO_HEAVY,

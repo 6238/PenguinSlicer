@@ -1,15 +1,11 @@
-// The error reports of the plate engine's print tools and configuration tools (wizard/engine/tools/)
+// The error reports and lines of the plate engine's print tools (wizard/engine/tools/)
 // that no component wrote before: held to contracts/error-report.md, "Rules", since Claude passes the
 // words on to the user. The codes that every tool may give are in tool-sentences.js.
-import { BAD_INPUT } from './tool-sentences.js';
 
 export const PRINT_NOT_THERE = 'claude.print_not_there';
 export const PRINT_NOT_FOLLOWED = 'claude.print_not_followed';
 export const SLICE_NOT_CURRENT = 'claude.slice_not_current';
 export const CANNOT_PRINT_NOW = 'claude.cannot_print_now';
-export const SAVED_MEANWHILE = (who, when) => `${who} saved a change at ${when}, while this one was being made, so this one is not saved.`;
-export const SAVED_MEANWHILE_UNKNOWN = 'Another change was saved while this one was being made, so this one is not saved.';
-export const SAVE_CONFLICT_REMEDY ='Look at the configuration as it is now, then make the change again if it is still wanted.';
 
 const report = (code, message, remedy) => ({ code, message, remedy, retryable: false });
 
@@ -34,11 +30,3 @@ export const SEND_CANCELLED = 'The print is cancelled. It had not started.';
 export const SEND_CANCEL_ASKED = 'The print is being cancelled. It has not started.';
 export const PRINT_ENDED_ALREADY = 'This print had ended already.';
 export const PRINTING_ALREADY = (printer) => `${printer} has this print already, so it is not sent again.`;
-export const FILES_CHANGED_NOTHING = 'Nothing is added yet. To add some of these, give their keys in take.';
-export const ALREADY_THERE = (name) => `${name} is in the configuration already, so it is not added again.`;
-export const NOTHING_TO_CHANGE = 'It was like this already, so nothing changed.';
-export const CHANGED_NOT_READ = 'The change is saved. PenguinSlicer could not read the configuration again after it.';
-export const CONNECTOR_WAITING = (name) => `${name} is added. The printer connector takes its pairing within some seconds, when it next asks.`;
-
-// An input that a screen would refuse, in the screen's own sentence.
-export const refusedInput = (sentence) => report(BAD_INPUT, sentence, 'Change that input, then use the tool again.');

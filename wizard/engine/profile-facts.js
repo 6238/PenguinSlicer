@@ -1,6 +1,6 @@
 // A configuration, its filaments and its profiles as a tool gives them, worked out by the code that
 // fills the page's Settings step (src/configuration.js, src/settings.js). Shared by see_printers,
-// see_filaments, save_filament and save_profile, so that a profile reads the same wherever it is seen.
+// see_filaments and the plate tools, so that a profile reads the same wherever it is seen.
 //
 //   settingsTableOf(call)        the table of settings: the one the page's store holds, else read
 //   configurationOf(call, given) {id, name, matched} of the configuration named by id or by name

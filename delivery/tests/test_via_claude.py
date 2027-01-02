@@ -75,15 +75,6 @@ def test_an_answer_to_a_warning_says_so(bench):
     assert lines(bench, 'answer_warning') == [(202, 'claude')]
 
 
-def test_a_history_entry_says_so(bench):
-    written = []
-    bench.relay.history = lambda group, user, entry, entry_lines: written.append(user) or True
-    for asker in (CLAUDE, ALEX):
-        bench.relay.rename_connector(asker, CONNECTOR, f'Shop {asker.via}')
-    page = {'user_key': ALEX.user_key, 'name': ALEX.user_name}
-    assert written[-2:] == [dict(page, via='claude'), page]   # the pairing's came first
-
-
 def test_what_is_asked_on_the_page_holds_no_via(bench):
     job = bench.printing(ALEX)
     going(bench, job)

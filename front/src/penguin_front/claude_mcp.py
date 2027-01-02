@@ -20,7 +20,6 @@ import asyncio
 import json
 import socket
 import threading
-from contextlib import nullcontext
 
 from a2wsgi import ASGIMiddleware
 from mcp.server.lowlevel import Server
@@ -59,8 +58,9 @@ INSTRUCTIONS = (
     "add_parts; see_printers and see_filaments; choose_settings; arrange_plate if parts must move; "
     "slice_plate and see_slice; see_print_choices; start_print, which starts the real printer; "
     "see_print until it ends. Each result says in `lines` what PenguinSlicer found, and `fix` names "
-    "the tool that changes it. Ids come from the results; a printer, filament or profile can also be "
-    "given by its name.")
+    "the tool that changes it. No tool changes a filament, a profile, a printer or a printer connector: "
+    "the person does that in PenguinSlicer, behind the gear at the top. Ids come from the results; a "
+    "printer, filament or profile can also be given by its name.")
 
 #: Why a token that is good is not let through to a tool; each other reason is a `401`.
 _TOLD = frozenset({"not_connected", "not_let_in", "open_penguinslicer"})
@@ -75,7 +75,7 @@ class TaskParams(RequestParams):
 def file_inputs(definition):
     """The inputs of a tool that take a file with the call."""
     return [name for name, schema in definition["inputSchema"].get("properties", {}).items()
-            if "x-mcp-file" in schema or "x-mcp-file" in (schema.get("items") or {})]
+            if "x-mcp-file" in schema]
 
 
 def as_listed(definition, files):
@@ -107,12 +107,8 @@ def declared(params, extension):
 
 def announced(arguments, names):
     """The files a call names, `[{id, name, size, digest}]`, checked for what is used of them."""
-    found = []
-    for name in names:
-        given = arguments.get(name)
-        found += given if isinstance(given, list) else [] if given is None else [given]
     files = []
-    for file in found:
+    for file in (arguments[name] for name in names):
         digest = file.get("digest") if isinstance(file, dict) else None
         if not isinstance(digest, dict) or digest.get("algorithm") != "sha-256" \
                 or not isinstance(digest.get("value"), str) or "data" in file \
@@ -123,8 +119,6 @@ def announced(arguments, names):
         name = file.get("name")
         files.append({"id": file["id"], "size": file["size"], "digest": digest["value"],
                       "name": name if isinstance(name, str) else file["id"]})
-    if len({file["id"] for file in files}) < len(files):
-        raise MCPError(INVALID_PARAMS, "Two files have the same id.")
     return files
 
 
@@ -364,10 +358,7 @@ class ClaudeMcp:
             return refused
         arguments = dict(params.arguments or {})
         call = self._call_of(environ, params.name, arguments)
-        secret = arguments.get("pairing_code")
-        hidden = withholding(lambda: [secret]) if isinstance(secret, str) else nullcontext()
-        with hidden:
-            return self.calls.take(call, lambda call: self._work(call, params))
+        return self.calls.take(call, lambda call: self._work(call, params))
 
     def _work(self, call, params):
         call.definition = next((tool for tool in self._definitions()

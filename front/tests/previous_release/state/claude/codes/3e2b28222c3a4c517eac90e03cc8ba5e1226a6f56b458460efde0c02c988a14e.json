@@ -1,1 +1,1 @@
-{"format": 1, "user": "dev-user", "name": "Development User", "reach_read_at": 1798912800, "configurations": [{"id": "dev-group", "name": "Development group"}], "time_zone": "America/Los_Angeles", "good_until": 1798913400, "used": true}
+{"format": 1, "user": "dev-user", "name": "Development User", "reach_read_at": 1798912800, "configurations": [{"id": "dev-group", "name": "Development group"}], "time_zone": "America/Los_Angeles", "good_until": 1798913400, "used": "cc_0000000000000000"}

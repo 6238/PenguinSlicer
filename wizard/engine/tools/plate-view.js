@@ -57,6 +57,7 @@ export const partKeyOf = (wizard, id) => wizard.parts.rows().find((r) => r.key =
 // ---- lines
 export function lineOf({ kind, what, todo = '', actions = [], instances = [] }, { plate, numbers = null, printer } = {}) {
   const fix = actions.map((a) => fixOf(a.id ?? a.label, { plate, printer, instances: numbers ? instances.map((id) => numbers.of(id)) : [] })).find(Boolean);
+  if (fix?.place) return { kind: LINE_KINDS[kind] ?? 'note', text: `${what} ${fix.place}` };   // a person's to do, on the page
   return { kind: LINE_KINDS[kind] ?? 'note', text: fix ? what : [what, todo].filter(Boolean).join(' '), ...(fix ? { fix } : {}) };
 }
 

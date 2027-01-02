@@ -19,7 +19,6 @@ STL = b"solid hook" * 50
 def case(tmp_path):
     made = Case(tmp_path, PENGUIN_CLAUDE_FILES="on", engine=StandInEngine(
         add_parts=lambda files, **_: {"lines": [], "files": [[n, d, len(b)] for n, d, b in files]}))
-    made.engine.does["import_slicer_files"] = made.engine.does["add_parts"]
     made.ctx["claude_plates"].save("person-a", "p1", document())
     yield made
     made.close()
@@ -49,8 +48,6 @@ def test_a_file_sent_to_an_address_is_taken_by_the_tool_as_often_as_it_is_named(
         result = claude.call("add_parts", {"plate": "p1", "upload": upload})
         [[name, _digest, size]] = result["structuredContent"]["files"]
         assert (name, size) == ("hook.stl", len(STL))
-    several = claude.call("import_slicer_files", {"uploads": [upload, claude.add_file("b.json", b"{}")]})
-    assert [f[0] for f in several["structuredContent"]["files"]] == ["hook.stl", "b.json"]
     arrived = [line for line in case.log.events("claude_file") if line["what"] == "arrived"][0]
     assert (arrived["upload"], arrived["route"], arrived["bytes"]) == (upload, "address", len(STL))
 
@@ -154,7 +151,6 @@ def test_a_state_is_good_for_its_call_its_person_its_hour_and_once(case):
     for who, tool, given, with_state in (
             (claude, "add_parts", {**arguments, "plate": "p2"}, state),
             (claude, "add_parts", with_file(STL + b"!"), state),
-            (claude, "import_slicer_files", {"files": [arguments["file"]]}, state),
             (other, "add_parts", arguments, state), (claude, "add_parts", arguments, state[:-1] + "x")):
         with pytest.raises(RpcError) as caught:
             again(who, given, with_state, tool)
@@ -212,28 +208,16 @@ def test_a_file_that_did_not_arrive_as_announced_runs_nothing(case):
     assert case.engine.calls == []
 
 
-def test_several_files_are_given_longer(case):
-    claude = case.connected()
-    files = [file_argument("a.json", b"{}", id="1"), file_argument("b.json", b"[]", id="2")]
-    state, targets = asked_for(claude, {"files": files}, "import_slicer_files")
-    case.clock.advance(claude_files.GOOD_SEVERAL_S - 1)
-    for target, data in zip(targets, (b"{}", b"[]")):
-        assert claude.send_file(target["url"], data)[0] == 201
-    case.clock.advance(claude_files.KEPT_SEVERAL_S - claude_files.GOOD_SEVERAL_S)
-    result = again(claude, {"files": files}, state, "import_slicer_files")
-    assert [f[0] for f in result["structuredContent"]["files"]] == ["a.json", "b.json"]
-
-
 def test_what_cannot_be_taken_is_said_before_any_file_is_sent(case):
     claude = case.connected()
     large = {"plate": "p1", "file": {**file_argument("a.stl", STL), "size": claude_files.MAX_BYTES + 1}}
     assert "7.5 MB" in claude.call("add_parts", large)["structuredContent"]["error"]["message"]
     assert code_of(claude.call("add_parts", {**with_file(), "plate": "p9"})) == "claude.not_found"
-    same = file_argument("a", b"1", id="1")
-    for bad in ({"files": [same, same]}, {"files": [{**same, "data": "MQ=="}]}, {"files": ["x"]},
-                {"files": [{**same, "digest": None}]}, {"files": [{**same, "size": "1"}]}):
+    file = file_argument("a", b"1", id="1")
+    for bad in ([file], {**file, "data": "MQ=="}, "x", None, {**file, "digest": None},
+                {**file, "size": "1"}):
         with pytest.raises(RpcError) as caught:
-            claude.call("import_slicer_files", bad)
+            claude.call("add_parts", {"plate": "p1", "file": bad})
         assert caught.value.code == -32602
     assert whats(case) == ["refused"]
 
@@ -256,7 +240,6 @@ def test_without_the_setting_no_tool_takes_a_file_with_its_call(case, tmp_path):
         assert FILES not in claude.discover()["capabilities"]["extensions"]
         tools = claude.tools()
         assert set(tools["add_parts"]["inputSchema"]["properties"]) == {"plate", "upload"}
-        assert set(tools["import_slicer_files"]["inputSchema"]["properties"]) == {"uploads"}
         with pytest.raises(RpcError) as caught:
             claude.call("add_parts", with_file())
         assert caught.value.code == -32602 and "make_upload_address" in caught.value.message

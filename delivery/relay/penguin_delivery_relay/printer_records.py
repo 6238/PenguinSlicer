@@ -14,8 +14,6 @@ import re
 import secrets
 import unicodedata
 
-from .contract import person
-
 #: The records' folders in the store.
 CONNECTORS_PREFIX = 'printer/connectors/'
 PRINTERS_PREFIX = 'printer/printers/'
@@ -244,7 +242,7 @@ def printer_left(record, mover):
 
 
 def user(asker):
-    return person(asker)
+    return {'user_key': asker.user_key, 'name': asker.user_name}
 
 
 def due(entry_user, lines):

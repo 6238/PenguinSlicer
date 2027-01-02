@@ -1,7 +1,7 @@
 // The printer types for download of a configuration, as plain data (the wider profile catalog's
 // details, "Add a printer type for download" and "Words"): the rows under For download, the task's
-// menus, and what adding and removing one saves. for-download.js draws them, and the plate engine's
-// tools use them as they are. A printer type for download is an entry {printer, nozzle_flow} of the
+// menus, and what adding and removing one saves. for-download.js draws them, and the
+// plate engine's search of the catalog reads the models here. A printer type for download is an entry {printer, nozzle_flow} of the
 // configuration's `download_printers`: the Orca printer profile's name (the model and the nozzle's
 // size) and the flow of the nozzle a new plate starts with; at most one for each printer type. The
 // catalog's rows are `catalog.printers` of the table of settings in format 2 (printer-type.js reads

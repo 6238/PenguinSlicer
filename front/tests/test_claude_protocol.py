@@ -13,12 +13,15 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "contracts" / "scripts"))
 import check_user_words as words_check  # noqa: E402
 from claude_case import Case, StandInEngine, document
-from claude_helpers import ANNA, BEN, browser
-from claude_standin import OLD_VERSION, VERSION, RpcError, SignInNeeded, in_process
+from claude_helpers import ANNA, BEN, browser, new_code
+from claude_standin import OLD_VERSION, VERSION, RpcError, in_process
 from front_helpers import front
 from penguin_front import claude_calls
 from penguin_front.claude_engine import Done, EngineStopped, TookTooLong
 from penguin_front.errors import CLAUDE_REPORTS
+
+
+CONNECT = "connect_to_penguinslicer"
 
 
 @pytest.fixture
@@ -49,7 +52,7 @@ def test_claude_finds_connects_lists_and_calls(make, version):
     assert about["capabilities"]["extensions"] == {"io.modelcontextprotocol/tasks": {}}
     assert len(about["instructions"]) < 2000 and "make_plate" in about["instructions"]
     tools = claude.tools()
-    assert list(tools) == [tool["name"] for tool in case.engine.definitions]
+    assert list(tools) == [CONNECT, *(tool["name"] for tool in case.engine.definitions)]
     assert tools["add_parts"]["annotations"] == {
         "title": "Add parts", "readOnlyHint": False, "destructiveHint": True,
         "idempotentHint": False, "openWorldHint": False}
@@ -105,7 +108,7 @@ def test_the_official_client_reads_every_answer(make):
         from penguin_front.server import stop_server
         stop_server(server)
         thread.join()
-    assert [tool.name for tool in tools.tools][0] == "see_printers"
+    assert [tool.name for tool in tools.tools][:2] == [CONNECT, "see_printers"]
     assert result.structured_content == {"lines": [], "printers": []}
 
 
@@ -136,18 +139,39 @@ def test_there_is_no_address_without_an_engine_or_anybody_let_in(tmp_path):
             assert app.test_client().post(path).status_code == 404
 
 
-def test_an_ended_connection_signs_in_again_and_a_token_past_its_time_is_renewed(make):
+def test_a_sign_in_connected_to_nobody_is_given_the_list_and_runs_no_tool(make):
+    case = make()
+    claude, code = case.claude()
+    claude.sign_in()
+    assert CONNECT in claude.discover()["instructions"]
+    assert list(claude.tools())[0] == CONNECT
+    for tool in case.engine.definitions:
+        # what it is given is not looked at: not a plate, an upload or a file
+        assert error_of(claude.call(tool["name"], {"plate": "p1", "upload": "up_1"}))["code"] \
+            == "claude.not_connected", tool["name"]
+    for method in ("tasks/get", "tasks/update", "tasks/cancel"):
+        with pytest.raises(RpcError) as caught:
+            claude.ask(method, {"taskId": "follow.0123456789abcdef"})
+        assert "not connected" in caught.value.message
+    assert case.engine.calls == []
+    assert claude.connect(code) is None
+    assert claude.call("see_printers")["isError"] is False
+    assert [name for name, _input in case.engine.calls] == ["see_printers"]   # and no code
+
+
+def test_an_ended_connection_is_connected_again_by_a_new_code(make):
     case = make()
     claude = case.connected()
     case.clock.advance(3601)
     before = claude.tokens["access_token"]
     claude.tools()
-    assert claude.tokens["access_token"] != before
+    assert claude.tokens["access_token"] != before    # past its time, renewed on the way
     page = browser(case.app, ANNA)
     [connection] = page.get("/api/claude").get_json()["connections"]
     page.delete(f"/api/claude/connections/{connection['id']}")
-    with pytest.raises(SignInNeeded):
-        claude.tools()
+    assert error_of(claude.call("see_printers"))["code"] == "claude.not_connected"
+    assert claude.connect(new_code(page)) is None
+    assert claude.call("see_printers")["isError"] is False
 
 
 def test_a_person_no_longer_let_in_or_long_away_is_told_by_each_tool(make):
@@ -260,16 +284,6 @@ def test_the_engine_asks_as_the_person_and_only_what_the_page_asks(make):
     assert seen["me"]["user"] == {"id": "person-a", "name": "Person A"}
 
 
-def test_a_pairing_code_is_in_no_line(make):
-    def pair(input, **_):
-        raise RuntimeError(f"broke on {input['pairing_code']}")
-
-    case = make(engine=StandInEngine(add_printer_connector=pair))
-    case.connected().call("add_printer_connector", {"pairing_code": "QX7KM2PD"})
-    line = case.last()
-    assert line["inputs"]["pairing_code"].startswith("<withheld")
-
-
 # The plate of a call.
 
 def test_a_plate_is_opened_kept_and_listed(make):
@@ -352,8 +366,11 @@ def test_a_refused_call_leaves_the_plate_as_it_was(make):
 def test_a_slice_waited_for_is_answered_once_it_moves_on(make, monkeypatch):
     state = ["waiting"]
     asked, asks = [], threading.Semaphore(0)
+    real = claude_calls.acting.ask
 
-    def ask(_app, _acting, method, path, headers, body=None):
+    def ask(app, acting, method, path, headers, body=None):
+        if not path.startswith("/api/slices/"):
+            return real(app, acting, method, path, headers, body)
         asked.append((method, path, headers))
         asks.release()
         return 200, {}, json.dumps({"progress": {"state": state[0]}}).encode()

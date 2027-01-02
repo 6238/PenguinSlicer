@@ -16,10 +16,25 @@ from penguin_front.settings import Settings
 
 FOR_ANNA = Acting(ANNA, "claude", "cc_0000000000000000")
 #: The requests under `/api/` that are never asked for a person: signing out, the Claude
-#: screen's, Onshape's, the page's reports, a printer's typed values, and the two of before that
-#: answer nobody.
-REFUSED = {"signout", "claude_read", "claude_code", "claude_end", "onshape_lines", "onshape_parts",
-           "report_drawing", "report_failure", "printer_values", "printer_pair", "printer_unpair"}
+#: screen's, Onshape's, the page's reports, a printer's typed values, every write of a
+#: configuration, a printer or a printer connector with the look at a file before one, the two
+#: of before that answer nobody, and an entry of the History alone, which no tool reads.
+REFUSED = {
+    ("signout", "POST"), ("claude_read", "GET"), ("claude_code", "POST"),
+    ("claude_end", "DELETE"), ("onshape_lines", "POST"), ("onshape_parts", "POST"),
+    ("report_drawing", "POST"), ("report_failure", "POST"), ("printer_values", "GET"),
+    ("configuration_write", "PUT"), ("configuration_file_preview", "POST"),
+    ("printer_connection_change", "POST"), ("printer_connector_pair", "POST"),
+    ("printer_connector_rename", "PATCH"), ("printer_connector_remove", "DELETE"),
+    ("printer_add", "POST"), ("printer_update", "PATCH"), ("printer_remove", "DELETE"),
+    ("printer_pair", "POST"), ("printer_unpair", "DELETE"),
+    ("configuration_history_entry", "GET"), ("configuration_history_file", "GET")}
+
+
+def asked_under_api(app):
+    """(the rule, its method) of every request under `/api/`."""
+    return [(rule, method) for rule in app.url_map.iter_rules() if rule.rule.startswith("/api/")
+            for method in sorted(rule.methods - {"HEAD", "OPTIONS"})]
 
 
 @pytest.fixture
@@ -50,18 +65,18 @@ def test_a_request_from_the_network_cannot_say_so(app, name):
 
 
 def test_every_request_under_api_is_named_as_asked_for_a_person_or_never(app):
-    routes = {rule.endpoint for rule in app.url_map.iter_rules() if rule.rule.startswith("/api/")}
+    routes = {(rule.endpoint, method) for rule, method in asked_under_api(app)}
     assert ALLOWED | REFUSED == routes and not ALLOWED & REFUSED
 
 
 def test_the_rest_answers_as_if_it_did_not_exist(app):
-    rules = [rule for rule in app.url_map.iter_rules() if rule.endpoint in REFUSED]
-    assert len({rule.endpoint for rule in rules}) == len(REFUSED)
-    for rule in rules:
+    refused = [(rule, method) for rule, method in asked_under_api(app)
+               if (rule.endpoint, method) in REFUSED]
+    for rule, method in refused:
         path = rule.rule.replace("<", "").replace(">", "")
-        method = sorted(rule.methods - {"HEAD", "OPTIONS"})[0]
         answer = ask(app, FOR_ANNA, method, path, body=b"{}")
         assert (answer[0], body_of(answer)["code"]) == (404, "front.no_such_request"), path
+    assert len(refused) == len(REFUSED)
 
 
 @pytest.mark.parametrize("path", ["/claude/token", "/signin", "/", "/printer/connector/sync",
@@ -143,7 +158,7 @@ def test_an_answer_that_streams_is_read_whole_and_closed(app, monkeypatch):
         return reports()
 
     app.add_url_rule("/api/test-stream", "test_stream", streaming)
-    monkeypatch.setattr(from_wizard, "ALLOWED", ALLOWED | {"test_stream"})
+    monkeypatch.setattr(from_wizard, "ALLOWED", ALLOWED | {("test_stream", "GET")})
     assert ask(app, FOR_ANNA, "GET", "/api/test-stream")[2] == b"one two"
     assert closed == [True]
 

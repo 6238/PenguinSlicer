@@ -35,8 +35,6 @@ PATH = "/claude/files/"
 MAX_BYTES = MAX_PART_BYTES
 #: How long an address takes its file, and how long the upload is kept after it was asked for.
 GOOD_S, KEPT_S = 30 * 60, 3600
-#: The same for a tool call with several files, which are sent one after another.
-GOOD_SEVERAL_S, KEPT_SEVERAL_S = 75 * 60, 2 * 3600
 #: How long the address of a sliced file is good.
 DOWNLOAD_S = 20 * 60
 _ID_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -106,17 +104,17 @@ class ClaudeFiles:
                      {**record, "kept_until": kept_until}, if_absent=True)
         return f"{self._base_url}{PATH}{secret}"
 
-    def make(self, user, name, *, route="address", good_s=GOOD_S, kept_s=KEPT_S, **expected):
+    def make(self, user, name, *, route="address", **expected):
         """An upload of the person's and its address: (the upload's id, the address, until when the
         address is good). `expected` is the `size` and `digest` a tool call announced."""
         now = int(self._clock.now())
         upload = new_id("up_")
         write_record(self._bucket, f"{UPLOADS}{upload}.json", "claude_upload", {
             "user": user, "name": name, "route": route, "made_at": now,
-            "good_until": now + good_s, "kept_until": now + kept_s, **expected}, if_absent=True)
-        address = self._make_address({"upload": upload}, now + kept_s)
+            "good_until": now + GOOD_S, "kept_until": now + KEPT_S, **expected}, if_absent=True)
+        address = self._make_address({"upload": upload}, now + KEPT_S)
         self.line("address_made", upload=upload, route=route, user_key=user)
-        return upload, address, now + good_s
+        return upload, address, now + GOOD_S
 
     def make_download(self, user, slice, configuration):
         """An address the person's sliced file can be fetched from, and until when it is good."""
@@ -195,21 +193,19 @@ class ClaudeFiles:
     def announce(self, user, tool, arguments, files):
         """Answer a tool call that names `files`, `[{id, name, size, digest}]`: an address for each
         and the state the same call comes again with. Gives (the state, `[(id, address)]`)."""
-        several = len(files) > 1
-        good_s, kept_s = (GOOD_SEVERAL_S, KEPT_SEVERAL_S) if several else (GOOD_S, KEPT_S)
         for file in files:
             if file["size"] > MAX_BYTES:
                 self.line("refused", upload=None, route="with_call", why="too_large",
                           bytes=file["size"], user_key=user)
                 raise NoUpload(f"a file of {file['size']:,} bytes announced, cap {MAX_BYTES:,}",
                                "too_large")
-        made = [self.make(user, file["name"], route="with_call", good_s=good_s, kept_s=kept_s,
-                          size=file["size"], digest=file["digest"]) for file in files]
+        made = [self.make(user, file["name"], route="with_call", size=file["size"],
+                          digest=file["digest"]) for file in files]
         state = secrets.token_urlsafe(32)
         write_record(self._bucket, _address_name(state), "claude_address", {
             "call": {"user": user, "tool": tool, "arguments": digest_of(arguments),
                      "uploads": [upload for upload, _address, _until in made], "used": False},
-            "kept_until": int(self._clock.now()) + kept_s}, if_absent=True)
+            "kept_until": int(self._clock.now()) + KEPT_S}, if_absent=True)
         return state, [(file["id"], address)
                        for file, (_upload, address, _until) in zip(files, made)]
 

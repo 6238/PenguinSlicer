@@ -73,7 +73,7 @@ def test_the_end_of_a_print_is_told_once_it_comes_and_then_always(case, printer)
     assert over["result"]["structuredContent"]["ending"] == {"how": "finished"}
     printer.now = printing()                         # the answer is kept: nothing is read again
     assert claude.ask("tasks/get", {"taskId": task["taskId"]})["result"] == over["result"]
-    assert case.log.events("claude_tool_call")[0]["outcome"] == "task"
+    assert case.log.events("claude_tool_call")[1]["outcome"] == "task"
 
 
 @pytest.mark.parametrize("seen, now, news", [

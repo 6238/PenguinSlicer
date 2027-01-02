@@ -27,7 +27,7 @@ def test_a_call_is_answered_and_a_stop_answers_what_waits_and_ends_the_engine(tm
         claude = Claude(in_process(app), context_of(app)["settings"].base_url + "/mcp")
         assert claude.connect(new_code(browser(app, ANNA))) is None
         claude.send, claude.address = over_http, f"http://127.0.0.1:{port}/mcp"
-        assert list(claude.tools()) == ["echo", "wait"]
+        assert list(claude.tools()) == ["connect_to_penguinslicer", "echo", "wait"]
         echoed = claude.call("echo", {"a": 1})["structuredContent"]
         assert echoed["input"] == {"a": 1} and echoed["user"]["id"] == "person-a"
 

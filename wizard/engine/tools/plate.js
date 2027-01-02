@@ -337,7 +337,7 @@ export const tools = [
   },
   {
     name: 'make_upload_address', title: 'Make an address to send a file to', readOnly: false, destructive: false, idempotent: false, needsPlate: false,
-    description: 'Gives an address that takes one file, and the id of the upload, which add_parts and import_slicer_files take. Send the file\'s bytes as the body of one PUT request, as curl -T does, within 30 minutes. At most 7,864,320 bytes. The upload is kept for an hour. if_refused says what to do when the address cannot be reached from where the file is.',
+    description: 'Gives an address that takes one file, and the id of the upload, which add_parts takes. Send the file\'s bytes as the body of one PUT request, as curl -T does, within 30 minutes. At most 7,864,320 bytes. The upload is kept for an hour. if_refused says what to do when the address cannot be reached from where the file is.',
     inputSchema: inputOf({ file_name: text('The name of the file, with its ending, such as bracket.3mf.') }, ['file_name']),
     outputSchema: outputOf({ upload: text(), address: text(), method: text(), good_until: text(), max_bytes: { type: 'integer' }, if_refused: text() }),
     // (the front server makes the address and answers this itself: the call never comes here)

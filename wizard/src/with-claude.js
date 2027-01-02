@@ -1,4 +1,4 @@
-// "with Claude" after the name of a user who sent, stopped, answered or saved something through Claude
+// "with Claude" after the name of a user who sent, stopped or answered something through Claude
 // (contracts/wizard-front-server.md, "What was asked through Claude"). `person` is the answer's own
 // object ({name, you?, via?}) and `who` how the sentence names them, "Alex Chen" or "you".
 //   throughClaude(person)   whether its `via` says so

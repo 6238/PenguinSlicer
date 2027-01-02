@@ -5,6 +5,7 @@ import { MAX_INSTANCES, MAX_PARTS } from '../../src/geometry/constants.js';
 import { filamentFacts, FILAMENT_SCHEMA, configurationOf, inputOf, isoOf, materialOf, named, outputOf, readFilaments, readPrinters, settingsTableOf, typeAndNozzleOf } from '../profile-facts.js';
 import { PRINTER_PROPERTIES, caseLines, printerFacts } from '../printer-facts.js';
 import { NO_PRINTERS_YET } from '../../src/sentences/print-tool-sentences.js';
+import { fixOf } from '../fixes.js';
 import { findPrinter } from '../words.js';
 
 const LIMITS = Object.freeze({ filaments_per_plate: 1, parts: MAX_PARTS, instances: MAX_INSTANCES, file_bytes: 7_864_320 });
@@ -69,7 +70,7 @@ async function seePrinters(call) {
       configurations: user.configurations.map(({ id, name }) => ({ id, name })), read_at: isoOf(list.answeredAt, call.offsetAt(list.answeredAt)), printers: facts, limits: LIMITS,
       printer_connectors: own(list.connectors).map((c) => ({ id: c.id, name: c.name, configuration: c.configuration, state: c.state })),
       ...(matched ? { matched } : {}), ...(several ? { more: { tool: 'see_printers', arguments: { printer: printers[0].id } } } : {}),
-      lines: printers.length ? lines : [{ kind: 'note', text: NO_PRINTERS_YET }],
+      lines: printers.length ? lines : [{ kind: 'note', text: `${NO_PRINTERS_YET} ${fixOf('HOW_TO_PAIR').place}` }],
     }),
   };
 }

@@ -1,6 +1,6 @@
 // What a change of a filament's profiles saves, as configuration.save takes it ({apply, line, item,
 // itemName, onItem}, src/config/saving.js): an edited profile, a new one, and removing one.
-// profile-screens.js draws them, and the plate engine's tools save the same. The rules of a draft are
+// profile-screens.js draws them. The rules of a draft are
 // profile-model.js's.
 //
 //   profileReady(draft, filament, profileId)   whether nothing refuses the name and what it is for
