@@ -53,9 +53,18 @@ def run(call, bodies):
                       for f, body in zip(call.get("files", ()), bodies)],
             "environment": sorted(os.environ)}})
         return
+    if tool == "example":                # the contract's own messages, sent with this call's number
+        for request, (head, sent) in enumerate(input["messages"], start=1):
+            head = {**head, "call": number}
+            if head["kind"] != "done":
+                head["request"] = request
+            say(head, [bytes.fromhex(body) for body in sent])
+            if head["kind"] != "done":
+                hear()
+        return
     if tool == "wait":
         say({"kind": "done", "call": number, "pictures": [], "structured": {"lines": []},
-             "wait": {"for": "slice", "id": "j1", "seen": "waiting"}})
+             "wait": {"for": "slice", "id": "j1", "seen": "running"}})
         return
     if tool == "ask":
         answers = []
@@ -76,7 +85,7 @@ def run(call, bodies):
              "pictures": [{"mime_type": "image/png"}],
              "plate": {"document": {"stored": {"n": 2}},
                        "new_parts": [{"sha256": "cd" * 32, "units": "in"}]},
-             "wait": {"for": "slice", "id": "j1", "seen": "waiting"}},
+             "wait": {"for": "slice", "id": "j1", "seen": "running"}},
             [b"a picture", heard[0] + b"!"])
 
 
