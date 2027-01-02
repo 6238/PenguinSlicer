@@ -45,6 +45,8 @@ export function isOlderServersRefusal(method, path, report) {
 // front.onshape_unreachable is a quiet retry on an /api/ request only.
 export function isQuietRetry(report, path) {
   if (report.code === 'front.onshape_unreachable') return path.startsWith('/api/');
+  // (the eleventh connection code within an hour: a wait of up to an hour is the user's to know of)
+  if (report.code === 'front.too_many_requests' && path === '/api/claude/code') return false;
   return QUIET_CODES.has(report.code);
 }
 

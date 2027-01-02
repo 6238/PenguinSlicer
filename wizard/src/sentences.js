@@ -28,6 +28,8 @@ export * from './sentences/open-plate-sentences.js';
 export * from './sentences/screen-help-sentences.js';
 // the camera view
 export * from './sentences/camera-sentences.js';
+// the Claude screen, and "with Claude" beside a name
+export * from './sentences/claude-sentences.js';
 
 // The panel line's lasting use (the guide, "When the server is slow or cannot be reached").
 // A no-break space joins the figure to its unit, so a narrow panel never wraps between them.

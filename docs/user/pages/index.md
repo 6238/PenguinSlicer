@@ -36,6 +36,8 @@ PenguinSlicer's own terms.
 
 - [Signing in, signing out and your Onshape group](signing-in.md): signing in with Onshape in
   a Chrome tab and in Onshape's right panel, browsers, and which printers you see.
+- [Print with Claude](claude.md): connecting Claude, what it can do on your printers, and ending a
+  connection. For the people who have been let in to try it.
 
 ### The five steps
 

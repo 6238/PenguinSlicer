@@ -331,6 +331,7 @@ sentences on to the user, so they hold to the same [rules](#rules). The front se
 | `claude.bad_input`, `claude.ambiguous_name`, `claude.no_such_name`, `claude.choose_source` | Can act on | The last three carry `found`, the list to choose from |
 | `claude.design_unreadable`, `claude.design_too_large`, `claude.design_empty`, `claude.units_needed` | Can act on | |
 | `claude.slice_not_current`, `claude.cannot_print_now` | Can act on | What the page's Send step says while Send is off |
+| `claude.person_answers_warning` | Can act on | Claude never passes over a printer's warning ([A printer's warning](claude.md#a-printers-warning)) |
 | `claude.print_not_there`, `claude.print_cannot_stop`, `claude.print_not_followed` | Can act on | |
 | `claude.unexpected` | The service's | The refusal carries `incident` |
 

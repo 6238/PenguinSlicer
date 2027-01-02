@@ -15,6 +15,7 @@ out.
 - [Not connected](errors.md#not-connected)
 - [The configuration area](errors.md#the-configuration-area)
 - [Signing in and Onshape](errors.md#signing-in-and-onshape)
+- [When Claude prints for you](errors.md#when-claude-prints-for-you)
 - [The printer connector's window](errors.md#the-printer-connectors-window)
 - [Warnings in amber](errors.md#warnings-in-amber)
 - [Something went wrong inside PenguinSlicer](errors.md#something-went-wrong-inside-penguinslicer)
@@ -633,6 +634,31 @@ sentences, your CAD program means Onshape.
 | "Your browser does not let PenguinSlicer sign in inside Onshape." with "Open PenguinSlicer in its own tab and upload your parts there. Or allow cookies from other sites for Onshape in your browser's settings, then open this panel again." | The browser refused. The link under the message opens the tab. |
 | "You are not signed in to PenguinSlicer." with "Press Connect again." | Your sign-in ran out, or the browser took its permission back. |
 | "PenguinSlicer does not work in this browser. Use a current version of Chrome, Edge, Firefox, Safari or Brave." | The browser is Internet Explorer or too old. See [Browsers](signing-in.md#browsers). |
+
+## When Claude prints for you
+
+<!-- covers: codes claude.not_found claude.not_let_in claude.open_penguinslicer claude.busy claude.took_too_long claude.engine_stopped claude.plate_changed claude.no_upload claude.part_too_heavy claude.bad_input claude.ambiguous_name claude.no_such_name claude.choose_source claude.design_unreadable claude.design_too_large claude.design_empty claude.units_needed claude.slice_not_current claude.cannot_print_now claude.print_not_there claude.print_cannot_stop claude.print_not_followed claude.person_answers_warning -->
+
+If you have connected [Claude](claude.md), PenguinSlicer gives its messages to Claude, and Claude tells you
+in its own words. It gets the same ones you would see in the panel, and these besides. Claude sorts out most of
+them by itself.
+
+| What Claude tells you | What it means and what to do |
+|---|---|
+| You are not let in | Claude can be used only by the people PenguinSlicer has let in, and your account is not among them, or no longer. |
+| Open PenguinSlicer | Open PenguinSlicer once, so that it asks Onshape again which Onshape groups you belong to. Then Claude can go on. |
+| The design did not arrive | Claude may not be allowed to reach PenguinSlicer's website yet. See [Let Claude send its designs](claude.md#let-claude-send-its-designs). If it is allowed, ask Claude to send the design again: an address for a file is good for 30 minutes and for one file. |
+| The design cannot be read, is empty, or is too large | Ask Claude for a 3MF file of at most 7.5 MB. |
+| The units of the design are needed | An STL file does not say them. Tell Claude whether it is in millimeters or inches. |
+| A part is too heavy to work on | Its shape has so much detail that PenguinSlicer stopped. Ask for a simpler one. |
+| Several printers, filaments or profiles have that name, or none has | Tell Claude which one you mean. |
+| No filament to print with was chosen | No slot of the printer holds the material the parts were sliced for. Say which slot to use, or load the filament. |
+| The parts changed since they were sliced, or changed while Claude worked on them | Claude slices again, or looks again at what there is now. |
+| The printer cannot print now | The reason is the one the Send step shows. See [The Send step and a print](errors.md#the-send-step-and-a-print). |
+| The print is not on the printer now, cannot be stopped from PenguinSlicer, or is not followed | It ended, or was started at the printer. Look at the printer's screen. |
+| Only a person can choose Ignore and continue | The printer waits on a warning. Go and look at it, then answer in PenguinSlicer or on the printer's screen. |
+| PenguinSlicer is busy, took too long or stopped in the middle | Ask Claude to try again. If it was starting a print, have it look first whether the print has started. |
+| Something is not there, or Claude asked in a way PenguinSlicer does not take | Claude's work is kept for 7 days and a sliced file for 2 hours. Ask Claude to look at what there is, or to begin again. |
 
 ## The printer connector's window
 

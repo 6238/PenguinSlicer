@@ -26,12 +26,29 @@ export function supportsOn(plateConfiguration, profileValue) {
 // The plate the rules are judged on: the printable area's corners `min` and `max` and its
 // `height`, from the printer's profile (less what a raft lifts the instances), with the margin
 // and the spacing the supports or a raft ask for. `keep_clear`, only for a printer that has one,
-// holds the corners of the area of the plate the printer keeps clear.
+// holds the corners of the area of the plate the printer keeps clear. `by_part` ({ref: {supports,
+// lift}}) names the parts with settings of their own: whether each has supports, and how many
+// millimetres its raft lifts it (0 without one); `lift` is then what the plate's own raft lifts
+// the others, already off `height`.
 export const spacingOf = (supports, raft) => (supports ? SPACING_SUPPORTS_MM : raft ? SPACING_RAFT_MM : SPACING_MM);
-export function plateOf({ min, max, height, keep_clear }, supports, raft = false) {
-  const plate = { min, max, height, margin: MARGIN_MM, spacing: spacingOf(supports, raft), supports };
+export function plateOf({ min, max, height, keep_clear }, supports, raft = false, by_part = null, lift = 0) {
+  const plate = { min, max, height, margin: MARGIN_MM, spacing: spacingOf(supports, raft), supports, raft };
+  if (by_part) {
+    plate.by_part = Object.fromEntries(Object.entries(by_part).map(([ref, own]) => [ref, {
+      spacing: spacingOf(own.supports, own.lift > 0),
+      // to a millionth, so that the sums of a lift are not a hair off the plate's own figure
+      height: Math.round((height + lift - own.lift) * 1e6) / 1e6, raft: own.lift > 0,
+    }]));
+  }
   return keep_clear ? { ...plate, keep_clear: convexHull2d(keep_clear) } : plate;
 }
+
+// What the plate allows the instances of the part `ref`: {spacing, height, raft}, the part's own where
+// it has settings of its own. Between two instances the larger spacing holds.
+const allowed = (plate, ref) => (plate.by_part && Object.hasOwn(plate.by_part, ref) ? plate.by_part[ref] : plate);
+// The largest spacing any instance of the plate configuration asks for.
+export const widestSpacing = (plateConfiguration, plate) => (plate.by_part && plateConfiguration.instances.length
+  ? Math.max(...plateConfiguration.instances.map((i) => allowed(plate, i.ref).spacing)) : plate.spacing);
 
 // Whether the footprint `fp` (turnedFootprint) with its centre at (x, y) stays the margin, and
 // `more` millimetres beyond it, from the area the printer keeps clear.
@@ -126,8 +143,11 @@ export function placedOutlines(plateConfiguration, pointsByPart, cache = new Wea
 
 // The plate's problems, in the slice service's order: every instance across the margin, then
 // every instance too tall, then every pair too close (i < j). Each is {rule, instances} with
-// what the Layout step's messages need: `edges` crossed and the footprint's `size` (x, y) for
-// off_plate (no edge: it is only too near the area the printer keeps clear), `height` for too_tall, `distance` for too_close. An empty list passes.
+// its amounts in millimetres: for off_plate the `edges` crossed, `reach`, how far past the margin
+// inside each of them, by the edge's name, and the footprint's `size` (x, y) (no edge: it is only
+// too near the area the printer keeps clear); for too_tall its `height` and the `limit` for it, with
+// `raft` whether a raft is off that; for too_close the `distance` and the `need`ed one. An empty
+// list passes.
 // `parts` gives each part key its hull's corners (`points`), from which the footprints are
 // made, and its triangles (`positions`), from which the shadows are: the margin and the height
 // are judged on the footprint, the spacing between shadows (shadow.js).
@@ -139,31 +159,34 @@ export function checkPlate(plateConfiguration, parts, plate, cache = new WeakMap
   const problems = [];
   placed.forEach((p, i) => {
     const [x0, y0, x1, y1] = p.bounds;
-    const edges = [];
-    if (x0 < lo[0]) edges.push('left');
-    if (x1 > hi[0]) edges.push('right');
-    if (y0 < lo[1]) edges.push('front');
-    if (y1 > hi[1]) edges.push('back');
+    const reach = {};
+    if (x0 < lo[0]) reach.left = plate.min[0] + plate.margin - x0;
+    if (x1 > hi[0]) reach.right = x1 - (plate.max[0] - plate.margin);
+    if (y0 < lo[1]) reach.front = plate.min[1] + plate.margin - y0;
+    if (y1 > hi[1]) reach.back = y1 - (plate.max[1] - plate.margin);
+    const edges = Object.keys(reach);
     const instance = plateConfiguration.instances[i];
     const clear = clearOfCorner(turnedFootprint(instance, pointsByPart, cache), instance.x, instance.y, plate);
-    if (edges.length || !clear) problems.push({ rule: 'off_plate', instances: [i], edges, size: [x1 - x0, y1 - y0] });
+    if (edges.length || !clear) problems.push({ rule: 'off_plate', instances: [i], edges, reach, size: [x1 - x0, y1 - y0] });
   });
   placed.forEach((p, i) => {
-    if (p.height > plate.height + EPS_MM) problems.push({ rule: 'too_tall', instances: [i], height: p.height });
+    const { height: limit, raft } = allowed(plate, plateConfiguration.instances[i].ref);
+    if (p.height > limit + EPS_MM) problems.push({ rule: 'too_tall', instances: [i], height: p.height, limit, raft });
   });
-  const need = plate.spacing - EPS_MM;
+  const spacings = plateConfiguration.instances.map((i) => allowed(plate, i.ref).spacing);
+  const widest = widestSpacing(plateConfiguration, plate);
   // Each instance's shadow, worked out when a pair first needs it.
   const shadows = new Array(placed.length);
   const shadowAt = (i) => {
     if (!shadows[i]) {
       const instance = plateConfiguration.instances[i];
       const fp = turnedFootprint(instance, pointsByPart, cache);
-      shadows[i] = shadowOf(parts[instance.ref].positions, fp.turn, fp.matrix, fp.centre, instance.angle, plate.spacing, cache);
+      shadows[i] = shadowOf(parts[instance.ref].positions, fp.turn, fp.matrix, fp.centre, instance.angle, widest, cache);
     }
     return shadows[i];
   };
   // Sorted by their left edge, so that each instance is compared only with those that start
-  // within the spacing of its right edge.
+  // within the widest spacing of its right edge.
   const order = placed.map((_, i) => i).sort((a, b) => placed[a].bounds[0] - placed[b].bounds[0]);
   const pairs = [];
   for (let k = 0; k < order.length; k++) {
@@ -172,7 +195,10 @@ export function checkPlate(plateConfiguration, parts, plate, cache = new WeakMap
     for (let l = k + 1; l < order.length; l++) {
       const j = order[l];
       const b = placed[j];
-      if (b.bounds[0] - a.bounds[2] >= need) break;
+      if (b.bounds[0] - a.bounds[2] >= widest - EPS_MM) break;
+      const spacing = Math.max(spacings[i], spacings[j]);
+      const need = spacing - EPS_MM;
+      if (b.bounds[0] - a.bounds[2] >= need) continue;
       if (b.bounds[1] - a.bounds[3] >= need || a.bounds[1] - b.bounds[3] >= need) continue;
       // A footprint holds its shadow, and a coarse outline its footprint: far enough apart
       // either way is far enough. Only footprints nearer than the spacing have their shadows
@@ -181,7 +207,7 @@ export function checkPlate(plateConfiguration, parts, plate, cache = new WeakMap
       if (distance(a.hull, b.hull) >= need) continue;
       const ia = plateConfiguration.instances[i], ib = plateConfiguration.instances[j];
       const d = shadowDistance(shadowAt(i), ia.x, ia.y, shadowAt(j), ib.x, ib.y, need);
-      if (d < need) pairs.push({ rule: 'too_close', instances: i < j ? [i, j] : [j, i], distance: d });
+      if (d < need) pairs.push({ rule: 'too_close', instances: i < j ? [i, j] : [j, i], distance: d, need: spacing });
     }
   }
   pairs.sort((p, q) => p.instances[0] - q.instances[0] || p.instances[1] - q.instances[1]);

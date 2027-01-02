@@ -11,6 +11,7 @@ import * as O from './outage-sentences.js';
 import { NEWS_WINDOW_MS } from './page-constants.js';
 import * as T from './printer-sentences.js';
 import { timeOfDay } from './time-words.js';
+import { named } from './with-claude.js';
 
 export { faultLine, hintLine };
 
@@ -270,7 +271,7 @@ function printRows(printer, { time, answeredAt }) {
   const rows = [];
   // the figures are as of the last fresh word: the answer, or the last news of a print gone quiet
   const asOf = c.stale && known(c.stale_age_s) ? answeredAt - c.stale_age_s * 1000 : answeredAt;
-  const who = c.sender ? T.WHO(c.sender.name, c.sender.you) : null;
+  const who = c.sender ? named(T.WHO(c.sender.name, c.sender.you), c.sender) : null;
   const left = known(c.remaining_min) ? [[T.LABEL.timeLeft, hoursMinutes(c.remaining_min)], [T.LABEL.finish, time(asOf + c.remaining_min * 60_000)]] : [];
   const percent = known(c.percent) ? Math.floor(c.percent) : null;
   if (!c.from_penguinslicer) rows.push({ note: T.STARTED_AT_PRINTER });

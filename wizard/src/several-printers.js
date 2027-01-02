@@ -14,6 +14,7 @@ import * as T from './printer-sentences.js';
 import { nozzleWords } from './plate-target.js';
 import * as S from './sentences/send-sentences.js';
 import * as W from './sentences/settings-sentences.js';
+import { named } from './with-claude.js';
 
 const folded = (name) => String(name ?? '').normalize('NFKC').toLowerCase();
 
@@ -82,8 +83,9 @@ export function printerRowsOf(printers, catalog, { now = 0, answeredAt = now, of
     const { key, text } = wordOf(p, { now, answeredAt, offsetMin });
     const c = p.current;
     let line = p.printer_connector ? S.ROW_CONNECTOR(p.printer_connector.name) : null;
-    if (c && c.sender && known(c.remaining_min)) line = S.ROW_LEFT(T.WHO(c.sender.name, c.sender.you), hoursMinutes(c.remaining_min));
-    else if (c && c.sender) line = T.WHO(c.sender.name, c.sender.you);
+    const who = c && c.sender ? named(T.WHO(c.sender.name, c.sender.you), c.sender) : null;
+    if (who && known(c.remaining_min)) line = S.ROW_LEFT(who, hoursMinutes(c.remaining_min));
+    else if (who) line = who;
     const badge = badgeOf(p, { now, answeredAt, offsetMin, newsWindowMs, unpairedAt: null, seen });
     return { id: p.id, name: p.name, key, word: text, line, badge: badge ? badge.kind : null };
   };

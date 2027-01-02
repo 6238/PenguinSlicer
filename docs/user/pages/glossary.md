@@ -42,6 +42,13 @@ The catalog is PenguinSlicer's list of the filaments it can slice with and the
 Orca Slicer ships for Bambu Lab and Prusa printers. You pick from it when you add a filament or a printer type
 for download. See [Filaments and profiles](filaments-section.md#a-filaments-section).
 
+## Claude connection
+
+A Claude connection is the link between your account at Claude, Anthropic's AI assistant, and
+PenguinSlicer. With it Claude can print on your printers when you ask it to. You make one with a
+[connection code](glossary.md#connection-code), and see and end yours on the Claude screen of the
+[configuration area](glossary.md#configuration-area). See [Print with Claude](claude.md).
+
 ## configuration
 
 A configuration is a set of printers, filaments and profiles that the same people use, with the
@@ -56,6 +63,13 @@ The configuration area is the view where you edit the printers, filaments and pr
 [configuration](glossary.md#configuration) and see its [History](glossary.md#history). You open it with the gear
 at the top of the panel, and choose which of your configurations it shows in the bar at its top. See
 [The configuration area and the History](configuration-area.md).
+
+## connection code
+
+A connection code is the code PenguinSlicer shows for connecting Claude. You give it to Claude in a chat.
+It is good for 15 minutes and for one [Claude connection](glossary.md#claude-connection). It is not the
+[pairing code](glossary.md#pairing-code), which a printer connector shows. See
+[Print with Claude](claude.md#connect-claude).
 
 ## connection check
 

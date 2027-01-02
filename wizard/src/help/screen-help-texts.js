@@ -422,6 +422,64 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
     },
     "source": "861cb40ae2e8f2245bbd585b235e881165bccc20e08f77d6a314d2c339035e01"
   },
+  "config-claude": {
+    "title": "Claude",
+    "screens": [
+      "config:claude/connections"
+    ],
+    "blocks": [
+      {
+        "p": [
+          {
+            "text": "Here you connect Claude to PenguinSlicer, so that you can ask it in a chat to print, and you see and end the connections you made. They are yours alone, whichever configuration the bar names."
+          }
+        ]
+      },
+      {
+        "ul": [
+          [
+            {
+              "text": "Add PenguinSlicer in Claude by the address shown here."
+            }
+          ],
+          [
+            {
+              "text": "Press "
+            },
+            {
+              "bold": "Show a connection code"
+            },
+            {
+              "text": " and give Claude the code in a chat. It is good for 15 minutes and one connection. Give it to nobody else."
+            }
+          ],
+          [
+            {
+              "text": "Press "
+            },
+            {
+              "bold": "End"
+            },
+            {
+              "text": " on a connection to stop Claude at its next try. A print that is going goes on. Disconnect in Claude does not end it here."
+            }
+          ]
+        ]
+      },
+      {
+        "p": [
+          {
+            "text": "If Claude cannot send a design, allow PenguinSlicer's website in Claude's settings, as the page below describes."
+          }
+        ]
+      }
+    ],
+    "link": {
+      "text": "Read more: Print with Claude",
+      "href": "/docs/claude#connect-claude"
+    },
+    "source": "ae2ca50a9a81bb2269881edfc0c3576a6c8376e566a22900f386787df593b916"
+  },
   "config-connector": {
     "title": "A printer connector",
     "screens": [
