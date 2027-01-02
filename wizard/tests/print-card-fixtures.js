@@ -63,7 +63,7 @@ export async function setUp(example, { camera = fakeCamera(), change = {} } = {}
   };
   printerStatus.start();
   await clock.advance(0);
-  await t.show(example, change);
+  if (example) await t.show(example, change);
   return t;
 }
 export const labels = (w) => w.buttons.map((b) => [b.label, b.disabled]);

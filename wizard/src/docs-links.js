@@ -20,6 +20,8 @@ export const DOCS_LINKS = Object.freeze({
   modesWhere: '/docs/printer-models#turning-the-two-modes-on',
   // the models list, for a model no family holds
   models: '/docs/printer-models#which-models-penguinslicer-sends-to',
+  // connecting Claude, from the Claude screen
+  claude: '/docs/claude#connect-claude',
 });
 
 // Each family's section of the page on printer models, by the model names it holds.

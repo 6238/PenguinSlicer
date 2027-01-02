@@ -8,6 +8,7 @@
 //   groups        the user's Onshape groups from /api/me, [] before it is read
 //   configurations every configuration of the user's, [{id, name}] in the front server's order
 //                 (configurations.js), [] before /api/me is read
+//   claude        whether the user may use PenguinSlicer through Claude, from /api/me
 //   lastPrinters  the printer ids new parts start on, the first still listed: that of the user's
 //                 last accepted send, or, until the front server has one, this browser's own records
 //                 of before (opening.js)
@@ -103,6 +104,7 @@ export function createStore() {
     user: null,
     groups: [],
     configurations: [],
+    claude: false,
     lastPrinters: [],
     group: null,
     plateId: null,

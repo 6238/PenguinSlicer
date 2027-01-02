@@ -35,6 +35,7 @@ export const NEEDS_PAIRING = 'PenguinSlicer needs to be paired with a printer.';
 export const HOW_TO_PAIR = 'How to pair a printer';
 export const NOTHING_PRINTING = 'Nothing is printing.';
 export const YOU = 'you';
+export const YOU_FIRST = 'You';
 export const WHO = (name, you) => (you ? `${name} (you)` : name);
 export const STARTED_AT_PRINTER = 'Started at the printer, not from PenguinSlicer.';
 
@@ -54,6 +55,8 @@ export const ENDING = {
   stoppedBySomeone: (print, when) => `Someone stopped ${print} ${when}.`,
 };
 export const PRINT_OF = (name, you, description = null) => `${you ? 'your print' : `${name}'s print`}${description ? ` of ${description}` : ''}`;
+// The same for a print that was sent through Claude.
+export const PRINT_WITH_CLAUDE = (name, you, description = null) => `the print${description ? ` of ${description}` : ''} ${you ? 'you' : name} sent with Claude`;
 // A print started on the printer's screen, its end seen by the relay.
 export const ENDING_AT_PRINTER = {
   failed: (when) => `A print someone started on the printer's screen failed ${when}.`,
@@ -209,6 +212,8 @@ const CANNOT_BE_UNDONE = 'This cannot be undone.';
 export const STOP_PRINT_QUESTION = {
   yours: (description) => `Stop your print${description ? ` of ${description}` : ''}? ${CANNOT_BE_UNDONE}`,
   theirs: (name, description) => `Stop ${name}'s print${description ? ` of ${description}` : ''}? ${CANNOT_BE_UNDONE}`,
+  // `print` is PRINT_WITH_CLAUDE's
+  withClaude: (print) => `Stop ${print}? ${CANNOT_BE_UNDONE}`,
   atPrinter: `Stop the print that was started at the printer? ${CANNOT_BE_UNDONE}`,
   unnamed: `Stop this print? ${CANNOT_BE_UNDONE}`,
 };
@@ -224,6 +229,7 @@ export const LAST_PRINT_NOTE = (when) => `Your print finished ${when}.`;
 // own sentences.
 export const ENDED = {
   done: LAST_PRINT_NOTE,
+  doneWithClaude: (when) => `The print you sent with Claude finished ${when}.`,
   stoppedByYou: (when) => `Stopped by you ${when}.`,
   stoppedBy: (name, when) => `Stopped by ${name} ${when}.`,
   stoppedAtPrinter: (when) => `Stopped at the printer ${when}.`,
