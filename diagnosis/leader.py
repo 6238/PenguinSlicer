@@ -8,10 +8,11 @@ def handler(kind):
 ctypes.windll.kernel32.SetConsoleCtrlHandler(handler, 1)
 def tools():
     while True:
-        subprocess.run([r"C:\Windows\System32\route.exe", "print", "-4"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        subprocess.run([r"C:\Windows\System32\cmd.exe", "/d", "/c", "exit"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                        stderr=subprocess.DEVNULL, creationflags=flags)
 if flags is not None:
-    threading.Thread(target=tools, daemon=True).start()
+    for _ in range(4):
+        threading.Thread(target=tools, daemon=True).start()
 os.write(1, b"ready\n")
 sys.stdin.readline()
 os._exit(0)
