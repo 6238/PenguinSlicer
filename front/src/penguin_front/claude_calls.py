@@ -34,8 +34,9 @@ from .log import WITHHELD
 #: The most tool calls in hand at once (*proposed*; the front server has 100 threads), and the
 #: most of them one person's.
 IN_HAND, IN_HAND_OF_ONE = 30, 6
-#: The longest a call is held for a slice or a print to move on, and how often its state is asked.
-HOLD_S, ASK_EVERY_S = 45, 2
+#: The longest a call is held for a slice or a print to move on (how often its state is asked is the
+#: setting `claude_ask_s`).
+HOLD_S = 45
 #: The states of a slice that is still waited for (contracts/progress-report.md).
 GOING = frozenset({"queued", "running"})
 #: How often a call is made again on a plate that was changed meanwhile.
@@ -280,7 +281,7 @@ class Calls:
         wait, until = done.wait, call.began + HOLD_S
         seen = claude_following.seen_of(done.structured)
         while (left := until - self._clock.now()) > 0:
-            if self._clock.sleep(min(ASK_EVERY_S, left), self.stopping) or call.gone():
+            if self._clock.sleep(min(self._ctx["settings"].claude_ask_s, left), self.stopping) or call.gone():
                 break
             if wait["for"] == "print":
                 done = self._on_the_plate(call, {**call.arguments, "until": "now"})

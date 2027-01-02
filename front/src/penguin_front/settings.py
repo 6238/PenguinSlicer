@@ -132,6 +132,9 @@ class Settings:
     #: the page's own figure. Given, the front server writes it into the page it serves
     #: (pages.py).
     printer_poll_s: float | None = None
+    #: Seconds between two looks at a slice or a print that a tool call of Claude's waits for
+    #: (PENGUIN_CLAUDE_ASK_S).
+    claude_ask_s: float = 2.0
     #: The page's first wait before it tries a failed request again, or opens a closed progress
     #: stream again (PENGUIN_RETRY_FIRST_WAIT_S); None, the page's own figure. Given, the front
     #: server writes it into the page it serves (pages.py).
@@ -296,6 +299,7 @@ class Settings:
             relay_stale_after_s=_seconds(env, "PENGUIN_RELAY_STALE_AFTER_S", None),
             relay_rate_limits=_rate_limits(env, "PENGUIN_RELAY_RATE_LIMITS"),
             printer_poll_s=_seconds(env, "PENGUIN_PRINTER_POLL_S", None),
+            claude_ask_s=_seconds(env, "PENGUIN_CLAUDE_ASK_S", 2.0),
             retry_first_wait_s=_seconds(env, "PENGUIN_RETRY_FIRST_WAIT_S", None),
             loop_guard_times=_whole(env, "PENGUIN_LOOP_GUARD_TIMES", None, 1, 1000),
             cookie_key_previous=cookie_key_previous,

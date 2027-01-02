@@ -6411,6 +6411,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_LOG_GATHER_S` | unset: 5 s | unset |
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
+| `PENGUIN_CLAUDE_ASK_S` | 2: the seconds between two looks at a slice or a print that a tool call of Claude's waits for | unset |
 | `PENGUIN_RETRY_FIRST_WAIT_S` | unset: the page's 1 s | unset |
 | `PENGUIN_LOOP_GUARD_TIMES` (a whole number, 1 to 1,000; written into the page as `penguinslicer-loop-guard-times`, which multiplies the page's loop guard's ceilings; only a joined run gives it) | unset: the page's own ceilings | unset |
 | `PENGUIN_RELAY_RATE_LIMITS` (phase 5) | unset: the relay's own counts | unset |

@@ -34,7 +34,9 @@ def test_a_design_is_printed_through_claude_across_a_restart_of_the_front_server
     upload = claude.add_file(DESIGN.name, DESIGN.read_bytes())
     added, pictures = claude.use("add_parts", plate=plate, upload=upload)
     assert added["added"] and pictures, added
-    claude.use("choose_settings", plate=plate, printer=seen["name"], filament="PETG", profile="Structural")
+    chosen, _pictures = claude.use("choose_settings", plate=plate, printer=seen["name"], filament="PETG",
+                                   profile="Structural", as_designed="all")
+    assert not chosen["refused"] and all(part["own_settings"] for part in chosen["parts"]), chosen
     claude.use("arrange_plate", plate=plate, steps=[{"do": "arrange"}])
 
     # Sliced, and sent.
@@ -60,7 +62,7 @@ def test_a_design_is_printed_through_claude_across_a_restart_of_the_front_server
     simulated_printer.let_end()
     over = claude.follow(following, lambda _s: front_server.running.wait_for_event("delivery_ended"))
     ending = over["result"]["structuredContent"]["ending"]
-    assert (over["status"], ending["how"]) == ("completed", "finished"), over
+    assert (over["status"], ending["how"]) == ("completed", "done"), over
     assert list(simulated_printer.received().values()) == [sliced_file]
 
     # The whole of it can be read from the log, and no secret is there.

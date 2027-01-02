@@ -289,7 +289,8 @@ def page_files(folder):
 #: The page's loop guard (300 requests of one path a minute) would stop asks this frequent beside
 #: the page's others, so the run raises its ceilings twenty times (`PENGUIN_LOOP_GUARD_TIMES`).
 FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.5",
-                   "PENGUIN_PRINTER_POLL_S": "0.2", "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
+                   "PENGUIN_PRINTER_POLL_S": "0.2", "PENGUIN_CLAUDE_ASK_S": "0.1",
+                   "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
                    "PENGUIN_LOOP_GUARD_TIMES": "20",
                    "PENGUIN_RELAY_RATE_LIMITS": "syncs_per_minute=100000,status_per_minute=100000,"
                                                 "offers_per_address_per_minute=100000,"

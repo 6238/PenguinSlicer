@@ -98,6 +98,7 @@ prints under a hundred lines.
 | The page's batches of lines in Onshape's panel | 2 s | 0.05 s | front server, `PENGUIN_PANEL_LINES_S`, written into the page it serves |
 | The front server's gathering of the slice service's lines, which a stopping slice service waits for | 5 s | 0.05 s | front server, `PENGUIN_LOG_GATHER_S` |
 | The relay's hold of an idle connector's sync | 55 s | 0.5 s | front server, `PENGUIN_RELAY_HELD_WAIT_S` |
+| The front server's looks at a slice or a print that Claude waits for | 2 s | 0.1 s | front server, `PENGUIN_CLAUDE_ASK_S` |
 | The page's asks of the printer's status | 10 s | 0.2 s | front server, `PENGUIN_PRINTER_POLL_S`, written into the page it serves |
 | The page's first wait before it tries a failed request again or opens a closed progress stream again, as across a restart of the front server | 1 s, doubling | 0.05 s, doubling | front server, `PENGUIN_RETRY_FIRST_WAIT_S`, written into the page it serves |
 | The page's loop guard's ceilings (not a wait: raised because the intervals above make the page ask far more often than a person's page does) | 300 requests of one path, 60 messages, 300 lines of one kind a minute | twenty times those | front server, `PENGUIN_LOOP_GUARD_TIMES`, written into the page it serves |
