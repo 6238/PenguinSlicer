@@ -277,7 +277,9 @@ description says is believed. Nothing with part settings has been printed.
 ### A printer's warning is passed over only by a person
 
 A printer that stops on a warning, such as something on the build plate or a print that looks
-as if it is failing, waits for an answer. Claude reads the warning, its risk and what to do, can take a
+as if it is failing, waits for an answer. A new warning is news: it answers a waiting `see_print` at once.
+The answer tells Claude that the printer waits on a warning, and to tell the person so now, with the
+printer's own words and the risk, and to ask them to go and look at the printer. Claude reads the warning, its risk and what to do, can take a
 camera picture, can tell the person what it sees, can have the printer check again and can stop the
 print. It cannot choose **Ignore and continue**, whatever the person's approval setting in Claude and
 whatever it is told in the chat: going on can damage the printer, and a camera picture does not show
@@ -882,7 +884,7 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | A camera frame becomes a picture; a broken one is refused in bounded time | `front/tests/test_camera_still.py` | front |
 | Every tool has a title, a mark, a description within limits and inputs that are checked | `wizard/tests/engine/tool-list.test.js` | wizard |
 | Each tool gives the same outcome and words as the page for the same plate | `wizard/tests/engine/plate-tools.test.js`, `print-tools.test.js`, `configuration-tools.test.js` | wizard |
-| Claude cannot pass over a printer's warning, by its tool or by a request made for it | `wizard/tests/engine/print-tools.test.js`, `front/tests/test_acting_for.py` | wizard, front |
+| Claude is told of a printer's warning at once and to send the person to the printer, and cannot pass it over, by its tool or by a request made for it | `wizard/tests/engine/print-tools.test.js`, `front/tests/test_acting_for.py` | wizard, front |
 | Every button the wizard offers as a fix has a tool, and no fix holds text that people wrote | `wizard/tests/engine/fixes.test.js` | wizard |
 | Both sides of the engine's messages keep to the contract's examples | `wizard/tests/engine/messages.test.js`, `front/tests/test_claude_engine_process.py` | wizard, front |
 | A plate unused for 6 days opens with its parts | `wizard/tests/engine/opening.test.js` | wizard |
