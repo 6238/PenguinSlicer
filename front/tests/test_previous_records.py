@@ -40,6 +40,16 @@ RECORDS = {"configuration": "config/dev-group.json",
            "sliced_file": "sliced/dev-user/3f9a1c2b.json",
            # Written by hand to the form the first release with it writes.
            "last_printer": "last-printer/dev-user.json",
+           # Claude's, written by hand to the form of the Claude design's details, "Records".
+           "claude_user": "claude/users/dev-user.json",
+           "claude_code": "claude/codes/"
+                          "3e2b28222c3a4c517eac90e03cc8ba5e1226a6f56b458460efde0c02c988a14e.json",
+           "claude_code_of": "claude/code-of/dev-user.json",
+           "claude_plate": "claude/plates/dev-user/p1/plate.json",
+           "claude_upload": "claude/uploads/u1.json",
+           "claude_address": "claude/addresses/"
+                          "9f7161d3b0d31ea65e17e15dec7c07e877bcfe86cf3184c81481a1e84ebad25e.json",
+           "claude_following": "claude/followings/f1.json",
            "log_cursor": CURSOR,
            "newest_front_server": NEWEST}
 JOB = "3f9a1c2b"

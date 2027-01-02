@@ -162,12 +162,13 @@ def environ(tmp_path, **extra):
     return {name: value for name, value in settings.items() if value is not None}
 
 
-def front(tmp_path, clock, log=None, *, version=VERSION, relay_package=None, **extra):
-    """The front server's application on fresh folders, with the relay of `relay_package`
-    when one is given; `extra` as for `environ`."""
+def front(tmp_path, clock, log=None, *, version=VERSION, relay_package=None, claude_engine=None,
+          **extra):
+    """The front server's application on fresh folders, with the relay of `relay_package` and the
+    plate engine `claude_engine` when given; `extra` as for `environ`."""
     return create_app(Settings.from_environ(environ(tmp_path, **extra)), clock=clock,
                       log=log if log is not None else Lines(), version=version,
-                      relay_package=relay_package)
+                      relay_package=relay_package, claude_engine=claude_engine)
 
 
 def sign_in(client):

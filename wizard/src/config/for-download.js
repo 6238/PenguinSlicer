@@ -1,109 +1,24 @@
 // For download, at the foot of the Printers section, and the task Add a printer type for download
 // (the wider profile catalog's design, "In the configuration area", and details, "Add a printer type
-// for download" and "Words"; several printers' details, "The Printers section"). A printer type for
-// download is an entry {printer, nozzle_flow} of the configuration's `download_printers`: the Orca
-// printer profile's name (the model and the nozzle's size) and the flow of the nozzle a new plate
-// starts with; at most one for each printer type. The catalog's rows are `catalog.printers` of the
-// table of settings in format 2 (printer-type.js reads them the same way).
+// for download" and "Words"; several printers' details, "The Printers section"), drawn in the area's
+// host (src/config/sections.js). What the rows, the menus and the two saves are is download-types.js's.
 //
 // The Printers section's screens are unit 2W2's: the area draws this part after its list
 // (withForDownload), so neither unit edits the other's files.
-import { nozzlesOf, printerTypeAndNozzle } from '../printer-type.js';
 import { el } from '../panel/telling.js';
+import { addChoices, allAdded, downloadAddition, downloadRemoval, downloadRows, rowsOf } from './download-types.js';
 import { HOST_METHODS } from './sections.js';
 import {
   DOWNLOAD_ADD, DOWNLOAD_ADD_LINE, DOWNLOAD_ADD_TASK, DOWNLOAD_ALL_ADDED, DOWNLOAD_FLOW, DOWNLOAD_FLOW_HIGH,
-  DOWNLOAD_FLOW_STANDARD, DOWNLOAD_LOST, DOWNLOAD_MODEL, DOWNLOAD_NO_LONGER_OFFERED, DOWNLOAD_NONE, DOWNLOAD_NOZZLE,
-  DOWNLOAD_REMOVE, DOWNLOAD_REMOVE_ASK, DOWNLOAD_TAKEN, FOR_DOWNLOAD, FORM_CANCEL, FORM_SAVING, PRINTER_TYPE_AND_NOZZLE,
+  DOWNLOAD_FLOW_STANDARD, DOWNLOAD_MODEL, DOWNLOAD_NONE, DOWNLOAD_NOZZLE,
+  DOWNLOAD_REMOVE, DOWNLOAD_REMOVE_ASK, FOR_DOWNLOAD, FORM_CANCEL, FORM_SAVING,
   millimetres,
 } from '../sentences/config-sentences.js';
 
+export { addChoices, allAdded, downloadRows, entryOf, modelOfPrinter, offeredModels, withAdded, withRemoved } from './download-types.js';
+
 // The screen of the task, among the Printers section's screens.
 export const ADD_DOWNLOAD_SCREEN = 'add_download';
-const PREFERRED_DIAMETER_MM = 0.4;
-const FLOW_ORDER = ['standard', 'high_flow'];
-
-const rowsOf = (printers) => (Array.isArray(printers) ? printers.filter((p) => p && typeof p === 'object') : []);
-const entriesOf = (list) => (Array.isArray(list) ? list.filter((e) => e && typeof e === 'object') : []);
-const nozzleOfName = (printer) => {
-  const found = typeof printer === 'string' ? printer.match(/^(.*?)\s+(\d+(?:\.\d+)?) nozzle$/) : null;
-  return found ? { model: found[1], diameter_mm: Number(found[2]) } : { model: String(printer ?? ''), diameter_mm: null };
-};
-
-// The model an Orca printer profile names: the catalog's, else its name before the nozzle's size.
-export function modelOfPrinter(printer, catalogPrinters) {
-  const row = rowsOf(catalogPrinters).find((p) => p.name === printer);
-  return row && typeof row.model === 'string' ? row.model : nozzleOfName(printer).model;
-}
-
-// The rows under "For download": {model, printer, nozzle_flow, text, note}, the note null, or
-// {kind: 'muted', text} for a printer type no longer offered, {kind: 'amber', text} for one the
-// catalog lost.
-export function downloadRows(downloadPrinters, catalogPrinters) {
-  return entriesOf(downloadPrinters).map(({ printer, nozzle_flow }) => {
-    const row = rowsOf(catalogPrinters).find((p) => p.name === printer && p.nozzle_flow === nozzle_flow);
-    const named = nozzleOfName(printer);
-    const model = row ? row.model : modelOfPrinter(printer, catalogPrinters);
-    const diameter = row ? row.nozzle_diameter_mm : named.diameter_mm;
-    const text = diameter === null ? model : PRINTER_TYPE_AND_NOZZLE(model, diameter, nozzle_flow);
-    let note = null;
-    if (!row) note = { kind: 'amber', text: DOWNLOAD_LOST };
-    else if (row.offered === false) note = { kind: 'muted', text: DOWNLOAD_NO_LONGER_OFFERED };
-    return { model, printer, nozzle_flow, text, note };
-  });
-}
-
-// The printer types PenguinSlicer offers, by name: each with an offered nozzle.
-export function offeredModels(catalogPrinters) {
-  const models = new Set(rowsOf(catalogPrinters).map((p) => p.model).filter((m) => typeof m === 'string' && m));
-  return [...models].filter((m) => nozzlesOf(catalogPrinters, m).length > 0).sort((a, b) => a.localeCompare(b));
-}
-
-const modelsThere = (downloadPrinters, catalogPrinters) => new Set(entriesOf(downloadPrinters).map((e) => modelOfPrinter(e.printer, catalogPrinters)));
-
-// Whether For download holds every printer type the catalog offers.
-export function allAdded(downloadPrinters, catalogPrinters) {
-  const there = modelsThere(downloadPrinters, catalogPrinters);
-  return offeredModels(catalogPrinters).every((m) => there.has(m));
-}
-
-// The task's menus for a choice {model?, diameter_mm?, flow?}: the offered models, the model (the
-// first not yet there when none is chosen), its sizes, the size (0.4 mm when it has one), the
-// flows when the size has both (null hides Flow), the flow, the refusal of a printer type already
-// there, and the entry Add saves (null while refused).
-export function addChoices(catalogPrinters, downloadPrinters, choice = {}) {
-  const models = offeredModels(catalogPrinters);
-  const there = modelsThere(downloadPrinters, catalogPrinters);
-  const model = models.includes(choice.model) ? choice.model : (models.find((m) => !there.has(m)) ?? models[0] ?? null);
-  const nozzles = nozzlesOf(catalogPrinters, model);
-  const sizes = [...new Set(nozzles.map((n) => n.diameter_mm))];
-  const diameter_mm = sizes.includes(choice.diameter_mm) ? choice.diameter_mm : (sizes.includes(PREFERRED_DIAMETER_MM) ? PREFERRED_DIAMETER_MM : sizes[0] ?? null);
-  const ofSize = FLOW_ORDER.filter((f) => nozzles.some((n) => n.diameter_mm === diameter_mm && n.flow === f));
-  const flow = ofSize.includes(choice.flow) ? choice.flow : ofSize[0] ?? null;
-  const refusal = model !== null && there.has(model) ? DOWNLOAD_TAKEN(model) : null;
-  const found = model === null || diameter_mm === null ? null : printerTypeAndNozzle(catalogPrinters, model, { diameter_mm, flow });
-  const entry = refusal === null && found && found.printer ? { printer: found.printer, nozzle_flow: found.nozzle_flow } : null;
-  return { models, model, sizes, diameter_mm, flows: ofSize.length > 1 ? ofSize : null, flow, refusal, entry };
-}
-
-// The differences with `entry` under For download, in place of any entry of its printer type.
-export function withAdded(differences, entry, catalogPrinters) {
-  const model = modelOfPrinter(entry.printer, catalogPrinters);
-  const kept = entriesOf(differences.download_printers).filter((e) => modelOfPrinter(e.printer, catalogPrinters) !== model);
-  return { ...differences, download_printers: [...kept, { printer: entry.printer, nozzle_flow: entry.nozzle_flow }] };
-}
-
-// The differences without the entry of the printer type `model`.
-export function withRemoved(differences, model, catalogPrinters) {
-  return { ...differences, download_printers: entriesOf(differences.download_printers).filter((e) => modelOfPrinter(e.printer, catalogPrinters) !== model) };
-}
-
-// The entry of the printer type `model` in a merged configuration, or undefined.
-export function entryOf(configuration, model, catalogPrinters) {
-  return entriesOf(configuration && configuration.download_printers).find((e) => modelOfPrinter(e.printer, catalogPrinters) === model);
-}
-
-// ---- drawing, in the area's host (src/config/sections.js)
 
 const catalogOf = (host) => {
   const table = host.context.store.get().settingsTable;
@@ -143,11 +58,7 @@ export function drawForDownload(host, into, { section = 'printers' } = {}) {
         const yes = button(DOWNLOAD_REMOVE, 'cfg-b danger', async () => {
           yes.disabled = true;
           yes.textContent = FORM_SAVING;
-          const saved = await configuration.save({
-            apply: (d) => withRemoved(d, row.model, catalog),
-            line: { what: 'download_printer', how: 'removed', name: row.model, printer: row.printer, nozzle_flow: row.nozzle_flow },
-            item: (c) => entryOf(c, row.model, catalog), itemName: row.model, onItem: false,
-          });
+          const saved = await configuration.save(downloadRemoval(row, catalog));
           if (!saved) { asking = null; draw(); }
         });
         acts.append(yes, button(FORM_CANCEL, 'cfg-b', () => { asking = null; draw(); }));
@@ -220,17 +131,7 @@ export function drawAddDownload(host, params = {}, { section = 'printers', secti
     dirty: () => false,
     valid: () => Boolean(now && now.entry),
     revert: () => { choice = {}; draw(); },
-    save: () => {
-      const catalog = catalogOf(host);
-      const entry = now.entry;
-      const model = modelOfPrinter(entry.printer, catalog);
-      return configuration.save({
-        apply: (d) => withAdded(d, entry, catalog),
-        line: { what: 'download_printer', how: 'added', name: model, printer: entry.printer, nozzle_flow: entry.nozzle_flow },
-        item: null, itemName: model, onItem: true,
-        then: { section, screen: null },
-      });
-    },
+    save: () => configuration.save({ ...downloadAddition(now.entry, catalogOf(host)), then: { section, screen: null } }),
   });
 }
 

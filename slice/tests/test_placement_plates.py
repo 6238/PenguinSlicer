@@ -1,7 +1,7 @@
 """The shared set of plates for the two placement checks (contracts/plate-configuration.md,
 "Shared plates for the placement checks"): the slice service's placement check gives every
 plate's expected answer, and the set is exactly what scripts/make_placement_parts.py (the
-nineteen plates of parts standing apart and the posts) and contracts/scripts/make_nesting_plates.py (the eight
+twenty-three plates of parts standing apart and the posts) and contracts/scripts/make_nesting_plates.py (the eight
 plates of nested parts and their three parts) write.
 
 Each plate goes through the slice service's front door, as any plate does: its parts are
@@ -64,6 +64,12 @@ EXPECTED = {
     "rotation-pass.json": {"accepted": True},
     "rotation-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
                            "other_instance": "Spacer #1"},
+    "part-supports-pass.json": {"accepted": True},
+    "part-supports-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
+                                "other_instance": "Spacer #1"},
+    "part-raft-pass.json": {"accepted": True},
+    "part-raft-fail.json": {"code": "slice.placement_too_close", "instance": "Post-340 #1",
+                            "other_instance": "Spacer #1"},
     # The plates of nested parts (contracts/scripts/make_nesting_plates.py): each passing one
     # fails if footprints are measured, the failing overhang passes if first layers are.
     "nested-pass.json": {"accepted": True},
@@ -83,6 +89,7 @@ NESTED = sorted(name for name in PLATES if name.split("-")[0] in ("nested", "rin
 FIGURES = {"margin": plate.MARGIN_MM, "keep-clear": plate.MARGIN_MM,
            "spacing": plate.SPACING_MM, "spacing-supports": plate.SPACING_SUPPORTS_MM,
            "spacing-raft": plate.SPACING_RAFT_MM, "angle": plate.SPACING_MM, "rotation": plate.SPACING_MM,
+           "part-supports": plate.SPACING_SUPPORTS_MM, "part-raft": plate.SPACING_RAFT_MM,
            "nested": plate.SPACING_MM,
            "nested-supports": plate.SPACING_SUPPORTS_MM, "ring": plate.SPACING_MM, "overhang": plate.SPACING_MM}
 PRINTABLE = {"min": (0.0, 0.0), "max": (340.0, 320.0), "height": 340.0}     # the default set's H2S
@@ -215,15 +222,17 @@ class TestTheSet:
         # over the default set, but for the plates that need a printer that keeps a corner clear
         assert {"printer", "nozzle_flow", "filament", "process"} & set(configuration) == (
             {"printer", "nozzle_flow", "filament", "process"} if name.startswith("keep-clear") else set())
-        raft = {"raft_layers"} if "-raft-" in name else set()
+        raft = {"raft_layers"} if "-raft-" in name and not name.startswith("part-") else set()
         height = {"raft_contact_distance", "initial_layer_print_height", "layer_height", "support_top_z_distance"}
         assert set(configuration["overrides"]) == {"enable_support"} | raft | (
             height if name.startswith("height-raft") else set())
         for value in (configuration["plate_id"], configuration["submission_id"]):
             assert re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value)
         files = file_of_hash()
-        for part in configuration["parts"].values():
-            assert list(part) == contract_fields("### A part in phase 2")
+        for ref, part in configuration["parts"].items():
+            own = name.startswith("part-") and ref == "spacer"
+            assert list(part) == [field for field in contract_fields("### A part in phase 2")
+                                  if field != "overrides" or own]
             assert part["units"] == "mm" and part["sha256"] in files
         for part in configuration["parts"].values():
             assert isinstance(part["name"], str) and part["name"]
@@ -385,7 +394,7 @@ class TestThePlacementCheck:
         """Each failing plate is its passing plate with one instance moved, and the supports
         plates differ from the plain ones only in enable_support and the distance."""
         for rule in ("margin", "keep-clear", "spacing", "spacing-supports", "angle", "rotation", "height", "nested",
-                     "nested-supports", "ring", "overhang"):
+                     "nested-supports", "ring", "overhang", "part-supports", "part-raft"):
             passing = load(f"{rule}-pass.json")["plate_configuration"]
             failing = load(f"{rule}-fail.json")["plate_configuration"]
             for key in ("overrides",):

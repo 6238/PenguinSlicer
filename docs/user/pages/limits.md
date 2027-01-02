@@ -111,5 +111,8 @@ These are not limits you plan around, but you may see them in a message:
 - The pairing code a printer connector shows is good for 15 minutes; it shows a new one when the
   old one runs out.
 - PenguinSlicer counts a printer connector as offline when it has not heard from it for 2 minutes.
+- The code that connects Claude is good for 15 minutes, and you can ask for 10 in an hour. What Claude
+  works on for you is kept for 7 days after it was last used, the newest 20 of them. The limits above hold
+  for Claude too. See [Print with Claude](claude.md#limits).
 - When PenguinSlicer's server is slow or cannot be reached, PenguinSlicer retries by itself, waiting
   from 1 second up to 1 minute between tries, and says so on the line under the step tabs.

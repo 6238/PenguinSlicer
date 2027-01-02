@@ -37,7 +37,7 @@ The front server offers `GET /api/printers` and the six writes and the fetch of 
 three values of several printers, checks each body and id before the relay is called (`400`
 `front.bad_request`), passes a send's `printer` on, keeps `GET /api/printer` for pages of
 before, and answers `POST` and `DELETE /api/printer/pairing` `404` `front.no_such_request`.
-An addition's and a connection change's typed values, and the three values fetched, are held for the rest of their request (`_hold`), so that no line of the log
+An addition's and a connection change's typed values, and the three values fetched, are held for the rest of their request (`hold`), so that no line of the log
 and nothing sent to Sentry carries them, a failure's trace included.
 """
 
@@ -50,6 +50,7 @@ from flask import Response, g, request
 from penguin_delivery_relay import PRUSA_MODELS
 
 from . import asking, sliced, streams
+from .acting import acting_now, via_now
 from .answers import json_body
 from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .context import context
@@ -70,6 +71,8 @@ _ANSWERED_BY_THE_RECORD = ("stored", "expired", "failed", "lost")
 
 
 def register(app):
+    # Also without a relay: Claude's sign-in holds its codes and tokens (claude_signin.py).
+    app.teardown_request(_release_held)
     if app.extensions["penguin_front"]["relay"] is None:
         return
     app.add_url_rule("/api/printer", "printer_status", status, methods=["GET"])
@@ -94,7 +97,6 @@ def register(app):
                      methods=["POST"])
     app.add_url_rule("/api/printer/connection-change", "printer_connection_change",
                      connection_change, methods=["POST"])
-    app.teardown_request(_release_held)
 
 
 def _register_several(app):
@@ -122,7 +124,7 @@ def _register_several(app):
 
 # Values the request holds: never in a line, never in Sentry.
 
-def _hold(values):
+def hold(values):
     """Hold `values` (a callable giving texts) in this request's thread for the rest of the
     request: no line the log writes (`log.withholding`) and nothing Sentry is sent
     (`sentry.holding`) carries any of them, the error line and a failure's trace included.
@@ -148,7 +150,8 @@ def asker():
     identity = signed_in()
     group = current_group(identity)
     return context()["relay_package"].Asker(user_key=identity.user_id,
-                                            user_name=identity.user_name, group=group)
+                                            user_name=identity.user_name, group=group,
+                                            **via_now())
 
 
 def _every_configuration():
@@ -370,6 +373,10 @@ def warning_answer():
     if body.get("answer") not in WARNING_ANSWERS:
         raise FrontError("front.bad_request",
                          "the body's 'answer' is neither 'try_again' nor 'ignore'")
+    if body["answer"] == "ignore" and acting_now() is not None:
+        # Going on in spite of a warning is a person's to choose (the Claude design, "A printer's
+        # warning is passed over only by a person"), so no fault of a tool can send it.
+        raise FrontError("front.no_such_request", "ignore is not asked for a person")
     return answered(call("answer_warning", who, body["print"], body["warning"], body["answer"]))
 
 
@@ -436,7 +443,7 @@ def connection_change():
     writes holds any part of `values`."""
     who = asker()
     printer, values, change, age = _connection_change_body()
-    _hold(lambda: values.values())
+    hold(lambda: values.values())
     try:
         return answered(call("connection_change", who, printer, values, change, age))
     except ValueError:
@@ -748,7 +755,7 @@ def printer_add():
     """`POST /api/printer/printers`: `{"connector", "name", "kind"?, "model"?, "values",
     "addition"}`, `values` the three of the kind (`ADDITION_VALUES`), which is `bambu` when left
     out, `model` of a Prusa alone, one of the relay's (a page of before names none). The
-    three values are held for the rest of the request (`_hold`), so that no line and nothing
+    three values are held for the rest of the request (`hold`), so that no line and nothing
     sent to Sentry carries them."""
     who = asker()
     body = _fields(json_body(), ("connector", "name", "values", "addition"), ("kind", "model"))
@@ -761,7 +768,7 @@ def printer_add():
     if not (isinstance(values, dict) and values.keys() == set(names)):
         raise FrontError("front.bad_request",
                          f"the body's 'values' is not an object of exactly {', '.join(names)}")
-    _hold(lambda: [v for v in values.values() if isinstance(v, str)])
+    hold(lambda: [v for v in values.values() if isinstance(v, str)])
     _short_values(values)
     connector = _id(body["connector"], CONNECTOR_ID, "body's 'connector'")
     addition = _id(body["addition"], ADDITION_ID, "body's 'addition'")
@@ -796,13 +803,13 @@ def printer_remove(printer):
 def printer_values(printer):
     """`GET /api/printer/printers/<id>/values`: the three values of the printer's kind for its
     screen, from the relay, never retried. Held from the relay's answer
-    to the request's end (`_hold`), so that no line and nothing sent to Sentry carries them;
+    to the request's end (`hold`), so that no line and nothing sent to Sentry carries them;
     the answer carries `Cache-Control: no-store`, as every answer of the front server does."""
     who = asker()
     _id(printer, PRINTER_ID, "printer's id")
     answer = call("printer_values", who, printer)
     if answer.status < 300 and isinstance(answer.body, dict):
-        _hold(lambda: [answer.body.get(name) for names in ADDITION_VALUES.values()
+        hold(lambda: [answer.body.get(name) for names in ADDITION_VALUES.values()
                        for name in names])
     return answered(answer)
 

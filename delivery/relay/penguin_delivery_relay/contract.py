@@ -57,6 +57,21 @@ class Asker:
     user_key: str
     user_name: str
     group: str
+    #: By what means the user asked, `claude`; None: on the page.
+    via: Optional[str] = None
+
+
+def person(asker):
+    """An asker as a record keeps them: `{"user_key", "name"}`, and `via` when it was not on
+    the page, so that a record of the page's stays as a relay of before writes it."""
+    return {'user_key': asker.user_key, 'name': asker.user_name,
+            **({} if asker.via is None else {'via': asker.via})}
+
+
+def via_of(found):
+    """`{"via": …}` of a person in a record, or `{}`: what an answer showing them gains."""
+    via = found.get('via') if isinstance(found, dict) else None
+    return {'via': via} if isinstance(via, str) else {}
 
 
 @dataclass(frozen=True)

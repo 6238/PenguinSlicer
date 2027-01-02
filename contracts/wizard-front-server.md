@@ -57,6 +57,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The user documentation](#the-user-documentation)
 - [Prusa printers](#prusa-printers)
 - [Choosing a printer](#choosing-a-printer)
+- [Claude connections](#claude-connections)
 
 ## The requests at a glance
 
@@ -76,6 +77,9 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/signed-out` | The plain page after signing out | 3 |
 | `GET` | `/api/me` | The signed-in user, their groups, their configurations and the printer they last sent to | 2 |
 | `GET` | `/api/configurations` | Every configuration of the user, each with its printer types for download ([Choosing a printer](#choosing-a-printer)) | choosing a printer |
+| `GET` | `/api/claude` | The address for Claude, whether a connection code is good, and the user's Claude connections ([Claude connections](#claude-connections)) | Claude |
+| `POST` | `/api/claude/code` | A new connection code | Claude |
+| `DELETE` | `/api/claude/connections/<id>` | End a Claude connection | Claude |
 | `GET` | `/api/configuration` | The current group's configuration; with `?shape=new` (stage 1), the merged configuration and its differences | 2 |
 | `PUT` | `/api/configuration` | Save the current group's configuration: from stage 1, its differences in format 2 | 2 |
 | `GET` | `/api/configuration/history` | The history's entries, newest first | stage 1 |
@@ -2911,7 +2915,7 @@ without `file_name`: neither a file's contents nor its name reach the log.
 
 **Storage** in the state bucket, kind `configuration_history`, format 1, under
 `config-history/<group>/`: `<entry>.json`, the head (`format`, `entry`, `at`, `user`
-`{"id", "name"}`, `kind` `"save"` or `"printers"`, `revision`, `based_on` and
+`{"id", "name", "via"?}`, `kind` `"save"` or `"printers"`, `revision`, `based_on` and
 `default_version` for a save, `put_back` or `null`, `from_file` `{"group", "entry"}` or absent,
 `lines`, at most 50 then `{"what": "more", "count": n}`; at most 16 kB);
 `<entry>.document.json`, the differences as saved, for every save; `<entry>.unusable`, an
@@ -2940,7 +2944,7 @@ the page shows a `what` it does not know as "Changed <section>.". `id` is held b
 default's `changes` only.
 
 **`GET /api/configuration/history`** ([configuration-history.json](examples/wizard-front/configuration-history.json)):
-`{"entries": [{"entry", "at", "by": {"name"}, "kind", "put_back", "has_document", "lines"}]}`,
+`{"entries": [{"entry", "at", "by": {"name", "via"?}, "kind", "put_back", "has_document", "lines"}]}`,
 newest first, every kept entry and PenguinSlicer's entries; it reads heads only. The example
 shows the shape only: its PenguinSlicer entry of 2026-12-14 sits below a first head of
 2026-12-15, which the rule above does not show.
@@ -3577,3 +3581,50 @@ request.
 | Code | Status | On | `retryable` | Example |
 |---|---|---|---|---|
 | `delivery.printer_moved` | (a delivery job's final report) | Its printer's connector was moved to another configuration; `detail` `not_started`, `starting` or `printing`, as for `delivery.printer_removed`. The print itself goes on | false | [printer-delivery-printer-moved.json](examples/wizard-front/printer-delivery-printer-moved.json) |
+
+## Claude connections
+
+Fixed by [the design of Claude printing](../docs/specs/2027-01-01-claude-prints-design.md). What Claude
+itself asks is in [Claude and the front server](claude.md).
+
+`GET /api/me` has `claude`, true, for a user who may use PenguinSlicer through Claude
+([me-claude.json](examples/wizard-front/me-claude.json)). Left out: the user may not, and the page shows
+nothing of it. To such a user the three requests below are `404` `front.no_such_request`.
+
+They act for no configuration, and need the cookie and the wizard's mark as every request does.
+
+| Request | Answer |
+|---|---|
+| `GET /api/claude` | `200` ([claude.json](examples/wizard-front/claude.json); none yet, [claude-none.json](examples/wizard-front/claude-none.json); while a code is good, [claude-code-shown.json](examples/wizard-front/claude-code-shown.json)). `address`: the address for Claude. `code`: `{"good_until"}` while the user has a connection code that is good and not used, else `null`; the code itself is never in this answer. `connections`, the newest first |
+| `POST /api/claude/code` ([claude-code-request.json](examples/wizard-front/claude-code-request.json)) | `201` `{"code", "good_until"}` ([claude-code.json](examples/wizard-front/claude-code.json)): a new connection code, in this answer alone. It is good for 15 minutes and for one use, and the one before is no longer good. `time_zone` is the browser's, by name; another form is `400` `front.bad_request`. The eleventh within an hour is `429` `front.too_many_requests` |
+| `DELETE /api/claude/connections/<id>` | `204`, also when the user has none of that id. Claude's next call is refused. A print that is going goes on |
+
+Any of them is `503` `front.state_bucket_unreachable` when the state bucket does not answer.
+
+A connection is `{"id", "client", "made_at", "last_used_at", "ended"}`:
+
+| Field | What it holds |
+|---|---|
+| `client` | `claude` or `claude_code`; the page shows another as Claude |
+| `made_at`, `last_used_at` | Times. `last_used_at` is right to about an hour |
+| `ended` | `null`, or `{"at", "why"}` for a connection that ended by itself, which stays on the list for seven days. `why` is `reused`: a renewal token of it was used a second time |
+
+A repeat of `POST /api/claude/code` whose answer was lost makes another code. While a code is shown, the
+page asks `GET /api/claude` every 2 seconds and takes the code off when the list has a connection that
+was not there before.
+
+### What was asked through Claude
+
+`via`, with the value `claude`, stands beside the `name` of a user who did something through Claude. Left
+out, it was done on the page. A page of before passes it over. It may be in:
+
+- `current.sender`, `last_print.sender` and `last_ending.sender` of the printer object
+  ([printer-printing-claude.json](examples/wizard-front/printer-printing-claude.json)), and the sender of a
+  delivery job
+- a `stopped_by` whose `kind` is `user`
+  ([printer-delivery-stopped-through-claude.json](examples/wizard-front/printer-delivery-stopped-through-claude.json))
+- the `by` of a print stop and of an answer to a printer's warning
+- the `by` of an entry of the history
+  ([configuration-history-claude.json](examples/wizard-front/configuration-history-claude.json))
+
+What is asked through Claude is counted apart from the page's requests, each limit with the same figure.

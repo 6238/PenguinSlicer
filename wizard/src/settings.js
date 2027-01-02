@@ -23,6 +23,12 @@
 // the plate's catalog filament, Orca's printer profile and flow (`setFilamentValues`, which advanced
 // settings calls with what it read); "nil", someone else's value, is taken where the entry allows it.
 // The plate configuration takes the plate's filament changes apart from its others (splitChanges).
+//
+// A part may have changes of its own, in the same form, kept with the part in the stored plate
+// (`changes`, and `raft_sets` beside them) and read from there at every use: a value of the part's
+// takes the place of the plate's for that part. One equal to the plate's is kept as it was given, so
+// that the plate's may change under it. Only a setting the table marks `for_one_part` can be a part's.
+// They go whenever the plate's own changes go (clear). `part` is the part's key, `<sha256>.<units>`.
 import { RAFT, RAFT_GAP, RAFT_LAYERS, TREE_TIP, adhesionOf, hasRaft, tipNeeded } from './bed-adhesion.js';
 import {
   ADVANCED_NIL_LABELS, CHANGES_BOX_TITLE, IN_ADVANCED_SETTINGS, PROFILE_CLEARS, SETTING_UNIT_WORDS, settingRefused,
@@ -49,6 +55,10 @@ export const quickFor = (name) => QUICK.find((q) => q.name === name || q.also ==
 // What Raft sets beside its layers, unless the user or the profile did.
 const RAFT_SETS = [RAFT_GAP, TREE_TIP];
 const SUPPORTS_ON = { name: 'support_type', value: 'tree(auto)' };
+
+const NOT_FOR_ONE_PART = 'cannot be set for one part: it applies to everything printed together';
+const NOT_FOR_ONE_PART_TODO = 'Set it for all the parts.';
+const partKeyOf = (part) => `${part.sha256}.${part.units}`;
 
 // The forms of a number, as the slice service checks them: ASCII digits only.
 const DECIMAL = '-?[0-9]+(?:\\.[0-9]+)?';
@@ -271,6 +281,7 @@ export function createSettings({ store, storage }) {
   let raftSets = [];             // the settings whose value Raft gives, of RAFT_SETS (followRaft)
   let resumed = false;
   let pending = false;
+  let answered = null;           // the parts' own changes as last told, as JSON
   const listeners = new Set();
   let byName = { table: null, map: new Map(), kinds: new Map() };
   let filamentAnswer = null;     // {key, body}: GET /api/filament-values' answer and what it was asked for
@@ -372,11 +383,40 @@ export function createSettings({ store, storage }) {
     });
   }
 
+  // ---- the parts' own changes, in the stored plate's parts
+  const storedParts = () => (store.get().plateId ? storage.plate()?.parts ?? [] : []);
+  const textsOf = (stored) => Object.fromEntries(Object.entries(isObject(stored) ? stored : {}).filter(([, v]) => typeof v === 'string'));
+  // A part's own changes and which of them its raft gives: {changes, sets}, empty for a part with none.
+  function ownOf(part) {
+    const stored = storedParts().find((p) => partKeyOf(p) === part);
+    return { changes: textsOf(stored?.changes), sets: RAFT_SETS.filter((name) => Array.isArray(stored?.raft_sets) && stored.raft_sets.includes(name)) };
+  }
+  const partsOwn = () => storedParts().filter((p) => p.changes).map((p) => [partKeyOf(p), p.changes, p.raft_sets ?? []]);
+  const partValue = (part, name) => { const own = ownOf(part).changes; return Object.hasOwn(own, name) ? own[name] : value(name); };
+  const forOnePart = (name) => kindOf(name) === 'print' && entryOf(name).for_one_part === true;
+  // The stored parts with `work({changes, sets}, part)` done on each that `which` accepts; a part left
+  // without changes of its own is stored as one that never had any. Written only when something moved.
+  function writeParts(work, which = (p) => isObject(p.changes)) {
+    const parts = storedParts();
+    const next = parts.map((p) => {
+      if (!which(p)) return p;
+      const own = ownOf(partKeyOf(p));
+      work(own, p);
+      const { changes: _c, raft_sets: _r, ...rest } = p;
+      return Object.keys(own.changes).length ? { ...rest, changes: own.changes, ...(own.sets.length ? { raft_sets: own.sets } : {}) } : rest;
+    });
+    if (JSON.stringify(next) === JSON.stringify(parts)) return false;
+    storage.update({ parts: next });
+    return true;
+  }
+  const clearParts = () => writeParts((own) => { own.changes = {}; own.sets = []; });
+
   let published = '[]';
   function tell() { for (const listener of listeners) listener(); }
   function publish() {
     const now = lines();
     published = JSON.stringify(now);
+    answered = JSON.stringify(partsOwn());
     store.set({ plate: { changes: now } });
     tell();
   }
@@ -388,7 +428,7 @@ export function createSettings({ store, storage }) {
     pending = true;
     queueMicrotask(() => {
       pending = false;
-      if (JSON.stringify(lines()) !== published) publish();
+      if (JSON.stringify(lines()) !== published || (answered !== null && JSON.stringify(partsOwn()) !== answered)) publish();
     });
   }
   // Writes the changes into the stored plate, with the chosen filament and profile when given.
@@ -397,8 +437,8 @@ export function createSettings({ store, storage }) {
     const { raft_sets: _was, ...settings } = storage.plate().settings;
     storage.update({ settings: { ...settings, ...chosen, changes: { ...changes }, ...(raftSets.length ? { raft_sets: [...raftSets] } : {}) } });
   }
-  function commit() { followRaft(); write(); publish(); }
-  function clear() { changes = {}; raftSets = []; }
+  function commit() { followRaft(); write(); writeParts(followPartRaft); publish(); }
+  function clear() { changes = {}; raftSets = []; clearParts(); }
 
   function setChange(name, v) {
     if (sameValue(entryOf(name), v, profileValue(name))) delete changes[name];
@@ -414,14 +454,48 @@ export function createSettings({ store, storage }) {
     const profile = configProfile();
     if (!raftSets.length || !table() || !profile || !profile.process) return;
     const on = Object.hasOwn(changes, ADHESION.also) && hasRaft(value);
-    const without = (name) => (raftSets.includes(name) ? profileValue(name) : value(name));
-    const needed = { [RAFT_GAP]: without('support_top_z_distance'), [TREE_TIP]: tipNeeded(without) };
-    const profilesOwn = (name) => isObject(profile.overrides) && Object.hasOwn(profile.overrides, name);
+    const needed = raftNeeds(value, profileValue, raftSets);
     for (const name of raftSets) {
       if (on && entryOf(name) && typeof needed[name] === 'string' && !profilesOwn(name)) setChange(name, needed[name]);
       else delete changes[name];
     }
     if (!on) raftSets = [];
+  }
+  // What a raft needs where the values are `value`, those it gives itself (`sets`) left at what
+  // they are without it (`base`).
+  function raftNeeds(value, base, sets) {
+    const without = (name) => (sets.includes(name) ? base(name) : value(name));
+    return { [RAFT_GAP]: without('support_top_z_distance'), [TREE_TIP]: tipNeeded(without) };
+  }
+  const profilesOwn = (name) => { const own = configProfile()?.overrides; return isObject(own) && Object.hasOwn(own, name); };
+
+  // The same of a part's own raft, over the plate's values: a value the profile sets, or the user
+  // set for the plate, stays as it is, and one the plate has already is not written again.
+  function followPartRaft(own) {
+    const profile = configProfile();
+    if (!own.sets.length || !table() || !profile || !profile.process) return;
+    const at = (name) => (Object.hasOwn(own.changes, name) ? own.changes[name] : value(name));
+    const on = Object.hasOwn(own.changes, ADHESION.also) && hasRaft(at);
+    const needed = raftNeeds(at, value, own.sets);
+    const given = (name) => profilesOwn(name) || (Object.hasOwn(changes, name) && !raftSets.includes(name));
+    for (const name of own.sets) {
+      delete own.changes[name];
+      if (on && forOnePart(name) && typeof needed[name] === 'string' && !given(name)
+        && !sameValue(entryOf(name), needed[name], value(name))) own.changes[name] = needed[name];
+    }
+    if (!on) own.sets = [];
+  }
+  // Bed adhesion of one part. The raft's layers are written either way, so that what was chosen for
+  // the part holds whatever is chosen for the plate.
+  function setPartAdhesion(own, v) {
+    if (v === RAFT) {
+      delete own.changes[ADHESION.name];
+      own.changes[ADHESION.also] = hasRaft(value) ? value(ADHESION.also) : RAFT_LAYERS;
+      own.sets = RAFT_SETS.filter((name) => own.sets.includes(name) || !Object.hasOwn(own.changes, name));
+      return;
+    }
+    own.changes[ADHESION.also] = '0';
+    own.changes[ADHESION.name] = v;
   }
   // A value the user set, or put back, is the user's from then on: Raft gives it no more.
   const usersOwn = (name) => { raftSets = raftSets.filter((n) => n !== name); };
@@ -467,7 +541,15 @@ export function createSettings({ store, storage }) {
     followRaft();
     const altered = JSON.stringify([changes, raftSets]) !== before;
     if (altered) write();
-    return altered;
+    const partsAltered = writeParts((own) => {
+      for (const [name, v] of Object.entries(own.changes)) {
+        const read = forOnePart(name) ? readSetting(entryOf(name), v) : { ok: false };
+        if (read.ok) own.changes[name] = read.value;
+        else delete own.changes[name];
+      }
+      followPartRaft(own);
+    });
+    return altered || partsAltered;
   }
 
   const storedChanges = () => {
@@ -481,7 +563,7 @@ export function createSettings({ store, storage }) {
     const moved = movedChoice(now, was);
     // the filament or the profile changed from one the plate had: every change goes
     if (moved && was.filament !== null && state.plateId
-        && (Object.keys(changes).length || Object.keys(storedChanges()).length)) {
+        && (Object.keys(changes).length || Object.keys(storedChanges()).length || partsOwn().length)) {
       clear();
       write();
       publishSoon();
@@ -591,6 +673,63 @@ export function createSettings({ store, storage }) {
     },
     reset(name) { usersOwn(name); delete changes[name]; commit(); },
     resetAll() { clear(); commit(); },
+
+    // ---- one part's own settings
+    // The value a part is sliced with: its own, else the plate's.
+    partValue,
+    // A part's own changes, in the order made: [{name, value}].
+    partChanges: (part) => Object.entries(ownOf(part).changes).map(([name, v]) => ({ name, value: v })),
+    // A quick change of one part, as setQuick: {ok}, false for a value its menu would not offer, a
+    // setting one part cannot have or a part the plate has not.
+    setPartQuick(part, id, v) {
+      const quick = QUICK.find((q) => q.id === id);
+      const names = quick ? [quick.name, quick.also].filter(Boolean) : [];
+      if (!quick || !names.every(forOnePart) || !storedParts().some((p) => partKeyOf(p) === part)) return { ok: false };
+      const menu = quickMenu(quick, entryOf(quick.name), quickNow(quick, value), quickNow(quick, (name) => partValue(part, name)));
+      if (!menu.entries.some((e) => e.value === v)) return { ok: false };
+      writeParts((own) => {
+        if (quick === ADHESION) setPartAdhesion(own, v);
+        else own.changes[quick.name] = v;
+        if (quick.id === 'supports' && v === '1' && forOnePart(SUPPORTS_ON.name)) own.changes[SUPPORTS_ON.name] = SUPPORTS_ON.value;
+      }, (p) => partKeyOf(p) === part);
+      commit();
+      return { ok: true };
+    },
+    // A setting of one part, as set(): {ok} or {ok: false, report}.
+    setPartChange(part, name, text) {
+      const entry = entryOf(name);
+      if (!entry) return { ok: false, report: settingRefused(name, 'is not a setting PenguinSlicer can change', null, `${name} is not in the table of settings`) };
+      if (!forOnePart(name)) {
+        const report = settingRefused(entry.full_label || entry.label, NOT_FOR_ONE_PART, null, `${name} is not for_one_part in the table of settings`);
+        return { ok: false, report: { ...report, remedy: NOT_FOR_ONE_PART_TODO } };
+      }
+      const read = readSetting(entry, text, partValue(part, name));
+      if (read.ok) {
+        writeParts((own) => {
+          own.sets = own.sets.filter((n) => n !== name);
+          own.changes[name] = read.value;
+        }, (p) => partKeyOf(p) === part);
+        commit();
+      }
+      return read;
+    },
+    // A part's settings put back to the plate's: those of `names`, or all of them.
+    resetPart(part, names = null) {
+      writeParts((own) => {
+        for (const name of names ?? Object.keys(own.changes)) {
+          delete own.changes[name];
+          own.sets = own.sets.filter((n) => n !== name);
+        }
+      }, (p) => partKeyOf(p) === part);
+      commit();
+    },
+    // For each part with changes of its own, the plate's changes with the part's on top, as a map of
+    // setting name to value, each different one once: what the slice service's check of a printer's
+    // limits (POST /api/profiles/check) is asked about beside the plate's changes.
+    withPartChanges: () => [...new Map(partsOwn().map(([part]) => {
+      const all = { ...changes, ...ownOf(part).changes };
+      return [JSON.stringify(all), all];
+    })).values()],
 
     openAdvanced() { store.set({ advanced: true }); },
     closeAdvanced() { store.set({ advanced: false }); },

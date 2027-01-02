@@ -92,7 +92,7 @@ export const SERVICE_CODES = new Set([
   'front.not_from_wizard', 'front.sliced_file_not_ready', 'front.slice_unreachable', 'front.state_bucket_unreachable',
   'front.unexpected', 'front.too_many_reports', 'front.bad_request', 'front.no_such_request',
   'front.sign_in_unavailable', 'front.configuration_invalid',
-  'onshape.allowance_spent',
+  'onshape.allowance_spent', 'claude.unexpected',
   'delivery.request_too_large',
   'wizard.bad_answer', 'wizard.plate_configuration_over_size', 'wizard.layout_failed', 'wizard.preview_failed',
   'wizard.preview_unreadable',
@@ -157,9 +157,11 @@ export const STILL_HERE_NOTICE = 'sliced-plate-still-here';
 //   printer   {find(slice), resume(found, {quiet})} (printing.js, phase 5): the user's own delivery
 //             job of the plate's slice job, found through GET /api/printer/mine, which coming back
 //             tries first; none before phase 5
+//   offsetMin the user's minutes behind UTC, where the user's clock is not this machine's (the plate
+//             engine); by default the browser's own clock
 export function createSlicing({
   api, clock, storage, store, settings, layout, panel, report, newId, random = Math.random, mode = 'stream', follow = followJob,
-  ready = () => layout.idle(), back = () => Promise.resolve(null), printer = null,
+  ready = () => layout.idle(), back = () => Promise.resolve(null), printer = null, offsetMin,
 }) {
   let run = 0;                  // moves on each time the page decides to slice; older work stops
   let current = null;           // {id, submissionId, fingerprint, submittedMs, body}
@@ -190,7 +192,7 @@ export function createSlicing({
     }
     // (the table of settings tells the plate's filament changes apart, and refuses a profile holding
     // a setting PenguinSlicer no longer has: unit 3W2)
-    return plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId, now: clock.now(), table: store.get().settingsTable });
+    return plateConfiguration({ plate, configuration: store.get().configuration, plateId: plate.plate_id, submissionId, now: clock.now(), offsetMin, table: store.get().settingsTable });
   }
 
   function setSliced(value) {

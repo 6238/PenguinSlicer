@@ -134,7 +134,7 @@ figure of the inside, its words are given here.
 | `slice.too_many_parts` | Can act on | |
 | `slice.unknown_printer` | Can act on | |
 | `slice.profiles_not_offered` | Can act on | |
-| `slice.bad_overrides` | Can act on | For a setting the table of settings does not hold, the sentence is "The setting <its label, or its name when it has none> cannot be changed here." and the reason (programmatic, not offered, a filament or printer setting) goes to the `detail`; a value that does not fit keeps its sentence |
+| `slice.bad_overrides` | Can act on | For a setting the table of settings does not hold, the sentence is "The setting <its label, or its name when it has none> cannot be changed here." and the reason (programmatic, not offered, a filament or printer setting) goes to the `detail`; a value that does not fit keeps its sentence. For one part's own setting the sentence follows "<part> has a setting that cannot be used.", or is "<part> cannot have its own <setting>, which applies to everything printed together.", and `where.part` names the part |
 | `slice.bad_filament_overrides` | Can act on | "The filament setting <name> cannot be changed here." for a setting not offered (the reason in the `detail`), or a value's sentence as for `slice.bad_overrides`, naming the setting by Orca's full label where it has one ("Nozzle temperature must be at most 350, not 2400."); its remedy and `action` are `slice.bad_overrides`' |
 | `slice.unknown_filament` | Can act on | "PenguinSlicer does not have the filament <alias> for this printer." / "Choose a filament from the list." |
 | `slice.setting_past_printer_limit` | Can act on | Only in a problem of the slice service's check for one printer type and nozzle: "<setting> must be at most <limit> on a <model> with a <d> mm nozzle, not <value>." / "Change that setting, or choose another printer." |
@@ -311,6 +311,29 @@ layout's worker, `wizard.preview_failed` for the layer preview's).
 
 `wizard.geometry`, `wizard.parts` and `wizard.settings` are not codes: they are names the
 running wizard exports for its tests.
+
+### Claude's
+
+What a tool answers Claude with ([Claude and PenguinSlicer](claude.md#a-refusal)), beside the codes
+above, which Claude gets as the page does. The page is never answered with one. Claude passes the
+sentences on to the user, so they hold to the same [rules](#rules). The front server's are in
+`front/src/penguin_front/errors.py`, the plate engine's in `wizard/src/sentences/tool-sentences.js` and
+`print-tool-sentences.js`.
+
+| Code | Kind | Note |
+|---|---|---|
+| `claude.not_found`, `claude.not_let_in`, `claude.open_penguinslicer` | Can act on | |
+| `claude.busy`, `claude.took_too_long` | Can act on | `retryable` true |
+| `claude.engine_stopped` | Can act on | `retryable` true. It is also a fault to fix, so it goes to Sentry. In `start_print` its sentence says to look whether the print started |
+| `claude.plate_changed` | Can act on | `retryable` true. The plate as it is now is beside the error |
+| `claude.no_upload` | Can act on | A sentence for each case: a second file, an address no longer good, a file too large, another file than the one announced |
+| `claude.part_too_heavy` | Can act on | It is also a fault to fix, so it goes to Sentry |
+| `claude.bad_input`, `claude.ambiguous_name`, `claude.no_such_name`, `claude.choose_source` | Can act on | The last three carry `found`, the list to choose from |
+| `claude.design_unreadable`, `claude.design_too_large`, `claude.design_empty`, `claude.units_needed` | Can act on | |
+| `claude.slice_not_current`, `claude.cannot_print_now` | Can act on | What the page's Send step says while Send is off |
+| `claude.person_answers_warning` | Can act on | Claude never passes over a printer's warning ([A printer's warning](claude.md#a-printers-warning)) |
+| `claude.print_not_there`, `claude.print_cannot_stop`, `claude.print_not_followed` | Can act on | |
+| `claude.unexpected` | The service's | The refusal carries `incident` |
 
 ## Actions
 

@@ -6,6 +6,8 @@
 import { PAIRING_RATE_LIMIT_FALLBACK_S } from './page-constants.js';
 import { isPrinter } from './printer-model.js';
 import * as T from './pause-warning-sentences.js';
+import { YOU_FIRST } from './printer-sentences.js';
+import { acting, throughClaude } from './with-claude.js';
 
 export const WARNING_ANSWER = '/api/printer/warning-answer';
 // How long a refusal stands on the card once the warning it was about is no longer there.
@@ -44,7 +46,8 @@ export function warningParts(current, state) {
   if (going) {
     const label = T.ANSWER[answer.answer] ?? T.IGNORE;
     const by = isObject(answer.by) ? answer.by : {};
-    lines.push(by.you === true || !words(by.name) ? T.ANSWERING_YOU(label) : T.ANSWERING(by.name, label));
+    const you = by.you === true || !words(by.name);
+    lines.push(you && !throughClaude(by) ? T.ANSWERING_YOU(label) : T.ANSWERING(acting(you ? YOU_FIRST : by.name, by), label));
   }
   let said = note;
   if (!said && answer && isObject(answer.error) && words(answer.error.message)) said = sentence('warn', answer.error);

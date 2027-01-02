@@ -964,6 +964,7 @@ test('which answers are quiet retries', () => {
   assert.equal(isQuietRetry({ code: 'front.onshape_unreachable' }, '/api/me'), true);
   assert.equal(isQuietRetry({ code: 'front.onshape_unreachable' }, '/signin'), false);
   assert.equal(isQuietRetry({ code: 'slice.busy' }, '/api/slices'), false);
+  assert.equal(isQuietRetry({ code: 'front.too_many_requests' }, '/api/claude/code'), false);
   assert.equal(isQuietRetry({ code: 'front.too_many_streams' }, '/api/slices/x/events'), false);
 });
 

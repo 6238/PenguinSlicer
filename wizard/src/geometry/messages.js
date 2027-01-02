@@ -24,7 +24,10 @@
 // `geometry` maps each part key of the plate configuration to the key it was read under;
 // `printer` is the printable area ({min, max, height}, the height less what a raft lifts the
 // instances, and keep_clear, the corners of the area the printer keeps clear, where it has one),
-// `supports` whether supports are on and `raft` whether the plate has a raft.
+// `supports` whether supports are on and `raft` whether the plate has a raft. Where a part has
+// settings of its own, `by_part` ({ref: {supports, lift}}) says for it whether it has supports and how
+// far its raft lifts it, and `lift` how far the plate's own raft lifts the others; a message without
+// them is of a plate where no part has any.
 import { arrangePlate, settleInstance, turnToFit } from './arrange.js';
 import { coarseCopy } from './coarse.js';
 import { GeometryError, LAYOUT_FAILED, errorReport } from './errors.js';
@@ -115,7 +118,7 @@ export function createGeometry() {
     return [ref, { points: analysis.hull.points, positions: analysis.mesh.positions }];
   }));
   const pointsFor = (geometry) => pointsOf(partsFor(geometry));
-  const plateFor = (message) => plateOf(message.printer, Boolean(message.supports), Boolean(message.raft));
+  const plateFor = (message) => plateOf(message.printer, Boolean(message.supports), Boolean(message.raft), message.by_part ?? null, message.lift ?? 0);
 
   const ops = {
     read(m) {

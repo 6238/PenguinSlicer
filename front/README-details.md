@@ -6741,6 +6741,40 @@ time between a slice ending and the page being told, nor for a fetch of a sliced
 target is set from what the first slices on the hosted service show, which is why the
 stored line carries the time from the slice's end to its storing.
 
+## Claude
+
+Built, against the fake Claude `tests/claude_standin.py`. The shapes are in
+[the contract with Claude](../contracts/claude.md) and [that with the plate engine](../contracts/plate-engine.md);
+every limit and record is in
+[the design's details](../docs/specs/2027-01-01-claude-prints-design-details.md).
+
+| Module | What it does |
+|---|---|
+| `claude_mcp.py` | `/mcp`, routed before the rules of a page's request. The official protocol package's low-level server on an event loop of its own, reached through `a2wsgi` |
+| `claude_calls.py` | One tool call: the user's plate and uploads, the engine's requests, the keeping of a changed plate, the waits, the line `claude_tool_call` |
+| `claude_engine.py` | The plate engine's process: its messages, `TookTooLong` after `CALL_S`, its restart by `retrying.py`. The process gets none of the front server's environment |
+| `acting.py` | A request made for a user without a cookie. Only the endpoints of `ALLOWED`; a test holds every `/api/` route to be there or refused |
+| `claude_signin.py`, `claude_codes.py`, `claude_tokens.py`, `claude_users.py` | The sign-in and its tokens, connection codes, the Claude record with who is let in and which configurations a user reaches, and the page's requests under `/api/claude` |
+| `claude_files.py` | Uploads, their addresses, the file exchange, and the address of a sliced file |
+| `claude_following.py` | The following of a print, one record each and no thread |
+| `claude_plates.py` | Claude plates, each change written with the marker of the record it was made from |
+| `claude_sweep.py` | What is past its time under `claude/`, every ten minutes, by the newest front server |
+| `camera_still.py` | The printer's frame of video as a picture, in a process of its own |
+| `claude_report.py` | The log's report `claude`: `make -C front log ARGS="--report claude --since 2h"` |
+
+**Settings:** `PENGUIN_CLAUDE_USERS` (user ids separated by commas, or `everyone`), `PENGUIN_ENGINE` (the path of
+Node) and `PENGUIN_CLAUDE_FILES` (`on` offers the file exchange). With no `PENGUIN_CLAUDE_USERS` or no
+`PENGUIN_ENGINE`, `/mcp` and the sign-in answer as an unknown address does, and `GET /api/me` gives no
+`claude`.
+
+**In the log and the records** `via` with the value `claude` marks what came through Claude; its absence means
+the page. A record under `claude/` carries its format's number (`records.FORMATS`), so that the release before
+leaves alone what it cannot read.
+
+**Proved by** `test_claude_codes.py`, `_signin`, `_tokens`, `_reach`, `_protocol`, `_files`, `_following`,
+`_engine_process`, `_sweep`, `_two_front_servers`, `_other_people`, `_no_secrets` and `_counts`,
+`test_acting_for.py` and `test_camera_still.py`.
+
 ## Security
 
 Guide: [Security](README.md#security).
@@ -7658,6 +7692,12 @@ built that day against the stand-ins, not yet shipped:
    ([Several printers](#several-printers-the-front-servers-half)).
 3. **Built: a sliced file sent from any of the user's configurations**, kept by `sent_under`
    ([Running the relay](#running-the-relay-from-phase-5)).
+
+### Claude prints
+
+Built Sat 2027-01-02 from [the design](../docs/specs/2027-01-01-claude-prints-design.md) and
+[its details](../docs/specs/2027-01-01-claude-prints-design-details.md), not yet shipped
+([Claude](#claude)).
 
 ### In no phase
 

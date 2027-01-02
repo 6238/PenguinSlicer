@@ -17,6 +17,7 @@
 import { savedWhen } from '../saving.js';
 import { LINE_SENTENCE } from '../../sentences/config-sentences.js';
 import { HISTORY_WHO_WHEN } from '../../sentences/history-sentences.js';
+import { named } from '../../with-claude.js';
 import { dateWords, isDateAlone, momentOf, pacificDate } from './history-time.js';
 
 export const HISTORY_PATH = '/api/configuration/history';
@@ -40,9 +41,10 @@ export function historyView(answer, { groupId, nowMs, offsetMin }) {
   const newestSave = list.find((e) => e && e.kind === 'save');
   const entries = list.filter((e) => e && typeof e.entry === 'string').map((e) => {
     const by = e.by && typeof e.by.name === 'string' ? e.by.name : '';
+    const who = by ? named(by, e.by) : '';
     return {
       entry: e.entry, at: e.at, kind: e.kind, by,
-      head: ((when) => (when === null ? by : HISTORY_WHO_WHEN(by, when)))(entryWhen(e.at, nowMs, offsetMin)),
+      head: ((when) => (when === null ? who : HISTORY_WHO_WHEN(who, when)))(entryWhen(e.at, nowMs, offsetMin)),
       lines: (Array.isArray(e.lines) ? e.lines : []).map((line) => LINE_SENTENCE(line, offsetMin)),
       putBack: e.kind === 'save' && e.has_document === true && e !== newestSave,
       download: { name: configurationFileName(groupId, e.at) },

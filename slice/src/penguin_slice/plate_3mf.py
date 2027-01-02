@@ -7,6 +7,9 @@ part's mesh in part coordinates; its build item carries instance_matrix (plate.p
 order. Orca drops every part to the bed and, with --arrange 0, keeps x, y and rotation.
 The objects are written part by part, so Orca lists them grouped by part; the name guard
 compares names in any order.
+
+A part's own settings are written for each of its objects in SETTINGS_ENTRY, the file Orca
+keeps them in; a plate whose parts have none has no such file.
 """
 import re
 import zipfile
@@ -19,6 +22,7 @@ from .plate import instance_labels, instance_matrix, sanitize_part_name, turn_of
 from .slicer import ARCHIVE_SUFFIX, SliceCancelled, SliceError
 
 MODEL_ENTRY = "3D/3dmodel.model"
+SETTINGS_ENTRY = "Metadata/model_settings.config"
 LOCAL_TIME_RE = re.compile(r'^\d{8}-\d{4}$')
 LEFT_OFF_MESSAGE = "A part was left off the plate."
 PART_GONE_MESSAGE = "The file for {name} is missing."
@@ -69,12 +73,25 @@ def _check_stop(stop):
                              "before Orca was started")
 
 
+def _settings_xml(instances, parts, names):
+    """SETTINGS_ENTRY: every object with its name, and its part's own settings where it has any."""
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', "<config>"]
+    for object_id, (instance, name) in enumerate(zip(instances, names), start=1):
+        metadata = f'<metadata key="name" value={quoteattr(name)}/>'
+        lines.append(f'<object id="{object_id}">{metadata}')
+        lines += [f"<metadata key={quoteattr(key)} value={quoteattr(value)}/>"
+                  for key, value in (parts[instance['ref']].get('overrides') or {}).items()]
+        lines.append(f'<part id="{object_id}" subtype="normal_part">{metadata}</part></object>')
+    return "\n".join(lines + ["</config>"]) + "\n"
+
+
 def write_plate_3mf(path, instances, parts, stop=None):
     """Write the plate's 3MF to `path` and return its object names, one per instance.
 
     `instances` are {'ref', 'orientation' or 'rotation', 'angle', 'x', 'y'}; `parts[ref]`
     carries `name`, `stl_path`, `footprints` (under each instance's plate.turn_of) and,
-    for a part in inches, `scale` (25.4; 1 when left out). Each part's STL is read once. The objects are written part
+    for a part in inches, `scale` (25.4; 1 when left out) and, for a part with settings of its
+    own, `overrides`. Each part's STL is read once. The objects are written part
     by part, every instance of a part after its mesh is built, so only one part's mesh text
     is held at a time; object ids and build items keep the instances' order. `stop` (a
     slicer.Stop) is looked at before each part's mesh and each object: once it is set the
@@ -105,6 +122,8 @@ def write_plate_3mf(path, instances, parts, stop=None):
                 model.write(f'<item objectid="{object_id}" transform={quoteattr(_transform(instance, footprint))}/>\n'
                             .encode("ascii"))
             model.write(b"</build>\n</model>\n")
+        if any(part.get('overrides') for part in parts.values()):
+            zf.writestr(SETTINGS_ENTRY, _settings_xml(instances, parts, names))
     return names
 
 

@@ -14,7 +14,7 @@
 // again (#send-again) above them are panel/print-card.js's. Every sentence is set as text.
 import * as R from '../result-sentences.js';
 import * as T from '../printer-sentences.js';
-import { orderedLines } from '../send-choice.js';
+import { isAway, sendLinesOf, sourceWords, waitingLines } from '../send-lines.js';
 import { createPickMenu } from './pick-menu.js';
 import { el, message } from './telling.js';
 
@@ -27,20 +27,7 @@ import { el, message } from './telling.js';
 // printer notice before it, as built) and the nozzle's grey line. A change that waits for its work
 // keeps the card of the last sliced file, with the change line and Go back.
 
-// sourceWords(source): the words of one line of "Print from", {where, said, mark, tip}: where it
-// is, what the printer says of its spool (its filament profile's name where the relay knows it,
-// else its material, "not reported" for neither; then the spool's name unless it says the same;
-// "empty" alone for a slot with no spool), and the quiet mark under a source whose spool's tag was
-// not read (sending.js's `notReadFromSpool`) with its tooltip, or null.
-export function sourceWords(s) {
-  const what = s.profile ?? s.material ?? T.NOT_REPORTED;
-  return {
-    where: T.PLACE_OF(s.place),
-    said: s.empty ? T.EMPTY_SLOT : [what, s.name !== what ? s.name : null].filter(Boolean).join(' · '),
-    mark: s.notReadFromSpool ? T.NOT_READ_FROM_SPOOL : null,
-    tip: s.notReadFromSpool ? T.NOT_READ_FROM_SPOOL_TIP : null,
-  };
-}
+export { sourceWords };
 
 // configChangedLine(line): the muted line "The configuration changed after these parts were
 // sliced." with Slice again as a link-like button after it (the mockup "before other Onshape
@@ -219,15 +206,20 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     summary.replaceChildren();
   }
 
-  // The plate-clear line (decision 35), a message of the step's one family, the last thing above
-  // the button: "Check that the plate is clear." in bold, then "Send starts the print at once."
-  // While the last ending is news, its sentence leads the line ("Alex Chen's print failed at
-  // 3:12 pm. Check that the plate is clear and PETG is loaded.").
-  function clearLine(c) {
-    const at = c.rest.indexOf('. ');
-    const what = `${c.lead ? `${c.lead} ` : ''}${c.strong}${at >= 0 ? c.rest.slice(0, at + 1) : c.rest}`;
-    const box = message({ kind: 'warn', what, todo: at >= 0 ? c.rest.slice(at + 2) : null });
-    box.classList.add('plate-clear-line');
+  // One line of the step (send-lines.js). The line of a busy printer is a fact, so a message of the
+  // family with the blue edge, never a grey line of its own; the plate-clear line (decision 35) is the
+  // last thing above the button.
+  function drawLine(line, choice) {
+    if (line.as === 'choice') return choiceLine(line.line, choice.lines);
+    if (line.as === 'state') return stateMessage(line.message);
+    if (line.as === 'changed') return configChangedLine(line.line);
+    if (line.as === 'source') {
+      warningBox = el('div', 'source-warning');
+      return warningBox;
+    }
+    const box = message(line.as === 'notice' ? line.message : { kind: line.kind, what: line.what, todo: line.todo });
+    const className = { fact: 'printer-line', notice: 'printer-notice', clear: 'plate-clear-line' }[line.as];
+    if (className) box.classList.add(className);
     return box;
   }
 
@@ -360,7 +352,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
     } else if (m.kind !== 'expired' && !holding) card = null;
     // "Print from" and the plate-clear line ask for a check before a press: gone while the plate is
     // on its way
-    const away = Boolean(s && (s.sent || s.following));
+    const away = isAway(s);
     const sources = s && m.kind === 'done' && s.view.sources && !away ? s.view.sources : null;
     if (card) drawCard(card.model, s && m.kind === 'done' ? s.view.name : null, sources, choice); else clearCard();
     // the printer's part is drawn afresh only when what it says changes, so that no button is
@@ -370,7 +362,7 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       choice ? [choice.lines, choice.noPrinter] : null, changed ? changed.text : null]);
     if (key === printerKey) { /* unchanged */ } else if (holding && m.kind !== 'done' && m.kind !== 'expired') {
       warningBox = null;
-      printer.replaceChildren(...orderedLines(choice.lines).map((line) => choiceLine(line, choice.lines)));
+      printer.replaceChildren(...waitingLines(choice).map(({ line }) => choiceLine(line, choice.lines)));
     } else if (m.kind === 'expired') {
       warningBox = null;
       printer.replaceChildren(message({
@@ -381,41 +373,9 @@ export function createSendStep(section, { slicing, result, store, root, sending 
       // the step's messages, one family, in one order: a refused send, what keeps the printer from
       // taking a plate now, the line of a busy printer, the warning of the source chosen, and the
       // plate-clear line last, right above the button
-      // (with the printer choice, in the order of its table: send-choice.js's LINE_ORDER)
-      const rows = { nozzle: [], refusal: [], state: [], change: [], free: [], warning: [], clear: [], grey: [] };
-      const own = choice ? choice.lines : {};
-      for (const k of ['nozzle', 'change', 'free', 'warning', 'grey']) if (own[k]) rows[k].push(choiceLine(own[k], own));
+      // (send-lines.js says which there are and in which order)
       warningBox = null;
-      // a change that waits for its work speaks for the plate: the relay's verdict on the plate,
-      // sliced for another printer type, is not shown beside it
-      const changing = Boolean(choice && choice.lines.change && choice.holdsCard);
-      if (s.refusalReport) rows.refusal.push(message({ kind: 'warn', what: s.refusalReport.message, todo: s.refusalReport.remedy }));
-      const v = s.view;
-      // the relay's sentence on the nozzle once, when a refused send already said it (or the
-      // nozzle's own line says it)
-      const said = (s.refusalReport && s.refusalReport.message === (v.message && v.message.what)) || (v.kind === 'nozzle' && (changing || own.nozzle));
-      if (v.message && !said) rows[v.kind === 'nozzle' ? 'refusal' : 'state'].push(stateMessage(v.message));
-      if (v.line) {
-        // (a fact, so a message of the family with the blue edge, never a grey line of its own)
-        const fact = message({ kind: 'info', what: v.line, todo: v.lineTodo });
-        fact.classList.add('printer-line');
-        rows.state.push(fact);
-      }
-      // the plate-clear line and what stands right above it, only while Send can be on
-      const sendOn = !(choice && choice.sendOff);
-      if (v.sources && !away) {
-        warningBox = el('div', 'source-warning');
-        rows.clear.push(warningBox);
-      }
-      // a printer notice: a caution in amber above the plate-clear line, Send left on
-      if (v.notice && !away && sendOn) {
-        const notice = message(v.notice);
-        notice.classList.add('printer-notice');
-        rows.clear.push(notice);
-      }
-      if (v.clearLine && !away && sendOn) rows.clear.push(clearLine(v.clearLine));
-      if (changed) rows.grey.push(configChangedLine(changed));
-      printer.replaceChildren(...orderedLines(rows).flat());
+      printer.replaceChildren(...sendLinesOf(s, { changed }).map((line) => drawLine(line, choice)));
     } else { warningBox = null; printer.replaceChildren(...(changed ? [configChangedLine(changed)] : [])); }
     printerKey = key;
     if (camera) {

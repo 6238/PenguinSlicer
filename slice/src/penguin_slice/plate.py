@@ -385,11 +385,21 @@ def _box(polygon, limit):
     return (minx - limit, miny - limit, maxx + limit, maxy + limit)
 
 
+def pair_plate(a, b):
+    """Of two instances' plates (each its part's own), the one whose spacing holds between them:
+    the larger."""
+    return a if a['spacing'] >= b['spacing'] else b
+
+
 def check_placement(instances, parts, plate, shadows=None):
     """The placement's problems: every off_plate, then every too_tall, then every too_close
     pair (i, j), i < j. Each is {'rule', 'instances', 'message'}; an empty list passes. An
     instance inside the margin of the area the printer keeps clear is off_plate too, with a
     `remedy` of its own.
+
+    A part with settings of its own carries a `plate` of its own in `parts`, which says how
+    tall its instances may be and how much room they need; between two instances the larger
+    spacing holds (pair_plate). Every other part's is `plate`.
 
     Two instances are too close when their footprints come within the spacing and their
     shadows do too: their outlines do, or (only possible when their footprints meet) a piece
@@ -415,29 +425,40 @@ def check_placement(instances, parts, plate, shadows=None):
         elif keep_clear is not None and polygons[i].distance(keep_clear) < plate['margin'] - EPS_MM:
             problems.append({'rule': 'off_plate', 'instances': [i], 'remedy': KEEP_CLEAR_REMEDY,
                              'message': KEEP_CLEAR_MESSAGE.format(label=labels[i])})
-    too_tall = TOO_TALL_RAFT_MESSAGE if plate.get('raft') else TOO_TALL_MESSAGE
+    own = [parts[instance['ref']].get('plate', plate) for instance in instances]
     for i, footprint in enumerate(footprints):
-        if footprint['height'] > plate['height'] + EPS_MM:
+        if footprint['height'] > own[i]['height'] + EPS_MM:
+            too_tall = TOO_TALL_RAFT_MESSAGE if own[i].get('raft') else TOO_TALL_MESSAGE
             problems.append({'rule': 'too_tall', 'instances': [i],
-                             'message': too_tall.format(label=labels[i], height=plate['height'])})
-    limit = plate['spacing'] - EPS_MM
-    pairs = _near_pairs(polygons, limit)
+                             'message': too_tall.format(label=labels[i], height=own[i]['height'])})
+    widest = max((p['spacing'] for p in own), default=plate['spacing']) - EPS_MM
+    pairs, by_limit = [], {}            # by_limit: the pairs of each spacing, measured apart below
+    for i, j, meet in _near_pairs(polygons, widest):
+        limit = pair_plate(own[i], own[j])['spacing'] - EPS_MM
+        if limit == widest or meet or polygons[i].distance(polygons[j]) <= limit:
+            pairs.append((i, j, meet))
+            by_limit.setdefault(limit, []).append((i, j, meet))
     regions = {}
     for i, j, _ in pairs:
+        limit = pair_plate(own[i], own[j])['spacing'] - EPS_MM
         regions.setdefault(i, []).append(_box(polygons[j], limit))
         regions.setdefault(j, []).append(_box(polygons[i], limit))
     try:
         found = (shadows or hull_shadows(hulls))(regions)
     except _OutOfWork:          # past OUTLINE_SEGMENTS: every near pair is close, as its footprints are
         found = None
-    close = {(i, j) for i, j, _ in pairs} if found is None else _close_pairs(pairs, found, hulls, limit, _Work())
-    too_close = (TOO_CLOSE_SUPPORTS_MESSAGE if plate.get('supports') else
-                 TOO_CLOSE_RAFT_MESSAGE if plate.get('raft') else TOO_CLOSE_MESSAGE)
+    close, work, placing = set(), _Work(), _Work(PLACING_WORK)
+    for limit, near in by_limit.items():
+        close |= {(i, j) for i, j, _ in near} if found is None else _close_pairs(near, found, hulls, limit, work,
+                                                                                  placing)
     for i, j, _ in pairs:
         if (i, j) in close:
+            between = pair_plate(own[i], own[j])
+            too_close = (TOO_CLOSE_SUPPORTS_MESSAGE if between.get('supports') else
+                         TOO_CLOSE_RAFT_MESSAGE if between.get('raft') else TOO_CLOSE_MESSAGE)
             problems.append({'rule': 'too_close', 'instances': [i, j],
                              'message': too_close.format(label=labels[i], label2=labels[j],
-                                                         spacing=plate['spacing'])})
+                                                         spacing=between['spacing'])})
     return problems
 
 

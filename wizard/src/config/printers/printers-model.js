@@ -11,6 +11,7 @@ import { iconOf } from '../../printer-model.js';
 import { nozzlesOf, printerTypeAndNozzle, DIAMETER_TOLERANCE_MM } from '../../printer-type.js';
 import { YOU } from '../../printer-sentences.js';
 import * as P from '../../sentences/printers-sentences.js';
+import { named, throughClaude } from '../../with-claude.js';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string' && v.length > 0;
@@ -122,7 +123,7 @@ export function stateWord(printer, { now = 0, answeredAt = now, offsetMin } = {}
   if (row === 'nozzle_not_known') return P.NOZZLE_NOT_KNOWN_WORD;
   const word = iconOf(printer, { now, answeredAt, offsetMin }).text;
   const sender = isObject(printer.current) && isObject(printer.current.sender) ? printer.current.sender : null;
-  if (row === 'printing' && sender && isText(sender.name)) return P.STATE_BY(word, sender.you === true ? YOU : sender.name);
+  if (row === 'printing' && sender && isText(sender.name)) return P.STATE_BY(word, named(sender.you === true ? YOU : sender.name, sender));
   return word;
 }
 
@@ -227,14 +228,22 @@ export function connectorAboutLine(connector, { offsetMin } = {}) {
 const followedSender = (printer) => {
   const c = printer.current;
   if (!isObject(c)) return undefined;                           // nothing printing
-  return isObject(c.sender) && isText(c.sender.name) ? c.sender.name : null;
+  return isObject(c.sender) && isText(c.sender.name) ? c.sender : null;
+};
+const keepsGoing = (sender) => {
+  if (!sender) return P.THE_PRINT_KEEPS_GOING;
+  return (throughClaude(sender) ? P.PRINT_WITH_CLAUDE_KEEPS_GOING : P.PRINT_KEEPS_GOING)(sender.name);
+};
+const keepsGoingOn = (sender, printer) => {
+  if (!sender) return P.CONNECTOR_THE_PRINT_KEEPS_GOING(printer);
+  return (throughClaude(sender) ? P.CONNECTOR_PRINT_WITH_CLAUDE_KEEPS_GOING : P.CONNECTOR_PRINT_KEEPS_GOING)(sender.name, printer);
 };
 
 // The question of removing a printer: {question, line}; `onshapeGroup` null for Only me.
 export function removePrinterQuestion(printer, onshapeGroup) {
   const sender = followedSender(printer);
   if (sender === undefined) return { question: P.REMOVE_PRINTER_QUESTION(printer.name, onshapeGroup), line: null };
-  return { question: P.REMOVE_PRINTING_QUESTION(printer.name), line: sender ? P.PRINT_KEEPS_GOING(sender) : P.THE_PRINT_KEEPS_GOING };
+  return { question: P.REMOVE_PRINTING_QUESTION(printer.name), line: keepsGoing(sender) };
 }
 
 // The question of removing a printer connector with its printers: {question, line}.
@@ -245,7 +254,7 @@ export function removeConnectorQuestion(connector, printers) {
   const lines = [...printers].sort(byName).flatMap((p) => {
     const sender = followedSender(p);
     if (sender === undefined) return [];
-    return [sender ? P.CONNECTOR_PRINT_KEEPS_GOING(sender, p.name) : P.CONNECTOR_THE_PRINT_KEEPS_GOING(p.name)];
+    return [keepsGoingOn(sender, p.name)];
   });
   return { question, line: lines.length ? lines.join(' ') : null };
 }

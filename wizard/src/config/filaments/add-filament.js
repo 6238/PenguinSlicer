@@ -15,15 +15,16 @@
 // every ticked row, each a new filament with one profile, and opens the first new filament's
 // section, which tells every filament added.
 import { el } from '../../panel/telling.js';
-import { LEAVE_ADD_FILAMENT, LINE_SENTENCE } from '../../sentences/config-sentences.js';
+import { LEAVE_ADD_FILAMENT } from '../../sentences/config-sentences.js';
 import {
   ADD_FILAMENT_ADD, ADD_FILAMENT_BRAND, ADD_FILAMENT_LABEL, ADD_FILAMENT_LINE, ADD_FILAMENT_MATERIAL, ADD_FILAMENT_PRINTER,
   ADD_FILAMENT_READING, ADD_FILAMENT_SEARCH,
 } from '../../sentences/filaments-sentences.js';
 import { YOUR_GROUP } from '../../printer-sentences.js';
-import { addFilaments, newItemId } from '../differences.js';
+import { newItemId } from '../differences.js';
 import { ADD_FILAMENT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
-import { addLimit, groupScopeOf, newFilaments, searchView } from './catalog-search.js';
+import { addLimit, groupScopeOf, searchView } from './catalog-search.js';
+import { additionSave } from './filament-changes.js';
 
 export const OFFERED_PATH = '/api/catalog/offered';
 
@@ -145,18 +146,9 @@ function drawSearch(host, { newId, ...page }) {
     buttonOff: () => (offered ? limitNow().reason : null),
     revert: () => { ticked.clear(); filters.query = ''; query.value = ''; drawRows(); host.changed(); },
     save: () => {
-      // the rows in the order shown (by name), each with its two ids made once for the press, so
-      // that Save again adds the same filaments
-      const aliases = list(offered && offered.filaments).map((r) => r.alias).filter((a) => ticked.has(a)).sort((a, b) => (a < b ? -1 : (a > b ? 1 : 0)));
-      const ids = aliases.flatMap(() => [newId(), newId()]);
-      const made = (merged) => { const next = [...ids]; return newFilaments(aliases, merged, () => next.shift()); };
-      const first = made(read().configuration);
-      return configuration.save({
-        apply: (differences, at) => addFilaments(differences, made(at.configuration).map((m) => m.filament)),
-        line: first[0].line,
-        item: null, itemName: first[0].filament.name, onItem: true,
-        then: { section: filamentSectionId(ids[0]), screen: null, params: { added: first.map((m) => LINE_SENTENCE(m.line)) } },
-      });
+      const aliases = list(offered && offered.filaments).map((r) => r.alias).filter((a) => ticked.has(a));
+      const { save, ids, messages } = additionSave(aliases, read().configuration, newId);
+      return configuration.save({ ...save, then: { section: filamentSectionId(ids[0]), screen: null, params: { added: messages } } });
     },
   });
 

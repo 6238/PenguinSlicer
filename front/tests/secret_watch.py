@@ -4,11 +4,14 @@ fast suite, holds a secret the test used (README-details.md, "The log", its test
 Each test gets a fresh `Watch` (`current`), filled by the guards in conftest.py:
 
 - **secrets:** every cookie key the front server is given or makes (its text, and for bytes
-  made at start their hexadecimal and base64 forms), every cookie it seals, and every token
-  the stand-in for Onshape issues;
+  made at start their hexadecimal and base64 forms), every cookie it seals, every token
+  the stand-in for Onshape issues, and of Claude's sign-in every connection code made, and
+  every authorization code and token, which are sealed as a cookie is; a Claude upload's or
+  download's address once it is asked for;
 - **texts:** every line the log writes, prints or gathers, every line a test's stand-in for
   the log is given, and every answer of the front server: its headers (all but the
-  `Set-Cookie` that carries the cookie by design) and its body when it is held whole.
+  `Set-Cookie` that carries the cookie by design, and the three answers that carry Claude's
+  connection code, authorization code and tokens) and its body when it is held whole.
 
 After the test, a secret found in a text fails it, naming where."""
 

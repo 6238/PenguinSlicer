@@ -3439,6 +3439,13 @@ Items 11 to 14 are built since, under
 Connector telemetry (item 15) and the words (item 16) are built since, under
 [Connector telemetry and the words in phase 5](#connector-telemetry-and-the-words-in-phase-5).
 
+## Through Claude
+
+`via`, `claude` or absent, goes with the user of a send, a print stop, a cancel and a warning's answer
+([the relay and its caller](../contracts/relay-caller.md)). The relay stores it in the delivery job's record and
+the printer record's last ending, and gives it in `sender`, `stopped_by` and the answer's `by`. Old records have none, which means the page. What
+is asked through Claude has counts of its own beside the user's. Proved by `tests/test_via_claude.py`.
+
 ## Printer connectors, printers and sending
 
 Built in phase 5, items 4, 5 and 6 of [By phase](#by-phase), for one printer, and for

@@ -478,7 +478,7 @@ takes the code off when a new connection is there.
 | Variable | Value | Unset |
 |---|---|---|
 | `PENGUIN_CLAUDE_USERS` | User ids separated by commas, or `everyone`. An id is any text without a comma or space: its form is not checked | Nobody |
-| `PENGUIN_CLAUDE_FILES` | `on` once the listing is published: `file` and `files` in the tools, and the files capability | Route 1 alone |
+| `PENGUIN_CLAUDE_FILES` | `on` once the listing is published: `file` in `add_parts`, and the files capability | Route 1 alone |
 | `PENGUIN_ENGINE` | The path of Node | No engine: nobody is let in, and a `reduced_form` line says so when `PENGUIN_CLAUDE_USERS` is set |
 
 A value of another form stops the start, as any setting does. `deploy/settings.toml` gets a table
@@ -808,8 +808,7 @@ Each new file's base name is one no other file under `wizard/src/` has, as the b
   names of settings asked for and not taken, as far as PenguinSlicer knows the names, and a count of
   the others. No name of a part or file and no value, as the import's line.
 - `claude_engine`: `what` (`started`, `stopped`, `thread_ended`), `ms`, `calls`, `memory_mb`.
-- `via` on `slice_submitted`, `slice_accepted`, `send`, `delivery_ended`, `stop_print` and the History's
-  line.
+- `via` on `slice_submitted`, `slice_accepted`, `send`, `delivery_ended` and `stop_print`.
 - Each new field goes into `reduced_log.py`'s lists, and each call sets the line's group, or a line
   loses it without notice. `/claude/files/` and `/mcp` are logged by route, as a connector's
   download is.

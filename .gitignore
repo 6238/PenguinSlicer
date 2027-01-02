@@ -14,3 +14,5 @@ tools/
 slice/tools/
 # but the connector's recorded output of each system's network tools is a test fixture
 !delivery/connector-rust/tests/fixtures/tools/
+# and so are the plate engine's tools, which are code
+!wizard/engine/tools/

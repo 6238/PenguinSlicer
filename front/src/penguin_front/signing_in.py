@@ -31,11 +31,13 @@ import hmac
 import math
 import secrets
 import threading
+from dataclasses import replace
 
 from flask import g, jsonify, redirect, request
 
 from . import plain_pages
 from .answers import target_path
+from .claude_users import note_reach
 from .connector_routes import client_of
 from .context import context
 from .cookie import Identity, cookie_name
@@ -310,6 +312,8 @@ def _signed_in(ctx, identity, return_to, calls):
         if trip["window"] else redirect(return_to, 302)
     set_cookie_for(response, identity)
     cookie = response.penguin_cookie
+    # With the groups the cookie kept: Claude reaches none the page would not show.
+    note_reach(ctx, replace(identity, groups=identity.groups[:cookie["kept"]]))
     ctx["sign_ins_failing"].finished()
     ctx["log"].write("sign_in", user_key=identity.user_id, user_name=identity.user_name,
                      groups=[{"id": gid, "name": name} for gid, name in identity.groups],
