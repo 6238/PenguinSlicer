@@ -5538,7 +5538,7 @@ class Relay:
         """`GET /api/printer/mine`: the user's delivery jobs in the asker's group. With
         `configurations`, in each of these ids: `lives` holds each one's in this order, `live`
         the latest sent and `last_print` the last ended of them all, each with
-        `configuration`; counted once."""
+        `configuration` and `printer`, the id of the one it was sent to; counted once."""
         limited = self._status_limited('mine', asker)
         if limited is not None:
             return limited
@@ -5556,7 +5556,8 @@ class Relay:
             if delivery is None:
                 return None
             shown = self._delivery_object(delivery, replace(asker, group=delivery.group))
-            return shown if configurations is None else dict(shown, configuration=delivery.group)
+            return shown if configurations is None else dict(
+                shown, configuration=delivery.group, printer=delivery.printer_id)
 
         body = {'live': shown(live), 'lives': [shown(d) for d in lives],
                 'last_print': shown(last)}

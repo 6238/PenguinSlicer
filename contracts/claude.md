@@ -50,7 +50,7 @@ The sign-in reaches nobody yet. `tools/list` and the introduction are served to 
 | | How long it is good |
 |---|---|
 | Access token | One hour |
-| Renewal token | Until it is used. Used again within 5 minutes, it gives the same step's tokens once more. Used later than that, it ends the sign-in and its Claude connection |
+| Renewal token | Until it is used; while the sign-in is connected to nobody, for 7 days at most. Used again within 5 minutes, it gives the same step's tokens once more. Used later than that, it ends the sign-in and its Claude connection. So does one that was copied before the sign-in was connected and is used more than an hour after |
 
 A refused exchange or renewal is `400` `{"error"}` with the protocol's word, `invalid_grant` for a code or
 token that is not good. When the state bucket does not answer, it is `503`
@@ -70,8 +70,9 @@ plate engine is never asked, and no line holds what the tool was given.
 | A good code of another user's | `claude.connected_to_another`; the code is used up, and the first user stays connected |
 | Anything else | `claude.bad_code` |
 
-Five wrong codes of one sign-in within ten minutes, or sixty of everybody within a minute, are followed by
-`claude.too_many_codes`, which says how many minutes to wait.
+After five wrong codes within ten minutes a sign-in may try none: `claude.too_many_codes` says how many minutes to
+wait. Wrong codes are also counted for each address, thirty a minute, and for everybody, sixty a minute. Past either
+a wrong code is answered `claude.too_many_codes`, and a right one still connects.
 
 **Only the user it is connected to ends a Claude connection,** in PenguinSlicer
 ([Claude connections](wizard-front-server.md#claude-connections)); no tool does. The sign-in is then connected

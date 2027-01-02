@@ -2471,7 +2471,8 @@ Built. `wizard/engine/main.js` is a Node program the front server starts. It spe
 [the plate engine's messages](../contracts/plate-engine.md) over its standard input and output and makes the
 page's own objects for each call (`opening.js`) on seams of its own (`seams/`): a transport that hands each
 request to the front server, a clock, a storage that holds the call's plate. `seams/no-network.js` takes the
-network away. Geometry, drawing and the reading of files run on `geometry-pool.js`'s threads. Each tool is
+network away. Geometry, drawing and the reading of files run on `geometry-pool.js`'s threads, four, of which one
+user's calls hold two at most (`THREADS_OF_ONE`). Each tool is
 described where it is written, in `tools/*.js`, listed by `tools/index.js`. Its tests are `tests/engine/`, run by
 `make -C wizard test`.
 

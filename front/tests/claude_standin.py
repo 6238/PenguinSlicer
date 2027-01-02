@@ -94,7 +94,8 @@ def in_process(app):
     def send(method, url, headers, body):
         at = urlsplit(url)
         answer = Client(app).open(at.path, query_string=at.query, method=method, data=body,
-                                  headers=headers, base_url=f"{at.scheme}://{at.netloc}")
+                                  headers=headers, base_url=f"{at.scheme}://{at.netloc}",
+                                  environ_base={"REMOTE_ADDR": "127.0.0.1"})
         try:
             return answer.status_code, {k.lower(): v for k, v in answer.headers}, answer.data
         finally:

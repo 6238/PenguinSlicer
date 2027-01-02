@@ -142,6 +142,16 @@ def test_a_state_bucket_that_does_not_answer_fails_a_call_and_not_the_page(app, 
     assert refused.value.code == "front.state_bucket_unreachable"
 
 
+def test_the_page_of_a_person_not_let_in_reads_nothing_of_claudes(app, monkeypatch):
+    bucket, read = context_of(app)["state_bucket"], []
+    get = bucket.get
+    monkeypatch.setattr(bucket, "get", lambda name: read.append(name) or get(name))
+    assert "claude" not in browser(app, BEN).get("/api/me").get_json()
+    assert [name for name in read if name.startswith("claude/")] == []
+    browser(app, ANNA).get("/api/me")
+    assert [name for name in read if name.startswith("claude/")] == ["claude/users/person-a.json"]
+
+
 @pytest.mark.parametrize("user, part", [
     ("56a1b2", "56a1b2"), ("../other", "%2E.%2Fother"), ("a/b", "a%2Fb"), (".", "%2E"),
     ("é %", "%C3%A9%20%25"), ("a%2Fb", "a%252Fb")])

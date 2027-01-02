@@ -29,7 +29,8 @@ to the settings file the release command does both. By hand it is `python -m pen
 then `python -m penguin_deploy deploy --commit <the commit that runs> --every-service`.
 
 **A setting that identifies people** is under `private_variables`: the settings file gives the name of the variable
-it arrives in, and `setup` sets it without printing it and leaves Railway's alone when it is not given.
+it arrives in, and `setup` sets it without printing it, leaves Railway's alone when it is not given, and removes it when it is
+given as `none`.
 `PENGUIN_CLAUDE_USERS`, who may use Claude, is the one there is
 ([Who may use Claude](../docs/guides/hosting.md#who-may-use-claude)).
 

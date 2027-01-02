@@ -488,7 +488,7 @@ since a sign-in connected again after End keeps its id.
 
 | Variable | Value | Unset |
 |---|---|---|
-| `PENGUIN_CLAUDE_USERS` | User ids separated by commas, or `everyone`. An id is any text without a comma or space: its form is not checked | Nobody |
+| `PENGUIN_CLAUDE_USERS` | User ids separated by commas, or `everyone`. An id is any text without a comma or space: its form is not checked. Given to the setup command as `none`, it is removed at Railway | Nobody |
 | `PENGUIN_CLAUDE_FILES` | `on` once the listing is published: `file` in `add_parts`, and the files capability | Route 1 alone |
 | `PENGUIN_ENGINE` | The path of Node | No engine: nobody is let in, and a `reduced_form` line says so when `PENGUIN_CLAUDE_USERS` is set |
 
@@ -531,10 +531,14 @@ is refused, so that no picture or frame of another site makes one.
 - **Access token:** sealed `{kind: "access", connection, client, step, step_at, recorded, resource, until}`,
   `recorded` whether the sign-in had a record when the token was made. It names no person: the
   record of the Claude sign-in does.
-- **Renewal token:** sealed `{kind: "renewal", connection, client, step, recorded}`. While the Claude sign-in has no
+- **Renewal token:** sealed `{kind: "renewal", connection, client, step, recorded, until}`. While the Claude sign-in has no
   record, it has reached nobody, and each renewal gives the next step. Claude can therefore be some steps ahead of a
   record made from an earlier access token: a later step, of a token that is not `recorded`, counts as the current
-  one. A `recorded` token whose record is gone is good for nothing: an access token is answered `401`, and Claude
+  one until an hour after the record's `made_at`, the longest an access token from before it lasts; after that it ends
+  the Claude sign-in as an older one does. `until`, seven days on, is there only in a token that is not `recorded`, and
+  counts only while there is no record: a person may take days to give the code as long as Claude is used meanwhile,
+  and once connected Claude's token from before the code has no end date. After it Claude asks the person to connect
+  PenguinSlicer again. A `recorded` token whose record is gone is good for nothing: an access token is answered `401`, and Claude
   signs in again. Its record holds the
   current `step` and when it was taken. The current step moves it on by one. The step before, within
   300 s, gives tokens of the current step again. Any older one ends the Claude sign-in and its connection: `state` is
@@ -542,9 +546,12 @@ is refused, so that no picture or frame of another site makes one.
   failures are `invalid_grant`.
 - **Sealing:** `CookieKey`'s form under its own HKDF label, `penguinslicer claude`, with the current and
   the previous cookie key.
-- **Limits:** 5 wrong codes in 10 minutes by one Claude sign-in and 60 a minute in all; 10 codes asked
-  for an hour by one person. Neither the codes nor `/claude/token` has a limit by address, because Claude's servers share
-  addresses; each refusal there writes a line.
+- **Limits:** after 5 wrong codes in 10 minutes a Claude sign-in may try none. Past 30 wrong codes a minute from one
+  address, or 60 in all, a wrong code is answered `claude.too_many_codes` in place of `claude.bad_code`, and a right
+  one is taken all the same: Claude's servers share addresses, and nobody can keep others from connecting. What one
+  address sends past its 30 does not count in the 60. The address is the front server's `client_of`, an IPv6 one by
+  its /64. What keeps a code from being guessed is its 40 random bits and its 15 minutes. 10 codes asked for an hour
+  by one person. `/claude/token` has no limit by address; each refusal there writes a line.
 
 The connection code is read by the relay's `normalize_code` and made over its `ALPHABET`
 (`penguin_delivery_relay/relay.py`), which the front server already has as a dependency: eight
@@ -587,7 +594,7 @@ costs no write.
 ### Reach
 
 `note_reach` is called with the identity at a sign-in and at the end of `GET /api/me`, after
-`groups_read_again`. It writes when the person has a Claude record and the identity's
+`groups_read_again`. Of a person who is not let in it reads nothing. It writes when the person has a Claude record and the identity's
 `groups_read_at` is later than the record's `reach_read_at`, or the name differs. `connection_of`
 refuses with `open_penguinslicer` once `reach_read_at` is `GROUPS_READ_AGAIN_AFTER_S` old, the page's
 own constant. `note_reach` is the one place that turns an identity's groups into the record's
@@ -603,7 +610,7 @@ All in the state bucket, each with its format number in `records.FORMATS`, start
 | Name | Holds |
 |---|---|
 | `claude/users/<user>.json` | `name`, `time_zone`, `configurations [{id, name}]`, `reach_read_at`, `connections [{id, client, made_at}]` |
-| `claude/signins/<connection>.json` | `user` or null, `client`, `state` (`made`, `ended`), `step`, `step_at`, `codes` (the hash of each code it used, with the code's `good_until`, while that lasts), `ended_at`, `ended_why`. Made when a code is first used |
+| `claude/signins/<connection>.json` | `user` or null, `client`, `state` (`made`, `ended`), `made_at` (when the record was made), `step`, `step_at`, `codes` (the hash of each code it used, with the code's `good_until`, while that lasts), `ended_at`, `ended_why`. Made when a code is first used |
 | `claude/codes/<hash>.json` | `user`, `name`, `configurations`, `reach_read_at`, `time_zone`, `good_until`, `used`: the id of the Claude sign-in that used it, or null |
 | `claude/code-of/<user>.json` | `hash`: the person's one code, so that a new one ends it |
 | `claude/plates/<user>/<plate>/plate.json` | `document`, `last_used_at` |
@@ -778,7 +785,8 @@ copies, `project_settings.config`, and every damaged or hostile form, each marke
 - One Node process, version 24.19.0, as the trials used. Calls run side by side on its main thread;
   waiting for an answer costs nothing.
 - Geometry, drawing and reading a sliced file run in a pool of 4 worker threads (*proposed*), behind
-  `src/seams/worker.js`'s and `preview-worker.js`'s forms. A call has one to itself while it needs it.
+  `src/seams/worker.js`'s and `preview-worker.js`'s forms. A call has one to itself while it needs it. One person's
+  calls hold 2 at most (*proposed*); a call past that waits, and other people's go before it.
   A thread that works 40 s on one question is ended and made again: `claude.part_too_heavy`. Each
   has a memory limit of 1 GB.
 - Kept between calls, by what they were made from and never by person: the table of settings, and the

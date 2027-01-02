@@ -78,6 +78,7 @@ def register(app):
                                           window_s=claude_codes.HOUR_S)
     ctx["claude_wrong_codes"] = RateLimit(clock, claude_codes.WRONG_PER_SIGN_IN,
                                           window_s=claude_codes.WRONG_PER_SIGN_IN_S)
+    ctx["claude_wrong_codes_address"] = RateLimit(clock, claude_codes.WRONG_PER_ADDRESS)
     ctx["claude_wrong_codes_all"] = RateLimit(clock, claude_codes.WRONG_PER_MINUTE)
     for path, name, view, method in (
             (RESOURCE_METADATA, "claude_resource", resource_metadata, "GET"),

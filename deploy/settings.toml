@@ -128,7 +128,7 @@ PENGUIN_ENGINE = "/usr/local/bin/node"
 [services.penguinslicer-front.private_variables]
 # The variable at Railway = the variable its value arrives in where the setup command runs. Each
 # is no secret and identifies people, so it is never written in this public repository nor
-# printed. Given, it is set; not given, what is at Railway stays.
+# printed. Given, it is set; given as none, it is removed; not given, what is at Railway stays.
 # Who may use Claude with PenguinSlicer: user ids separated by commas. Once that is everyone,
 # the line goes and PENGUIN_CLAUDE_USERS = "everyone" stands under the variables above.
 PENGUIN_CLAUDE_USERS = "PENGUINSLICER_CLAUDE_USERS"

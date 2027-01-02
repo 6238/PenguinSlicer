@@ -62,7 +62,8 @@ order Claude is shown them, each:
 | `plate` | The [plate's document](#the-plates-document), for a tool that works on one. Left out for a tool whose call names no plate |
 | `files` | `[{name, sha256}]`, the files Claude sent for this call |
 
-Several calls may be in hand at once, of several users. They share nothing.
+Several calls may be in hand at once, of several users. They share nothing but the threads on which geometry runs, of
+which one user's calls, known by the `id` of `user`, hold two at most.
 
 ### `request` and `part`
 

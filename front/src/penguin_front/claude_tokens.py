@@ -9,8 +9,12 @@ while there is none the sign-in has reached nobody.
 Each token says its step, and whether the sign-in had a record when it was made (`recorded`). While
 there is no record each renewal gives the next step and nothing is written. So Claude can be some
 steps ahead of a record that was made from an earlier access token of the same sign-in: a later step
-is then the current one. A token made once there was a record is never ahead of it, and is good for
-nothing when that record is gone.
+is then the current one, for as long as an access token lasts after the record was made. Later than that
+it can only be a copy, and the sign-in ends. A token made once there was a record is never ahead of it,
+and is good for nothing when that record is gone.
+
+A renewal token made while there was no record is good for `UNUSED_S` while there is none. Once there
+is one, the steps alone say which token is good.
 """
 
 import base64
@@ -26,6 +30,8 @@ KEY_INFO = b"penguinslicer claude"
 CODE_S = 60
 ACCESS_S = 3600
 STEP_BEFORE_S = 300
+#: How long a renewal token of a sign-in connected to nobody yet is good.
+UNUSED_S = 7 * 86_400
 #: A PKCE verifier's form (RFC 7636).
 _VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
 
@@ -70,13 +76,15 @@ def _pair(ctx, sign_in):
     key = ctx["claude_key"]
     of = {"connection": sign_in.connection, "client": sign_in.client, "step": sign_in.step,
           "recorded": sign_in.recorded}
+    now = int(ctx["clock"].now())
     return {
         "access_token": key.seal_fields({
             "kind": "access", **of, "step_at": sign_in.step_at,
             "resource": resource(ctx["settings"]),
-            "until": int(ctx["clock"].now()) + ACCESS_S}),
+            "until": now + ACCESS_S}),
         "token_type": "Bearer", "expires_in": ACCESS_S,
-        "refresh_token": key.seal_fields({"kind": "renewal", **of}),
+        "refresh_token": key.seal_fields({
+            "kind": "renewal", **of, **({} if sign_in.recorded else {"until": now + UNUSED_S})}),
         "scope": "print"}
 
 
@@ -117,8 +125,8 @@ def exchange(ctx, code, client, redirect_uri, verifier, asked_for):
 def renew(ctx, token, client):
     """The next tokens, for the renewal token: of the next step for the current one, of the
     current step again for the one before within `STEP_BEFORE_S`, since an answer can be lost.
-    An older one, or the one before later than that, means that two hold it: the sign-in ends,
-    and with it the Claude connection. Otherwise `NotGranted`. `client` is the one the request
+    An older one, the one before later than that, or one ahead of a record made `ACCESS_S` ago,
+    means that two hold it: the sign-in ends, and with it the Claude connection. Otherwise `NotGranted`. `client` is the one the request
     names, or None."""
     fields = _opened(ctx, token, "renewal")
     if fields is None:
@@ -132,11 +140,13 @@ def renew(ctx, token, client):
         if kept is None:
             if fields["recorded"]:
                 raise NotGranted("the sign-in was cleared up", connection, its_client)
+            if now >= fields["until"]:
+                raise NotGranted("connected to nobody and not used for a week", connection, its_client)
             done["what"] = "renewed"
             return None
         if kept["state"] != MADE or (step > kept["step"] and fields["recorded"]):
             raise NotGranted("the sign-in ended", connection, its_client)
-        if step >= kept["step"]:
+        if step == kept["step"] or (step > kept["step"] and now < kept["made_at"] + ACCESS_S):
             done["what"] = "renewed"
             return {**kept, "step": step + 1, "step_at": now}
         if step == kept["step"] - 1 and now - kept["step_at"] <= STEP_BEFORE_S:

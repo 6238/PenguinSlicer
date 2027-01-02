@@ -30,7 +30,7 @@ export function createCalls({ tools, pool, send, clock, log = () => {}, random =
   function start(head, bodies) {
     const { call: id, input = {}, plate = null } = head;
     const own = callClock(clock);
-    const lease = pool.lease();
+    const lease = pool.lease(head.user.id);
     const waiting = new Map();
     let asked = 0;
     let over = false;

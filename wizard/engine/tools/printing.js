@@ -239,15 +239,19 @@ function sourceKey(given, step, printer) {
   return sources[at].key;
 }
 
-// The user's own print of the slice that is going on the printer, or null.
+// The user's own print of the slice that is going, and the printer it was sent to: {delivery, printer}, or
+// null. One that no printer shows yet counts for whichever printer was asked for, since it may be the lost
+// answer's; one that another printer shows does not.
 async function goingAlready(call, slice, printer, printers) {
   const got = await call.wizard.api.get(MINE);
   const lives = got.ok && got.body ? [got.body.live, ...list(got.body.lives)].filter(Boolean) : [];
-  return lives.find((d) => {
-    if (d.slice !== slice || (d.configuration ?? printer.configuration) !== printer.configuration) return false;
-    const on = printers.find((p) => p.current?.delivery === d.id);
-    return !on || on.id === printer.id;
-  }) ?? null;
+  for (const delivery of lives) {
+    const to = printers.find((p) => p.id === delivery.printer);
+    if (!to || delivery.slice !== slice || delivery.configuration !== printer.configuration) continue;
+    const on = printers.find((p) => p.current?.delivery === delivery.id);
+    if (!on || on.id === printer.id) return { delivery, printer: to };
+  }
+  return null;
 }
 
 async function startPrint(call) {
@@ -263,7 +267,7 @@ async function startPrint(call) {
     structured: { print: delivery.id, state: stateOfReport(delivery.progress), printer: { id: printer.id, name: printer.name }, source, build_plate, lines },
   });
   const going = await goingAlready(call, sliced.slice, asked, now.printers);
-  if (going) return answer(going, asked, null, [note(PRINTING_ALREADY(asked.name))]);
+  if (going) return answer(going.delivery, going.printer, null, [note(PRINTING_ALREADY(going.printer.name))]);
 
   const step = await sendStep(call, sliced.slice, asked.id);
   const { printer, sending } = step;

@@ -16,7 +16,7 @@ from claude_case import Case, StandInEngine, document
 from claude_helpers import ANNA, BEN, browser, new_code
 from claude_standin import OLD_VERSION, VERSION, RpcError, in_process
 from front_helpers import front
-from penguin_front import claude_calls
+from penguin_front import claude_calls, claude_codes
 from penguin_front.claude_engine import Done, EngineStopped, TookTooLong
 from penguin_front.errors import CLAUDE_REPORTS
 
@@ -157,6 +157,15 @@ def test_a_sign_in_connected_to_nobody_is_given_the_list_and_runs_no_tool(make):
     assert claude.connect(code) is None
     assert claude.call("see_printers")["isError"] is False
     assert [name for name, _input in case.engine.calls] == ["see_printers"]   # and no code
+
+
+def test_a_wrong_code_is_counted_for_the_address_it_came_from(make):
+    case = make()
+    claude, _code = case.claude()
+    claude.sign_in()
+    for _ in range(claude_codes.WRONG_PER_ADDRESS):
+        case.ctx["claude_wrong_codes_address"].take("127.0.0.1")
+    assert claude.connect("W2W2-W2W2")["code"] == "claude.too_many_codes"
 
 
 def test_an_ended_connection_is_connected_again_by_a_new_code(make):

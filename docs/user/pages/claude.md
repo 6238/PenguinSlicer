@@ -152,6 +152,7 @@ A connection can also stop by itself:
 |---|---|
 | The row says that PenguinSlicer ended it, and when | Claude's sign-in was used a second time, so somebody else may have a copy of it. Connect Claude again. The row goes after seven days. |
 | Claude asks you to open PenguinSlicer | PenguinSlicer last asked Onshape 30 days ago which [Onshape groups](glossary.md#onshape-group) you belong to. Open PenguinSlicer once; the connection works again as soon as you have. |
+| Claude asks you to connect PenguinSlicer again, and you never gave it a code | Its sign-in ends when a week passes without a code and without use. Press Connect in Claude again, then give it a code. |
 | Claude says it is not connected | Nobody has given it a code yet, or you pressed End. Show a connection code and give it to Claude. |
 | Claude says the code is not good | It was mistyped, used already, older than 15 minutes, or replaced by a newer one. Press **Show a connection code** again. |
 | Claude says it is connected to somebody else | That person has to press End on their Claude screen first. Then give Claude your code. |

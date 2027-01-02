@@ -5,7 +5,8 @@
 // holds the parts it read. A question that takes longer than LIMIT_MS of its thread, or more than
 // MEMORY_MB, ends the thread, which is made again: the question and every later one of that call are
 // answered claude.part_too_heavy, and lease.tooHeavy() says so. The time a call waits for a thread is
-// not counted.
+// not counted. One person's calls hold THREADS_OF_ONE threads at most, so that their heavy parts leave some
+// for everybody else; a call past that waits, and the calls of others go before it.
 import { Worker } from 'node:worker_threads';
 
 import { realClock } from '../src/seams/clock.js';
@@ -13,13 +14,14 @@ import { partTooHeavy } from '../src/sentences/tool-sentences.js';
 import { ToolRefusal } from './refusal.js';
 
 export const THREADS = 4;
+export const THREADS_OF_ONE = 2;
 export const LIMIT_MS = 40_000;
 export const MEMORY_MB = 1024;
 
 // createGeometryPool({threads, limitMs, memoryMb, clock, log, broken}):
 //   log(line)      told {event, what: 'thread_ended', ms, op, why} of each thread ended
 //   broken(error)  a thread failed while it worked for nobody, so its code cannot run
-//   lease()        a call's use of the pool:
+//   lease(person)  a call's use of the pool, `person` the id of the one whose call it is:
 //     port                      the worker seam's form (src/seams/worker.js), for createGeometryClient
 //     run(module, name, args)   runs a module's function in the thread; resolves to what it gives
 //     tooHeavy()                the claude.part_too_heavy report once a question was too heavy, or null
@@ -28,7 +30,7 @@ export const MEMORY_MB = 1024;
 //   close()        ends every thread; resolves once they are gone
 export function createGeometryPool({ threads = THREADS, limitMs = LIMIT_MS, memoryMb = MEMORY_MB, clock = realClock, log = () => {}, broken = (error) => { throw error; } } = {}) {
   const idle = [];
-  const waiting = [];            // the leases waiting for a thread, in order
+  const waiting = [];            // the leases waiting for a thread, in order: {lease, person, key}
   const all = new Set();
 
   function start() {
@@ -36,6 +38,7 @@ export function createGeometryPool({ threads = THREADS, limitMs = LIMIT_MS, memo
       worker: new Worker(new URL('./geometry-thread.js', import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: memoryMb } }),
       keys: new Set(),           // the parts it was asked to read, for choosing among idle threads
       lease: null,
+      person: null,              // whose call it works for
     };
     thread.worker.on('message', (reply) => thread.lease?.answered(reply));
     thread.worker.on('error', (error) => {
@@ -50,19 +53,25 @@ export function createGeometryPool({ threads = THREADS, limitMs = LIMIT_MS, memo
 
   function free(thread) {
     thread.lease = null;
-    const next = waiting.shift();
-    if (next) next.given(thread);
-    else idle.push(thread);
+    thread.person = null;
+    idle.push(thread);
+    give();
   }
 
-  function takeThread(lease, key) {
-    const at = Math.max(0, idle.findIndex((thread) => thread.keys.has(key)));
-    const [thread] = idle.splice(at, 1);
-    if (thread) lease.given(thread);
-    else waiting.push(lease);
+  // Gives the idle threads to the leases that wait, each to the first whose person may have one more.
+  function give() {
+    const held = (person) => [...all].filter((thread) => thread.lease && thread.person === person).length;
+    while (idle.length) {
+      const next = waiting.findIndex(({ person }) => held(person) < THREADS_OF_ONE);
+      if (next < 0) return;
+      const [{ lease, person, key }] = waiting.splice(next, 1);
+      const [thread] = idle.splice(Math.max(0, idle.findIndex(({ keys }) => keys.has(key))), 1);
+      thread.person = person;
+      lease.given(thread);
+    }
   }
 
-  function lease() {
+  function lease(person) {
     let thread = null;
     let asked = false;           // whether a thread was asked for
     let over = false;
@@ -108,7 +117,7 @@ export function createGeometryPool({ threads = THREADS, limitMs = LIMIT_MS, memo
     function ask(question) {
       if (heavy || failure || over) { queueMicrotask(() => refused(question)); return; }
       queue.push(question);
-      if (!asked) { asked = true; takeThread(mine, question.message.key); }
+      if (!asked) { asked = true; waiting.push({ lease: mine, person, key: question.message.key }); give(); }
       pump();
     }
 
@@ -152,7 +161,7 @@ export function createGeometryPool({ threads = THREADS, limitMs = LIMIT_MS, memo
       release() {
         if (over) return;
         over = true;
-        const at = waiting.indexOf(mine);
+        const at = waiting.findIndex(({ lease: waits }) => waits === mine);
         if (at >= 0) waiting.splice(at, 1);
         queue.length = 0;
         pump();

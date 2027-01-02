@@ -47,6 +47,17 @@ def test_not_given_what_is_at_the_host_stays_and_nothing_is_said_of_it():
     assert not any("CLAUDE_USERS" in line for line in said)
 
 
+def test_the_word_none_takes_it_away_at_the_host_and_a_second_time_says_nothing():
+    railway = FakeRailway()
+    run(railway, GIVEN)
+    nobody = {**OWNER, "PENGUINSLICER_CLAUDE_USERS": "none"}
+    assert "penguinslicer-front: PENGUIN_CLAUDE_USERS removed (PENGUINSLICER_CLAUDE_USERS is none)" \
+        in run(railway, nobody)
+    assert stored(railway) is None
+    assert not any("CLAUDE_USERS" in line for line in run(railway, nobody))
+    assert "none" not in secrets_in(nobody, SETTINGS)       # no secret: it would be cut from every text
+
+
 def test_never_given_it_is_not_set_and_not_among_what_the_owner_has_still_to_give():
     railway = FakeRailway()
     said = run(railway, OWNER)

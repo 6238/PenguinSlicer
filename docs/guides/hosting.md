@@ -218,8 +218,23 @@ given. To let somebody in, or take somebody off:
    before.
 3. Deploy every service, as for any changed setting.
 
-Somebody taken off is refused at Claude's next tool call, and keeps their Claude connections on record. Once everybody
-may use it, `PENGUIN_CLAUDE_USERS = "everyone"` goes into the settings file.
+Somebody taken off is refused at Claude's next tool call after the deploy, and keeps their Claude connections on
+record. Once everybody may use it, `PENGUIN_CLAUDE_USERS = "everyone"` goes into the settings file.
+
+**To switch Claude off for everybody:**
+
+1. If the settings file holds `PENGUIN_CLAUDE_USERS = "everyone"`, put the line under `private_variables` back in its
+   place, in a pull request.
+2. Run `PENGUINSLICER_CLAUDE_USERS=none make -C deploy setup`. It removes `PENGUIN_CLAUDE_USERS` at Railway and says
+   `PENGUIN_CLAUDE_USERS removed`. Left empty, the variable counts as not given and changes nothing. The removal has run
+   against the stand-in for Railway only: if it fails, delete the variable in Railway's dashboard, under Variables of
+   `penguinslicer-front`.
+3. Run `make -C deploy deploy COMMIT=<the commit that runs> ARGS=--every-service`. The front server that runs goes on
+   letting people in until this deploy has replaced it.
+4. Open `https://penguinslicer.popcornpenguins.com/.well-known/oauth-protected-resource/mcp`. It answers `404` once
+   Claude is off, and the Claude screen is gone from the wizard.
+
+A print that is going goes on, and is stopped in the wizard or at the printer.
 
 ## Setting it up from nothing
 

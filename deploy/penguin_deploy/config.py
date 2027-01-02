@@ -53,6 +53,9 @@ DEPLOYED_VARIABLE = "PENGUIN_DEPLOYED_COMMIT"
 SENTRY_DSN_VARIABLE = "PENGUIN_SENTRY_DSN"
 #: "1": the service refuses to start without a DSN of the hosted form; "0" in the off state.
 SENTRY_REQUIRED_VARIABLE = "PENGUIN_SENTRY_REQUIRED"
+#: Given as a private variable's value, it has the setup command remove the variable at the host, where
+#: one not given is left as it is.
+NOBODY = "none"
 #: The one Sentry project of PenguinSlicer's, and the prefix of every slug the Sentry commands
 #: may create, change or delete: the organisation also holds the statbotics mirror's projects.
 SENTRY_PROJECT = "penguinslicer"

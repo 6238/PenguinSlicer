@@ -34,7 +34,7 @@ from .claude_calls import Call, Calls, Refusal, client_error, result_of
 from .claude_files import BadState
 from .claude_signin import challenge
 from .claude_users import Refused
-from .connector_routes import own_headers
+from .connector_routes import client_of, own_headers
 from .errors import FrontError
 from .log import withholding
 
@@ -341,10 +341,11 @@ class ClaudeMcp:
         texts = (told.strip(), code, f"{code[:4]}-{code[4:]}",
                  *(value for value in call.arguments.values() if isinstance(value, str)))
         held = [text for text in texts if len(text) >= CODE_LENGTH]
+        address, _scheme = client_of(environ, self._ctx["settings"])
 
         def work(call):
             try:
-                call.found = claude_connecting.connect(self._ctx, call.sign_in, told)
+                call.found = claude_connecting.connect(self._ctx, call.sign_in, told, address)
             except Refused as exc:
                 raise Refusal(claude_connecting.report_of(exc)) from None
             return result_of(claude_connecting.answer(self._app, call.found))

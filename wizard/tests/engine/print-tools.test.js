@@ -302,7 +302,7 @@ test('a start asked for again while the print goes on gives the same print and s
   const { sliced, onPlate, sends, front, printers } = setUp();
   await sliced();
   const first = await onPlate('start_print', { slice: SLICE, printer: SHOP });
-  const delivery = { ...structuredClone(example('wizard-front/printer-send-accepted.json').delivery), slice: SLICE, configuration: POPCORN.id };
+  const delivery = { ...structuredClone(example('wizard-front/printer-send-accepted.json').delivery), slice: SLICE, configuration: POPCORN.id, printer: SHOP };
   front.setMine({ live: delivery, last_print: null });
   Object.assign(printers[SHOP], { state: 'sending', current: { ...printers[HOME].current, delivery: delivery.id, print: delivery.id } });
   // (the example's Home P1S prints a delivery job of the same id)
@@ -311,6 +311,18 @@ test('a start asked for again while the print goes on gives the same print and s
   assert.match(first.print, /^j/);
   assert.equal(again.print, first.print);
   assert.equal(sends().length, 1);
+});
+
+test('a print on its way to one printer, asked for on another, is told with the printer it is on its way to', async () => {
+  const { sliced, onPlate, sends, front, printers } = setUp();
+  await sliced();
+  const delivery = { ...structuredClone(example('wizard-front/printer-send-accepted.json').delivery), slice: SLICE, configuration: POPCORN.id, printer: GARAGE };
+  front.setMine({ live: delivery, last_print: null });
+  for (const one of [GARAGE, HOME]) Object.assign(printers[one], { state: 'free', current: null });     // no printer shows it yet
+  const done = await onPlate('start_print', { slice: SLICE, printer: SHOP });
+  assert.deepEqual([done.print, done.printer], [delivery.id, { id: GARAGE, name: printers[GARAGE].name }]);
+  assert.match(done.lines[0].text, new RegExp(printers[GARAGE].name));
+  assert.equal(sends().length, 0);
 });
 
 test('a send that the relay refuses is refused with the relay\'s report', async () => {

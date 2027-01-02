@@ -86,6 +86,23 @@ def test_a_sign_in_with_no_person_is_renewed_with_nothing_written(app, clock):
     assert use(app, renewed(app, tokens)) == "ok"
 
 
+def test_a_sign_in_with_no_person_is_not_renewed_after_a_week_unused(app, clock):
+    """A person may take days to give the code; a copy of a token does not wait for months."""
+    tokens = signed_in(app)
+    clock.advance(7 * 86_400 - 1)
+    tokens = renewed(app, tokens)
+    clock.advance(7 * 86_400)
+    assert refused(app, tokens)
+    assert list(context_of(app)["state_bucket"].list("claude/")) == []
+
+
+def test_once_connected_the_token_from_before_the_code_has_no_end_date(app, clock):
+    """It is Claude's own, when nothing was asked of PenguinSlicer since."""
+    tokens = connected(app)
+    clock.advance(60 * 86_400)
+    assert use(app, renewed(app, tokens)) == "open_penguinslicer"
+
+
 def test_the_step_before_within_five_minutes_gives_the_current_step_again(app, clock, log):
     first = connected(app)
     renewed(app, first)
@@ -135,6 +152,30 @@ def test_who_kept_a_token_from_before_the_code_is_found_by_the_first_renewal_of_
     other = renewed(app, other)
     assert refused(app, claude)
     assert use(app, other) == "reused"
+
+
+def test_a_token_ahead_of_the_record_is_good_for_an_hour_after_it_was_made(app, clock):
+    """Claude's own can be ahead when it renewed while the code was being used. Later than that one
+    ahead is a copy, and the sign-in ends."""
+    claude = signed_in(app)
+    ahead = claude
+    for _ in range(50):
+        ahead = renewed(app, ahead)
+    connected(app, tokens=claude)
+    for _ in range(20):
+        claude = renewed(app, claude)
+    clock.advance(3600)
+    assert refused(app, ahead)
+    assert use(app, claude) == "token" and refused(app, claude)
+    assert listed(app)["ended"]["why"] == "reused"
+
+
+def test_the_last_moment_of_that_hour(app, clock):
+    claude = signed_in(app)
+    ahead = renewed(app, renewed(app, claude))
+    connected(app, tokens=claude)
+    clock.advance(3599)
+    assert use(app, renewed(app, ahead)) == "ok"
 
 
 @pytest.mark.parametrize("person", [None, ANNA, BEN])

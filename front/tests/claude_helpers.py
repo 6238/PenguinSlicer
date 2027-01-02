@@ -110,10 +110,14 @@ def sign_in_of(app, tokens):
     return claude_tokens.opened_access(context_of(app), tokens["access_token"])
 
 
-def tell(app, tokens, code):
+#: Where a request of Claude's comes from, when a test says nothing of it.
+ADDRESS = "192.0.2.1"
+
+
+def tell(app, tokens, code, address=ADDRESS):
     """What telling Claude the connection code comes to: `"ok"`, or why it is refused."""
     try:
-        claude_connecting.connect(context_of(app), sign_in_of(app, tokens), code)
+        claude_connecting.connect(context_of(app), sign_in_of(app, tokens), code, address)
     except claude_users.Refused as exc:
         return exc.why
     return "ok"

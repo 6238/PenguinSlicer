@@ -3,7 +3,7 @@ Claude connection cannot be moved to another person by a code until the first pe
 
 import pytest
 
-from claude_helpers import (ANNA, BEN, browser, claude_front, connected, context_of, end, new_code,
+from claude_helpers import (ADDRESS, ANNA, BEN, browser, claude_front, connected, context_of, end, new_code,
                             renewed, sign_in_of, signed_in, tell, use)
 from front_helpers import Lines
 from penguin_front import claude_connecting, claude_users
@@ -268,22 +268,41 @@ def test_five_wrong_codes_in_ten_minutes_by_one_sign_in(app, clock):
         assert tell(app, claude, "00000000") == "bad_code"
         clock.advance(1)
     with pytest.raises(claude_users.Refused) as refused:    # the right one too
-        claude_connecting.connect(context_of(app), sign_in_of(app, claude), code)
+        claude_connecting.connect(context_of(app), sign_in_of(app, claude), code, ADDRESS)
     assert (refused.value.why, refused.value.wait_s) == ("too_many_codes", 595)
     assert tell(app, signed_in(app), "00000000") == "bad_code"
     clock.advance(595)
     assert tell(app, claude, code) == "ok"
 
 
-def test_sixty_wrong_codes_a_minute_by_all_and_right_ones_do_not_count(app, clock):
-    for n in range(60):
-        if n < 3:
-            assert tell(app, signed_in(app), coded(app)) == "ok"
-        assert tell(app, signed_in(app), "00000000") == "bad_code"
-    code, claude = coded(app), signed_in(app)
-    assert tell(app, claude, code) == "too_many_codes"
+def wrong(app, address):
+    """What a wrong code told to a new sign-in from this address comes to."""
+    return tell(app, signed_in(app), "00000000", address)
+
+
+def test_thirty_wrong_codes_a_minute_from_one_address_and_a_right_one_is_taken_all_the_same(app, clock):
+    for _ in range(30):
+        assert wrong(app, "192.0.2.7") == "bad_code"
+    assert wrong(app, "192.0.2.7") == "too_many_codes"
+    assert tell(app, signed_in(app), coded(app), "192.0.2.7") == "ok"
+    assert wrong(app, "192.0.2.8") == "bad_code"
     clock.advance(60)
-    assert tell(app, claude, code) == "ok"
+    assert wrong(app, "192.0.2.7") == "bad_code"
+
+
+def test_sixty_wrong_codes_a_minute_from_everywhere_and_a_right_one_is_taken_all_the_same(app, clock):
+    for n in range(60):
+        assert wrong(app, f"192.0.2.{n}") == "bad_code"
+    assert wrong(app, "192.0.2.99") == "too_many_codes"
+    assert tell(app, signed_in(app), coded(app), "192.0.2.99") == "ok"
+    clock.advance(60)
+    assert wrong(app, "192.0.2.99") == "bad_code"
+
+
+def test_what_one_address_sends_past_its_own_count_fills_nobody_elses(app):
+    for _ in range(70):
+        wrong(app, "192.0.2.7")
+    assert [wrong(app, f"192.0.2.{n}") for n in range(20, 50)] == ["bad_code"] * 30
 
 
 def test_a_state_bucket_that_does_not_answer_counts_as_no_wrong_code(app, monkeypatch):

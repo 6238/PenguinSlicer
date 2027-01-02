@@ -11,10 +11,10 @@ The **record of a Claude sign-in**, `claude/signins/<connection>.json`, is writt
 connection code is first used in it (claude_connecting.py). Until then the sign-in has reached
 nobody, and nothing of it is kept:
 
-    {"client", "user", "state", "step", "step_at", "codes", "ended_at", "ended_why"}
+    {"client", "user", "state", "made_at", "step", "step_at", "codes", "ended_at", "ended_why"}
 
 `user` is whose it is, or null once they pressed End. `state` is `made`, or `ended` once a renewal
-token was used late, and then for good. `step` counts the renewals from 1, and `step_at` is when it
+token was used late, and then for good. `made_at` is when the record was made. `step` counts the renewals from 1, and `step_at` is when it
 was taken. `codes` are the hashes of the connection codes used in it that are not past their time,
 each with that time. `ended_at` is when the person pressed End, or when it ended by itself.
 
@@ -183,8 +183,9 @@ def with_reach(record, reach):
 def note_reach(ctx, identity):
     """Bring the person's Claude record up to date with the configurations their sign-in now
     lists, when they have one. It never fails the request it is part of: what stops it is the
-    line `claude_reach_not_noted`, and the next `GET /api/me` notes it."""
-    if not ctx["settings"].claude_offered or acting_now() is not None:
+    line `claude_reach_not_noted`, and the next `GET /api/me` notes it. Of a person who is not let
+    in nothing is read."""
+    if not let_in(ctx["settings"], identity.user_id) or acting_now() is not None:
         return
     reach = reach_of(identity)
     try:

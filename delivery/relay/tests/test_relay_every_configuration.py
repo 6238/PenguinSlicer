@@ -74,6 +74,9 @@ def test_mine_holds_every_configurations_jobs():
     body = bench.relay.mine(ONLY_ME, configurations=ORDER).body
     assert [(d['id'], d['configuration']) for d in body['lives']] == [
         (jobs[GROUP], GROUP), (jobs[ALEX.user_key], ALEX.user_key)]
+    assert [d['printer'] for d in body['lives']] == [
+        bench.relay.printers(ALEX, configurations=[one]).body['printers'][0]['id']
+        for one in (GROUP, ALEX.user_key)]
     assert body['live'] == body['lives'][0]                       # the latest sent
     assert set(body['live']) == set(
         example('wizard-front/printer-mine-every-configuration.json')['live'])

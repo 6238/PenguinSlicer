@@ -53,14 +53,15 @@ CONNECTED = "Claude is connected to {name}'s PenguinSlicer."
 PRINTERS_NOT_READ = "PenguinSlicer could not read the printers just now."
 
 
-def connect(ctx, sign_in, told):
+def connect(ctx, sign_in, told, address):
     """Connect the Claude sign-in `sign_in` to the person who was shown the connection code `told`,
-    and give their `Found`; or `Refused`. A code of the person it is connected to already answers as
+    in a request from `address`, and give their `Found`; or `Refused`. A code of the person it is connected to already answers as
     connected and adds nothing."""
     connection, done = sign_in.connection, {}
     kept, _marker = read_sign_in(ctx, connection)
     try:
-        digest, code = take(ctx, told, connection, {} if kept is None else kept["codes"])
+        digest, code = take(ctx, told, connection, {} if kept is None else kept["codes"],
+                            address)
     except NotTaken as exc:
         _refused_line(ctx, sign_in, exc.why)
         raise Refused("too_many_codes" if exc.why == "too_many" else "bad_code", sign_in,
@@ -75,8 +76,8 @@ def connect(ctx, sign_in, told):
         if kept is None:
             if sign_in.recorded:
                 raise Refused("token", sign_in)
-            kept = {"client": sign_in.client, "user": None, "state": MADE, "step": sign_in.step,
-                    "step_at": sign_in.step_at, "codes": {}, "ended_at": None, "ended_why": None}
+            kept = {"client": sign_in.client, "user": None, "state": MADE, "made_at": int(now),
+                    "step": sign_in.step, "step_at": sign_in.step_at, "codes": {}, "ended_at": None, "ended_why": None}
         if kept["state"] != MADE:
             raise Refused("reused", sign_in)
         done["person"], _record = connected_to(ctx, connection, kept)

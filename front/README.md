@@ -1478,7 +1478,8 @@ against a stand-in for Claude, and no real Claude has met it.
 - **A connection code ties Claude to a user.** Signing in asks nothing and reaches nobody: Claude can read the
   list of tools, and each answers that it is not connected. The user has the wizard show a code, good for 15
   minutes and for one use, and tells it to Claude, which gives it to the one tool the front server answers
-  itself. Wrong codes are counted, so that guessing leads nowhere. A Claude that is connected is not moved to
+  itself. A code is too long to guess in its 15 minutes, and a sign-in that gave five wrong ones waits. Wrong codes
+  sent by others never keep a user with a right one from connecting. A Claude that is connected is not moved to
   another user by a code until the first one presses End, and no tool ends a connection.
 - **Claude changes no configuration.** It reads filaments, profiles, printers and printer connectors, and
   writes only for slicing and printing. What a request made for Claude may ask is a list by route and method,
@@ -1488,7 +1489,8 @@ against a stand-in for Claude, and no real Claude has met it.
   the front server, which answers it as it answers the page's, for the user whose call it is, so every check
   and every sentence is the same one. This is why a rule changed in the wizard is changed for Claude too.
 - **A heavy part holds up nobody else.** Geometry runs on threads that are ended after their time. Thirty
-  calls run at once, six of one user's, and a call is ended after 50 seconds.
+  calls run at once, six of one user's, and a call is ended after 50 seconds. One user's calls hold two of the four
+  threads at most.
 - **Work that is longer than a call is asked about again.** A slice goes on by itself. A print can be followed
   for up to seven days by a record in the state bucket that any front server can answer from.
 - **A file comes by an address of its own,** good for 30 minutes and one file. Nothing looks into the file

@@ -6767,7 +6767,11 @@ every limit and record is in
 **Settings:** `PENGUIN_CLAUDE_USERS` (user ids separated by commas, or `everyone`), `PENGUIN_ENGINE` (the path of
 Node) and `PENGUIN_CLAUDE_FILES` (`on` offers the file exchange). With no `PENGUIN_CLAUDE_USERS` or no
 `PENGUIN_ENGINE`, `/mcp` and the sign-in answer as an unknown address does, and `GET /api/me` gives no
-`claude`.
+`claude`. Of a user who is not let in, `GET /api/me` reads no Claude record.
+
+**Wrong connection codes** are counted for the Claude sign-in (`WRONG_PER_SIGN_IN`, 5 in 10 minutes, after which it may
+try none), for the address (`WRONG_PER_ADDRESS`, 30 a minute) and for all (`WRONG_PER_MINUTE`, 60). The last two
+are counted once a code is found wrong, so they refuse no right one.
 
 **In the log and the records** `via` with the value `claude` marks what came through Claude; its absence means
 the page. A record under `claude/` carries its format's number (`records.FORMATS`), so that the release before

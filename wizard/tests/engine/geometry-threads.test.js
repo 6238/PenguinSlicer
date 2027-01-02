@@ -114,6 +114,22 @@ test('a call waits for a thread while all are taken, and its wait is not counted
   second.release();
 });
 
+test('one person holds two threads at most, and the others\' calls pass their third', async () => {
+  const { pool } = poolOf({ threads: 4 });
+  const [first, second, third, another] = ['person-a', 'person-a', 'person-a', 'person-b'].map((person) => pool.lease(person));
+  await Promise.all([first.run(HEAVY, 'double', 1), second.run(HEAVY, 'double', 2)]);
+  let answered = false;
+  const waits = third.run(HEAVY, 'double', 3).then((n) => { answered = true; return n; });
+  assert.equal(await another.run(HEAVY, 'double', 4), 8);
+  another.release();                                // a thread more is free, and still not for the third
+  const next = pool.lease('person-b');
+  assert.equal(await next.run(HEAVY, 'double', 5), 10);
+  assert.equal(answered, false);
+  first.release();
+  assert.equal(await waits, 6);
+  for (const lease of [second, third, next]) lease.release();
+});
+
 test('a question that fills its thread\'s memory is too heavy, and ends no other call', async () => {
   const { pool, lines } = poolOf({ threads: 1, memoryMb: 32 });
   const heavy = pool.lease();

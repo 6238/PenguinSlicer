@@ -241,7 +241,11 @@ def _service(settings, environment, service, railway, environ, say, make_key, ds
     given = {**settings.owner_secrets(service.name), **settings.private_variables(service.name)}
     for variable, source in sorted(given.items()):
         value = environ.get(source)
-        if value and current.get(variable) != value:
+        if value == config.NOBODY and variable in settings.private_variables(service.name):
+            if variable in current:
+                railway.delete_variable(service.name, environment, variable)
+                say(f"{service.name}: {variable} removed ({source} is {config.NOBODY})")
+        elif value and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
             say(f"{service.name}: {variable} set from {source} (never shown)")
     whole = _sentry_variables(environment, service, railway, current, required, dsn, say)

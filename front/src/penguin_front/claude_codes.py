@@ -16,6 +16,7 @@ from penguin_delivery_relay.relay import ALPHABET, CODE_LENGTH, normalize_code
 from .buckets import ConditionFailed, NotFound
 from .claude_users import let_in, path_part, reach_of
 from .errors import FrontError
+from .ratelimit import address_key
 from .records import read_record, write_record
 
 CODE, CODE_OF = "claude_code", "claude_code_of"
@@ -24,10 +25,12 @@ GOOD_S = 15 * 60
 #: The codes one person may ask for in an hour.
 ASKED_PER_HOUR = 10
 HOUR_S = 3600
-#: The wrong codes taken from one Claude sign-in in any ten minutes, and from all together in any
-#: minute.
+#: The wrong codes of one Claude sign-in in any ten minutes, after which it may try none; and those
+#: answered as wrong, in any minute, to one address and to all together. Claude's servers share
+#: addresses, so these two refuse no right code.
 WRONG_PER_SIGN_IN = 5
 WRONG_PER_SIGN_IN_S = 600
+WRONG_PER_ADDRESS = 30
 WRONG_PER_MINUTE = 60
 _EVERY_SIGN_IN = "every sign-in"
 
@@ -88,33 +91,35 @@ def _in_time(ctx, record):
     return ctx["clock"].now() < record["good_until"]
 
 
-def take(ctx, told, connection, used_before):
+def take(ctx, told, connection, used_before, address):
     """Use the code `told` in the Claude sign-in `connection`: gives (its hash, its record), or
     `NotTaken`. Only one sign-in gets it, and that one gets it again: when its hash is among
     `used_before`, whatever became of the code since, and otherwise while it is good, since the
-    front server may have stopped before it was done with it."""
-    counts = ((ctx["claude_wrong_codes"], connection),
-              (ctx["claude_wrong_codes_all"], _EVERY_SIGN_IN))
+    front server may have stopped before it was done with it.
+
+    A sign-in past its count of wrong codes may try none. The counts of its `address` and of all
+    refuse no right code: they only answer a wrong one `too_many`."""
+    mine = ctx["claude_wrong_codes"]
     # Counted before the code is looked at, so that many at once are counted too, and given
-    # back when it was right.
-    counted = []
-    for limit, key in counts:
-        wait = limit.take(key)
-        if wait is not None:
-            for earlier, its in counted:
-                earlier.give_back(its)
-            raise NotTaken("too_many", wait)
-        counted.append((limit, key))
+    # back when it was not wrong.
+    wait = mine.take(connection)
+    if wait is not None:
+        raise NotTaken("too_many", wait)
     wrong = False
     try:
         return _taken(ctx, normalize_code(told), connection, used_before)
     except NotTaken:
         wrong = True
+        # The address first: what it sends past its own count does not fill everybody's.
+        wait = ctx["claude_wrong_codes_address"].take(address_key(address))
+        if wait is None:
+            wait = ctx["claude_wrong_codes_all"].take(_EVERY_SIGN_IN)
+        if wait is not None:
+            raise NotTaken("too_many", wait) from None
         raise
     finally:
         if not wrong:
-            for limit, key in counted:
-                limit.give_back(key)
+            mine.give_back(connection)
 
 
 def _taken(ctx, code, connection, used_before):

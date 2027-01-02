@@ -616,7 +616,8 @@ The connection code ties the Claude sign-in to the person who was shown it, and 
 - The **access token** goes with each tool call and lasts an hour.
 - The **renewal token** gets the next pair and is replaced each time it is used. Used again within
   five minutes it gives the same step once more, since a deploy can lose an answer. Used later it
-  means that two hold it, so the Claude connection ends. The first exchange may be repeated in the
+  means that two hold it, so the Claude connection ends. While nobody is connected it is good for a week, and
+  Claude then asks the person to connect PenguinSlicer again. The first exchange may be repeated in the
   same way within its minute.
 
 Both are sealed with a key made from the front server's present cookie key. There is no new secret.
@@ -707,12 +708,12 @@ decision of Fri 2027-01-01. Everything else about who may do what is enforced in
 
 | Who, or what | What they could do | What bounds it |
 |---|---|---|
-| Someone who guesses a connection code | Make a connection to that person's printers | 40 random bits, 15 minutes, one use, five wrong tries in ten minutes by one Claude sign-in and sixty a minute in all. Someone who keeps the sixty used up stops new Claude connections meanwhile, and none that exist |
+| Someone who guesses a connection code | Make a connection to that person's printers | 40 random bits, 15 minutes, one use, and five wrong tries in ten minutes by one Claude sign-in. Wrong codes are also counted by address and in all, which slows nobody with a right code: nobody can keep others from connecting |
 | Someone who talks a person into giving them a code | The same | The Claude screen lists the connection with when it was made, and End |
 | Text in a file, a name or a web page that tells Claude to use a stranger's code | The same as the next row | Once connected, Claude cannot be moved to another person by a code: that person must press End first, and no tool ends a connection. Before that, only the tool's own words, which tell Claude to use no code but one the person gave in the chat |
 | Someone who gives a person a code of their own | The person's Claude works on that other person's printers, and its plates are theirs to see | The person asked PenguinSlicer for no code. Claude's answers name printers and configurations that are not the person's |
 | Someone with a stolen access token | What Claude can do for that person | An hour at most; ends at once with End |
-| Someone with a stolen renewal token | The same, for longer | The first renewal by the other side ends the connection |
+| Someone with a stolen renewal token | The same, for longer | The first renewal by the other side ends the connection. One copied before the person gave the code is good for an hour after connecting at most, when it is not Claude's current one, and for a week while nobody is connected |
 | Someone with a stolen upload address | Send one file in place of Claude's | One file, 30 minutes, and the file's checks. Nothing is added to a plate until Claude calls the tool |
 | Someone with a download address | Read one sliced file | 20 minutes |
 | A person in the same Onshape group | Put text meant for Claude in a name or a History entry | See below |
@@ -888,7 +889,10 @@ together test`; and with the real Orca, one run at a time, `make -C slice test-o
 | What is on the printer can be changed: a slice for a nozzle not fitted is refused with both ways open and sent after the swap as it is; a nozzle not in the list can be chosen once it is fitted; another filament shows at the next look | `wizard/tests/engine/print-tools.test.js`, `plate-tools.test.js` | wizard |
 | A Claude sign-in with no person reaches nothing, and a connected one cannot be moved to another person by a code | `front/tests/test_claude_codes.py` | front |
 | Sign-in follows the protocol: metadata, the answer at once, exchange, renewal, every refusal | `front/tests/test_claude_signin.py` | front |
-| A renewal token used late ends the connection and leaves a line on the list; used again within five minutes it does not, nor does the first exchange repeated | `front/tests/test_claude_tokens.py` | front |
+| A renewal token used late ends the connection and leaves a line on the list; used again within five minutes it does not, nor does the first exchange repeated. One copied before connecting ends it too | `front/tests/test_claude_tokens.py` | front |
+| Nobody can keep a person with a right code from connecting | `front/tests/test_claude_codes.py` | front |
+| One person's heavy parts leave geometry threads for the others | `wizard/tests/engine/geometry-threads.test.js` | wizard |
+| The setup command takes everybody off with the word `none` | `deploy/tests/test_private_variables.py` | deploy |
 | Ending, being taken off the setting, leaving a group and 30 days each take effect at the next call | `front/tests/test_claude_reach.py` | front |
 | For every request the engine may make, and every id of a plate, upload, slice, print and following, another person's is answered as unknown | `front/tests/test_claude_other_people.py` | front |
 | A token is good at the address for Claude and nowhere else, and the page's cookie is not good there; after the cookie key is replaced both keys are read | `front/tests/test_claude_tokens.py` | front |
