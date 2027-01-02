@@ -69,6 +69,7 @@ IDS = _set("""
     company_id user_id id part_id wvm_id microversion_id selectionId workspaceMicroversionId
     source_microversion document_microversion element_microversion after previous process previous_process
     from_file_group put_back ref part_id_from path_from occurrencePath path_ids
+    connection plate upload
     code_of filament_id profile_id
     """) | {"group"}
 #: Words of the code's own, a fixed set each where the line is written.
@@ -85,6 +86,7 @@ WORDS = _set("""
     kept left_out missing setting bucket model printer_model model_family limits process_word
     exception_class classes level_letters unmatched_letter types tls_version cipher key_type issuer_kind
     gcode_state nozzle_type hms place case_shown screen language last_ended family thread file_read failure volume_basis
+    tool client via settings_not_taken
     """)
 #: Moments.
 MOMENTS = _set("""
@@ -109,6 +111,12 @@ KINDS = {
     "stated_as": re.compile(r"\d{1,3}(?:\.\d{1,3}){2}|PrusaLink [A-Z0-9]{1,12}"),
     **dict.fromkeys(("firmware", "prusalink_version", "api_version"),
                     re.compile(r"\d{1,4}(?:\.\d{1,5}){0,2}(?:[+-][\w.+-]{1,24})?")),
+    # Claude's: a following's id, what a sign-in that is refused was asked by, and the program that
+    # wrote a design file.
+    "following": re.compile(r"follow\.[A-Za-z0-9_-]{1,32}"),
+    "client_id": re.compile(r"https://(?:[a-z0-9-]+\.)+[a-z]{2,24}/[a-z0-9/._-]{0,160}"),
+    "redirect_host": re.compile(r"localhost|(?:[a-z0-9-]+\.)+[a-z]{2,24}"),
+    "program": re.compile(r"(?:Bambu ?Studio|Orca ?Slicer|PrusaSlicer|Claude|Onshape)(?:[ -][\w.+-]{1,24})?"),
     "graphics_card": re.compile(r".*\b(?:ANGLE|Apple|NVIDIA|AMD|ATI|Radeon|Intel|Mesa|Mali|Adreno|PowerVR|"
                                 r"Google|Microsoft|llvmpipe|SwiftShader)\b.*"),
 }

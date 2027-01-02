@@ -9,6 +9,7 @@ import { choiceStateOf, isConnected, sliceKey, supported } from './printer-choic
 import { stateOf } from './printer-model.js';
 import { DIAMETER_TOLERANCE_MM } from './printer-type.js';
 import * as W from './sentences/settings-sentences.js';
+import { named } from './with-claude.js';
 
 const folded = (name) => String(name ?? '').normalize('NFKC').toLowerCase();
 export const byName = (a, b) => {
@@ -76,7 +77,7 @@ function stateWords(p) {
       if (state === 'waiting_for_person') return [W.PRINTER_ROW_WAITING_FOR_PERSON, 'amber'];
       if (state === 'preparing') return [W.PRINTER_ROW_PREPARING, 'blue'];
       const words = state === 'sending' ? W.PRINTER_ROW_SENDING(floorOrNull(c.sent_percent)) : W.PRINTER_ROW_PRINTING(floorOrNull(c.percent));
-      const sender = c.from_penguinslicer && c.sender ? (c.sender.you ? W.PRINTER_ROW_YOU : c.sender.name) : null;
+      const sender = c.from_penguinslicer && c.sender ? named(c.sender.you ? W.PRINTER_ROW_YOU : c.sender.name, c.sender) : null;
       return [sender ? W.PRINTER_ROW_PRINTING_BY(words, sender) : words, 'blue'];
     }
     default: return [null, null];

@@ -43,7 +43,13 @@ REDUCED_WORDS = {
     "buckets": "the buckets are on this container's own disk: no R2 credential is given, so "
                "sliced files, configurations, paired printers and the log beyond the host's "
                "own log view are lost at every deploy or restart",
+    "claude": "PENGUIN_CLAUDE_USERS names who may use PenguinSlicer through Claude, and "
+              "PENGUIN_ENGINE, the path of Node, is not given, so the plate engine cannot run "
+              "and nobody is let in",
 }
+
+#: PENGUIN_CLAUDE_USERS's word for every user.
+EVERYONE = "everyone"
 
 #: The settings of the R2 form of the buckets (README-details.md, "Secrets and settings"),
 #: in the order a missing one is named.
@@ -126,6 +132,9 @@ class Settings:
     #: the page's own figure. Given, the front server writes it into the page it serves
     #: (pages.py).
     printer_poll_s: float | None = None
+    #: Seconds between two looks at a slice or a print that a tool call of Claude's waits for
+    #: (PENGUIN_CLAUDE_ASK_S).
+    claude_ask_s: float = 2.0
     #: The page's first wait before it tries a failed request again, or opens a closed progress
     #: stream again (PENGUIN_RETRY_FIRST_WAIT_S); None, the page's own figure. Given, the front
     #: server writes it into the page it serves (pages.py).
@@ -140,6 +149,19 @@ class Settings:
     #: `1`): a client's address is then the one Railway's edge writes in `X-Real-IP`
     #: (`connector_routes.client_of`).
     behind_railway_edge: bool = False
+    #: Who may use PenguinSlicer through Claude (PENGUIN_CLAUDE_USERS): the users' ids, or
+    #: EVERYONE; None, nobody. Never in the settings' own text: the ids are people's.
+    claude_users: tuple | str | None = field(default=None, repr=False)
+    #: Whether the file exchange with Claude is on (PENGUIN_CLAUDE_FILES, `on`; unset off).
+    claude_files: bool = False
+    #: The path of Node, which runs the plate engine (PENGUIN_ENGINE); None: no plate engine,
+    #: and nobody is let in through Claude.
+    engine: Path | None = None
+
+    @property
+    def claude_offered(self):
+        """Whether anybody can be let in through Claude at all."""
+        return self.claude_users is not None and self.engine is not None
 
     @property
     def hosted(self):
@@ -155,13 +177,16 @@ class Settings:
         silently: `sign_in`, the Onshape app's identifier or secret absent with the
         development identity off (no sign-in can be made; a valid cookie still works);
         `buckets`, hosted with no R2 credential (both buckets on the container's own disk,
-        which nothing outlasts a deploy or a restart of)."""
+        which nothing outlasts a deploy or a restart of); `claude`, people named who may use
+        PenguinSlicer through Claude and no plate engine to do it with."""
         found = []
         if not self.dev_identity and (self.onshape_client_id is None
                                       or self.onshape_client_secret is None):
             found.append("sign_in")
         if self.hosted and self.r2 is None:
             found.append("buckets")
+        if self.claude_users is not None and self.engine is None:
+            found.append("claude")
         return tuple(found)
 
     #: The previous cookie key, kept for reading only during a replacement (from phase 3).
@@ -251,6 +276,9 @@ class Settings:
             log_dir=log_dir,
             r2=r2,
             behind_railway_edge=_flag(env, "PENGUIN_BEHIND_RAILWAY_EDGE"),
+            claude_users=_claude_users(env, "PENGUIN_CLAUDE_USERS"),
+            claude_files=_on_or_off(env, "PENGUIN_CLAUDE_FILES", unset=False),
+            engine=_folder(env, "PENGUIN_ENGINE", None),
             wizard_dist=_folder(env, "PENGUIN_WIZARD_DIST", CHECKOUT / "wizard" / "dist"),
             version=version,
             base_url=base_url,
@@ -271,6 +299,7 @@ class Settings:
             relay_stale_after_s=_seconds(env, "PENGUIN_RELAY_STALE_AFTER_S", None),
             relay_rate_limits=_rate_limits(env, "PENGUIN_RELAY_RATE_LIMITS"),
             printer_poll_s=_seconds(env, "PENGUIN_PRINTER_POLL_S", None),
+            claude_ask_s=_seconds(env, "PENGUIN_CLAUDE_ASK_S", 2.0),
             retry_first_wait_s=_seconds(env, "PENGUIN_RETRY_FIRST_WAIT_S", None),
             loop_guard_times=_whole(env, "PENGUIN_LOOP_GUARD_TIMES", None, 1, 1000),
             cookie_key_previous=cookie_key_previous,
@@ -424,15 +453,32 @@ def _flag(env, name):
     raise SettingError(name, f"{value!r} is neither 1 (on) nor unset (off)")
 
 
-def _on_or_off(env, name):
-    """`on` or `off`, unset (or empty) meaning on. Unlike `_flag`, whose unset means off, so
-    `1` and `0` are refused here rather than read as a flag would read them."""
+def _on_or_off(env, name, unset=True):
+    """`on` or `off`, unset (or empty) meaning `unset`. Unlike `_flag`, `1` and `0` are
+    refused here rather than read as a flag would read them."""
     value = env.get(name, "")
-    if value in ("", "on"):
-        return True
-    if value == "off":
-        return False
-    raise SettingError(name, f"{value!r} is neither on nor off (unset is on)")
+    if value == "":
+        return unset
+    if value in ("on", "off"):
+        return value == "on"
+    raise SettingError(name, f"{value!r} is neither on nor off (unset is "
+                             f"{'on' if unset else 'off'})")
+
+
+def _claude_users(env, name):
+    """The users' ids, separated by commas; `everyone`; or None when unset or empty. An id's
+    own form is not checked, since a sign-in of another kind may give another; but it holds
+    no space, and it is not empty. A refusal quotes no id: they are people's."""
+    value = env.get(name) or None
+    if value is None or value == EVERYONE:
+        return value
+    ids = value.split(",")
+    for number, one in enumerate(ids, start=1):
+        if not one or any(c.isspace() for c in one) or one == EVERYONE:
+            raise SettingError(name, f"entry {number} of {len(ids)} is not a user's id: the "
+                                     "ids are separated by commas alone, with no space and "
+                                     f"none empty, or the whole value is {EVERYONE}")
+    return tuple(ids)
 
 
 #: A relay secret key's form: 64 hexadecimal digits, which decode to 32 bytes.

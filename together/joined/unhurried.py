@@ -14,8 +14,10 @@ The limits are taken out of the source as Python loads it, so that a limit read 
 default, or imported by another module, is out too. A name that is no longer in its module stops
 the start: this list follows the code."""
 
+import json
 import re
 import runpy
+import shlex
 import shutil
 import sys
 from importlib.abc import MetaPathFinder
@@ -38,6 +40,8 @@ LIMITS = {
     "penguin_front.server": ("FINISH_STORING_S", "CONNECTOR_ANSWERS_S", "FINISH_REQUESTS_S",
                              "FINISH_BACKGROUND_S", "DISPATCHER_S"),
     "penguin_front.slice_client": ("SLICE_TIMEOUT_S",),
+    "penguin_front.claude_engine": ("CALL_S",),
+    "penguin_front.claude_mcp": ("LIST_WAIT_S",),
     "penguin_slice.__main__": ("STOP_ANSWERS_S", "GATHER_BOUND_S"),
     "penguin_slice.slicer": ("DEFAULT_TIMEOUT_S", "STOP_GRACE_S", "ORCA_SWEEP_TIMEOUT_S"),
 }
@@ -48,13 +52,16 @@ PAGE = "page-constants"
 LIMITS[PAGE] = ("PANEL_LINE_PASSING_S", "ROW_SLOW_S", "RETRY_QUIET_S", "RETRY_TOTAL_S", "ATTEMPT_TIMEOUT_S",
                 "UPLOAD_ATTEMPT_TIMEOUT_S", "STREAM_REOPEN_FAIL_S", "STREAM_SILENT_S", "PAIRED_POLL_FOR_S",
                 "RECONNECTED_LINE_S", "PICTURE_DECODE_S", "RELOAD_IDLE_S")
+#: The plate engine's own limit, in milliseconds; the engine has the page's too (`engine_without_limits`).
+ENGINE = "geometry-pool"
+LIMITS[ENGINE] = ("LIMIT_MS",)
 
 
-def without_limits(module, source):
-    """The source of `module` with each of its LIMITS set to NEVER_S, its lines where they were."""
+def without_limits(module, source, never=NEVER_S):
+    """The source of `module` with each of its LIMITS set to `never`, its lines where they were."""
     for name in LIMITS.get(module, ()):
         source, found = re.subn(rf"^((?:export )?(?:const )?\s*{name}(?:\s*:\s*\w+)?\s*=\s*)[^#;\n]*?(\s*(?:[#;].*)?)$",
-                                rf"\g<1>{NEVER_S}\g<2>", source, count=1, flags=re.MULTILINE)
+                                rf"\g<1>{never}\g<2>", source, count=1, flags=re.MULTILINE)
         if not found:
             raise ImportError(f"{module} has no limit {name}: bring LIMITS in {__file__} up to date")
     return source
@@ -67,6 +74,28 @@ def pages_without_limits(dist, folder):
     [constants] = (folder / "assets").glob(f"{PAGE}.*.js")
     constants.write_text(without_limits(PAGE, constants.read_text(encoding="utf-8")), encoding="utf-8")
     return folder
+
+
+#: Node reads the files of SOURCES, {its address: what it holds}, from here in place of the checkout.
+_HOOK = """import { registerHooks } from 'node:module';
+const SOURCES = %s;
+registerHooks({ load: (url, context, next) => (Object.hasOwn(SOURCES, url)
+  ? { format: 'module', source: SOURCES[url], shortCircuit: true } : next(url, context)) });
+"""
+
+
+def engine_without_limits(node, wizard, folder):
+    """A program in `folder` to give a front server as its Node: `node`, which runs the plate engine of
+    `wizard` with none of its limits, in its threads too."""
+    sources = {}
+    for module, path, never in ((PAGE, f"src/{PAGE}.js", NEVER_S), (ENGINE, f"engine/{ENGINE}.js", NEVER_S * 1000)):
+        file = Path(wizard).resolve() / path
+        sources[file.as_uri()] = without_limits(module, file.read_text(encoding="utf-8"), never)
+    hook, program = Path(folder) / "without-limits.mjs", Path(folder) / "engine"
+    hook.write_text(_HOOK % json.dumps(sources), encoding="utf-8")
+    program.write_text(f'#!/bin/sh\nexec {shlex.quote(str(node))} --import {shlex.quote(hook.as_uri())} "$@"\n', encoding="utf-8")
+    program.chmod(0o755)
+    return program
 
 
 class _Loader(SourceFileLoader):

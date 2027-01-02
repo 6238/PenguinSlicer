@@ -3,8 +3,9 @@
 never reads"; README-details.md, "Error reports").
 
 The walk is exhaustive by construction: the front server's own reports are made only by
-`errors.error_report` from the table `FRONT_REPORTS`; the only `message` given in place of a
-code's own is a configuration file's refusal, which names the file, each walked below; and
+`errors.error_report` from the table `FRONT_REPORTS`; the only `message`s given in place of
+a code's own are a configuration file's refusal, which names the file, and that of too many
+connection codes, each walked below; and
 the two reports the front server writes in the slice
 service's name (a part and a plate configuration over their limits) are walked by
 themselves. A test below fails if a module starts giving its own `message`."""
@@ -15,9 +16,12 @@ from pathlib import Path
 
 import pytest
 
-from penguin_front import configuration, parts, slices
+from front_fakes import FakeClock
+from penguin_front import claude_codes, configuration, parts, slices
 from penguin_front.errors import (FRONT_REPORTS, ONSHAPE_REPORTS, SERVICE, SERVICE_MESSAGE,
-                                  SERVICE_REMEDY, USER, error_report)
+                                  SERVICE_REMEDY, USER, FrontError, error_report)
+from penguin_front.identity import Identity
+from penguin_front.ratelimit import RateLimit
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "contracts" / "error-report.md"
@@ -198,7 +202,7 @@ def test_a_failure_of_the_service_takes_no_message_of_its_own():
 
 @pytest.mark.parametrize("why", ["rule", "value"])
 def test_each_sentence_of_a_file_refused_names_the_file_and_is_readable(why):
-    # The only `message` given in place of a code's own: a file put back, by its name.
+    # A `message` given in place of a code's own: a file put back, by its name.
     # A file's name may begin in lower case; the sentence is read here with one that does not.
     message = configuration.file_message("Penguinslicer-6238-2026-12-15.json", why)
     report = error_report("front.configuration_file_invalid", "d", message=message)
@@ -221,8 +225,19 @@ def test_the_reports_the_front_server_writes_in_the_slice_services_name_hold_to_
     assert (plate["message"], plate["remedy"]) == (SERVICE_MESSAGE, SERVICE_REMEDY)
 
 
-def test_only_the_configuration_gives_a_message_in_place_of_a_codes_own():
+def test_only_the_configuration_and_the_connection_code_give_a_message_in_place_of_a_codes_own():
     # Were another module to give its own `message`, the walk above would miss it.
     givers = sorted(path.name for path in SOURCE.glob("*.py")
                     if re.search(r"\bmessage=(?!None|message\b)", path.read_text()))
-    assert givers == ["configuration.py"]
+    assert givers == ["claude_codes.py", "configuration.py"]
+
+
+def test_too_many_connection_codes_is_told_in_sentences_of_its_own():
+    ctx = {"claude_codes_asked": RateLimit(FakeClock(), 1, 3600)}
+    ctx["claude_codes_asked"].take("person-a")
+    with pytest.raises(FrontError) as refused:
+        claude_codes.make(ctx, Identity("person-a", "Person A", (), None, 0), "UTC")
+    report = refused.value.report
+    assert_readable(report["code"], report["message"], report["remedy"])
+    assert "connection codes" in report["message"] and report["remedy"] != FRONT_REPORTS[
+        report["code"]]["remedy"]

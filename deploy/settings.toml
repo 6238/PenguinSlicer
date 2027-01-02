@@ -89,7 +89,7 @@ order = 2
 dockerfile = "front/Dockerfile"
 folders = ["front/", "delivery/relay/",
            "delivery/connector-rust/public-keys.txt", "wizard/build.py", "wizard/src/",
-           "wizard/vendor/", "onshape/src/"]
+           "wizard/engine/", "wizard/vendor/", "onshape/src/"]
 public = true
 health_path = "/health"
 health_timeout_s = 300
@@ -118,6 +118,20 @@ PENGUIN_BEHIND_RAILWAY_EDGE = "1"
 # here too. Never ONSHAPE_CLIENT_ID: that name carries another product's credentials in the
 # owner's shells and the agents' containers, and the loader refuses it.
 PENGUIN_ONSHAPE_CLIENT_ID = "DGRQIKS4MU7OR7WQKI2OJAFE33FCK3M25FK3KYA="
+
+# Node, which runs the plate engine: where front/Dockerfile puts it.
+PENGUIN_ENGINE = "/usr/local/bin/node"
+# PENGUIN_CLAUDE_FILES = "on" is added here once the listing in Claude's directory is published
+# and PenguinSlicer's address is approved there for files; without it a file comes by an upload
+# address alone.
+
+[services.penguinslicer-front.private_variables]
+# The variable at Railway = the variable its value arrives in where the setup command runs. Each
+# is no secret and identifies people, so it is never written in this public repository nor
+# printed. Given, it is set; given as none, it is removed; not given, what is at Railway stays.
+# Who may use Claude with PenguinSlicer: user ids separated by commas. Once that is everyone,
+# the line goes and PENGUIN_CLAUDE_USERS = "everyone" stands under the variables above.
+PENGUIN_CLAUDE_USERS = "PENGUINSLICER_CLAUDE_USERS"
 
 [services.penguinslicer-front.owner_secrets]
 # The variable at Railway = the variable the owner's secret arrives in where the commands run.

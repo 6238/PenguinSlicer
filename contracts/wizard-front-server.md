@@ -57,6 +57,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The user documentation](#the-user-documentation)
 - [Prusa printers](#prusa-printers)
 - [Choosing a printer](#choosing-a-printer)
+- [Claude connections](#claude-connections)
 
 ## The requests at a glance
 
@@ -76,6 +77,9 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/signed-out` | The plain page after signing out | 3 |
 | `GET` | `/api/me` | The signed-in user, their groups, their configurations and the printer they last sent to | 2 |
 | `GET` | `/api/configurations` | Every configuration of the user, each with its printer types for download ([Choosing a printer](#choosing-a-printer)) | choosing a printer |
+| `GET` | `/api/claude` | The address for Claude, whether a connection code is good, and the user's Claude connections ([Claude connections](#claude-connections)) | Claude |
+| `POST` | `/api/claude/code` | A new connection code | Claude |
+| `DELETE` | `/api/claude/connections/<id>` | End a Claude connection | Claude |
 | `GET` | `/api/configuration` | The current group's configuration; with `?shape=new` (stage 1), the merged configuration and its differences | 2 |
 | `PUT` | `/api/configuration` | Save the current group's configuration: from stage 1, its differences in format 2 | 2 |
 | `GET` | `/api/configuration/history` | The history's entries, newest first | stage 1 |
@@ -3566,7 +3570,7 @@ request.
 | `GET /api/me` | Two more fields ([me.json](examples/wizard-front/me.json); a user in no Onshape group, [me-only-me.json](examples/wizard-front/me-only-me.json)). `configurations`: each `{"id", "name"}`, Only me first, then the Onshape groups in the order of `groups`; the order every menu keeps. `last_printer`: the id of the printer the user last sent to, from any page, or `null` when there is none or the state bucket did not answer, which never fails the request. A printer's id is the same wherever its printer connector is moved. `groups` stays as it is, for pages of before. Left out (a front server of before): `configurations` is read as `groups`, `last_printer` as `null` |
 | `GET /api/configurations` | New; acts for no group. `{"configurations": [{"id", "name", "download_printers"}]}` ([configurations.json](examples/wizard-front/configurations.json)), each with its printer types for download as the merged configuration has them, in the order of `/api/me`. `503` with the code of a state bucket that does not answer. A front server of before answers `404` `front.no_such_request`: the page shows the configuration in use's own |
 | `GET /api/printers?configurations=all`, with or without `slice` | The four lists over every configuration of the user, the configurations in the order of `/api/me` and each one's items in the order they have now ([printers-every-configuration.json](examples/wizard-front/printers-every-configuration.json)). Each item of each list has one more field, `configuration`, its configuration's id. The header is checked as for every request and chooses nothing. It counts once in the limit of `GET /api/printers`. Without the query: as now, with no `configuration`. A front server of before ignores the query: an item without `configuration` is of the configuration the header named |
-| `GET /api/printer/mine?configurations=all` | `live`, `lives` and `last_print` over every configuration of the user, each delivery job with `configuration`, the one it was sent in ([printer-mine-every-configuration.json](examples/wizard-front/printer-mine-every-configuration.json)). The same reading of an answer without it |
+| `GET /api/printer/mine?configurations=all` | `live`, `lives` and `last_print` over every configuration of the user, each delivery job with `configuration`, the one it was sent in, and `printer`, the id of the printer it was sent to ([printer-mine-every-configuration.json](examples/wizard-front/printer-mine-every-configuration.json)). The same reading of an answer without it |
 | `POST /api/printer/deliveries` | The header names the printer's configuration. The sliced file may have been submitted in another of the user's configurations: it is looked for among the user's own sliced files alone. A front server of before answers such a send `404` `front.slice_unknown`, which a page newer than it repeats and does not read as a slice that is gone. `503` `front.state_bucket_unreachable` when the sliced file's record does not take the configuration it is sent in. An accepted send makes its printer the `last_printer` of `/api/me`; a send refused does not. `GET /api/printer?slice=` and `GET /api/printers?slice=` read a sliced file the same way |
 | `PATCH /api/printer/connectors/<id>` | The body holds `name`, `configuration` or both, and at least one ([printer-connector-move-request.json](examples/wizard-front/printer-connector-move-request.json)); the header names the configuration the printer connector is in. `configuration`, another of the user's, moves the printer connector and all its printers there, with their ids, names and nozzles. `200` `{"connector", "name", "revision", "configuration"}` ([printer-connector-moved.json](examples/wizard-front/printer-connector-moved.json)), `configuration` always the one it is in now. A `configuration` that is the header's own is no move: the body's `name` is a rename, and without one the request is `400` `front.bad_request`. The name and the move are one change: both are made or neither. A repeat of a move that was made answers `200` as the first. Refusals, which change nothing: `403` `front.group_not_allowed` when `configuration` is none of the user's; `404` `delivery.connector_unknown`; `409` `delivery.connector_name_taken` and `delivery.printer_name_taken` when the configuration it would go to has one of that name (the first also when it already has this same printer connector, paired there by itself); `409` `delivery.too_many_connectors` when that one is full |
 | The history | Two more values of `how` for `what` `printer_connector`, each with `name` and `configuration`, the **name** of the other configuration: `moved_out` in the History of the one it left and `moved_in` in that of the one it went to. Its printers have no lines of their own. A page of before shows "Changed <name>." |
@@ -3577,3 +3581,50 @@ request.
 | Code | Status | On | `retryable` | Example |
 |---|---|---|---|---|
 | `delivery.printer_moved` | (a delivery job's final report) | Its printer's connector was moved to another configuration; `detail` `not_started`, `starting` or `printing`, as for `delivery.printer_removed`. The print itself goes on | false | [printer-delivery-printer-moved.json](examples/wizard-front/printer-delivery-printer-moved.json) |
+
+## Claude connections
+
+Fixed by [the design of Claude printing](../docs/specs/2027-01-01-claude-prints-design.md). What Claude
+itself asks is in [Claude and the front server](claude.md).
+
+`GET /api/me` has `claude`, true, for a user who may use PenguinSlicer through Claude
+([me-claude.json](examples/wizard-front/me-claude.json)). Left out: the user may not, and the page shows
+nothing of it. To such a user the three requests below are `404` `front.no_such_request`.
+
+They act for no configuration, and need the cookie and the wizard's mark as every request does.
+
+| Request | Answer |
+|---|---|
+| `GET /api/claude` | `200` ([claude.json](examples/wizard-front/claude.json); none yet, [claude-none.json](examples/wizard-front/claude-none.json); while a code is good, [claude-code-shown.json](examples/wizard-front/claude-code-shown.json)). `address`: the address for Claude. `code`: `{"good_until"}` while the user has a connection code that is good and not used, else `null`; the code itself is never in this answer. `connections`, the newest first |
+| `POST /api/claude/code` ([claude-code-request.json](examples/wizard-front/claude-code-request.json)) | `201` `{"code", "good_until"}` ([claude-code.json](examples/wizard-front/claude-code.json)): a new connection code, in this answer alone. It is good for 15 minutes and for one use, and the one before is no longer good. `time_zone` is the browser's, by name; another form is `400` `front.bad_request`. The eleventh within an hour is `429` `front.too_many_requests` |
+| `DELETE /api/claude/connections/<id>` | `204`, also when the user has none of that id. Claude's next call is refused. A print that is going goes on |
+
+Any of them is `503` `front.state_bucket_unreachable` when the state bucket does not answer.
+
+A connection is `{"id", "client", "made_at", "last_used_at", "ended"}`:
+
+| Field | What it holds |
+|---|---|
+| `client` | `claude` or `claude_code`; the page shows another as Claude |
+| `made_at`, `last_used_at` | Times. `last_used_at` is right to about an hour |
+| `ended` | `null`, or `{"at", "why"}` for a connection that ended by itself, which stays on the list for seven days. `why` is `reused`: a renewal token of it was used a second time |
+
+A repeat of `POST /api/claude/code` whose answer was lost makes another code. While a code is shown, the
+page asks `GET /api/claude` every 2 seconds and takes the code off once the list has a connection made
+since (a sign-in connected again after End keeps its `id` and has a new `made_at`).
+
+### What was asked through Claude
+
+`via`, with the value `claude`, stands beside the `name` of a user who did something through Claude. Left
+out, it was done on the page. A page of before passes it over. It may be in:
+
+- `current.sender`, `last_print.sender` and `last_ending.sender` of the printer object
+  ([printer-printing-claude.json](examples/wizard-front/printer-printing-claude.json)), and the sender of a
+  delivery job
+- a `stopped_by` whose `kind` is `user`
+  ([printer-delivery-stopped-through-claude.json](examples/wizard-front/printer-delivery-stopped-through-claude.json))
+- the `by` of a print stop and of an answer to a printer's warning
+
+Claude changes no configuration, so no entry of the history has it.
+
+What is asked through Claude is counted apart from the page's requests, each limit with the same figure.

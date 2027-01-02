@@ -11,6 +11,7 @@
 import { EXACT_WITHIN_S, NEWS_WINDOW_MS } from './page-constants.js';
 import { moment } from './outage-model.js';
 import * as T from './printer-sentences.js';
+import { acting, named, throughClaude } from './with-claude.js';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -93,6 +94,9 @@ export function newsOf(printer, { now, answeredAt = now, newsWindowMs = NEWS_WIN
   return { ending, when, inWindow, news: inWindow && !going };
 }
 
+// Whose print it was, as a sentence says it.
+const printOf = (sender, description = null) => (throughClaude(sender) ? T.PRINT_WITH_CLAUDE : T.PRINT_OF)(sender.name, sender.you === true, description);
+
 // The ending's sentence ("Alex Chen's print failed at 3:12 pm."), for an ending with a time; with
 // `plate`, the printer details' form, which adds the plate and, for a failure, the layer. Null for
 // an ending that is not done, failed or stopped, or without a time.
@@ -102,24 +106,25 @@ export function endingSentence(e, when, { now, offsetMin, plate = false }) {
   const by = isObject(e.stopped_by) ? e.stopped_by : null;
   const stopKind = !by ? 'stoppedBySomeone'
     : by.kind === 'printer' ? 'stoppedOnScreen'
-      : by.kind === 'user' && by.you === true ? 'stoppedByYou'
-        : by.kind === 'user' && isText(by.name) ? 'stoppedBy' : 'stoppedBySomeone';
+      : by.kind === 'user' && by.you === true && !throughClaude(by) ? 'stoppedByYou'
+        : by.kind === 'user' && (by.you === true || isText(by.name)) ? 'stoppedBy' : 'stoppedBySomeone';
+  const stopper = stopKind === 'stoppedBy' ? acting(by.you === true ? T.YOU_FIRST : by.name, by) : null;
   if (e.from_penguinslicer !== true) {
     const S = T.ENDING_AT_PRINTER;
     if (e.ended === 'failed') return S.failed(w);
     if (e.ended === 'done') return S.done(w);
-    return stopKind === 'stoppedBy' ? S.stoppedBy(by.name, w) : S[stopKind](w);
+    return stopKind === 'stoppedBy' ? S.stoppedBy(stopper, w) : S[stopKind](w);
   }
-  const print = T.PRINT_OF(e.sender.name, e.sender.you === true, plate && isText(e.description) ? e.description : null);
+  const print = printOf(e.sender, plate && isText(e.description) ? e.description : null);
   if (e.ended === 'failed') return plate ? T.ENDING.failed(print, w, e.layer, e.total_layers) : T.ENDING.failed(print, w);
   if (e.ended === 'done') return T.ENDING.done(print, w);
-  return stopKind === 'stoppedBy' ? T.ENDING.stoppedBy(by.name, print, w) : T.ENDING[stopKind](print, w);
+  return stopKind === 'stoppedBy' ? T.ENDING.stoppedBy(stopper, print, w) : T.ENDING[stopKind](print, w);
 }
 
 // Whose print, for the grey line: "Alex Chen", "you", or "started on the printer's screen".
 function whoOf(e) {
   if (e.from_penguinslicer !== true) return T.STARTED_ON_SCREEN;
-  return e.sender.you === true ? T.YOU : e.sender.name;
+  return named(e.sender.you === true ? T.YOU : e.sender.name, e.sender);
 }
 
 // What failed, for a failure: the printer's sentence for its fault (or that it gave no reason), and
@@ -147,7 +152,7 @@ export function endingRows(printer, options) {
   const { ending: e, when } = n;
   if (e.ended === 'stopped_following' || e.ended === 'given_up') {
     if (e.from_penguinslicer !== true) return { rows: [], shown: null };
-    const print = T.PRINT_OF(e.sender.name, e.sender.you === true);
+    const print = printOf(e.sender);
     if (e.ended === 'given_up') return { rows: [{ note: T.GAVE_UP(print) }], shown: null };
     const w = when.end !== null ? moment(when.end, { now, offsetMin }).at : null;
     return { rows: w ? [{ note: T.STOPPED_FOLLOWING(print, w) }] : [], shown: null };

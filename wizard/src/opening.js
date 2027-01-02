@@ -418,6 +418,7 @@ export async function openWizard({
   const lastPrinters = (lastPrinter ? [lastPrinter] : await Promise.all(configurations.map((c) => storage.lastPrinter(c.id)))).filter(Boolean);
   store.set({
     user, groups, configurations, lastPrinters, group, plateId: plate.plate_id, step: plate.step,
+    claude: me.body.claude === true,
     // the stored instances are not checked yet: the Layout step waits for their check (layout.js)
     layoutChecking: plate.instances.length > 0,
     plate: {

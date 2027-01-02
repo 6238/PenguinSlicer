@@ -26,7 +26,7 @@ import httpx
 
 from .paths import FAKE_ORCA, FRONT_PYTHON, ROOT, SLICE_PYTHON, UNHURRIED
 from .processes import Running
-from .unhurried import pages_without_limits
+from .unhurried import engine_without_limits, pages_without_limits
 from .waits import waiting_for
 
 LOOPBACK = "127.0.0.1"
@@ -289,7 +289,8 @@ def page_files(folder):
 #: The page's loop guard (300 requests of one path a minute) would stop asks this frequent beside
 #: the page's others, so the run raises its ceilings twenty times (`PENGUIN_LOOP_GUARD_TIMES`).
 FRONT_INTERVALS = {"PENGUIN_LOG_GATHER_S": "0.05", "PENGUIN_RELAY_HELD_WAIT_S": "0.5",
-                   "PENGUIN_PRINTER_POLL_S": "0.2", "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
+                   "PENGUIN_PRINTER_POLL_S": "0.2", "PENGUIN_CLAUDE_ASK_S": "0.1",
+                   "PENGUIN_RETRY_FIRST_WAIT_S": "0.05",
                    "PENGUIN_LOOP_GUARD_TIMES": "20",
                    "PENGUIN_RELAY_RATE_LIMITS": "syncs_per_minute=100000,status_per_minute=100000,"
                                                 "offers_per_address_per_minute=100000,"
@@ -310,6 +311,8 @@ class FrontServer:
         # connector's token (with none given, the development identity makes one at each start).
         self.relay_key = secrets.token_hex(32)
         self.env = dict(env or {})
+        if "PENGUIN_ENGINE" in self.env:
+            self.env["PENGUIN_ENGINE"] = engine_without_limits(self.env["PENGUIN_ENGINE"], ROOT / "wizard", self.folder)
         self.port = 0
         self.running = None
         self.previous = []

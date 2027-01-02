@@ -209,12 +209,14 @@ class Redactor:
 
 def secrets_in(environ, settings):
     """The secrets the deploy command holds: the Sentry token, Railway's, Cloudflare's and
-    GitHub's, the Cloudflare account's id and each of the owner's values the settings file names."""
+    GitHub's, the Cloudflare account's id, and each of the owner's values and of the private
+    variables the settings file names, but the word for nobody, which is no secret."""
     names = [TOKEN_VARIABLE, "RAILWAY_API_TOKEN", "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN",
              "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID", "GH_TOKEN"]
     names += [source for service in settings.ordered_services()
-              for source in settings.owner_secrets(service.name).values()]
-    return [environ[name] for name in names if environ.get(name)]
+              for source in [*settings.owner_secrets(service.name).values(),
+                             *settings.private_variables(service.name).values()]]
+    return [environ[name] for name in names if environ.get(name) not in (None, "", config.NOBODY)]
 
 
 # Times.

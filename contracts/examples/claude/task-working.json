@@ -1,0 +1,10 @@
+{
+  "resultType": "task",
+  "taskId": "follow.q3m8x1c6v0b5n9k2",
+  "status": "working",
+  "createdAt": "2027-01-02T17:14:05Z",
+  "lastUpdatedAt": "2027-01-02T17:14:05Z",
+  "ttlMs": 604800000,
+  "pollIntervalMs": 30000,
+  "statusMessage": "Printing, layer 12 of 110"
+}

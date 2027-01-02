@@ -2441,6 +2441,41 @@ the real chooser put back, a save in a filament's section after Put back based o
 of the eight screens at 320 px); the look list `look_configuration_3W4.py`; the joined
 `together/tests/test_browser_history.py`.
 
+### The Claude screen
+
+Built. `src/config/claude/claude-section.js` draws it, `claude-model.js` holds what it shows,
+`src/sentences/claude-sentences.js` its words, `src/css/claude.css` its style. The provider of
+`createClaudeSections` is registered last in `config/wiring.js` by `registerEach` and gives its one section
+`claude`, `apart`, only while the store's `claude` is true (`GET /api/me`'s). Its requests name no
+configuration (`group: null`).
+
+- **Add to Claude** is a link to `addAddress(address)` of `claude-model.js`, Claude's page for a connector it
+  does not list, in a new tab.
+- `GET /api/claude` at opening, and every `FOLLOW_MS` (2 s) while a connection code is good. The code goes
+  at a connection whose id and `made_at` were not in the list when the code was asked for (a sign-in connected
+  again after End keeps its id), or at its `good_until`. `close()`
+  ends the asking.
+- `POST /api/claude/code` with the browser's time zone. Its `429` is shown at once and not retried
+  (`retry.js`, `isQuietRetry`), since the wait is up to an hour.
+- `DELETE /api/claude/connections/<id>`, asked first in the row.
+- Each Copy selects a field, the address or the sentence for Claude (`CLAUDE_SAY`, out of sight), and uses `document.execCommand('copy')`, which needs no permission inside
+  Onshape's page. `tests_browser/test_claude_screen.py` reads what it copied.
+
+`src/with-claude.js` puts "with Claude" beside a name whose object has `via` `claude`; each place that names a
+user calls it. Proved by `tests/claude-screen.test.js` and `tests/with-claude.test.js`; pictures by
+`tests_browser/look_configuration_claude.py`.
+
+### The plate engine
+
+Built. `wizard/engine/main.js` is a Node program the front server starts. It speaks
+[the plate engine's messages](../contracts/plate-engine.md) over its standard input and output and makes the
+page's own objects for each call (`opening.js`) on seams of its own (`seams/`): a transport that hands each
+request to the front server, a clock, a storage that holds the call's plate. `seams/no-network.js` takes the
+network away. Geometry, drawing and the reading of files run on `geometry-pool.js`'s threads, four, of which one
+user's calls hold two at most (`THREADS_OF_ONE`). Each tool is
+described where it is written, in `tools/*.js`, listed by `tools/index.js`. Its tests are `tests/engine/`, run by
+`make -C wizard test`.
+
 ## The printers list and which printer a plate is for
 
 ### The printers list
@@ -2871,6 +2906,17 @@ listener is handed an older state after a newer one. The step's drawing is `crea
 holds before the Parts step's as the mockup does. The page's entry point takes up the stored
 changes (`settings.resume`) once the opening has read who the user is, before the parts; the
 running wizard exports both (`wizard.settings`, `wizard.settingsStep`).
+
+**The settings of one part.** A part of the stored plate may have `changes` and `raft_sets` of its own, in the
+plate's form, which take the place of the plate's values for that part. Only a setting the table marks
+`for_one_part` can be one. `partChanges(part)` lists them, `setPartQuick` and `setPartChange` change them,
+`resetPart(part, names)` takes them back (all with `null`), and `withPartChanges()` gives, for each part with
+any, the plate's changes with the part's on top, which the check of a printer's limits is asked about. A part's value equal to the plate's is kept, so that the plate's may change under it. They go whenever
+the plate's own changes go, follow a raft's gap and tip as the plate's do, and leave in the plate
+configuration as the part's `overrides`
+([The settings of one part](../contracts/plate-configuration.md#the-settings-of-one-part)). No screen sets them:
+only Claude does, and the screens are
+[future work](../docs/plans/penguin-slicer-plan.md#part-settings-in-the-wizard). Tests: `tests/part-settings.test.js`.
 
 ### The Printer menu
 
@@ -4024,10 +4070,21 @@ plate the wizard shows green and the slice service refuses is a defect in one of
 
 `checkPlate` in `geometry/placement.js` gives the problems in the slice service's order (every
 instance across the margin, then every one too tall, then every pair too close, `i < j`), each
-`{rule, instances}` with what the Layout step's messages need: the `edges` crossed (`left`,
+`{rule, instances}` with its amounts in millimetres: for `off_plate` the `edges` crossed (`left`,
 `right`, `front`, `back`; none when the instance is only too near the area the printer keeps
-clear) and the footprint's `size` for `off_plate`, the `height` for
-`too_tall`, the `distance` (between shadows) for `too_close`. It takes `parts`, mapping each
+clear), `reach`, how far past the margin inside each of them, and the footprint's `size`; for
+`too_tall` its `height`, the `limit` for it and `raft`, whether a raft is off that limit; for
+`too_close` the `distance` (between shadows) and the distance it `need`s. The layout's `checked()`
+gives the last check's problems and the bounds it judged, which the plate engine tells Claude from.
+
+**Parts with settings of their own.** The layout's message to the geometry worker names in `by_part`,
+by the part's key, only the parts that have changes of their own, each `{supports, lift}`: whether it
+has supports, and how far its raft lifts it. `lift` beside them is what the plate's raft lifts the
+others. `plateOf` makes of each the part's own spacing and height; between two instances the larger
+spacing holds, and Arrange packs the whole plate at the widest any part on it asks for
+(`widestSpacing`). A message with no `by_part` is judged as one plate throughout.
+
+`checkPlate` takes `parts`, mapping each
 part key to `{points, positions}`: the hull's corners, from which footprints are made, and the
 triangles, from which shadows are (`pointsOf(parts)` gives the corners alone, which `arrangePlate`,
 `placeNear`, `turnToFit` and `placedOutlines` take). Footprints are kept for each part and turn,
@@ -6549,7 +6606,7 @@ added in one tab never appears in another, and one tab never writes over another
 
 | Record | What it holds | Kept until |
 |---|---|---|
-| `plates/<plate_id>` | `format` (1); the user's `user.id` and `group`, the configuration the plate's target is of; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, and whether its bytes are `saved`); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, every change in `changes`, and in `raft_sets`, while there are any, the names of the changes [Raft](#bed-adhesion) gives their value); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false), `build_plate` (a word; null on a new plate, absent on one written before it was kept, read as `textured_plate`) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
+| `plates/<plate_id>` | `format` (1); the user's `user.id` and `group`, the configuration the plate's target is of; the parts (each part's `sha256`, `units`, `name`, `quantity`, part `record`, null until its upload is answered, whether its bytes are `saved`, and, while it has any, its own `changes` and `raft_sets` in the form of the plate's, which no screen sets yet: only Claude does); the layout (`instances`: each instance's part, rotation and position); the `settings` (`filament` and `profile` by name, `config_filament_id` and `config_profile_id`, the configuration's ids of the two or null where it names none, every change in `changes`, and in `raft_sets`, while there are any, the names of the changes [Raft](#bed-adhesion) gives their value); the `slice` (the slice job's id, `submission_id`, fingerprint and the time submitted); the `step`, and whether `advanced` mode is open; `last_used_ms`; from stage 2, once set, the plate's `target` (`{printer, name, model}` or `{printer_type: {printer, nozzle_flow}}`), the nozzle chosen `nozzle` (`{diameter_mm, flow}`), `nozzle_preselected` (true while that nozzle is the one chosen by default and not the user's pick; absent on a plate written before it was kept, read as false), `build_plate` (a word; null on a new plate, absent on one written before it was kept, read as `textured_plate`) and `slices` (`{"<printer>|<nozzle_flow>": <slice id>}`, `sliceKey`), which the storage module offers (`setPlateSlice`) and nothing writes yet | The plate is dropped |
 | `lastPrinter/<group>` | The printer id of the user's last accepted send in that configuration, written by a page of before and only read (`lastPrinter`), while the front server names no last printer ([Which printer a plate is for](#which-printer-a-plate-is-for)) | Cleared with the user's work |
 | `part-bytes/<plate_id>/<sha256>.<units>` | One part's bytes, exactly as they arrived | The part is removed, or its plate dropped |
 | `uploadUnits` | How STL files are read | The user changes it; cleared with the user's work |
@@ -7858,6 +7915,11 @@ each list as that of the configuration it asked for.
     Believed: the help overlay and its new tab inside real Onshape's panel; the help lines show
     its first use there ([the plan's entry](../docs/plans/penguin-slicer-plan.md#the-help-overlay-inside-real-onshapes-panel)).
     Firefox untested, as for the rest of the wizard.
+
+### Claude prints
+
+Built Sat 2027-01-02 against the fake front servers, not yet shipped
+([The Claude screen](#the-claude-screen), [The plate engine](#the-plate-engine)).
 
 ## Where this guide departs from the mockup's decisions
 

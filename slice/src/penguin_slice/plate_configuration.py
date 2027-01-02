@@ -17,7 +17,7 @@ from .mesh import contact_area_mm2, first_layer_section, read_binary_stl
 from .plate import turn_matrix, turn_of
 from .plate_3mf import check_plate_names, write_plate_3mf
 from .print_config import NOZZLE_FLOWS, build_plate_of, plate_needs, printer_profile, write_process_with_overrides
-from .slicer import SCRATCH_UNWRITABLE_MESSAGE, SliceError, SliceProfiles, plate_object_names, slice_plate
+from .slicer import SCRATCH_UNWRITABLE_MESSAGE, SliceError, SliceProfiles, plate_object_names, say_supports_meet, slice_plate
 
 MODEL_FILE = "plate.3mf"
 PROCESS_FILE = "process.json"
@@ -84,6 +84,9 @@ class CheckedPart:
     scale: float = 1.0
     sha256: str | None = None
     units: str = "mm"
+    overrides: dict = field(default_factory=dict)    # the part's own settings, over the plate's
+    supports_on: bool | None = None                  # with its own settings; None: as the plate
+    raft_lift_mm: float | None = None                # with its own settings; None: as the plate
 
 
 @dataclass
@@ -118,6 +121,20 @@ class PlateConfiguration:
     def triangles(self):
         return sum(self.parts[instance['ref']].triangles for instance in self.instances)
 
+    def supports_of(self, ref):
+        """Whether the part's instances are sliced with supports: by its own settings, else the plate's."""
+        own = self.parts[ref].supports_on
+        return self.supports_on if own is None else own
+
+    def raft_lift_of(self, ref):
+        """How far a raft lifts the part's instances: by its own settings, else the plate's."""
+        own = self.parts[ref].raft_lift_mm
+        return self.raft_lift_mm if own is None else own
+
+    def part_named(self, label):
+        """The ref of the part the instance `label` is of, or None."""
+        return next((instance['ref'] for name, instance in zip(self.labels, self.instances) if name == label), None)
+
     def part_warnings(self):
         """Every part's warnings, in the order the instances first use the parts."""
         return [warning for part in self.parts.values() for warning in part.warnings]
@@ -128,7 +145,9 @@ class PlateConfiguration:
         sender reads"): `parts_bytes`, the sum of the parts' bytes in the part store;
         `printer_profile` and `nozzle_flow`, the printer profile's name (the catalog's, else the
         profile file's own) and its nozzle flow; `build_plate`, the build plate's word;
-        `override_count`; and `supports`."""
+        `override_count` and `part_override_count`, the plate's overrides and the parts' own;
+        and `supports`, whether any instance has them."""
+        supports = any(self.supports_of(ref) for ref in self.parts)
         profile_name, nozzle_flow, build_plate = self._printer_figures()
         sizes = [self.stored[ref].size for ref in self.parts if ref in self.stored]
         return {
@@ -136,7 +155,8 @@ class PlateConfiguration:
             "printer": self.printer, "filament": self.filament, "process": self.process,
             "overrides": dict(self.overrides), "supports_on": self.supports_on,
             "parts_bytes": sum(sizes) if sizes else None, "printer_profile": profile_name,
-            "nozzle_flow": nozzle_flow, "build_plate": build_plate, "override_count": len(self.overrides), "supports": self.supports_on,
+            "nozzle_flow": nozzle_flow, "build_plate": build_plate, "override_count": len(self.overrides),
+            "part_override_count": sum(len(p.overrides) for p in self.parts.values()), "supports": supports,
             "estimated_peak_mb": self.estimated_peak_mb, "memory_ceiling_mb": self.memory_ceiling_mb,
             "time_limit_s": self.time_limit_s, "expected_s": self.expected_s,
             "part_count": len(self.parts), "instance_count": len(self.instances),
@@ -144,7 +164,8 @@ class PlateConfiguration:
                             "bytes": self.stored[ref].size if ref in self.stored else None,
                             **{k: p.health.get(k) for k in (
                 "size_mm", "volume_mm3", "volume_basis", "watertight", "shells", "open_edges")},
-                "warnings": [w["code"] for w in p.warnings]} for ref, p in self.parts.items()},
+                "warnings": [w["code"] for w in p.warnings],
+                **({"overrides": dict(p.overrides)} if p.overrides else {})} for ref, p in self.parts.items()},
             "instances": [{"name": label, **instance} for label, instance in zip(self.labels, self.instances)],
         }
 
@@ -197,12 +218,28 @@ def _fit_to_plate(exc, configuration):
             exc.remedy, exc.no_action = ONE_INSTANCE_TIMEOUT_REMEDY, True
     if exc.error_code in PART_REASONS and len(configuration.parts) == 1:
         exc.where = dict(exc.where, part=next(iter(configuration.parts.values())).name)
+    if any(part.overrides for part in configuration.parts.values()):
+        _by_the_parts_own_supports(exc, configuration)
     if exc.error_code == "slice.orca_failed" and exc.code == -100:
         _explain_an_edge(exc, configuration)
-    if exc.error_code == "slice.empty_layers" and configuration.raft_lift_mm:
+    if exc.error_code == "slice.empty_layers":
         _explain_an_edge_on_a_raft(exc, configuration)
     if exc.error_code == "slice.bad_overrides":
         _name_the_changed_settings(exc, configuration)
+
+
+def _by_the_parts_own_supports(exc, configuration):
+    """slicer.py reads whether the plate has supports from its process profile; where a part
+    has settings of its own, the instances the failure names decide (every instance when it
+    names none): a gap above a part with supports is not helped by turning them on, and two
+    instances' paths may be their supports' though the plate has none."""
+    named = [configuration.part_named(exc.where.get(key)) for key in ("instance", "other_instance")]
+    refs = [ref for ref in named if ref is not None] or list(configuration.parts)
+    supports = any(configuration.supports_of(ref) for ref in refs)
+    if exc.error_code in ("slice.empty_layers", "slice.empty_layers_with_supports"):
+        exc.error_code = "slice.empty_layers_with_supports" if supports else "slice.empty_layers"
+    elif exc.error_code == "slice.orca_too_close":
+        say_supports_meet(exc, supports)
 
 
 def _process_values(configuration):
@@ -228,8 +265,8 @@ def _same_value(profile_value, value):
 def _name_the_changed_settings(exc, configuration):
     """Orca's -51, settings it refuses before slicing: the sentence names, by Orca's labels
     (the table of settings), the settings this plate changes from its process profile, the
-    first CHANGED_SETTINGS_NAMED of them in the order of `overrides`, and the remedy puts one
-    back; with none changed, the remedy is to choose other settings."""
+    first CHANGED_SETTINGS_NAMED of them in the order of `overrides`, then those each part
+    changes from the plate's, naming the part, and the remedy puts one back; with none changed, the remedy is to choose other settings."""
     process = _process_values(configuration)
     table = settings_table.load()               # read already: the overrides were checked against it
     # What Orca slices with when nothing replaces it (Orca's default for a setting the
@@ -242,6 +279,10 @@ def _name_the_changed_settings(exc, configuration):
     process = {**process, **worked_out}
     changed = [table.entries.get(name, {"label": name})["label"]
                for name, value in configuration.overrides.items() if not _same_value(process.get(name), value)]
+    process.update(configuration.overrides)
+    changed += [f"{table.entries.get(name, {'label': name})['label']} for {part.name}"
+                for part in configuration.parts.values()
+                for name, value in part.overrides.items() if not _same_value(process.get(name), value)]
     if not changed:
         exc.remedy = SETTINGS_OTHER_REMEDY
         return
@@ -256,11 +297,11 @@ def _name_the_changed_settings(exc, configuration):
     exc.remedy = SETTINGS_BACK_REMEDY if len(changed) > 1 else SETTING_BACK_REMEDY
 
 
-def _first_layer(configuration):
+def _first_layer(configuration, part):
     """The first layer's height and line width, in mm, from the slice job's process profile
-    with its overrides; the default process's (FIRST_LAYER_MM, FIRST_LINE_MM) for a value
+    with its overrides and the part's own; the default process's (FIRST_LAYER_MM, FIRST_LINE_MM) for a value
     that is missing or not a length in millimetres (Orca's 0 for "automatic", a percentage)."""
-    values = {**_process_values(configuration), **configuration.overrides}
+    values = {**_process_values(configuration), **configuration.overrides, **part.overrides}
 
     def length(key, default):
         try:
@@ -278,7 +319,6 @@ def resting_on_no_face(configuration):
     (mesh.first_layer_section) is nowhere as wide as one line of the first layer. A ball or
     a lying tube touches the plate at a point or along a line too, but is millimetres across
     there and prints."""
-    height, line = _first_layer(configuration)
     meshes, resting, labels = {}, {}, []
     for label, instance in zip(configuration.labels, configuration.instances):
         part = configuration.parts[instance['ref']]
@@ -287,6 +327,7 @@ def resting_on_no_face(configuration):
         turn = (instance['ref'], turn_of(instance))
         if turn not in resting:
             mesh, matrix = meshes[instance['ref']], turn_matrix(turn[1])
+            height, line = _first_layer(configuration, part)
             resting[turn] = (contact_area_mm2(mesh, matrix) < REST_AREA_MM2
                              and first_layer_section(mesh, matrix, height / 2).buffer(-line / 2).is_empty)
         if resting[turn]:
@@ -313,7 +354,8 @@ def _explain_an_edge(exc, configuration):
     logged = _logged_objects(exc.details)
     if not labels or (logged and not logged & set(labels)):
         return
-    _say_it_rests_on_an_edge(exc, labels, REST_REMEDY_SUPPORTS if configuration.supports_on else REST_REMEDY)
+    supports = configuration.supports_of(configuration.part_named(labels[0]))
+    _say_it_rests_on_an_edge(exc, labels, REST_REMEDY_SUPPORTS if supports else REST_REMEDY)
 
 
 def _say_it_rests_on_an_edge(exc, labels, remedy):
@@ -330,11 +372,14 @@ def _explain_an_edge_on_a_raft(exc, configuration):
     1.78", heights that count the raft. When the gap it names starts no higher than the raft
     lifts the instance, and that instance rests on no face of its own, there is no gap in the
     part to repair: the report says what the same instance's does without a raft."""
+    ref = configuration.part_named(exc.where.get("instance"))
+    if ref is None or not configuration.raft_lift_of(ref):
+        return
     try:
         labels = resting_on_no_face(configuration)
     except Exception:          # noqa: BLE001 - the explanation is a help, never a new failure
         return
-    if exc.where.get("instance") not in labels or exc.where["height_mm"] > configuration.raft_lift_mm + 0.01:
+    if exc.where.get("instance") not in labels or exc.where["height_mm"] > configuration.raft_lift_of(ref) + 0.01:
         return
     del exc.where["height_mm"]         # a height that counts the raft, not one of the part's
     exc.orca_sentence = None
@@ -355,7 +400,8 @@ def run_plate_configuration(configuration, scratch, stop=None, on_progress=None)
     report = on_progress or (lambda stage, fraction, message: None)
     report("building_plate", None, "Building the plate")
     model = scratch / MODEL_FILE
-    parts = {ref: {'name': part.name, 'stl_path': part.stl_path, 'footprints': part.footprints, 'scale': part.scale}
+    parts = {ref: {'name': part.name, 'stl_path': part.stl_path, 'footprints': part.footprints, 'scale': part.scale,
+                   'overrides': part.overrides}
              for ref, part in configuration.parts.items()}
     try:
         names = write_plate_3mf(model, configuration.instances, parts, stop=stop)

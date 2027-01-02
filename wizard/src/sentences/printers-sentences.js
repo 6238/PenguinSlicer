@@ -107,6 +107,7 @@ export const MOVED_CONNECTOR = (name, configuration) => `Moved the printer conne
 export const REMOVE_PRINTER_QUESTION = (name, onshapeGroup) => `Remove ${name}? ${onshapeGroup === null ? 'You cannot' : `Nobody in ${onshapeGroup} can`} send to it until it is added again.`;
 export const REMOVE_PRINTING_QUESTION = (name) => `Remove ${name}?`;
 export const PRINT_KEEPS_GOING = (sender) => `${sender}'s print on it keeps printing, but PenguinSlicer stops following it.`;
+export const PRINT_WITH_CLAUDE_KEEPS_GOING = (sender) => `The print ${sender} sent to it with Claude keeps printing, but PenguinSlicer stops following it.`;
 export const THE_PRINT_KEEPS_GOING = 'The print on it keeps printing, but PenguinSlicer stops following it.';
 export const REMOVE_CONNECTOR = 'Remove this printer connector';
 export const PRINTER_COUNT = (count) => (Number(count) === 1 ? '1 printer' : `${count} printers`);
@@ -119,6 +120,7 @@ export const REMOVE_CONNECTOR_QUESTION = (name, printers, secrets = REMOVE_CONNE
 // (the build's) a printer connector with no printer: the question without its printers
 export const REMOVE_CONNECTOR_ALONE = (name) => `Remove the printer connector ${name}? If it will not run again, delete it from that computer.`;
 export const CONNECTOR_PRINT_KEEPS_GOING = (sender, printer) => `${sender}'s print on ${printer} keeps printing, but PenguinSlicer stops following it.`;
+export const CONNECTOR_PRINT_WITH_CLAUDE_KEEPS_GOING = (sender, printer) => `The print ${sender} sent to ${printer} with Claude keeps printing, but PenguinSlicer stops following it.`;
 export const CONNECTOR_THE_PRINT_KEEPS_GOING = (printer) => `The print on ${printer} keeps printing, but PenguinSlicer stops following it.`;
 // (the build's) Printers after a removal, in green
 export const PRINTER_REMOVED = (name) => `Removed the printer ${name}.`;

@@ -14,7 +14,7 @@ from penguin_slice.settings_table import (CLASSIFICATION_PATH, TABLE_PATH, Overr
 from penguin_slice.slicer import DEFAULT_PROFILES
 
 EXAMPLE = CONTRACTS / "examples" / "settings-table.json"
-FIELDS = {"name", "kind", "label", "section", "group", "explanation", "unit", "per_variant", "choices",
+FIELDS = {"name", "kind", "label", "section", "group", "explanation", "unit", "per_variant", "for_one_part", "choices",
           "number_form", "min", "max", "max_length", "follows_nozzle", "default"}
 FOR_KIND = {"choice": {"choices"}, "number": {"number_form"}, "text": {"max_length"}}
 NOT_FOR_KIND = {"choice": {"number_form", "min", "max", "max_length"}, "number": {"choices", "max_length"},
@@ -45,7 +45,7 @@ class TestTheCheckedInTable:
     def test_every_entry_has_the_fields_of_its_kind_and_no_other(self, table):
         for entry in table["settings"]:
             assert set(entry) <= FIELDS, entry["name"]
-            assert {"name", "kind", "label", "section", "group", "explanation", "per_variant"} <= set(entry)
+            assert {"name", "kind", "label", "section", "group", "explanation", "per_variant", "for_one_part"} <= set(entry)
             assert FOR_KIND[entry["kind"]] <= set(entry), entry["name"]
             assert not NOT_FOR_KIND[entry["kind"]] & set(entry), entry["name"]
             assert entry["label"] and entry["section"] and entry["group"], entry["name"]
@@ -55,6 +55,14 @@ class TestTheCheckedInTable:
                 assert isinstance(entry["max_length"], int) and entry["max_length"] >= 1
             if entry["kind"] == "choice":
                 assert entry["choices"] and all(set(c) == {"value", "label"} for c in entry["choices"])
+
+    def test_which_settings_a_part_may_have_of_its_own(self, table):
+        # The counts at Orca 2.4.2: what Orca holds for an object (122) and for a region (144).
+        own = {e["name"]: e["for_one_part"] for e in table["settings"]}
+        assert (sum(own.values()), len(own)) == (266, 334)
+        assert all(own[name] for name in ("layer_height", "wall_loops", "sparse_infill_density", "enable_support",
+                                          "raft_layers", "brim_type"))
+        assert not own["initial_layer_print_height"] and not own["skirt_loops"]
 
     def test_an_on_and_off_setting_is_off_and_on(self, table):
         assert entry_of(table, "enable_support")["choices"] == [{"value": "0", "label": "Off"},

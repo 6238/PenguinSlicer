@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="penguin-docs-inputs" content="5a55229440b232f68fa5627792a54399cd5c3d3e71ec14798b8f515657e334d7">
+<title>Print with Claude · PenguinSlicer documentation</title>
+<link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
+</head>
+<body><!--email_off-->
+<nav class="site-bar" id="site-bar" aria-label="PenguinSlicer">
+<a class="site-bar-home" href="/"><svg viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#2f81f7"/><path fill="#fff" d="M5 3h4a3 3 0 0 1 0 6H7v4H5zm2 2v2h2a1 1 0 0 0 0-2z"/></svg>PenguinSlicer</a>
+<a class="site-bar-link" href="/docs" aria-current="page">Docs</a>
+<a class="site-bar-link" href="https://github.com/6238/PenguinSlicer">GitHub</a>
+<a class="site-bar-app" href="/app">Open app</a>
+</nav>
+<div class="site-jump"><p class="docs-nav"><a id="site-jump" href="/docs/claude#all-pages">All pages</a></p></div>
+<div class="site">
+<nav class="site-nav" id="all-pages" aria-label="All pages">
+<p class="nav-label">How-to</p>
+<ol>
+<li class="docs-nav"><a href="/docs/getting-started">1. Getting started</a></li>
+<li class="docs-nav"><a href="/docs/set-up-a-printer">2. Set up a printer</a></li>
+<li class="docs-nav"><a href="/docs/print-parts">3. Print parts from Onshape</a></li>
+<li class="docs-nav"><a href="/docs/watch-a-print">4. Watch a print and stop it</a></li>
+<li class="docs-nav"><a href="/docs/run-the-printer-connector">5. Keep the printer connector running</a></li>
+<li class="docs-nav"><a href="/docs/filaments-and-profiles">6. Add a filament and a profile</a></li>
+<li class="docs-nav"><a href="/docs/when-something-goes-wrong">7. When something goes wrong</a></li>
+</ol>
+<p class="nav-label">Reference</p>
+<p class="nav-group">Using PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+<li class="docs-nav"><a href="/docs/claude" aria-current="page">Print with Claude</a></li>
+</ul>
+<p class="nav-group">The five steps</p>
+<ul>
+<li class="docs-nav"><a href="/docs/parts-step">The Parts step</a></li>
+<li class="docs-nav"><a href="/docs/settings-step">The Settings step</a></li>
+<li class="docs-nav"><a href="/docs/advanced-settings">Advanced settings</a></li>
+<li class="docs-nav"><a href="/docs/layout-step">The Layout step</a></li>
+<li class="docs-nav"><a href="/docs/preview-step">The Preview step</a></li>
+<li class="docs-nav"><a href="/docs/send-step">The Send step and the print card</a></li>
+<li class="docs-nav"><a href="/docs/printer-status">The printer-status icon</a></li>
+</ul>
+<p class="nav-group">The configuration area</p>
+<ul>
+<li class="docs-nav"><a href="/docs/configuration-area">The configuration area and the History</a></li>
+<li class="docs-nav"><a href="/docs/printers-section">Printers and printer connectors</a></li>
+<li class="docs-nav"><a href="/docs/filaments-section">Filaments and profiles</a></li>
+</ul>
+<p class="nav-group">Printers</p>
+<ul>
+<li class="docs-nav"><a href="/docs/printer-connector">The printer connector</a></li>
+<li class="docs-nav"><a href="/docs/printer-models">Printer models and nozzles</a></li>
+<li class="docs-nav"><a href="/docs/built-in-profiles">The built-in profiles</a></li>
+</ul>
+<p class="nav-group">Looking something up</p>
+<ul>
+<li class="docs-nav"><a href="/docs/errors">Errors and warnings</a></li>
+<li class="docs-nav"><a href="/docs/limits">Limits and figures</a></li>
+<li class="docs-nav"><a href="/docs/glossary">Words PenguinSlicer uses</a></li>
+</ul>
+<p class="nav-group">About PenguinSlicer</p>
+<ul>
+<li class="docs-nav"><a href="/docs/privacy">What PenguinSlicer keeps about you</a></li>
+<li class="docs-nav"><a href="/docs/eula">End User License Agreement</a></li>
+</ul>
+</nav>
+<main class="docs">
+<p class="docs-crumb">Reference · Using PenguinSlicer</p>
+<h1 id="print-with-claude">Print with Claude</h1>
+<p><a href="https://claude.ai">Claude</a> is Anthropic's AI assistant. Once you connect it to PenguinSlicer, you can
+ask it in a chat to design a part and print it, or to see how a print is going. Claude works with the
+printers, filaments and profiles you have in PenguinSlicer, and changes none of them.</p>
+<p>Claude can be connected only by the people PenguinSlicer has let in to try it. If the
+<a href="/docs/glossary#configuration-area">configuration area</a> has an item named <strong>Claude</strong>, you are one of them.
+If it has none, this page is not for you yet.</p>
+<p>Printing with Claude is new and has hardly been tried, so watch its first prints. Claude's own screens belong
+to Anthropic and can change, and their words may differ from the ones on this page.</p>
+<!-- covers: screens config:claude/connections -->
+<h2 id="connect-claude">Connect Claude</h2>
+<p>You do this once for each Claude account. The connection then holds in every chat of that account, on
+your phone too. Claude Code has a connection of its own, described
+<a href="/docs/claude#connect-claude-code">below</a>.</p>
+<ol>
+<li>In PenguinSlicer, press the gear at the top of the panel and choose <strong>Claude</strong>, the last item in the
+list.</li>
+<li>Press <strong>Add to Claude</strong>. Claude opens in a new tab, with the name and the address of PenguinSlicer filled
+in. To fill them in yourself, copy the address under <strong>Address for Claude</strong> and add it in Claude's
+settings, under Connectors, as a custom connector.</li>
+<li>In Claude, press Add, then Connect.</li>
+<li>Back in PenguinSlicer, press <strong>Show a connection code</strong>. A code of eight letters and figures appears,
+with the time it is good until.</li>
+<li>Press <strong>Copy</strong> beside the code, and paste what it copied into any chat with Claude:
+<code>connect to PenguinSlicer, code K7QM-2XRD</code>, with your code in it.</li>
+</ol>
+<p>Claude then says whose PenguinSlicer it is connected to and which printers it can use. In PenguinSlicer,
+the code goes, a green line says &quot;Claude is connected.&quot; and the connection is in the list.</p>
+<p>A <a href="/docs/glossary#connection-code">connection code</a> is good for 15 minutes and for one connection, and a new
+one ends the one before. Give it to nobody else: whoever uses it can print on your printers. And use only
+a code from your own screen, since with someone else's code your Claude would work on their printers.</p>
+<h3 id="let-claude-send-its-designs">Let Claude send its designs</h3>
+<p>Claude makes your part in a workspace of its own, which can reach only the websites you allow. Until you
+allow PenguinSlicer's, a design cannot leave Claude. In Claude on the web, on a computer and on the phone:</p>
+<ol>
+<li>Open Claude's settings, then Capabilities.</li>
+<li>Add <code>penguinslicer.popcornpenguins.com</code> to the websites Claude may reach.</li>
+</ol>
+<p>If your Claude account belongs to an organization, an owner of the organization does this for everyone. Ask for the design
+again in the same chat and Claude goes on.</p>
+<h3 id="connect-claude-code">Connect Claude Code</h3>
+<ol>
+<li>Copy the address under <strong>Address for Claude</strong> in PenguinSlicer.</li>
+<li>In a terminal, run <code>claude mcp add --transport http penguinslicer</code>, a space, and the address.</li>
+<li>In Claude Code, type <code>/mcp</code>, choose penguinslicer and sign in.</li>
+<li>Press <strong>Show a connection code</strong> in PenguinSlicer and give Claude Code the code.</li>
+</ol>
+<p>The list in PenguinSlicer then has a connection named Claude Code. When Claude Code sends a design it may
+ask you to allow the command. In a session that runs in the cloud, allow
+<code>penguinslicer.popcornpenguins.com</code> in that session's network settings as well.</p>
+<h2 id="decide-what-claude-asks-you-first">Decide what Claude asks you first</h2>
+<p>PenguinSlicer does not ask you again when Claude starts a print: whether you are asked is settled in
+Claude. In its mode Auto, Claude can start a print without a question, and a printer that starts with
+something on its build plate can be damaged.</p>
+<p>To be asked each time:</p>
+<ol>
+<li>In Claude, open Settings, then Connectors, and choose PenguinSlicer.</li>
+<li>Find <code>start_print</code> in its list of tools and set it to Always ask.</li>
+</ol>
+<p>The same setting is there for the other tools that act on a printer, such as <code>stop_print</code>. Not every Claude
+account offers Always ask. Without it, tell Claude in the chat to ask you before it prints, and remember
+that this is a request and not a lock.</p>
+<p>Before you say yes, look at the printer: its build plate is clear, and it is the build plate Claude names.</p>
+<h2 id="print-a-design">Print a design</h2>
+<p>Ask in your own words, for example for a hook for the workshop wall, to print in PETG on Shop H2S. Name the
+printer and the material if you care which; Claude asks PenguinSlicer what the printer can take before it
+designs.</p>
+<p>Then ask Claude to print it. What happens is what you would do in the five steps, without the panel:</p>
+<ol>
+<li>Claude sends the design. PenguinSlicer tells it the size of each part and which way it lies, and what
+the design asks for, such as its walls and infill.</li>
+<li>It lays out the parts and chooses the printer, filament and profile. It sees a drawing of the
+layout.</li>
+<li>It slices, and tells you the time and the grams.</li>
+<li>It starts the print, on your word or by itself, as you set it above.</li>
+</ol>
+<p>Claude cannot open its work in PenguinSlicer's panel, so tell it in the chat what you want to know or
+change: to turn the hook on its side, say, or to use 60% infill for the gear alone.</p>
+<h3 id="another-nozzle-or-filament-than-the-one-on-the-printer">Another nozzle or filament than the one on the printer</h3>
+<p>Claude may suggest another nozzle or another filament than the printer has now, and say why. It knows the
+nozzles listed for the printer and the filaments you have set up, not what lies on your shelf, so tell it
+what you have. If you agree, change it at the printer and tell Claude, which then sees what the printer
+reports. Claude can slice before you have changed the nozzle, but the print cannot start until the
+printer reports the nozzle it was sliced for.</p>
+<h3 id="one-print-one-filament">One print, one filament</h3>
+<p>Parts printed together use one filament. A design in two materials becomes two prints. The colours in a
+design choose no filament.</p>
+<h3 id="settings-of-its-own-for-one-part">Settings of its own for one part</h3>
+<p>Claude can give one part its own infill, walls, supports, layer height and most other print settings, and
+leave the rest as they are. This is the one thing Claude can do that the panel cannot. The time and the
+grams are always for everything printed together, never for one part.</p>
+<p>A design can carry such settings. Claude sees them and decides with you whether to use them: by
+themselves they change nothing.</p>
+<h2 id="follow-the-print">Follow the print</h2>
+<p>A print Claude started is a print of yours. The <a href="/docs/glossary#printer-status-icon">printer-status icon</a> and
+the <a href="/docs/glossary#printer-details">printer details</a> show it, and it goes on whatever happens to the chat. Other users see your name
+with the words with Claude after it, as the sender, and wherever Claude stopped a print for you.</p>
+<p>Ask Claude how it is going whenever you like. In many chats on a paid plan Claude can also wait for the
+print by itself and write when it ends or when the printer needs someone. On a printer whose camera
+PenguinSlicer can read, it can take a picture. Finished means that the printer said so. Look at the part
+yourself before you use it.</p>
+<h3 id="when-the-printer-stops-with-a-warning">When the printer stops with a warning</h3>
+<p>Claude tells you what the printer says and asks you to go and look. It can have the printer check again,
+and it can stop the print. It cannot choose <strong>Ignore and continue</strong>: you do that, in PenguinSlicer or on the
+printer's screen, because going on can damage the printer and a camera picture does not show all of the
+build plate. See <a href="/docs/watch-a-print">Watch a print and stop it</a>.</p>
+<h2 id="see-and-end-the-connections">See and end the connections</h2>
+<p>The <strong>Claude</strong> screen lists each <a href="/docs/glossary#claude-connection">Claude connection</a>: whether it is of
+Claude or of Claude Code, when it was made, and about when it was last used.</p>
+<p>To end one, press <strong>End</strong> on its row, then <strong>End</strong> again. It leaves the list, and Claude can do nothing more in PenguinSlicer
+from its next try. A print that is going goes on. To use Claude again, show a new connection code and give
+it to Claude.</p>
+<p>Pressing Disconnect in Claude does not take the connection off this list, and signing out of PenguinSlicer
+does not end it. End it here.</p>
+<p>A connection can also stop by itself:</p>
+<div class="table-wrap">
+<table>
+<colgroup><col class="w40"><col class="w60"></colgroup>
+<thead>
+<tr>
+<th class="cell-mid">What you see</th>
+<th class="cell-text">Why, and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-mid">The row says that PenguinSlicer ended it, and when</td>
+<td class="cell-text">Claude's sign-in was used a second time, so somebody else may have a copy of it. Connect Claude again. The row goes after seven days.</td>
+</tr>
+<tr>
+<td class="cell-mid">Claude asks you to open PenguinSlicer</td>
+<td class="cell-text">PenguinSlicer last asked Onshape 30 days ago which <a href="/docs/glossary#onshape-group">Onshape groups</a> you belong to. Open PenguinSlicer once; the connection works again as soon as you have.</td>
+</tr>
+<tr>
+<td class="cell-mid">Claude asks you to connect PenguinSlicer again, and you never gave it a code</td>
+<td class="cell-text">Its sign-in ends when a week passes without a code and without use. Press Connect in Claude again, then give it a code.</td>
+</tr>
+<tr>
+<td class="cell-mid">Claude says it is not connected</td>
+<td class="cell-text">Nobody has given it a code yet, or you pressed End. Show a connection code and give it to Claude.</td>
+</tr>
+<tr>
+<td class="cell-mid">Claude says the code is not good</td>
+<td class="cell-text">It was mistyped, used already, older than 15 minutes, or replaced by a newer one. Press <strong>Show a connection code</strong> again.</td>
+</tr>
+<tr>
+<td class="cell-mid">Claude says it is connected to somebody else</td>
+<td class="cell-text">That person has to press End on their Claude screen first. Then give Claude your code.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Other messages are under <a href="/docs/errors#when-claude-prints-for-you">When Claude prints for you</a>.</p>
+<h2 id="what-claude-can-and-cannot-do">What Claude can and cannot do</h2>
+<p>Claude can:</p>
+<ul>
+<li>see your printers, what is loaded in them, and your filaments and profiles</li>
+<li>lay out, set up and slice what it designs or what you give it as a 3MF or STL file</li>
+<li>start, follow and stop a print, and take a camera picture</li>
+<li>look up the filaments you could add, and who changed a <a href="/docs/glossary#configuration">configuration</a> and when</li>
+</ul>
+<p>It reaches the configurations you can open yourself and no others. It changes no filament, profile, printer
+or <a href="/docs/glossary#printer-connector">printer connector</a>. The settings it chooses are for the parts it is
+printing, and your profiles stay as they are.</p>
+<p>It leaves these to you:</p>
+<div class="table-wrap">
+<table>
+<colgroup><col class="w50"><col class="w50"></colgroup>
+<thead>
+<tr>
+<th class="cell-text">What</th>
+<th class="cell-mid">Where you do it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-text">Adding and changing filaments and profiles, and importing them from Bambu Studio or Orca Slicer</td>
+<td class="cell-mid">The <a href="/docs/configuration-area">configuration area</a>, behind the gear</td>
+</tr>
+<tr>
+<td class="cell-text">Pairing a printer connector, and renaming or removing printers and setting their nozzles</td>
+<td class="cell-mid">The Printers section of the configuration area</td>
+</tr>
+<tr>
+<td class="cell-text">Adding a printer, and typing its <a href="/docs/glossary#access-code">access code</a> or login</td>
+<td class="cell-mid">The Printers section. What you type in a chat stays in the chat, at Anthropic, so never give Claude an access code.</td>
+</tr>
+<tr>
+<td class="cell-text">Picking a part in Onshape</td>
+<td class="cell-mid">Onshape's right panel, as in <a href="/docs/print-parts">Print parts from Onshape</a></td>
+</tr>
+<tr>
+<td class="cell-text">Going on in spite of a printer's warning</td>
+<td class="cell-mid">PenguinSlicer, or the printer's screen</td>
+</tr>
+<tr>
+<td class="cell-text">Putting back an earlier save, and downloading the History to a file</td>
+<td class="cell-mid"><a href="/docs/configuration-area#the-history">The History</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A slice that has begun runs to its end, for Claude as for you.</p>
+<h2 id="limits">Limits</h2>
+<div class="table-wrap">
+<table>
+<colgroup><col class="w60"><col class="w40"></colgroup>
+<thead>
+<tr>
+<th class="cell-mid">What</th>
+<th class="cell-mid">Figure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-mid">A design file</td>
+<td class="cell-mid">7.5 MB</td>
+</tr>
+<tr>
+<td class="cell-mid">Different parts printed together</td>
+<td class="cell-mid">25</td>
+</tr>
+<tr>
+<td class="cell-mid"><a href="/docs/glossary#instance">Instances</a> printed together</td>
+<td class="cell-mid">150</td>
+</tr>
+<tr>
+<td class="cell-mid">Filaments in one print</td>
+<td class="cell-mid">1</td>
+</tr>
+<tr>
+<td class="cell-mid">Claude's work on a print, kept after it was last used</td>
+<td class="cell-mid">7 days</td>
+</tr>
+<tr>
+<td class="cell-mid">Such works kept for one person</td>
+<td class="cell-mid">20, the most recently used</td>
+</tr>
+<tr>
+<td class="cell-mid">A <a href="/docs/glossary#sliced-file">sliced file</a></td>
+<td class="cell-mid">2 hours, as every sliced file</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Work Claude no longer finds is gone. Ask it to start again from the design, which is still in your chat.</p>
+<p>What PenguinSlicer keeps about a connection is in
+<a href="/docs/privacy#when-you-connect-claude">What PenguinSlicer keeps about you</a>.</p>
+</main>
+<nav class="page-toc" aria-label="On this page">
+<h2>On this page</h2>
+<ul>
+<li class="docs-nav"><a href="/docs/claude#connect-claude">Connect Claude</a></li>
+<li class="docs-nav"><a href="/docs/claude#decide-what-claude-asks-you-first">Decide what Claude asks you first</a></li>
+<li class="docs-nav"><a href="/docs/claude#print-a-design">Print a design</a></li>
+<li class="docs-nav"><a href="/docs/claude#follow-the-print">Follow the print</a></li>
+<li class="docs-nav"><a href="/docs/claude#see-and-end-the-connections">See and end the connections</a></li>
+<li class="docs-nav"><a href="/docs/claude#what-claude-can-and-cannot-do">What Claude can and cannot do</a></li>
+<li class="docs-nav"><a href="/docs/claude#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+<!--/email_off--></body>
+</html>

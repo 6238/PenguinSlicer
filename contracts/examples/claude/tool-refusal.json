@@ -1,0 +1,30 @@
+{
+  "resultType": "complete",
+  "structuredContent": {
+    "error": {
+      "code": "claude.choose_source",
+      "message": "PenguinSlicer does not know which filament source of Shop H2S to print from.",
+      "remedy": "Choose one of the filament sources listed, then start the print again.",
+      "retryable": false,
+      "found": [
+        {
+          "source": "ams.0.0",
+          "words": "AMS 1 slot 1",
+          "material": "PLA"
+        },
+        {
+          "source": "external",
+          "words": "External spool",
+          "material": null
+        }
+      ]
+    }
+  },
+  "isError": true,
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"error\": {\"code\": \"claude.choose_source\", \"message\": \"PenguinSlicer does not know which filament source of Shop H2S to print from.\", \"remedy\": \"Choose one of the filament sources listed, then start the print again.\", \"retryable\": false, \"found\": [{\"source\": \"ams.0.0\", \"words\": \"AMS 1 slot 1\", \"material\": \"PLA\"}, {\"source\": \"external\", \"words\": \"External spool\", \"material\": null}]}}"
+    }
+  ]
+}

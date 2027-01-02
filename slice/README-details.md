@@ -1982,13 +1982,13 @@ retirement of those shapes.
 SHA-256 of GitHub's archive of the version's tag
 (`https://github.com/OrcaSlicer/OrcaSlicer/archive/refs/tags/v<version>.tar.gz`, 131 MB for
 2.4.2); `install-orca.sh` itself does not download it. `scripts/fetch_orca_source.py`
-(`make orca-source`) downloads the archive, verifies it, and keeps only the three files the
+(`make orca-source`) downloads the archive, verifies it, and keeps only the four files the
 generator reads (`make_settings_table.SOURCE_FILES`: `src/libslic3r/Preset.cpp`,
-`src/libslic3r/PrintConfig.cpp`, `src/slic3r/GUI/Tab.cpp`, 1.2 MB) in `tools/orca-source/`
+`src/libslic3r/PrintConfig.cpp`, `src/libslic3r/PrintConfig.hpp`, `src/slic3r/GUI/Tab.cpp`, 1.3 MB) in `tools/orca-source/`
 with a `VERSION` stamp of the version and the checksum. It is idempotent: a stamp that
-records the pin, its version and its checksum both, downloads nothing; a stamp of the same
+records the pin, its version and its checksum both, with every file there, downloads nothing; a stamp of the same
 version with another checksum is fetched and verified again. A wrong checksum, an archive
-that is not a `.tar.gz` or that lacks one of the three files keeps nothing new and leaves an
+that is not a `.tar.gz` or that lacks one of the four files keeps nothing new and leaves an
 earlier source as it was; the earlier source is moved aside and removed only once the new
 one is in place, so a failed move leaves it as it was too;
 the members are read by name and written by the script, never extracted, so no path in the
@@ -2174,6 +2174,28 @@ setting at its bounds and just past them with the contract's verdict on each
 service loads, and `validate_overrides` accepts exactly the values the file says are taken);
 the wizard's suite holds its side to the same file. After `make settings-table`, run the
 script again.
+
+<a id="the-settings-of-one-part"></a>**The settings of one part**
+([the contract](../contracts/plate-configuration.md#the-settings-of-one-part)). A part's `overrides` are
+checked in step 3 after the plate's, for every part listed (`settings_table.validate_part_overrides`): as
+the plate's, then against the entry's `for_one_part`, which the generator takes from `PrintConfig.hpp`
+(the members of `PrintObjectConfig`, 122, and `PrintRegionConfig`, 144, at 2.4.2; 68 of the 334 settings are in
+neither). Orca reads an object with one of the others and ignores it silently, seen with the real Orca.
+`OverrideError.where` names the part, and the sentence is `PART_MESSAGE` before the plate's own sentence, or
+`WHOLE_PLATE_MESSAGE`. `service.read_plate_configuration` then works out supports, raft lift and plate once
+from the plate's overrides and once for each part with its own over them, and gives each part's plate to
+`_checked_part` and to `plate.check_placement` (`parts[ref]["plate"]`): an instance's height is asked of its
+own, a pair's spacing and words come from the larger (`plate.pair_plate`), and the pairs of each spacing are
+measured apart, sharing one check's work bounds. Both estimates use the supports factor when any part used
+has supports. `CheckedPart` keeps the part's `overrides`, `supports_on` and `raft_lift_mm`, which the failures'
+explanations read (`plate_configuration.supports_of`, `raft_lift_of`, `_by_the_parts_own_supports`), and Orca's -51 names a part's
+changed setting as "<label> for <part>". `plate_3mf.write_plate_3mf` writes them into
+`Metadata/model_settings.config`, an `<object>` for each instance with its name and its part's settings; with
+no part settings the 3MF has no such entry and is the same to the byte as before the field
+(`tests/test_part_settings.py` holds its digest). The log's description counts them in
+`part_override_count`; Sentry's attributes do not carry it. Tests: `tests/test_part_settings.py`, the four
+`part-` [shared plates](#shared-plates-for-the-placement-checks), and with the real Orca
+`tests_orca/test_part_settings.py` (infill, supports and a raft on one of two parts).
 
 Only the process profile's values are replaced
 (`print_config.write_process_with_overrides`): each value is written as it was sent, and a
@@ -2446,8 +2468,8 @@ agree byte for byte. `slicer.slice_stl` slices it alone with the default set and
 [the wizard's placement rules](../wizard/README.md#the-placement-rules-and-what-each-problem-says).)
 The set's folder, file form, plates, parts and agreement are fixed in
 [Shared plates for the placement checks](../contracts/plate-configuration.md#shared-plates-for-the-placement-checks).
-`contracts/examples/placement/` holds 27 plates, one JSON file each with `description`,
-`plate_configuration` and `expected`. The 19 written by this component's script:
+`contracts/examples/placement/` holds 31 plates, one JSON file each with `description`,
+`plate_configuration` and `expected`. The 23 written by this component's script:
 
 | Rule | Passes | Fails |
 |---|---|---|
@@ -2460,6 +2482,8 @@ The set's folder, file form, plates, parts and agreement are fixed in
 | 12 mm apart, supports on | `spacing-supports-pass.json` (12.01 mm) | `spacing-supports-fail.json` (11.99 mm) |
 | A turned instance | `angle-pass.json` (a bracket at `angle` 37, 5.01 mm from one at 0) | `angle-fail.json` (4.99 mm) |
 | A rotation | `rotation-pass.json` (the bracket laid by `rotation` on its hull face across the L's open corner, at `angle` 15, 5.01 mm from a spacer) | `rotation-fail.json` (4.99 mm) |
+| One part's supports | `part-supports-pass.json` (a bracket with none 12.01 mm from a spacer with them) | `part-supports-fail.json` (11.99 mm) |
+| One part's raft | `part-raft-pass.json` (`post-340.stl` with no raft 8.01 mm from a spacer on one; the post is not too tall) | `part-raft-fail.json` (7.99 mm) |
 
 The other 8 try shadows ([Shadows](#shadows)) and are written by
 `contracts/scripts/make_nesting_plates.py`, with three parts of their own, `corner.stl`,
@@ -2477,7 +2501,8 @@ Every plate is a whole phase 2 plate configuration over the default set (no `pri
 for a P1S), with `plate_id` and `submission_id` made by `uuid.uuid5` from the
 file's name so that they never change, and `overrides` holding only `enable_support`
 (`"0"` or `"1"`), so that whether supports are on never depends on the process profile, and on
-the raft plates the raft's values, for the same reason. Its
+the raft plates the raft's values, for the same reason; the spacer of the `part-` plates alone has
+`overrides` of its own. Its
 parts are named by the SHA-256 hashes of `contracts/examples/parts/bracket.stl`,
 `spacer.stl` (a 40 x 30 x 10 mm box), `post-338.stl`, `post-340.stl` and `post-341.stl`, all in `"mm"`; the
 posts' parts are named `Post-338`, `Post-340` and `Post-341`, so the too-tall instance is
@@ -3770,7 +3795,8 @@ the log, so the log bucket holds them whole.
   Content-Length, added to the description by `web.py`'s `_queue`), `printer_profile` (the
   catalog's printer profile name, else the profile file's own `name`) and `nozzle_flow` (from
   its `nozzle_volume_type`, through `print_config.NOZZLE_FLOWS`; `null` when it cannot be
-  read, never a failure), `override_count` and `supports`, beside today's `part_count`,
+  read, never a failure), `override_count`, `part_override_count` (the parts' own, for the log
+  only) and `supports` (whether any part has them), beside today's `part_count`,
   `instance_count`, `filament`, `process`, `ahead`, `time_limit_s`, `memory_ceiling_mb`,
   `expected_s` and `estimated_peak_mb`.
 - **The progress line,** `{"event": "slice_job_progress", ...}`, every `progress_s` seconds
@@ -4213,7 +4239,7 @@ is what `slice.orca_killed` gives but for the evidence after the detail's first 
 | `slice.too_many_parts` | checking | The instances use more than `MAX_PARTS` different parts. |
 | `slice.unknown_printer` | checking | The printer, or the printer type and nozzle it names with `nozzle_flow`, is not in the catalog: "The printer '…' is not one the slicer knows.", the detail "printer '…' is not in the catalog" or "printer '…' with nozzle_flow '…' is not in the catalog". In a problem of `POST /profiles/check`, "The printer … is not one the slicer knows." without the quotation marks. |
 | `slice.profiles_not_offered` | checking | The filament or process is not in the catalog, does not fit the printer type and nozzle (the detail names which: "filament '…' and process '…' not offered for printer '…' with nozzle_flow '…'"), or is not the default set's. Or the printer does not take the build plate ("This printer does not take the build plate chosen."), or the filament does not support it ("The filament cannot be printed on the build plate chosen."). In a problem of `POST /profiles/check`, a catalog filament the catalog no longer holds: "PenguinSlicer no longer has the filament …". |
-| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the process values worked out at the start for that set, `catalog.process_values`, which hold Orca's default where the profile file holds none, then the profile file for the default set's; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words) (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
+| `slice.bad_overrides` | checking | `overrides` is not an object, or names a setting the table of settings does not hold (programmatic, not offered, a filament or printer setting, a misspelling), or gives a value that does not fit its entry (see [Settings a plate configuration may replace](#settings-a-plate-configuration-may-replace)); the sentence names the first, the detail every one. Also Orca's return code -51, settings the table accepts that Orca refuses before it slices (a first layer higher than the nozzle is wide, for one): "The slicer cannot use these print settings together on this printer.", then "This plate changes First layer height and Sparse infill density from the profile." naming by their labels the settings whose values differ from what the process profile slices with (the process values worked out at the start for that set, `catalog.process_values`, which hold Orca's default where the profile file holds none, then the profile file for the default set's; the same number written otherwise, "0.240" for "0.24", is no change; `plate_configuration._same_value`; tests: `tests/test_errors.py` `TestSettingsOrcaRefuses`, exactly five named and a value in other words; a part's own changed setting is named "<label> for <part>") (at most `plate_configuration.CHANGED_SETTINGS_NAMED`, 5, *proposed*, then "and N more"), with the remedy "Put that setting back to the profile's value, and slice again." (or "one of those settings"; with none changed, "Choose other print settings, and slice again."); `action` `choose_profiles`, so the wizard offers Back to Settings. Orca's own reason, which its debug log alone holds ("got error when validate: Layer height cannot exceed nozzle diameter.", `slicer.LOG_VALIDATE_RE`), goes into the detail ("orca validate error: ...") and the log's `orca_reason`, never into the sentence: the contract lets Orca's words reach a user on the two failures about a gap only. |
 | `slice.bad_filament_overrides` | checking | A plate's `filament_overrides` (HTTP 422, action `choose_profiles`, refused at the first problem, every one in the detail), or a profile's in a problem of `POST /profiles/check`, names a setting outside the table's `filament_settings` with a value no profile of the built-in default holds ("The filament setting … cannot be changed here."), gives a value that does not fit its entry, `nil` where it is not allowed, or, in a plate, one value for each flow (see [A plate's filament changes](#a-plates-filament-changes)). The remedy: "Change that setting to a value it takes, or back to the profile's, and slice again." |
 | `slice.unknown_filament` | checking | `GET /filament-values` for a catalog filament the catalog lacks, or with no filament profile for that printer type and nozzle (HTTP 404): "PenguinSlicer does not have the filament … for this printer.", remedy "Choose a filament from the list.". |
 | `slice.setting_past_printer_limit` | checking | Only in a problem of `POST /profiles/check` for one printer type and nozzle: a value past a limit of the printer profile the check holds (`profile_check.PRINTER_LIMITS`): "<setting> must be at most <limit> on a <model> with a <d> mm nozzle, not <value>.", remedy "Change that setting, or choose another printer.", action `choose_profiles` (see [The one check of profiles' changes](#the-one-check-of-profiles-changes)). |

@@ -3,7 +3,8 @@
 
 It creates what does not exist and corrects what differs, and can be run again at any time:
 the two buckets and their rules; the two services, their settings and non-secret variables;
-the owner's secrets copied from the environment; the custom domain and its two DNS records.
+the owner's secrets and the private variables copied from the environment (a private variable
+not given stays as it is at Railway); the custom domain and its two DNS records.
 It makes the cookie key and the relay's secret key only when it creates the front service;
 either absent from a front service that already exists stops it, since a new key signs every
 user out or unpairs every printer. It fails when either service can be reached from outside
@@ -11,8 +12,8 @@ but through the front service's one address: a public domain or a TCP proxy, or 
 about them it cannot read (fail closed). Before it gives Railway anything it tries the owner's
 R2 credentials (`try_credentials`: the front server's `check-credentials`).
 
-It prints what it changed, by name; never a value of a secret, nor the Cloudflare account's
-id. It reports, and leaves, a variable at Railway the settings file does not name. It changes
+It prints what it changed, by name; never a value of a secret or of a private variable, nor
+the Cloudflare account's id. It reports, and leaves, a variable at Railway the settings file does not name. It changes
 no service, bucket or record but PenguinSlicer's (`config.guard_*`).
 """
 
@@ -237,13 +238,18 @@ def _service(settings, environment, service, railway, environ, say, make_key, ds
                     "not shown)")
             else:
                 say(f"{service.name}: {variable} set to {value}")
-    for variable, source in sorted(settings.owner_secrets(service.name).items()):
+    given = {**settings.owner_secrets(service.name), **settings.private_variables(service.name)}
+    for variable, source in sorted(given.items()):
         value = environ.get(source)
-        if value and current.get(variable) != value:
+        if value == config.NOBODY and variable in settings.private_variables(service.name):
+            if variable in current:
+                railway.delete_variable(service.name, environment, variable)
+                say(f"{service.name}: {variable} removed ({source} is {config.NOBODY})")
+        elif value and current.get(variable) != value:
             railway.set_variable(service.name, environment, variable, value)
             say(f"{service.name}: {variable} set from {source} (never shown)")
     whole = _sentry_variables(environment, service, railway, current, required, dsn, say)
-    named = set(want) | set(settings.owner_secrets(service.name)) | set(service.made_keys) \
+    named = set(want) | set(given) | set(service.made_keys) \
         | {config.RELEASE_VARIABLE, config.DEPLOYED_VARIABLE, config.SENTRY_DSN_VARIABLE,
            config.SENTRY_REQUIRED_VARIABLE}
     for variable in sorted(current):

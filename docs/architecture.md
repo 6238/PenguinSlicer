@@ -344,9 +344,11 @@ slices for the H2S's 0.6 mm High Flow nozzle.
 Every user signs in with Onshape's OAuth, the same way in Onshape's panel and outside
 Onshape, and PenguinSlicer keeps no accounts and no passwords. Signing in is open to
 anyone with an Onshape account. A sign-in sets one encrypted cookie in the browser,
-which holds the user's identity, groups and Onshape tokens; nothing about a session is
+which holds the user's identity, groups and Onshape tokens; nothing about a browser's session is
 kept on the front server, so a restart signs nobody out, and the front server accepts a
-current group only if the cookie lists it.
+current group only if the cookie lists it. Claude signs in apart from that, as nobody, and a connection code
+ties its sign-in to a user. A user who connects Claude has a **Claude record** in the
+state bucket ([Claude](#claude)); it holds no Onshape token.
 
 Signing in is not something a user manages.
 
@@ -382,6 +384,38 @@ against requests from other sites, is in
 [the wizard's guide](../wizard/README.md#signing-in). Chrome is the supported browser and
 Edge is tested; Safari, Firefox and Brave are expected to work from their documentation
 ([Browsers other than Chrome](../wizard/README.md#browsers-other-than-chrome)).
+
+## Claude
+
+A user who has been let in can have Claude print for them
+([the design](specs/2027-01-01-claude-prints-design.md)). Claude calls the front server at an address of its own, with tokens that are good there
+and nowhere else, and the front server runs each tool call in the **plate engine**: one Node program beside
+it in the same container, which runs the wizard's own code with no browser.
+
+```mermaid
+flowchart TB
+    cl["Claude"] -->|"tool call, token"| fr["front server"]
+    fr <-->|"tool call, and its requests"| pe["plate engine"]
+    fr --> sl["slice container"]
+    fr --> sb[("state bucket")]
+    dm["connector"] --> fr
+```
+
+- **The plate engine has no network and keeps nothing.** It hands each request of the wizard's code to the
+  front server, which answers it as it answers the page's, for the user whose tool call it is. If the program
+  ends, the front server starts it again, and the calls it held answer that nothing changed.
+- **A Claude plate is in the state bucket,** since there is no browser to hold it. Either of two front
+  servers can therefore answer any call, and a file can arrive at one and its tool call at the other.
+- **A sign-in of Claude's reaches nobody until a connection code is used.** The user shows the code on the
+  Claude screen and tells it to Claude, whose tool `connect_to_penguinslicer` the front server answers itself.
+  A Claude that is connected stays its user's until that user ends the connection.
+- **Claude changes no configuration.** What a request made for Claude may ask is a list by route and method:
+  what reads, and what slicing and printing need.
+- **Nothing in the state bucket starts a print.** A start happens only inside a tool call, and the bucket holds
+  no token and no code in a form that can be used.
+- **A Claude connection reaches what its user reaches in the wizard.** The Claude record holds the
+  configurations the user had when Onshape was last asked. After 30 days every tool answers that the user
+  should open PenguinSlicer once.
 
 ## Printers
 
@@ -669,6 +703,12 @@ own computer is described under
 | The slice service's record of faults sent to Sentry, of the same form | The slice container's work folder, `sentry/sent.json` | As the front server's | Kept where the work folder survives; at Railway a new container is believed to start with an empty work folder, so the record starts empty and a standing fault sends one more error |
 | The slice service process's record of running: when it started, the slice jobs it holds, and whether it stopped cleanly | The slice container's work folder, `sentry/running.json` | Rewritten at each start, at each slice job's start and end, and at a clean stop | Read by the next process: found unmarked, it reports the restart without a stop, naming the slice jobs held. Where the work folder does not survive, nothing is found and nothing is reported |
 | The mark that a lost slice job was reported | The state bucket, `sliced/sentry/lost/<job>.json`, written only if absent | Three days, by the rule that deletes old files under `sliced/` | Kept, so one front server reports a lost slice job once, across restarts and two front servers alive at a deploy |
+| Claude record: a user's Claude connections, name, time zone, configurations and when those were read | The state bucket, one per user | Until the last Claude connection on the user's list is gone; one that ended by itself stays seven days | Kept |
+| A connection code, as a hash | The state bucket | 15 minutes, and one use | Kept |
+| A Claude plate and its parts | The state bucket | 7 days after its last use; the 20 a user used last | Kept |
+| A file Claude sent, and its upload address, as a hash | The state bucket | An hour | Kept |
+| A following of a print for Claude, with its answer | The state bucket | Eight days | Kept |
+| A tool call that is running | The front server's and the plate engine's memory | 50 seconds at most | Gone. Claude calls again; a slice and a print go on without it |
 | Errors and log lines sent to Sentry | Sentry's project `penguinslicer` | Sentry's own retention, believed 30 days | Not affected: a send waiting in a service's memory at a crash is lost from Sentry, and the log bucket has its line |
 
 ## Restarts and deploys
@@ -895,6 +935,16 @@ configuration. Log lines carry a part's name, size in bytes and measurements, ne
 geometry, and the page's reports never carry a part's bytes or geometry.
 Users of one group do see each other's names and a one-line description of a plate that
 is printing, on the printer-status icon.
+
+**Claude.** A Claude connection reads what its user reads in the wizard, and slices and prints for its user.
+No request made for Claude changes a filament, a profile, a printer or a printer connector, reads a printer's
+access code, serial number or login, goes on in spite of a printer's warning, or uses the page's own requests
+about Claude connections. The user is taken from the token
+alone, and every id Claude names is looked up under that user. Whether a start is asked about first is settled
+in Claude's own settings, not by PenguinSlicer, which is the owner's decision of Fri 2027-01-01. The whole list of
+who could do what, and what bounds it, is in [the design](specs/2027-01-01-claude-prints-design.md#security).
+A design file Claude sends is read on a thread of the plate engine that is ended after its time, under the same
+limits as an uploaded part and an imported archive.
 
 **Uploaded files as hostile input.** Orca and the slice service's own checks run in the
 slice container, which holds no credential but the DSN (it only sends to Sentry) and has no

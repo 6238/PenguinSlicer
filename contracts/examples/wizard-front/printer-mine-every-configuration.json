@@ -22,7 +22,8 @@
       "total_layers": 200,
       "remaining_min": 33
     },
-    "configuration": "5f0c2a9e1b7d4c3a8e6f1234"
+    "configuration": "5f0c2a9e1b7d4c3a8e6f1234",
+    "printer": "p5e0c3a9d17b84f62"
   },
   "last_print": {
     "id": "j19a3f6b0",
@@ -48,6 +49,7 @@
       "remaining_min": 0,
       "sliced_file_kept": null
     },
-    "configuration": "61a9c0d2e4b7f80012345678"
+    "configuration": "61a9c0d2e4b7f80012345678",
+    "printer": "p2179899153f1b1a3"
   }
 }

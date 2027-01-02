@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="8bdf478ad1549da119dc8d05511b422098c40c89f740ea12862b1c76c8fde531">
+<meta name="penguin-docs-inputs" content="78f1acb7227c2b5e705ebe3f542bd3ebe7273c9ef9a63cfbe858565ad248ec5f">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -31,6 +31,7 @@
 <p class="nav-group">Using PenguinSlicer</p>
 <ul>
 <li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+<li class="docs-nav"><a href="/docs/claude">Print with Claude</a></li>
 </ul>
 <p class="nav-group">The five steps</p>
 <ul>
@@ -84,6 +85,7 @@ out.</p>
 <li><a href="/docs/errors#not-connected">Not connected</a></li>
 <li><a href="/docs/errors#the-configuration-area">The configuration area</a></li>
 <li><a href="/docs/errors#signing-in-and-onshape">Signing in and Onshape</a></li>
+<li><a href="/docs/errors#when-claude-prints-for-you">When Claude prints for you</a></li>
 <li><a href="/docs/errors#the-printer-connectors-window">The printer connector's window</a></li>
 <li><a href="/docs/errors#warnings-in-amber">Warnings in amber</a></li>
 <li><a href="/docs/errors#something-went-wrong-inside-penguinslicer">Something went wrong inside PenguinSlicer</a></li>
@@ -1809,6 +1811,96 @@ sentences, your CAD program means Onshape.</p>
 </tbody>
 </table>
 </div>
+<h2 id="when-claude-prints-for-you">When Claude prints for you</h2>
+<!-- covers: codes claude.not_found claude.not_let_in claude.open_penguinslicer claude.busy claude.took_too_long claude.engine_stopped claude.plate_changed claude.no_upload claude.part_too_heavy claude.bad_input claude.ambiguous_name claude.no_such_name claude.choose_source claude.design_unreadable claude.design_too_large claude.design_empty claude.units_needed claude.slice_not_current claude.cannot_print_now claude.print_not_there claude.print_not_followed claude.person_answers_warning claude.not_connected claude.bad_code claude.too_many_codes claude.connected_to_another -->
+<p>If you have connected <a href="/docs/claude">Claude</a>, PenguinSlicer gives its messages to Claude, and Claude tells you
+in its own words. It gets the same ones you would see in the panel, and these besides. Claude sorts out most of
+them by itself.</p>
+<div class="table-wrap">
+<table>
+<colgroup><col class="w40"><col class="w60"></colgroup>
+<thead>
+<tr>
+<th class="cell-mid">What Claude tells you</th>
+<th class="cell-text">What it means and what to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="cell-mid">You are not let in</td>
+<td class="cell-text">Claude can be used only by the people PenguinSlicer has let in, and your account is not among them, or no longer.</td>
+</tr>
+<tr>
+<td class="cell-mid">It is not connected</td>
+<td class="cell-text">Nobody has given this Claude a code, or you pressed <strong>End</strong>. Press <strong>Show a connection code</strong> on the Claude screen and give Claude the code.</td>
+</tr>
+<tr>
+<td class="cell-mid">The code is not good</td>
+<td class="cell-text">It was mistyped, used already, older than 15 minutes, or replaced by a newer one. Show a new one and give it to Claude.</td>
+</tr>
+<tr>
+<td class="cell-mid">Too many codes were tried</td>
+<td class="cell-text">Wait a few minutes, then give Claude a new code.</td>
+</tr>
+<tr>
+<td class="cell-mid">It is connected to somebody else</td>
+<td class="cell-text">That person presses <strong>End</strong> on their own Claude screen. Then give Claude a new code of yours.</td>
+</tr>
+<tr>
+<td class="cell-mid">Open PenguinSlicer</td>
+<td class="cell-text">Open PenguinSlicer once, so that it asks Onshape again which Onshape groups you belong to. Then Claude can go on.</td>
+</tr>
+<tr>
+<td class="cell-mid">The design did not arrive</td>
+<td class="cell-text">Claude may not be allowed to reach PenguinSlicer's website yet. See <a href="/docs/claude#let-claude-send-its-designs">Let Claude send its designs</a>. If it is allowed, ask Claude to send the design again: an address for a file is good for 30 minutes and for one file.</td>
+</tr>
+<tr>
+<td class="cell-mid">The design cannot be read, is empty, or is too large</td>
+<td class="cell-text">Ask Claude for a 3MF file of at most 7.5 MB.</td>
+</tr>
+<tr>
+<td class="cell-mid">The units of the design are needed</td>
+<td class="cell-text">An STL file does not say them. Tell Claude whether it is in millimeters or inches.</td>
+</tr>
+<tr>
+<td class="cell-mid">A part is too heavy to work on</td>
+<td class="cell-text">Its shape has so much detail that PenguinSlicer stopped. Ask for a simpler one.</td>
+</tr>
+<tr>
+<td class="cell-mid">Several printers, filaments or profiles have that name, or none has</td>
+<td class="cell-text">Tell Claude which one you mean.</td>
+</tr>
+<tr>
+<td class="cell-mid">No filament to print with was chosen</td>
+<td class="cell-text">The printer reports the material the parts were sliced for in none of its slots. Load the filament and tell Claude, say which slot does hold it, or have Claude slice for a filament that is loaded.</td>
+</tr>
+<tr>
+<td class="cell-mid">The parts changed since they were sliced, or changed while Claude worked on them</td>
+<td class="cell-text">Claude slices again, or looks again at what there is now.</td>
+</tr>
+<tr>
+<td class="cell-mid">The printer cannot print now</td>
+<td class="cell-text">The reason is the one the Send step shows. If it is the nozzle, change it and tell Claude, or have Claude slice for the nozzle on the printer. See <a href="/docs/errors#the-send-step-and-a-print">The Send step and a print</a>.</td>
+</tr>
+<tr>
+<td class="cell-mid">The print is not on the printer now, or is not followed</td>
+<td class="cell-text">It ended, or was started at the printer. Look at the printer's screen.</td>
+</tr>
+<tr>
+<td class="cell-mid">Only a person can choose Ignore and continue</td>
+<td class="cell-text">The printer waits on a warning. Go and look at it, then answer in PenguinSlicer or on the printer's screen.</td>
+</tr>
+<tr>
+<td class="cell-mid">PenguinSlicer is busy, took too long or stopped in the middle</td>
+<td class="cell-text">Ask Claude to try again. If it was starting a print, have it look first whether the print has started.</td>
+</tr>
+<tr>
+<td class="cell-mid">Something is not there, or Claude asked in a way PenguinSlicer does not take</td>
+<td class="cell-text">Claude's work is kept for 7 days and a sliced file for 2 hours. Ask Claude to look at what there is, or to begin again.</td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="the-printer-connectors-window">The printer connector's window</h2>
 <!-- covers: codes delivery.check_unreachable delivery.check_system_in_the_way delivery.check_secure_connection delivery.check_access_code delivery.check_no_message delivery.check_file_port -->
 <p>The printer connector's window, on its computer, shows its
@@ -2008,6 +2100,7 @@ says more.</p>
 <li class="docs-nav"><a href="/docs/errors#not-connected">Not connected</a></li>
 <li class="docs-nav"><a href="/docs/errors#the-configuration-area">The configuration area</a></li>
 <li class="docs-nav"><a href="/docs/errors#signing-in-and-onshape">Signing in and Onshape</a></li>
+<li class="docs-nav"><a href="/docs/errors#when-claude-prints-for-you">When Claude prints for you</a></li>
 <li class="docs-nav"><a href="/docs/errors#the-printer-connectors-window">The printer connector's window</a></li>
 <li class="docs-nav"><a href="/docs/errors#warnings-in-amber">Warnings in amber</a></li>
 <li class="docs-nav"><a href="/docs/errors#something-went-wrong-inside-penguinslicer">Something went wrong inside PenguinSlicer</a></li>

@@ -16,28 +16,20 @@
 import { el, message } from '../../panel/telling.js';
 import { cleanTyped } from '../../panel/typed-names.js';
 import { YOUR_GROUP } from '../../printer-sentences.js';
-import { LINE_SENTENCE } from '../../sentences/config-sentences.js';
 import {
-  IMPORT_ADD, IMPORT_AND_MORE, IMPORT_BASED_ON, IMPORT_CHOOSE, IMPORT_CHOOSE_OTHERS, IMPORT_FILAMENTS, IMPORT_FILE_FAULTS, IMPORT_LABEL,
-  IMPORT_LAYERS, IMPORT_LAYERS_NEAREST, IMPORT_LEAVE, IMPORT_LINE, IMPORT_NAME, IMPORT_NOT_READ, IMPORT_NOT_READ_TODO, IMPORT_NOT_TAKEN,
-  IMPORT_PROFILES, IMPORT_READING, IMPORT_REFUSED_FILAMENT_ALONE, IMPORT_REFUSED_HEADING, IMPORT_REFUSED_NOT_A_PRESET, IMPORT_REFUSED_PARENT,
-  IMPORT_REFUSED_PRINTER, IMPORT_REFUSED_PRINT_ALONE, IMPORT_SAVE_REFUSED, IMPORT_SAVE_REFUSED_TODO, IMPORT_TAKE, IMPORT_TAKEN, IMPORT_TARGET,
-  IMPORT_USED,
+  IMPORT_ADD, IMPORT_BASED_ON, IMPORT_CHOOSE, IMPORT_CHOOSE_OTHERS, IMPORT_FILAMENTS, IMPORT_FILE_FAULTS, IMPORT_LABEL, IMPORT_LEAVE,
+  IMPORT_LINE, IMPORT_NAME, IMPORT_NOT_READ, IMPORT_NOT_READ_TODO, IMPORT_PROFILES, IMPORT_READING, IMPORT_REFUSED_HEADING, IMPORT_TAKE,
+  IMPORT_TARGET,
 } from '../../sentences/import-sentences.js';
-import { changeName } from '../../panel/advanced-rules.js';
 import { newItemId } from '../differences.js';
-import { groupScopeOf } from '../filaments/catalog-search.js';
 import { NAME_MAX } from '../filaments/filament-model.js';
-import { entryOf, layersWord } from '../profile-changes.js';
 import { SLICER_IMPORT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
-import { addedBy, applied, choiceProblems, newIds, rowRefused, settleTargets, startingChoices, targetsOf } from './import-plan.js';
-import { findPresets } from './import-reading.js';
+import { choiceProblems, settleTargets, startingChoices, targetsOf } from './import-plan.js';
+import { anyTicked, importReady, importSave, modelsFor, readSlicerFiles, refusedWords, rowLines } from './import-steps.js';
 import { OUTSIDE_NAMES } from './outside-names.js';
-import { ACCEPT, fileKindOf, programOf, readPresetFiles } from './preset-files.js';
-import { parsePreset } from './preset-text.js';
+import { ACCEPT, fileKindOf, programOf } from './preset-files.js';
 
 const NAMES_TOLD = 100;
-const LABELS_SHOWN = 30;
 
 const counts = (words) => words.reduce((out, word) => ({ ...out, [word]: (out[word] ?? 0) + 1 }), {});
 const KIND_WORDS = { print: 'process', filament: 'filament', printer: 'printer' };
@@ -61,23 +53,6 @@ export function readLine({ files, faults, presets, rows, refused, table }) {
     not_taken: told.slice(0, NAMES_TOLD),
     not_taken_unknown: names.length - told.length,
   };
-}
-
-const refusedWords = ({ why, parent, kind }) => ({
-  printer: IMPORT_REFUSED_PRINTER,
-  parent: IMPORT_REFUSED_PARENT(cleanTyped(parent)),
-  no_parent: kind === 'filament' ? IMPORT_REFUSED_FILAMENT_ALONE : IMPORT_REFUSED_PRINT_ALONE,
-  not_a_preset: IMPORT_REFUSED_NOT_A_PRESET,
-}[why]);
-
-const figure = (mm) => String(Number(mm.toFixed(3)));
-const layersWords = (row) => (Math.abs(row.height - row.layersHeight) < 1e-6
-  ? { text: IMPORT_LAYERS(layersWord(row.layers), figure(row.layersHeight)) }
-  : { text: IMPORT_LAYERS_NEAREST(layersWord(row.layers), figure(row.layersHeight), figure(row.height)), amber: true });
-
-function labelsWords(labels) {
-  const shown = labels.slice(0, LABELS_SHOWN).map(cleanTyped).join(', ');
-  return labels.length > LABELS_SHOWN ? IMPORT_AND_MORE(shown, labels.length - LABELS_SHOWN) : shown;
 }
 
 function field(label, control) {
@@ -159,12 +134,7 @@ function drawPresets(host, { newId, ...page }) {
     const own = el('div', 'cfg-import-own');
     own.hidden = !choice.ticked;
     box.addEventListener('change', () => { choice.ticked = box.checked; own.hidden = !box.checked; settle(); });
-    label.append(box, textOf(cleanTyped(row.source), row.parent ? IMPORT_BASED_ON(cleanTyped(row.parent)) : null, [
-      ...(row.kind === 'print' ? [layersWords(row)] : []),
-      { text: IMPORT_TAKEN(row.taken) },
-      ...(row.used ? [{ text: IMPORT_USED(row.used, cleanTyped(row.parent)), amber: true }] : []),
-      ...row.notTaken.map(({ why, labels }) => ({ text: IMPORT_NOT_TAKEN[why](labelsWords(labels), row.material), amber: true })),
-    ]));
+    label.append(box, textOf(cleanTyped(row.source), row.parent ? IMPORT_BASED_ON(cleanTyped(row.parent)) : null, rowLines(row)));
     const name = el('input', 'cfg-in');
     name.type = 'text';
     name.maxLength = NAME_MAX;
@@ -218,19 +188,16 @@ function drawPresets(host, { newId, ...page }) {
     found = null;
     place.replaceChildren(el('p', 'cfg-note', IMPORT_READING));
     host.changed();
-    const { texts, faults } = await readPresetFiles(files);
-    const presets = texts.map(({ file, text }) => ({ ...parsePreset(text), file }));
-    const { settingsTable: table } = store.get();
-    const got = await findPresets({ presets, api, table, models: modelsOf() });
+    const got = await readSlicerFiles({ files, api, table: () => store.get().settingsTable, models: () => modelsFor(store.get(), shown()) });
     if (!open || mine !== reading) return;
     if (got.fault) {
       place.replaceChildren(message({ kind: 'error', what: got.fault.message, todo: got.fault.remedy }));
       return;
     }
-    found = { ...got, faults };
+    ({ found } = got);
     choices = startingChoices(found.rows, shown());
     draw();
-    page.pageLine?.('slicer_presets_read', readLine({ files, presets, table, ...found }));
+    page.pageLine?.('slicer_presets_read', readLine({ files, presets: got.presets, table: got.table, ...found }));
   }
 
   // a fault nobody foresaw: the reading ends with what to do, and the page's reports about itself hear it
@@ -243,11 +210,6 @@ function drawPresets(host, { newId, ...page }) {
     host.changed();
   }
 
-  function modelsOf() {
-    const scope = groupScopeOf(store.get(), shown());
-    return scope.builtIn ? [] : scope.models.map((m) => m.model);
-  }
-
   input.addEventListener('change', () => {
     const files = [...(input.files ?? [])];
     if (!files.length) return;
@@ -256,43 +218,19 @@ function drawPresets(host, { newId, ...page }) {
     taking.catch((error) => failed(error, mine));
   });
 
-  const ticked = () => Boolean(found) && found.rows.some((r) => choices.get(r.id).ticked);
+  const ticked = () => Boolean(found) && anyTicked(found.rows, choices);
 
   host.form({
     task: IMPORT_LABEL,
     button: IMPORT_ADD,
     leave: IMPORT_LEAVE,
     dirty: ticked,
-    valid: () => {
-      if (!ticked()) return false;
-      const { names, limit } = problems();
-      return names.size === 0 && limit === null;
-    },
+    valid: () => Boolean(found) && importReady(found.rows, choices, shown()),
     buttonOff: () => (ticked() ? problems().limit : null),
     revert: () => { if (!found) return; choices = startingChoices(found.rows, shown()); draw(); },
     save: () => {
-      const { rows } = found;
-      const ids = newIds(rows, newId);
-      const addedTo = (merged) => addedBy({ rows, choices, configuration: merged, ids });
-      const first = addedTo(shown());
-      const into = first.filaments[0]?.id ?? first.profiles[0].filamentId;
-      let sent = null;
-      return configuration.save({
-        apply: (differences, at) => { sent = applied(differences, at.configuration, addedTo(at.configuration)); return sent; },
-        line: first.lines[0],
-        item: null, itemName: first.lines[0].name, onItem: true,
-        refused: (report) => {
-          const [row, ...others] = rowRefused(report.where?.path, sent, rows, ids);
-          if (!row) return null;
-          // the setting the check's own sentence names, in the preset whose change it is
-          const named = (r) => Object.keys(r.overrides).find((n) => new RegExp(`\\b${n}\\b`).test(report.detail ?? ''));
-          const at = [row, ...others].find(named) ?? row;
-          const { settingsTable: table } = store.get();
-          const setting = named(at);
-          return { what: IMPORT_SAVE_REFUSED(cleanTyped(at.source), setting ? changeName(entryOf(table, setting).entry, table) : null), todo: IMPORT_SAVE_REFUSED_TODO };
-        },
-        then: { section: filamentSectionId(into), screen: null, params: { added: first.lines.map((l) => LINE_SENTENCE(l)) } },
-      });
+      const { save, into, messages } = importSave({ rows: found.rows, choices, configuration: shown(), newId, table: () => store.get().settingsTable });
+      return configuration.save({ ...save, then: { section: filamentSectionId(into), screen: null, params: { added: messages } } });
     },
   });
 

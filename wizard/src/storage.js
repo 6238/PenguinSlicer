@@ -10,8 +10,10 @@
 //                                          with a different user's work
 //   plates/<plate_id>                      a plate: its user and `group`, the configuration its
 //                                          target is of, its parts (each part's
-//                                          sha256, units, name, record and whether its bytes are
-//                                          saved), its instances, its settings (filament and
+//                                          sha256, units, name, record, whether its bytes are
+//                                          saved and, for a part with settings of its own, its
+//                                          `changes`, in the form of the plate's, with `raft_sets`
+//                                          beside them, those its raft gives), its instances, its settings (filament and
 //                                          profile by name, with the configuration's ids beside
 //                                          them, config_filament_id and config_profile_id, once a
 //                                          configuration of the new form named them; every

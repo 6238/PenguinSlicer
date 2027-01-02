@@ -26,6 +26,7 @@ import { createPauseWarning, warningParts } from './pause-warning.js';
 import { createPrintPicture, pictureParts } from './print-picture.js';
 import * as T from './printer-sentences.js';
 import { STILL_HERE_NOTICE } from './slicing.js';
+import { named, throughClaude } from './with-claude.js';
 
 const MINE = '/api/printer/mine?configurations=all';
 const DELIVERIES = '/api/printer/deliveries';
@@ -265,6 +266,7 @@ const words = (v) => (typeof v === 'string' && v ? v : null);
 function questionOf(c) {
   if (!c.from_penguinslicer) return T.STOP_PRINT_QUESTION.atPrinter;
   const description = words(c.description);
+  if (throughClaude(c.sender) && words(c.sender.name)) return T.STOP_PRINT_QUESTION.withClaude(T.PRINT_WITH_CLAUDE(c.sender.name, c.sender.you === true, description));
   if (isObject(c.sender) && c.sender.you === true) return T.STOP_PRINT_QUESTION.yours(description);
   if (isObject(c.sender) && words(c.sender.name)) return T.STOP_PRINT_QUESTION.theirs(c.sender.name, description);
   return T.STOP_PRINT_QUESTION.unnamed;
@@ -323,7 +325,7 @@ export function printCard(job, { name, offsetMin, printer: p = null, halt = null
     printStop: live ? laterStop(r.print_stop, cur ? cur.print_stop : null) : null,
     halt: halt && halt.print === print ? halt : null,
     print,
-    question: T.STOP_PRINT_QUESTION.yours(cur ? words(cur.description) : null),
+    question: cur && throughClaude(cur.sender) ? questionOf(cur) : T.STOP_PRINT_QUESTION.yours(cur ? words(cur.description) : null),
   });
   if (!pastStart) printStop.offered = false;
   const warning = pastStart && answering && cur ? warningParts(cur, answering) : null;
@@ -378,7 +380,7 @@ export function currentCard(p, { answeredAt, offsetMin, other = null, stopOff = 
   const id = typeof c.delivery === 'string' && c.delivery ? c.delivery : null;
   let file = T.STARTED_AT_PRINTER;
   if (c.from_penguinslicer) {
-    const who = c.sender ? (c.sender.you === true ? T.YOU : c.sender.name) : null;
+    const who = c.sender ? named(c.sender.you === true ? T.YOU : c.sender.name, c.sender) : null;
     file = who ? T.SENT_BY(typeof c.description === 'string' ? c.description : null, who) : (c.description ?? '');
   }
   const o = other && other.id === id ? other : null;
@@ -452,17 +454,22 @@ function endingOfLast(last) {
 // that has no line. The wizard writes the line in the browser's time; a failure of the print is
 // followed by the printer's sentence for its fault; a send that failed before the print is its
 // error report's own sentences. Details (folded): the layer reached, the stages seen, the code.
-function endedLine(e, time) {
+// `sender` is the print's, when the status named it: who sent it through Claude.
+function endedLine(e, time, sender = null) {
   if (!e || e.kind === 'other') return null;
   let line;
   let head;
   let todo = null;
   let fault = null;
-  if (e.kind === 'done') { line = T.ENDED.done(time); head = T.ENDED_HEAD.done; }
+  if (e.kind === 'done') { line = (throughClaude(sender) ? T.ENDED.doneWithClaude : T.ENDED.done)(time); head = T.ENDED_HEAD.done; }
   else if (e.kind === 'stopped') {
     const by = e.by || {};
-    if (by.kind === 'user' && by.you === true) { line = T.ENDED.stoppedByYou(time); head = T.ENDED_HEAD.stoppedByYou; }
-    else if (by.kind === 'user' && typeof by.name === 'string' && by.name) { line = T.ENDED.stoppedBy(by.name, time); head = T.ENDED_HEAD.stoppedBy(by.name); }
+    if (by.kind === 'user' && by.you === true && !throughClaude(by)) { line = T.ENDED.stoppedByYou(time); head = T.ENDED_HEAD.stoppedByYou; }
+    else if (by.kind === 'user' && (by.you === true || words(by.name))) {
+      const who = named(by.you === true ? T.YOU : by.name, by);
+      line = T.ENDED.stoppedBy(who, time);
+      head = T.ENDED_HEAD.stoppedBy(who);
+    }
     else if (by.kind === 'printer') { line = T.ENDED.stoppedAtPrinter(time); head = T.ENDED_HEAD.stoppedAtPrinter; }
     else { line = T.ENDED.stopped(time); head = T.ENDED_HEAD.stopped; }
   } else if (e.error && e.error.code === 'delivery.print_ended_while_waiting') {
@@ -510,7 +517,7 @@ function endedThere(p, delivery) {
 function endedCard(latest, { name, offsetMin, plate, now, printer, picture }) {
   const time = (ms) => timeOfDay(ms, offsetMin ?? new Date(ms).getTimezoneOffset());
   const when = whenOfLatest(latest);
-  const e = endedLine(latest.ending, whenWords(when, { now, offsetMin }));
+  const e = endedLine(latest.ending, whenWords(when, { now, offsetMin }), latest.sender);
   if (!e) return null;
   // a send that failed before the print: a short head of the page's, printer delivery's two
   // sentences under it, and no time it "took", since nothing printed
@@ -658,9 +665,9 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
   // replaces the page's, and an ending read from its final report (which carries the stages seen)
   // is kept over the status's shorter one.
   // `about` is what else a source knows of the print, for the Send step's card of it: {sentAt, slice,
-  // instances, description, printer}, `printer` the id of the one it was on; for the same delivery job,
+  // instances, description, printer, sender}, `printer` the id of the one it was on; for the same delivery job,
   // what one source knows and the other does not is kept.
-  const ABOUT_FIELDS = ['sentAt', 'slice', 'instances', 'description', 'printer'];
+  const ABOUT_FIELDS = ['sentAt', 'slice', 'instances', 'description', 'printer', 'sender'];
   function ended(delivery, endedAt, ending, about = {}) {
     if (typeof delivery !== 'string' || !delivery || dismissed.has(delivery) || !isNumber(endedAt) || !ending) return;
     const unpaired = unpairedAt();
@@ -689,7 +696,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
     if (!latest || ownLive()) return null;
     const when = whenOfLatest(latest);
     if (clock.now() - windowFrom(when) >= newsWindowMs) return null;
-    return endedLine(latest.ending, whenWords(when, { now: clock.now(), offsetMin }));
+    return endedLine(latest.ending, whenWords(when, { now: clock.now(), offsetMin }), latest.sender);
   }
 
   // ---- the followed delivery job
@@ -1214,7 +1221,7 @@ export function createPrinting({ api, clock, store, slicing, printerStatus, pane
       const last = p ? p.last_print : null;
       if (last && last.sender && last.sender.you === true) {
         ended(last.delivery, timeOf(last.ended_at), endingOfLast(last), {
-          sentAt: timeOf(last.sent_at), description: typeof last.description === 'string' ? last.description : null, printer: p.id,
+          sentAt: timeOf(last.sent_at), description: typeof last.description === 'string' ? last.description : null, printer: p.id, sender: last.sender,
         });
       }
       // the last ending of the same delivery job gives its honest time: exact, a span or a bound

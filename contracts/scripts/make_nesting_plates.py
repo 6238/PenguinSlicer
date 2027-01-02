@@ -22,7 +22,7 @@ component's code. Standard library only, so any Python 3 runs it:
     python3 contracts/scripts/make_nesting_plates.py --check   # compare, and check every plate
 
 `--check` fails when a file this script writes differs from its output, or when any plate of
-contracts/examples/placement/ (the slice service's nineteen included) has an `expected` that
+contracts/examples/placement/ (the slice service's twenty-three included) has an `expected` that
 the shadow rule does not give, or decides a spacing less than 0.01 mm - 1e-6 mm from its
 figure. Deterministic: the checked-in files equal the output byte for byte.
 """
@@ -352,6 +352,12 @@ def _texts():
     return files, texts
 
 
+def _spacing(overrides):
+    """The spacing an instance sliced with `overrides` asks for; between two the larger holds."""
+    supports, raft = overrides.get("enable_support") == "1", int(overrides.get("raft_layers", "0")) > 0
+    return SPACING_SUPPORTS_MM if supports else SPACING_RAFT_MM if raft else SPACING_MM
+
+
 def check_every_plate():
     """Every plate of the folder gives its `expected` under the shadow rule, its deciding
     spacing at least STEP_MM - 1e-6 from the figure. Returns the problems found."""
@@ -362,9 +368,8 @@ def check_every_plate():
         configuration, expected = plate["plate_configuration"], plate["expected"]
         if expected.get("code", "slice.placement_too_close") != "slice.placement_too_close":
             continue
-        overrides = configuration.get("overrides", {})
-        supports, raft = overrides.get("enable_support") == "1", int(overrides.get("raft_layers", "0")) > 0
-        figure = SPACING_SUPPORTS_MM if supports else SPACING_RAFT_MM if raft else SPACING_MM
+        figure = max(_spacing({**configuration.get("overrides", {}), **part.get("overrides", {})})
+                     for part in configuration["parts"].values())
         shadows = [shadow(placed_triangles(by_sha[configuration["parts"][i["ref"]]["sha256"]], i))
                    for i in configuration["instances"]]
         names = []

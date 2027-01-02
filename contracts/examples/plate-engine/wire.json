@@ -1,0 +1,16 @@
+{
+  "wire": "AAAAaXsia2luZCI6ICJhbnN3ZXIiLCAiY2FsbCI6IDcsICJyZXF1ZXN0IjogMywgInN0YXR1cyI6IDIwMCwgImhlYWRlcnMiOiB7IlgtV29yZCI6ICLDqCJ9LCAiYnl0ZXMiOiBbMTksIDJdfXRoZSBieXRlcyBvZiBhbiBTVExhYg==",
+  "head": {
+    "kind": "answer",
+    "call": 7,
+    "request": 3,
+    "status": 200,
+    "headers": {
+      "X-Word": "è"
+    }
+  },
+  "bodies": [
+    "dGhlIGJ5dGVzIG9mIGFuIFNUTA==",
+    "YWI="
+  ]
+}

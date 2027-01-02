@@ -8,7 +8,9 @@ only the owner can make, `connector_signing`) must carry the wizard's mark, `X-P
 which no other site's page can add, since the front server lets no other site make such a
 request, and must come from the front server's own address: its `Origin`, when present, is
 that address exactly; when absent, `Sec-Fetch-Site` is `same-origin`. A request failing
-either is answered `403` `front.not_from_wizard`, with a `refused` line.
+either is answered `403` `front.not_from_wizard`, with a `refused` line. A request the front
+server makes itself for a person (acting.py) needs neither, and is let through only to the
+endpoints and methods of `acting.ALLOWED`.
 
 On one machine neither is checked, as the guide says ("Requests from other sites"): there is
 no other site and no real cookie to protect, and the address a browser uses there
@@ -18,6 +20,7 @@ honest request. The page sends the mark everywhere from phase 2.
 
 from flask import request
 
+from .acting import ALLOWED, acting_now
 from .answers import target_path
 from .connector_signing import SIGNING
 from .context import context
@@ -25,6 +28,9 @@ from .errors import FrontError
 
 MARK_HEADER = "X-PenguinSlicer-Wizard"
 MARK = "1"
+#: The endpoints that no page of the wizard's asks, each with a check of its own: a script with
+#: the owner's signature, and Claude with a sealed code, a token or a secret address.
+EXEMPT = frozenset({SIGNING, "claude_token", "claude_file"})
 #: The methods that change nothing, and so need no mark.
 UNCHANGING = ("GET", "HEAD")
 #: The most of a value from the browser a refusal line holds.
@@ -40,26 +46,40 @@ def check():
     or from another address, is refused. A request no route matches is left to be answered
     `404` as any other."""
     settings = context()["settings"]
-    if request.method in UNCHANGING or request.url_rule is None or request.endpoint == SIGNING \
+    if acting_now() is not None:
+        if request.url_rule is not None and (request.endpoint, request.method) not in ALLOWED:
+            raise FrontError("front.no_such_request",
+                             f"{request.method} {target_path()} is not asked for a person")
+        return
+    if request.method in UNCHANGING or request.url_rule is None or request.endpoint in EXEMPT \
             or not settings.base_url.startswith("https://"):
         return
-    why = None
-    if request.headers.get(MARK_HEADER) != MARK:
-        why = "no wizard's mark"
-    else:
-        origin = request.headers.get("Origin")
-        if origin is not None and origin != settings.base_url:
-            why = "an Origin other than the front server's own address"
-        elif origin is None and request.headers.get("Sec-Fetch-Site") != "same-origin":
-            why = "no Origin, and Sec-Fetch-Site is not same-origin"
+    why = "no wizard's mark" if request.headers.get(MARK_HEADER) != MARK \
+        else _from_elsewhere(settings)
     if why is None:
         return
-    path = target_path()
+    _write_refused(why)
+    raise FrontError("front.not_from_wizard", f"{request.method} {target_path()}: {why}")
+
+
+def _from_elsewhere(settings):
+    """Why the request did not come from the front server's own address, or None when it did."""
+    origin = request.headers.get("Origin")
+    if origin == settings.base_url:
+        return None
+    if origin is not None:
+        return "an Origin other than the front server's own address"
+    if request.headers.get("Sec-Fetch-Site") != "same-origin":
+        return "no Origin, and Sec-Fetch-Site is not same-origin"
+    return None
+
+
+def _write_refused(why):
+    """The line of a request refused as not from the front server's own address."""
     context()["log"].write(
-        "refused", reason="not_from_wizard", why=why, method=request.method, path=path,
+        "refused", reason="not_from_wizard", why=why, method=request.method, path=target_path(),
         origin=_cut(request.headers.get("Origin")),
         sec_fetch_site=_cut(request.headers.get("Sec-Fetch-Site")))
-    raise FrontError("front.not_from_wizard", f"{request.method} {path}: {why}")
 
 
 def _cut(value):

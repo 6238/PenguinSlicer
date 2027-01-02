@@ -422,6 +422,70 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
     },
     "source": "861cb40ae2e8f2245bbd585b235e881165bccc20e08f77d6a314d2c339035e01"
   },
+  "config-claude": {
+    "title": "Claude",
+    "screens": [
+      "config:claude/connections"
+    ],
+    "blocks": [
+      {
+        "p": [
+          {
+            "text": "Here you connect Claude to PenguinSlicer, so that you can ask it in a chat to print, and you see and end the connections you made. They are yours alone, whichever configuration the bar names."
+          }
+        ]
+      },
+      {
+        "ul": [
+          [
+            {
+              "text": "Press "
+            },
+            {
+              "bold": "Add to Claude"
+            },
+            {
+              "text": ". Claude opens in a new tab with the address filled in."
+            }
+          ],
+          [
+            {
+              "text": "Press "
+            },
+            {
+              "bold": "Show a connection code"
+            },
+            {
+              "text": " and give Claude the code in a chat. It is good for 15 minutes and one connection. Give it to nobody else."
+            }
+          ],
+          [
+            {
+              "text": "Press "
+            },
+            {
+              "bold": "End"
+            },
+            {
+              "text": " on a connection to stop Claude at its next try. A print that is going goes on. Disconnect in Claude does not end it here."
+            }
+          ]
+        ]
+      },
+      {
+        "p": [
+          {
+            "text": "If Claude cannot send a design, allow PenguinSlicer's website in Claude's settings, as the page below describes."
+          }
+        ]
+      }
+    ],
+    "link": {
+      "text": "Read more: Print with Claude",
+      "href": "/docs/claude#connect-claude"
+    },
+    "source": "e6625906d5c9718bd701dba4b352f640a174ee9c146535235cd87e0c83a1bc20"
+  },
   "config-connector": {
     "title": "A printer connector",
     "screens": [

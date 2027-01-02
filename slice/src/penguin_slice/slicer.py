@@ -1290,10 +1290,16 @@ def _too_close(error, output_dir, supports_on):
         head, _, rest = error.details.partition("\n")
         error.details = "\n".join([head] + [f"orca debug log: paths meet between {a} and {b}" for a, b in pairs]
                                   + [rest])
-    if supports_on:
-        error.message = error.message[:-1] + TOO_CLOSE_SUPPORTS_CLAUSE
-        error.remedy = TOO_CLOSE_SUPPORTS_REMEDY
+    say_supports_meet(error, supports_on)
     return error
+
+
+def say_supports_meet(error, supports_on):
+    """Name the supports as the likely cause in Orca's -101, or take that back: the plate's
+    setting says it here, a part's own in plate_configuration._fit_to_plate."""
+    bare = error.message.removesuffix(TOO_CLOSE_SUPPORTS_CLAUSE).removesuffix(".")
+    error.message = bare + (TOO_CLOSE_SUPPORTS_CLAUSE if supports_on else ".")
+    error.remedy = TOO_CLOSE_SUPPORTS_REMEDY if supports_on else None
 
 
 _DIGITS_RE = re.compile(r"([0-9]+)")

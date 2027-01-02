@@ -27,6 +27,8 @@ this way.
   project, `penguinslicer`, in the Sentry organisation the statbotics mirror also uses, and
   mails the owner about each new fault. The log bucket still keeps every line
   ([Sentry](#sentry)).
+- **Claude, for who is let in.** The front server's image also holds Node, which runs the plate engine beside
+  the front server ([Who may use Claude](#who-may-use-claude)).
 - **Every setting that is not a secret** is written in one file, `deploy/settings.toml`. A
   setting changed by hand at Railway is put back the next time the setup command runs, so a
   setting is changed in that file, by pull request, and then the setup command is run. The
@@ -195,6 +197,44 @@ agent reading the log holds all of that. The owner accepted that cost.
 
 Never use `ONSHAPE_CLIENT_ID` or `ONSHAPE_CLIENT_SECRET` from an agent's container's
 environment: those are PenguinCAM's.
+
+## Who may use Claude
+
+Three settings of the front server decide what there is of
+[printing with Claude](../specs/2027-01-01-claude-prints-design.md):
+
+| Setting | Value | Without it |
+|---|---|---|
+| `PENGUIN_ENGINE` | The path of Node in the image, in `deploy/settings.toml` | The plate engine cannot run, and nothing of Claude is offered |
+| `PENGUIN_CLAUDE_USERS` | The ids of the users let in, separated by commas, or `everyone` | Nobody is let in: there is no Claude screen and no address for Claude |
+| `PENGUIN_CLAUDE_FILES` | `on`, once the listing in Claude's directory is published and its address approved there for files | Claude sends files by an upload address |
+
+The ids identify people, so they are never written in the repository. The setup command takes them from the
+variable `PENGUINSLICER_CLAUDE_USERS` of the shell it runs in, and leaves what is at Railway alone when that is not
+given. To let somebody in, or take somebody off:
+
+1. Find the person's user id in the log's line of their sign-in.
+2. Run the setup command with the whole list in `PENGUINSLICER_CLAUDE_USERS`, since the value replaces the one
+   before.
+3. Deploy every service, as for any changed setting.
+
+Somebody taken off is refused at Claude's next tool call after the deploy, and keeps their Claude connections on
+record. Once everybody may use it, `PENGUIN_CLAUDE_USERS = "everyone"` goes into the settings file.
+
+**To switch Claude off for everybody:**
+
+1. If the settings file holds `PENGUIN_CLAUDE_USERS = "everyone"`, put the line under `private_variables` back in its
+   place, in a pull request.
+2. Run `PENGUINSLICER_CLAUDE_USERS=none make -C deploy setup`. It removes `PENGUIN_CLAUDE_USERS` at Railway and says
+   `PENGUIN_CLAUDE_USERS removed`. Left empty, the variable counts as not given and changes nothing. The removal has run
+   against the stand-in for Railway only: if it fails, delete the variable in Railway's dashboard, under Variables of
+   `penguinslicer-front`.
+3. Run `make -C deploy deploy COMMIT=<the commit that runs> ARGS=--every-service`. The front server that runs goes on
+   letting people in until this deploy has replaced it.
+4. Open `https://penguinslicer.popcornpenguins.com/.well-known/oauth-protected-resource/mcp`. It answers `404` once
+   Claude is off, and the Claude screen is gone from the wizard.
+
+A print that is going goes on, and is stopped in the wizard or at the printer.
 
 ## Setting it up from nothing
 

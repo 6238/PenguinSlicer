@@ -1289,6 +1289,40 @@ the file's size and whether it could be read, never its name or contents, so the
 inside the panel shows it. A user whose chooser does not open there puts the file back from
 PenguinSlicer in a browser tab.
 
+### Claude
+
+Built on Sat 2027-01-02 from [the design of Claude printing](../docs/specs/2027-01-01-claude-prints-design.md),
+against stand-ins, and not yet shipped. The last item of the configuration area, under a thin line, is there only
+for a user who has been let in. It is the user's own, whichever configuration the bar names, so its requests
+name none.
+
+- **Add to Claude** opens Claude's own page for adding PenguinSlicer in a new tab, with the name and the address
+  filled in.
+- **The address for Claude** with Copy, and a link to the documentation page that says how to connect.
+- **Show a connection code** shows the code with the time it is good until, and a Copy that takes the whole
+  sentence the user gives Claude. While it is good the screen asks every two
+  seconds whether Claude has connected; then the code goes and a green line says so. When its time is over the screen
+  says that instead of leaving a code that no longer works. A code shown before the screen was opened cannot
+  be shown again, since only its hash is kept; the screen says until when it is good.
+- **The Claude connections,** each with whether it is Claude or Claude Code, when it was made, and about when it
+  was last used. End asks in the row, as removing does elsewhere. One that PenguinSlicer ended by itself says when,
+  why and what to do.
+
+**"with Claude" beside a name.** Wherever the wizard says who sent or stopped a print, answered a printer's
+warning, a thing done through Claude has "with Claude" after the user's name: in the
+printer details, the printer menus and lists, the questions before a stop or a removal, and how a print
+ended. The question before a stop names it too, since a user may not remember a print they did not press
+Send for.
+
+### The same code on the server
+
+The wizard's decisions also run without a browser, in the **plate engine** beside the front server, when Claude
+works on a plate. It opens the plate as the page does, calls the same functions, and gives Claude the page's own
+sentences. So a file that decides something must not touch the page's elements: what was mixed has been moved
+apart, and a test loads every such file without a browser. A change to a rule or a sentence here reaches Claude
+in the same release. Claude alone can give one part settings of its own; the wizard's screens have no place for
+them yet.
+
 ## Which printer a plate is for
 
 From [which printer a plate starts on](../docs/specs/2026-12-15-several-printers-design-details.md#which-printer-a-plate-starts-on-the-wizard).
@@ -4616,6 +4650,7 @@ with the real one:
 | The user documentation | The help icon on every screen and the help overlay with nineteen help texts, its help lines, every link to a documentation page in one place, and the command that takes the documentation's pictures |
 | Import from Bambu Studio or Orca Slicer | The section that reads the files the user exported from either program and adds their filament and process presets in one save |
 | The printer choice | One Printer menu over every configuration, with filaments and profiles that follow the printer; the last printer as the start of a new plate; the gear on the top line; the plate summary on every step; sends and followed prints that name their printer's configuration |
+| Claude prints | The Claude screen; "with Claude" beside a name; the plate engine, which runs the wizard's own code on the server for Claude's tools |
 
 ## What is undecided or unmeasured
 

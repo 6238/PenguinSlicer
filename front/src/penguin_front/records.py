@@ -35,6 +35,24 @@ FORMATS = {
     "newest_front_server": 1,
     # The printer a user last sent to, `last-printer/<user id>.json` (last_printer.py).
     "last_printer": 1,
+    # PenguinSlicer through Claude (docs/specs/2027-01-01-claude-prints-design-details.md,
+    # "Records"), all under `claude/`, each moment in them a whole number of seconds since the
+    # epoch. A person's Claude record, `claude/users/<user>.json` (claude_users.py).
+    "claude_user": 1,
+    # Whose a Claude sign-in is, `claude/signins/<connection>.json` (claude_users.py).
+    "claude_signin": 1,
+    # A connection code, `claude/codes/<hash>.json`, and which one is a person's now,
+    # `claude/code-of/<user>.json` (claude_codes.py).
+    "claude_code": 1,
+    "claude_code_of": 1,
+    # A Claude plate, `claude/plates/<user>/<plate>/plate.json` (claude_plates.py).
+    "claude_plate": 1,
+    # An upload, `claude/uploads/<upload>.json`, and the upload of an address,
+    # `claude/addresses/<hash>.json` (claude_files.py).
+    "claude_upload": 1,
+    "claude_address": 1,
+    # The following of a print, `claude/followings/<id>.json` (claude_following.py).
+    "claude_following": 1,
 }
 
 

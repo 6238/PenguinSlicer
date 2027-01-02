@@ -2,12 +2,15 @@
 
 A **part set** is the parts to print, as they are handed to the
 [wizard](../wizard/README.md#the-parts-step): each part's name, how many of it to print,
-its units and its file. Two things make part sets:
+its units and its file. Three things make part sets:
 
 - **a file upload,** in phase 2: the wizard itself makes a part set from the STL files the
   user drops on, or chooses in, the upload area of the Parts step;
 - **the Onshape integration,** from phase 4: a part the user clicks in Onshape is exported
-  and handed to the wizard as a part set, with the Onshape document's units.
+  and handed to the wizard as a part set, with the Onshape document's units;
+- **the plate engine,** which runs the wizard's code for Claude: it makes a part set from a design file
+  that Claude sent, writing each part's STL itself
+  ([the design](../docs/specs/2027-01-01-claude-prints-design.md#how-a-design-arrives)).
 
 The wizard adds each part of a part set to the plate, uploads it once to be checked (the
 part, with its units, passes through the front server to the slice service's part store)
@@ -25,16 +28,16 @@ part's name and units beside them
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `format` | integer | yes | The number of the part set's format. This file describes format `1`. |
-| `source` | string | yes | What made the part set: `"file"` for a file upload, `"onshape"` for the Onshape integration. |
+| `source` | string | yes | What made the part set: `"file"` for a file upload, `"onshape"` for the Onshape integration. The plate engine gives `"file"` too. |
 | `parts` | array | yes | The parts, at least one (see Part), in the order they are to appear in the Parts step's list. |
 
 ### Part
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `name` | string | yes | The part's name, as the Parts step shows it and as it names the part's instances and the sliced file. 1 to 200 characters (the plate configuration's limit on a part's name). For a file upload, the file's name less a final `.stl` in any case (`Gusset Plate.STL` gives `Gusset Plate`), cut to 200 characters, and `part` when nothing is left; for a part from Onshape, the part's name in Onshape. |
-| `quantity` | integer | yes | How many instances of the part to print, 1 to 150 (the plate's limit on instances). A file upload gives 1 for each file. |
-| `units` | string | yes | The units the part's coordinates are in: `"in"` for inches, `"mm"` for millimetres. For a file upload, the setting of the switch beside the upload area when the file was added, which starts at the configuration's `upload_units` ([the configuration](configuration.md)); for a part from Onshape, the units of the Part Studio or Assembly it was picked in. |
+| `name` | string | yes | The part's name, as the Parts step shows it and as it names the part's instances and the sliced file. 1 to 200 characters (the plate configuration's limit on a part's name). For a file upload, the file's name less a final `.stl` in any case (`Gusset Plate.STL` gives `Gusset Plate`), cut to 200 characters, and `part` when nothing is left; for a part from Onshape, the part's name in Onshape; for a part of a 3MF from Claude, its object's name. |
+| `quantity` | integer | yes | How many instances of the part to print, 1 to 150 (the plate's limit on instances). A file upload gives 1 for each file, and a 3MF from Claude as many as it places. |
+| `units` | string | yes | The units the part's coordinates are in: `"in"` for inches, `"mm"` for millimetres. For a file upload, the setting of the switch beside the upload area when the file was added, which starts at the configuration's `upload_units` ([the configuration](configuration.md)); for a part from Onshape, the units of the Part Studio or Assembly it was picked in; for a part of a 3MF from Claude always `"mm"`, which the plate engine worked out. |
 | `stl_bytes` | bytes | yes | The part's file, a binary STL, exactly as it was read or exported. |
 
 Inside the browser a part set is an object with these fields and `stl_bytes` holds the

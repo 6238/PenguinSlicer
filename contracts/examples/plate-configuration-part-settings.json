@@ -1,0 +1,20 @@
+{
+  "plate_id": "8d5b1c74-2f60-4f3e-b0a9-61c7e2d94a15",
+  "submission_id": "0e97a3d2-5b48-4c16-8f7d-d3a26b90c5e8",
+  "parts": {
+    "bracket": {
+      "name": "Bracket",
+      "sha256": "f41155dd67adfc26a035de3b56c4997cae15252645388c8f583a1c74ec85f893",
+      "units": "mm",
+      "overrides": {"wall_loops": "5", "sparse_infill_density": "25%", "enable_support": "1"}
+    },
+    "spacer": {"name": "Spacer", "sha256": "fb78e3c785af625f95c6c8d63c60354f5bcea552bc5bdf670a0f006ab8608f0d", "units": "mm"}
+  },
+  "instances": [
+    {"ref": "bracket", "orientation": "+z", "angle": 0, "x": 80.0, "y": 80.0},
+    {"ref": "bracket", "orientation": "+z", "angle": 90, "x": 150.0, "y": 80.0},
+    {"ref": "spacer", "orientation": "+z", "angle": 0, "x": 240.0, "y": 200.0}
+  ],
+  "overrides": {"enable_support": "0"},
+  "local_time": "20270102-0915"
+}

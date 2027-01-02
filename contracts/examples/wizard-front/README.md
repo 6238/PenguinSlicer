@@ -46,6 +46,12 @@ files, and printer delivery's builder checks the relay's answers against the pri
 |---|---|---|
 | [me.json](me.json) | The `200` answer to `GET /api/me`: the signed-in user, their two groups, their configurations and the printer they last sent to | 2 |
 | [me-only-me.json](me-only-me.json) | The same for a user in no Onshape group | choosing a printer |
+| [me-claude.json](me-claude.json) | The same for a user who may use PenguinSlicer through Claude: `claude` true | Claude |
+| [claude.json](claude.json) | The `200` answer to `GET /api/claude`: one Claude connection, and one that ended by itself | Claude |
+| [claude-none.json](claude-none.json) | The same before the first Claude connection | Claude |
+| [claude-code-shown.json](claude-code-shown.json) | The same while a connection code is good | Claude |
+| [claude-code-request.json](claude-code-request.json) | The body of `POST /api/claude/code` | Claude |
+| [claude-code.json](claude-code.json) | Its `201` answer: the connection code and until when it is good | Claude |
 | [configurations.json](configurations.json) | The `200` answer to `GET /api/configurations` | choosing a printer |
 | [configuration-write-request.json](configuration-write-request.json) | The body of `PUT /api/configuration`: `based_on` and the whole document, here [the hand-written configuration](../configuration-hand-written.json) | 2 |
 | [configuration-written.json](configuration-written.json) | The `200` answer to that `PUT`: the new `revision`, `source` `"group"` and the group's name | 2 |
@@ -68,6 +74,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-sending.json](printer-sending.json) | The `200` answer to `GET /api/printer`: another user's plate on its way, 40 percent of it uploaded (`current.sent_percent`) | 5 |
 | [printer-preparing-yours.json](printer-preparing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print while the printer prepares it, homing, its figures given at 0 percent and layer 0 of 74, the printer paired by its address and named by its model | 5 |
 | [printer-printing-yours.json](printer-printing-yours.json) | The `200` answer to `GET /api/printer`: the asking user's own print, at 38 percent | 5 |
+| [printer-printing-claude.json](printer-printing-claude.json) | The same, sent through Claude (`via`) | Claude |
 | [printer-busy-at-the-printer.json](printer-busy-at-the-printer.json) | The `200` answer to `GET /api/printer`: a print started at the printer's own screen | 5 |
 | [printer-waiting-for-person.json](printer-waiting-for-person.json) | The `200` answer to `GET /api/printer`: the user's own print waiting at its start because the plate is not in place, with the printer's fault, a warning of the set `bed` that cannot be answered from the page for want of a picture, its figures not yet this print's | 5 |
 | [printer-waiting-with-hint.json](printer-waiting-with-hint.json) | The `200` answer to `GET /api/printer`: the user's own print waiting on `0500-8086`, the printer's fault carrying PenguinSlicer's own `hint` beside the printer's sentence, and a warning of the set `camera` that may be answered from the page | 5 |
@@ -116,6 +123,7 @@ files, and printer delivery's builder checks the relay's answers against the pri
 | [printer-delivery-ended-while-waiting.json](printer-delivery-ended-while-waiting.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print ended while it waited for a person, with no sign of a stop | 5 |
 | [printer-delivery-stopped-at-printer.json](printer-delivery-stopped-at-printer.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print stopped at the printer's screen, `cancelled` with `stopped_by` | 5 |
 | [printer-delivery-stopped-by-user.json](printer-delivery-stopped-by-user.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: the print stopped by another user of the group from PenguinSlicer, `cancelled` with `stopped_by` | 5 |
+| [printer-delivery-stopped-through-claude.json](printer-delivery-stopped-through-claude.json) | The same, stopped through Claude (`via`) | Claude |
 | [printer-delivery-upload-failed.json](printer-delivery-upload-failed.json) | The `200` answer to `GET /api/printer/deliveries/<delivery>`: failed at the upload, its sentence saying the printer's storage may be full | 5 |
 | [printer-delivery-rate-limited.json](printer-delivery-rate-limited.json) | The `429` answer to `GET /api/printer/deliveries/<delivery>` past its 120 a minute, sent with `Retry-After: 45` | 5 |
 | [printer-delivery-unknown.json](printer-delivery-unknown.json) | The `404` answer to `GET /api/printer/deliveries/<delivery>`, `GET …/events`, `POST …/cancel`, `POST …/stop-following` and `POST /api/printer/print-stop` naming a delivery job of another group, or one not known; the front server's own report | 5 |

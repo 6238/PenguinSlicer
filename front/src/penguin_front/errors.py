@@ -262,8 +262,118 @@ ONSHAPE_REPORTS = {
 }
 
 
+#: The codes of Claude's side (docs/specs/2027-01-01-claude-prints-design-details.md, "The
+#: codes"): refusals inside a tool's result, which is an HTTP 200, so none has a status but
+#: `claude.no_upload`, which the upload address answers too (claude_files.py gives its status).
+#: Claude reads them and passes them on, so they are written for a person as every other is. An
+#: entry's `cases` are its sentences for a case the code can tell apart, by the case's name.
+CLAUDE_REPORTS = {
+    "claude.not_found": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "PenguinSlicer has nothing of yours with that id.",
+        "remedy": "Look at the list again and use an id from it. What was not used for some "
+                  "days is no longer kept.",
+    },
+    "claude.not_connected": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "Claude is not connected to anyone's PenguinSlicer.",
+        "remedy": "Ask the person to open PenguinSlicer, open Claude in its settings, press Show a "
+                  "connection code and tell you the code. Then call connect_to_penguinslicer with it.",
+    },
+    "claude.bad_code": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "This connection code is not good: it was mistyped, used before, or is more than "
+                   "15 minutes old.",
+        "remedy": "Ask the person for the connection code that PenguinSlicer shows now. Show a "
+                  "connection code gives a new one.",
+    },
+    "claude.too_many_codes": {
+        "status": None, "retryable": True, "kind": USER,
+        "message": "Too many wrong connection codes were tried.",
+        "remedy": "Wait a few minutes, then try again with the connection code that PenguinSlicer "
+                  "shows then.",
+    },
+    "claude.connected_to_another": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "Claude is already connected to another person's PenguinSlicer, so this connection "
+                   "code was not used for it.",
+        "remedy": "The person who is connected now opens Claude in PenguinSlicer's settings and "
+                  "presses End. Then a new connection code can connect Claude to somebody else.",
+    },
+    "claude.not_let_in": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "This account cannot use PenguinSlicer through Claude yet.",
+        "remedy": "Open PenguinSlicer itself to slice and print.",
+    },
+    "claude.open_penguinslicer": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "PenguinSlicer last checked which configurations are yours more than 30 "
+                   "days ago.",
+        "remedy": "Open PenguinSlicer once, and sign in if you are asked. Then ask Claude again.",
+    },
+    "claude.busy": {
+        "status": None, "retryable": True, "kind": USER,
+        "message": "PenguinSlicer is already doing as many things for Claude as it can at once.",
+        "remedy": "Wait a few seconds, then try again.",
+    },
+    "claude.took_too_long": {
+        "status": None, "retryable": True, "kind": USER,
+        "message": "PenguinSlicer needed too long for this and gave up.",
+        "remedy": "Look at what is there now, then try again if it was not done.",
+    },
+    "claude.engine_stopped": {
+        "status": None, "retryable": True, "kind": USER,
+        "message": "PenguinSlicer stopped partway through this. The parts and their layout are "
+                   "as they were.",
+        "remedy": "Try again in a moment.",
+        "cases": {
+            "start_print": {
+                "message": "PenguinSlicer stopped while it was starting the print.",
+                "remedy": "Look with see_printers whether the print started before you start "
+                          "it again.",
+            },
+        },
+    },
+    "claude.unexpected": {
+        "status": None, "retryable": True, "kind": SERVICE,
+        "own": "Something unexpected failed while the front server answered Claude.",
+    },
+    "claude.plate_changed": {
+        "status": None, "retryable": True, "kind": USER,
+        "message": "The parts or their settings were changed in the meantime.",
+        "remedy": "Look at them as they are now, then decide again.",
+    },
+    "claude.no_upload": {
+        "status": None, "retryable": False, "kind": USER,
+        "message": "The file did not arrive, or it was sent more than an hour ago.",
+        "remedy": "Ask for a new upload address and send the file again.",
+        "cases": {
+            "already_sent": {
+                "message": "A file was already sent to this address.",
+                "remedy": "Use the file that was sent, or ask for a new upload address.",
+            },
+            "address_ended": {
+                "message": "This upload address is no longer good.",
+                "remedy": "Ask for a new upload address and send the file again.",
+            },
+            "too_large": {
+                "message": "The file is larger than 7.5 MB, the most PenguinSlicer takes.",
+                "remedy": "Make the file smaller, then ask for a new upload address.",
+            },
+            "not_as_announced": {
+                "message": "The file that arrived is not the one Claude announced.",
+                "remedy": "Send the file again.",
+            },
+        },
+    },
+}
+
+
 def _entry(code):
-    return FRONT_REPORTS[code] if code in FRONT_REPORTS else ONSHAPE_REPORTS[code]
+    for table in (FRONT_REPORTS, CLAUDE_REPORTS):
+        if code in table:
+            return table[code]
+    return ONSHAPE_REPORTS[code]
 
 
 def sentences(code):
@@ -273,6 +383,14 @@ def sentences(code):
     if entry["kind"] == SERVICE:
         return SERVICE_MESSAGE, SERVICE_REMEDY
     return entry["message"], entry["remedy"]
+
+
+def claude_report(code, detail, case=None):
+    """The error report for a code of Claude's side, in the words of its `case` when given."""
+    report = error_report(code, detail)
+    if case is not None:
+        report.update(_entry(code)["cases"][case])
+    return report
 
 
 def error_report(code, detail, where=None, action=None, message=None, name=None):

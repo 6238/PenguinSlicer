@@ -177,9 +177,12 @@ def test_a_missing_cookie_key_with_the_development_identity_off_stops_the_start(
     ("PENGUIN_RELAY_HELD_WAIT_S", "-1"),
     ("PENGUIN_RELAY_STALE_AFTER_S", "soon"),
     ("PENGUIN_PRINTER_POLL_S", "0.0001"),
+    ("PENGUIN_CLAUDE_ASK_S", "0.0001"),
     ("PENGUIN_PRINTER_POLL_S", "1e3"),
     ("PENGUIN_RETRY_FIRST_WAIT_S", "0"),
     ("PENGUIN_RETRY_FIRST_WAIT_S", "soon"),
+    ("PENGUIN_CLAUDE_FILES", "1"),
+    ("PENGUIN_ENGINE", "bin/node"),
 ])
 def test_a_setting_of_the_wrong_form_stops_the_start_naming_it(name, value):
     with pytest.raises(SettingError) as refused:
@@ -195,6 +198,37 @@ def test_a_secret_is_never_in_the_settings_printed_form():
     for secret in (KEY, PREVIOUS_KEY, ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_SECRET"],
                    ONSHAPE_MADE_UP["PENGUIN_ONSHAPE_CLIENT_ID"]):
         assert secret not in repr(s) and secret not in str(s)
+
+
+ENGINE = {"PENGUIN_ENGINE": "/usr/bin/node"}
+
+
+@pytest.mark.parametrize("env, users, offered, reductions", [
+    ({}, None, False, ()),
+    (ENGINE, None, False, ()),
+    ({"PENGUIN_CLAUDE_USERS": "", **ENGINE}, None, False, ()),
+    ({"PENGUIN_CLAUDE_USERS": "one,two", **ENGINE}, ("one", "two"), True, ()),
+    ({"PENGUIN_CLAUDE_USERS": "everyone", **ENGINE}, "everyone", True, ()),
+    ({"PENGUIN_CLAUDE_USERS": "one"}, ("one",), False, ("claude",)),
+])
+def test_who_may_use_penguinslicer_through_claude(env, users, offered, reductions):
+    s = Settings.from_environ(dict(DEV, **env))
+    assert (s.claude_users, s.claude_offered, s.reductions) == (users, offered, reductions)
+
+
+@pytest.mark.parametrize("value", ["person-one,", ",person-one", "person-one, person-two",
+                                   "person-one,everyone", " ", "person-one\n"])
+def test_a_list_of_users_of_the_wrong_form_stops_the_start_quoting_no_id(value):
+    with pytest.raises(SettingError, match="^PENGUIN_CLAUDE_USERS: ") as refused:
+        Settings.from_environ(dict(DEV, PENGUIN_CLAUDE_USERS=value))
+    assert "person-" not in str(refused.value)
+    assert "person-" not in repr(Settings.from_environ(
+        dict(DEV, PENGUIN_CLAUDE_USERS="person-one")))
+
+
+def test_the_file_exchange_with_claude_is_off_unless_it_is_on():
+    assert [Settings.from_environ(dict(DEV, PENGUIN_CLAUDE_FILES=value)).claude_files
+            for value in ("", "off", "on")] == [False, False, True]
 
 
 @pytest.mark.parametrize("name", ["PENGUIN_COOKIE_KEY", "PENGUIN_COOKIE_KEY_PREVIOUS"])

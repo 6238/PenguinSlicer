@@ -167,6 +167,11 @@ NEVER_FIELDS = frozenset({
     # Secrets.
     "access_code", "username", "password", "token", "cookie", "authorization", "code_hash",
     "token_key", "headers",
+    # Claude's: a connection code, the tokens, an authorization code, the two addresses of a
+    # file's exchange, a task's state, and what a tool was called with, which names parts.
+    "connection_code", "pairing_code", "access_token", "refresh_token", "authorization_code",
+    "code_verifier", "upload_address", "download_address", "request_state", "requestState",
+    "inputs",
     "query", "query_string", "state", "download", "tokens", "secret",
     # Whole serial numbers, and the printer's own messages.
     "serial", "printer_serial", "serial_mark", "printer_message", "message_text",
@@ -400,10 +405,34 @@ def _report_error(sender, line, code):
 def _reduced(sender, line):
     if not sender.hosted:
         return []
-    what = line.get("what") if line.get("what") in ("sign_in", "buckets") else "other"
+    what = line.get("what") if line.get("what") in ("sign_in", "buckets", "claude") else "other"
     title = fit("Front server in its reduced form: ", what, " (front server)")
     return [("error", _fields(line, reduced=what), ["front", "reduced_form", what], title,
              None, False)]
+
+
+#: The codes of a tool call that failed inside the service, and a part the plate engine had no
+#: room for (the Claude design's details, "The log"); every other is the person's or Claude's.
+CLAUDE_FAULTS = frozenset({"claude.unexpected", "claude.engine_stopped", "claude.part_too_heavy"})
+
+
+def _claude_tool_call(_sender, line):
+    code = line.get("code")
+    if code not in CLAUDE_FAULTS:
+        return []
+    title = fit("Claude's tool failed inside the service: ", code, " (front server)")
+    return [("error", _fields(line, what=line.get("tool")),
+             ["front", code, str(line.get("tool"))], title, None, False)]
+
+
+def _claude_signin_refused(_sender, line):
+    """One error for every program not known, whoever sent it: most likely Claude's own
+    address changed, which is a change of `claude_signin.CLIENTS`."""
+    if line.get("why") != "client":
+        return []
+    return [("error", _fields(line, detail=f"client_id {line.get('client_id')}"),
+             ["front", "claude_signin_refused", "client"],
+             "Claude's sign-in refused: a program not known (front server)", None, False)]
 
 
 #: The two forms in which `newest.py` writes the restart's times, already in Pacific time:
@@ -692,6 +721,12 @@ ROUTES = {
         "slice_submitted": NONE,
         "slice_accepted": Row(_accepted, "slice accepted"),
         "sign_in": NONE, "sign_in_trip": NONE,
+        # Claude's (the Claude design's details, "The log").
+        "claude_tool_call": Row(_claude_tool_call, "claude tool call"),
+        "claude_signin_refused": Row(_claude_signin_refused, "claude sign-in refused"),
+        "claude_connection": NONE, "claude_file": NONE, "claude_design_read": NONE,
+        "claude_engine": NONE, "claude_reach_not_noted": ERROR,
+        "claude_sweep": NONE, "claude_sweep_failed": ERROR,
         "sign_in_failing": Row(_sign_in_failing, "sign-in failing"),
         "refused": Row(_refused, "refused"),
         "load": NONE,

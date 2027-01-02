@@ -117,6 +117,15 @@ def test_a_stamp_of_the_same_version_with_another_checksum_is_verified_again(tmp
     assert len(seen) == 1 and (dest / "VERSION").read_text() == f"9.9.9 {'1' * 64}\n"
 
 
+def test_a_stamped_source_without_one_of_the_files_read_now_downloads_again(tmp_path):
+    data, seen = archive(), []
+    dest = tmp_path / "s"
+    fetch("9.9.9", digest(data), dest, opener=opener_for(data, []))
+    (dest / SOURCE_FILES["classes"]).unlink()
+    fetch("9.9.9", digest(data), dest, opener=opener_for(data, seen))
+    assert len(seen) == 1 and (dest / SOURCE_FILES["classes"]).is_file()
+
+
 def test_a_failed_move_into_place_leaves_an_earlier_source_as_it_was(tmp_path, monkeypatch):
     data = archive()
     dest = tmp_path / "s"

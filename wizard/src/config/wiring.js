@@ -6,6 +6,7 @@
 // createConfiguration({root, api, store, clock, storage, panel, printersList, doc, saveFile, pageLine})
 //   gives {sections, area}: the registry (sections.js) and the area (area.js).
 import { createConfigArea } from './area.js';
+import { createClaudeSections } from './claude/claude-section.js';
 import { createPrintersSection } from './printers/section.js';
 import { createSectionRegistry } from './sections.js';
 import { registerStage3Sections } from './stage-3.js';
@@ -23,6 +24,8 @@ export function createConfiguration({ root, api, store, clock, storage, panel, p
       reloadConfiguration: (options) => panel.reloadConfiguration(options),
     },
   });
+  // last, and the user's own whichever configuration is shown: Claude, for who may use it
+  sections.registerEach(createClaudeSections({ api, store, clock, doc }));
   const area = createConfigArea({ root, registry: sections, store, api, clock, storage, panel });
   return { sections, area };
 }

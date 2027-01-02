@@ -31,14 +31,13 @@ import {
   FILAMENTS_ADD_PROFILE, FILAMENTS_FROM_CATALOG, FILAMENTS_HEADING, FILAMENTS_NAME, FILAMENTS_ONLY, FILAMENTS_PROFILES,
   FILAMENTS_REMOVE, FILAMENTS_REMOVE_YES, FILAMENTS_THIS,
 } from '../../sentences/filaments-sentences.js';
-import { filamentOf, removeFilament, renameFilament } from '../differences.js';
+import { filamentOf } from '../differences.js';
 import { rowLostLine } from '../profiles/profile-model.js';
 import { FILAMENT_SCREENS, STAGE_3_SECTIONS, filamentSectionId } from '../sections.js';
 import { isOnlyMe } from '../view.js';
 import { groupScopeOf } from './catalog-search.js';
-import {
-  NAME_MAX, catalogLine, nameProblem, onlyFilament, profileRowLine, removeLine, removeQuestion, renameLine, shownName, sortedFilaments,
-} from './filament-model.js';
+import { removalSave, renameDirty, renameSave } from './filament-changes.js';
+import { NAME_MAX, catalogLine, nameProblem, onlyFilament, profileRowLine, removeQuestion, shownName, sortedFilaments } from './filament-model.js';
 
 function button(label, className, onClick) {
   const b = el('button', className, label);
@@ -129,18 +128,10 @@ function drawFilament(host, filamentId, params, deps) {
   const remaining = () => sortedFilaments(configuration.current()?.configuration).filter((f) => f.id !== filamentId);
   host.form({
     name: shownName(filament),
-    dirty: () => typed.trim() !== filament.name,
+    dirty: () => renameDirty(filament, typed),
     valid: () => problem() === null,
     revert: () => { typed = filament.name; name.value = typed; showProblem(); host.changed(); },
-    save: () => {
-      const wanted = typed.trim();
-      return configuration.save({
-        apply: (differences, at) => renameFilament(differences, at.configuration, filamentId, wanted),
-        // the old name as the read the save applies to has it (another user's rename at Save again)
-        line: (at) => renameLine(filamentOf(at.configuration, filamentId) ?? filament, wanted),
-        item: (c) => filamentOf(c, filamentId), itemName: shownName(filament), onItem: false,
-      });
-    },
+    save: () => configuration.save(renameSave(filament, typed)),
     remove: {
       label: FILAMENTS_REMOVE,
       off: onlyFilament(read.configuration) ? FILAMENTS_ONLY : null,
@@ -151,12 +142,7 @@ function drawFilament(host, filamentId, params, deps) {
           yes: FILAMENTS_REMOVE_YES,
           onYes: () => {
             const next = remaining()[0];
-            return configuration.save({
-              apply: (differences, at) => removeFilament(differences, at.configuration, filamentId),
-              line: removeLine(filament),
-              item: (c) => filamentOf(c, filamentId), itemName: shownName(filament), onItem: false,
-              then: { section: next ? filamentSectionId(next.id) : null, screen: null },
-            });
+            return configuration.save({ ...removalSave(filament), then: { section: next ? filamentSectionId(next.id) : null, screen: null } });
           },
         };
       },

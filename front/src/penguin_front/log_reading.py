@@ -40,6 +40,8 @@ found by `--event error`, `--incident` and `--code`. The reports:
   read from `SLICE_LINES_BEFORE` before the span, else "name not known"), the plate's filament
   profile, the filament source preselected, the one sent, whether it was changed and the
   answer, then the count of sends and of changed ones (`report_sends`);
+- `claude`: for each Claude connection, its calls in order (claude_report.py:
+  `make -C front log ARGS="--report claude --since 2h"`);
 - `kept-routes`: for each route kept for pages of before (`kept_routes.KEPT`), its requests
   (the front server's `kept_route_request` lines): how many, the last, by status, the users
   and the page versions, or "no request", so that a shape is retired only after 7 days with
@@ -59,6 +61,7 @@ from zoneinfo import ZoneInfo
 
 from . import token_keys, walk_identity
 from .buckets import BucketUnavailable, FolderBucket
+from .claude_report import report_claude
 from .kept_routes import KEPT
 from .r2 import R2Bucket
 from .sliced import SLICED_FILE_KEPT_S
@@ -70,7 +73,7 @@ READER_SETTINGS = ("PENGUIN_LOG_READER_ENDPOINT", "PENGUIN_LOG_READER_ACCESS_KEY
                    "PENGUIN_LOG_READER_SECRET_ACCESS_KEY", "PENGUIN_LOG_READER_BUCKET")
 #: The hosted log bucket (deploy/settings.toml), read when no other is named.
 LOG_BUCKET = "penguinslicer-log"
-REPORTS = ("active", "connectors", "groups", "hours", "kept-routes", "onshape", "panel", "sends",
+REPORTS = ("active", "claude", "connectors", "groups", "hours", "kept-routes", "onshape", "panel", "sends",
            "slicing")
 #: How long before the span the report `sends` reads the slice job's lines: a sliced file's
 #: life, the longest a send can come after its slice.
@@ -758,7 +761,7 @@ def main(argv, *, environ, stdout, stderr, clock):
             if walked:
                 print(f"({walked} lines of the test identity, the walk after each deploy, "
                       "left out)", file=stdout)
-        made = {"active": report_active, "groups": report_groups, "hours": report_hours,
+        made = {"active": report_active, "claude": report_claude, "groups": report_groups, "hours": report_hours,
                 "kept-routes": report_kept_routes, "connectors": report_connectors,
                 "panel": report_panel,
                 "sends": lambda held: report_sends(held, slices=slices),
