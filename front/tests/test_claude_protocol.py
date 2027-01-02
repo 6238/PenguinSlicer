@@ -404,22 +404,6 @@ def test_a_slice_waited_for_is_answered_once_it_moves_on(make, monkeypatch):
     assert given[-1]["state"] == "waiting"
 
 
-def test_a_call_whose_caller_is_gone_waits_no_longer(make):
-    from types import SimpleNamespace
-    waits = lambda **_: Done({"lines": []}, wait={"for": "slice", "id": "j1", "seen": "waiting"})  # noqa: E731
-    case = make(engine=StandInEngine(see_slice=waits))
-    call = claude_calls.Call(
-        found=SimpleNamespace(user="person-a", client="claude", time_zone="UTC", acting=SimpleNamespace(
-            connection="c", identity=SimpleNamespace(user_name="A", configurations=()))),
-        tool="see_slice", arguments={}, began=case.clock.now(), gone=lambda: True)
-    thread = threading.Thread(target=case.ctx["claude_mcp"].calls.run, args=(call,))
-    thread.start()
-    case.clock.wait_for_sleepers(1)
-    case.clock.advance(2)
-    thread.join()
-    assert len(case.engine.calls) == 1
-
-
 # The words.
 
 def test_every_sentence_of_claudes_codes_follows_the_rules_of_the_error_report():

@@ -26,7 +26,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.types import RequestParams
 from pydantic import ConfigDict
 
-from . import claude_following, claude_users
+from . import claude_users
 from .claude_calls import Call, Calls, client_error, result_of
 from .claude_files import BadState
 from .claude_signin import challenge
@@ -291,8 +291,7 @@ class ClaudeMcp:
 
     def _call_of(self, environ, tool, arguments):
         return Call(found=environ[FOUND], tool=tool, arguments=arguments,
-                    began=self._ctx["clock"].now(),
-                    gone=environ.get("waitress.client_disconnected") or (lambda: False))
+                    began=self._ctx["clock"].now())
 
     def _not_through(self, environ, tool):
         """The refusal of a person who may not use the tools now, or None."""

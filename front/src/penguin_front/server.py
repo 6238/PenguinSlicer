@@ -137,10 +137,6 @@ def _serve(args, settings, app, log, clock, stderr, on_listening):
                                     threads=settings.threads, ident="",
                                     max_request_body_size=MAX_BODY_BYTES + 1,
                                     connection_limit=CONNECTION_LIMIT,
-                                    # One request read ahead on a connection, which is how the web
-                                    # server sees a client gone while its request is being
-                                    # answered: a call of Claude's that waits then ends.
-                                    channel_request_lookahead=1,
                                     url_scheme="https" if settings.hosted else "http")
     server.stop_asked = _Asked()
     stopping = threading.Event()
