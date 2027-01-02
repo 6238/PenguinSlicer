@@ -1,4 +1,4 @@
-//! The connector's main loop, from `run_loop.py`: one PenguinSlicer, one sync for every printer held, and
+//! The connector's main loop: one PenguinSlicer, one sync for every printer held, and
 //! one `PrinterRun` for each. It pairs, syncs at the rhythm the printers call for, acts on each answer in
 //! the contract's order (contracts/connector-relay.md), and acknowledges the jobs.
 //!

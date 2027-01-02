@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config
 
-#: The Rust connector's folder: a connector version's code id is git's own hash of it.
+#: The printer connector's folder: a connector version's code id is git's own hash of it.
 CONNECTOR_FOLDER = "delivery/connector-rust"
 #: What of that folder is not the connector's code: files no program is made of. Everything else
 #: is code, so a file nobody thought of counts as a change. A release waits for new programs only
@@ -72,7 +72,7 @@ class Git:
         return done.stdout.decode() if done.returncode == 0 else None
 
     def connector_code(self, full):
-        """The code id of the Rust connector at a commit: the first twelve digits of git's hash
+        """The code id of the printer connector at a commit: the first twelve digits of git's hash
         of its folder. None when the commit has no such folder, or is not known."""
         if not _FULL.fullmatch(full or ""):
             return None
@@ -91,13 +91,13 @@ class Git:
         return [path for path in paths if not NOT_CODE.fullmatch(path)]
 
     def connector_commit(self, full):
-        """The commit that last changed the Rust connector's folder, following merges only: on
+        """The commit that last changed the printer connector's folder, following merges only: on
         `main`, the merge GitHub built and never the branch's own commit."""
         return self._git("log", "-1", "--first-parent", "--format=%H", full, "--",
                          CONNECTOR_FOLDER).stdout.decode().strip()
 
     def connector_built(self, full):
-        """The build time of the Rust connector at a commit, as its build works it out
+        """The build time of the printer connector at a commit, as its build works it out
         (delivery/connector-rust/scripts/identity.py)."""
         at = self._git("log", "-1", "--first-parent", "--format=%ct", full, "--",
                        CONNECTOR_FOLDER).stdout.decode().strip()

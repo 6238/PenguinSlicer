@@ -19,8 +19,7 @@ an argument refused), so whatever runs it can tell the owner.
 2. `landing`: `GET /` answers `200` with the landing page, which links the app; `page`: `GET /app` with no sign-in answers `302` to `/signin` (the wizard's page is the
    start of a sign-in until one is made), with the version.
 3. `file`: `GET /assets/<a name>` with no sign-in answers `401` `front.not_signed_in`
-   (no browser without a sign-in is given the wizard's code), and `GET /connector.py`
-   answers `200` with the printer connector's file naming the address checked.
+   (no browser without a sign-in is given the wizard's code).
    `onshape`, from phase 4: `GET /?in=onshape` with no sign-in answers `200`, the Connect
    page (its button `connect`), with the version and a policy whose `frame-ancestors` names
    Onshape; and `GET /open/connect.js` and `/open/window-end.js` answer `200` (a hosted front
@@ -166,15 +165,6 @@ class Check:
                      and self._versioned(answer),
                      f"GET /assets/panel.js with no sign-in answered {answer.status_code} "
                      f"{code}, expected 401 front.not_signed_in")
-        answer = self.ask("file", "GET", "/connector.py")
-        if answer is not None:
-            # The host (and port) checked: a hosted front server writes its public address,
-            # PENGUIN_BASE_URL, which is the address checked.
-            host = "//" + self.url.split("://", 1)[1]
-            named = host in answer.text
-            self.say("file", answer.status_code == 200 and named and self._versioned(answer),
-                     f"GET /connector.py answered {answer.status_code}"
-                     + ("" if named else f", not naming {host[2:]}"))
 
     def onshape(self):
         answer = self.ask("onshape", "GET", "/?in=onshape")

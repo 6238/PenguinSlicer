@@ -1,4 +1,4 @@
-//! What is done while a printer does not answer, from `looking.py`: the probe, the search, following the
+//! What is done while a printer does not answer: the probe, the search, following the
 //! printer to another address, hearing it announce itself, trying a changed address or access code, and
 //! the file of the last connection.
 //!
@@ -52,7 +52,7 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `name value, …` as the Python connector's log has it.
+/// `name value, …` as the log has it.
 fn listed(own: &Fields) -> String {
     let one = |(name, value): (&String, &Value)| format!("{name} {}", python_json::words(value));
     own.iter().map(one).collect::<Vec<_>>().join(", ")

@@ -12,22 +12,16 @@ test):
   is recorded with where it was made, on whichever thread made it; a sleep then returns at
   once rather than waiting. Calls from anywhere else go to the real functions: their
   timeouts are ceilings and their timestamps are not waits of a test. The one exception
-  is a sleep of more than nothing by a third-party library a test drove (paho's own
-  reconnect delay, say): it is a wait on the wall clock, so it is recorded, and slept, so
+  is a sleep of more than nothing by a third-party library a test drove: it is a wait on the wall clock, so it is recorded, and slept, so
   the library runs as written. The standard library's sleeps (subprocess polling a
   child's exit) and the test tools' are left alone.
 - `asyncio.sleep` (and `asyncio.tasks.sleep`, the same function under its module's name)
   of more than nothing, called from printer delivery or its tests, is recorded the same way and only yields to the event loop; `asyncio.sleep(0)` is a yield,
   not a wait. (No code of printer delivery uses asyncio today.)
-- One read of the wall clock is a stamp for people that decides nothing (STAMPS), and is
-  left alone.
 - Printer delivery's functions that take a real clock as a default argument
   (`clock=time.monotonic`, `wall=time.time`, `sleep=time.sleep`), bound when their module
   was imported, have those defaults swapped for the same stand-ins, so a test that leaves
   the clock out is caught too.
-- `note()` records any other wall-clock wait a fixture finds: `conftest.py` notes a run loop
-  left to sleep on a real `threading.Event`.
-
 - The time of day (datetime's `now`, `utcnow` and `today`, and `time.localtime()`,
   `gmtime()`, `ctime()`, `asctime()` and `strftime(format)` given no time) is read through
   built-in methods no stand-in can replace, so the source is checked instead:
@@ -82,14 +76,6 @@ REAL = {name: getattr(time, name.split('.')[1]) for name in (
 #: asyncio's sleep, a wait on the wall clock through its event loop's timer.
 REAL_ASYNCIO_SLEEP = asyncio.sleep
 
-#: The reads of the wall clock that are stamps for people, never compared with any clock
-#: and never deciding anything: (file name, function) of the read. Each is said so where it
-#: is made (the note's `written_at`, which `load` hands back for the log and nothing reads
-#: further).
-STAMPS = {
-    ('start_record.py', 'save'): 'time.time',
-}
-
 #: The most calls one test keeps the details of; past it they are only counted, so a loop
 #: that polls the real clock cannot fill memory before it is ended as stuck.
 MAX_KEPT = 100
@@ -97,7 +83,7 @@ MAX_KEPT = 100
 
 @dataclasses.dataclass(frozen=True)
 class Violation:
-    what: str          # 'time.sleep', one of time's clocks ('time.monotonic') or a note
+    what: str          # 'time.sleep' or one of time's clocks ('time.monotonic')
     where: str         # 'path/to/file.py:line' of the call
     function: str
     thread: str
@@ -155,14 +141,12 @@ class Guard:
             frame = sys._getframe(1)
             filename = frame.f_code.co_filename
             if is_sleep and not ours(filename):
-                # A library a test drove into a sleep (paho's own reconnect delay, say)
-                # waits on the wall clock too: recorded, and slept, so the library runs on
+                # A library a test drove into a sleep waits on the wall clock too: recorded, and slept, so the library runs on
                 # as written. pytest's own machinery is not a test's.
                 if not filename.startswith(_TOOLS) and args and args[0] > 0:
                     self._record(name, frame)
                 return real(*args)
-            if not ours(filename) or STAMPS.get(
-                    (os.path.basename(filename), frame.f_code.co_name)) == name:
+            if not ours(filename):
                 return real(*args)
             self._record(name, frame)
             return None if is_sleep else real(*args)
@@ -180,16 +164,6 @@ class Guard:
             self._record('asyncio.sleep', frame)
             return REAL_ASYNCIO_SLEEP(0, result)
         return REAL_ASYNCIO_SLEEP(delay, result)
-
-    def note(self, what):
-        """Record a wall-clock wait a fixture found, at the first frame of a test or of
-        printer delivery outside the fixtures and the run loop."""
-        frame = sys._getframe(1)
-        while frame is not None and (not ours(frame.f_code.co_filename)
-                                     or frame.f_code.co_filename.endswith(
-                                         ('conftest.py', 'run_loop.py'))):
-            frame = frame.f_back
-        self._record(what, frame or sys._getframe(1))
 
     def take(self):
         """The calls recorded since the last take, which are then forgotten."""

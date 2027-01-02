@@ -6,8 +6,8 @@
 #     docker build -f front/Dockerfile --build-arg PENGUIN_RELEASE_COMMIT=$(git rev-parse HEAD) .
 #
 # It holds the wizard's built files, the front server with printer delivery's relay (a path
-# dependency, delivery/relay/), and the printer connector's folder it serves
-# (delivery/connector/). It reads nothing of contracts/ at run time, so holds none of it.
+# dependency, delivery/relay/), and the folder of the connector version it serves
+# (front/connector-version/). It reads nothing of contracts/ at run time, so holds none of it.
 
 # The wizard's built files: the build is the wizard's own script, on Python's standard library.
 # From phase 4 it takes the Onshape integration's browser half, onshape/src/, as a third source
@@ -28,12 +28,11 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON=/usr/local/bin/python3.12 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 # The checkout's own layout, which the lock's path to the relay and the front server's
-# defaults (wizard/dist/, delivery/connector/ beside front/) both read.
+# defaults (wizard/dist/ beside front/) both read.
 COPY delivery/relay delivery/relay
 COPY front/pyproject.toml front/uv.lock front/README.md front/
 COPY front/src front/src
 RUN uv sync --frozen --no-dev --project front && rm -rf /root/.cache
-COPY delivery/connector delivery/connector
 COPY front/connector-version front/connector-version
 COPY delivery/connector-rust/public-keys.txt delivery/connector-rust/public-keys.txt
 COPY --from=wizard /build/wizard/dist wizard/dist

@@ -4,8 +4,7 @@ before each request the connector makes, from the send to the print's end. After
 goes on, the connector keeps working, nothing is left in an unknown state, and the page that
 followed the delivery job, told `None` at the stop, follows it again on the new relay to its
 end. (A connector that lists no abilities lacks `several_printers` and is given no job by this
-relay: what a connector of before does across the deploy of this release is
-test_previous_connector.py's.)
+relay: test_abilities_together.py.)
 
 The connector is a process (harness/), its job's waits ticking its main loop as the job
 thread and the loop's thread would interleave (as in link_faults.Shop); the relay is the
@@ -18,14 +17,12 @@ halves come out of it agreed. Each half's own suite knows only the moments it wa
 
 import pytest
 
-from penguin_delivery_connector import abilities
-from penguin_delivery_connector.config import ConnectorConfig, PrinterSettings, load_config, \
-    save_config
+from penguin_delivery_relay import abilities
 
-import connector_fakes
+import fake_clocks
 import joined_steps
+import settings_folder
 from harness import Connector, Messages
-from harness.python_build import on_one_chunk
 from link_faults import BASE, CountingPrinter, FaultyLink
 from service_fakes import ALEX, CONNECTOR, GROUP, Bench, sliced_file
 
@@ -109,7 +106,7 @@ class DeployShop:
         self.tmp_path = tmp_path
         self.bench = Bench()
         self.bench.paired()
-        self.mono = connector_fakes.FakeClock()
+        self.mono = fake_clocks.FakeClock()
         self.timers = []
         self.deploys = []               # (the stage at the deploy, the request's path, how)
         self.relays = [self.bench]
@@ -120,12 +117,12 @@ class DeployShop:
         paired_at = self.bench.connector_record()['paired_at']
         tmp_path.mkdir(exist_ok=True)
         self.config_path = str(tmp_path / 'config.toml')
-        save_config(ConnectorConfig(
+        settings_folder.save(settings_folder.Settings(
             backend_url=BASE, token=self.bench.token, connector_id=CONNECTOR,
             pairing={'group': GROUP, 'paired_at': paired_at},
-            printers=[PrinterSettings(printer=self.bench.printer_id, pairing=paired_at,
-                                      **joined_steps.STAND_IN_SETTINGS)]),
-            path=self.config_path)
+            printers=[settings_folder.Printer(printer=self.bench.printer_id, pairing=paired_at,
+                                              **joined_steps.STAND_IN_SETTINGS)]),
+            self.config_path)
         self.logged = []
         self._depth = 0
         self.loop = self.new_connector()
@@ -177,7 +174,7 @@ class DeployShop:
 
     def new_connector(self):
         """A connector's process starting from the settings folder."""
-        sleep = connector_fakes.SleepBound(self.job_sleep, 'the deploying connector',
+        sleep = fake_clocks.SleepBound(self.job_sleep, 'the deploying connector',
                                            seconds=12 * 3600)
         return Connector(self.tmp_path, self.link, now=self.mono, wall=self,
                          sleep=lambda seconds: sleep(seconds),
@@ -232,7 +229,6 @@ class DeployShop:
         return self.bench.record(self.page.delivery)['ended'] is not None
 
 
-@on_one_chunk
 def one_delivery(tmp_path, deploy_before=None, how='restart'):
     shop = DeployShop(tmp_path)
     shop.link.deploy_before = deploy_before
@@ -261,7 +257,7 @@ def check_whole(shop, delivery):
             if shop.bench.store.json(name)['ended'] is None]
     assert live == []
     assert shop.bench.paired_record()['connector'] == CONNECTOR
-    assert load_config(shop.config_path).token == shop.bench.token
+    assert settings_folder.load(shop.config_path).token == shop.bench.token
     assert shop.page.reports[-1]['state'] == 'done'
     assert shop.page.reports[-1]['sliced_file_kept'] is not None
     # Within each stream the page opened, sequences only rise (after a restart the relay

@@ -30,7 +30,6 @@ gathered lines of the slice service are never routed: the slice service sends it
   <class> building <event>` at most once a minute and counts `route_faults`.
 """
 
-import ast
 import ipaddress
 import json
 import re
@@ -39,7 +38,6 @@ import sys
 import threading
 import traceback
 from datetime import datetime, timezone
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import sentry_sdk
@@ -660,11 +658,10 @@ def _connector(sender, line):
         fields = _fields(line, exception_class=cls, frames=kept, frames_dropped=dropped)
         for name in ("kind", "trace"):
             fields.pop(name, None)
-        top = kept[-1] if kept else {"file": "unknown", "function": "unknown"}
-        place, spot = top["function"], f"{top['file']}:{top['function']}"
-        if kept and place == "unknown":
-            # A panic of the Rust connector's: its line is all that tells it from another.
-            place, spot = (f"{top['file']} line {top['line']}", f"{top['file']}:{top['line']}")
+        # The line of a panic is all that tells it from another.
+        place, spot = (f"{kept[0]['file']} line {kept[0]['line']}",
+                       f"{kept[0]['file']}:{kept[0]['line']}") if kept \
+            else ("unknown", "unknown:unknown")
         title = fit(f"Printer connector failed: {cls} in ", place, " (printer connector)")
         fingerprint = ["connector", "error", cls, spot]
         return [("error", fields, fingerprint, title, _source_of(line), False)]
@@ -712,7 +709,7 @@ ROUTES = {
         "newest_record_unrefreshed": ERROR, "record_unreadable": ERROR,
         "plate_needs_unreadable": ERROR, "plate_needs_unread": ERROR,
         "slices_entry_unreadable": ERROR, "previous_key_connectors_unlisted": ERROR,
-        "connector_py_refused": ERROR, "configuration_invalid": ERROR,
+        "configuration_invalid": ERROR,
         "connector_signature_not_read": ERROR, "connector_version_not_read": ERROR,
         "connector_version_offered": CONTAINER,
         # A history entry not written after its save was (configuration_history.py), as
@@ -814,8 +811,6 @@ ROUTES = {
             "printer_messages_day",
             # a Prusa asked of a printer connector that cannot serve one; a kind not known
             "connector_lacks_kind", "printer_kind_unknown",
-            # TEMPORARY: the printer connector's debug mode
-            "debug_script_sent", "debug_script_result",
             # several printers: the page's calls of the Printers section, as `printer` and
             # `connection_change` are, and the records' steps the log keeps (an addition's
             # result, a removal settled, an ended record deleted, a printer not listed at
@@ -879,7 +874,7 @@ def _pacific(moment, today):
 
 #: The fixed first segments of the front server's paths, for a request no route matched.
 FIXED_PREFIXES = ("api", "app", "printer", "signin", "signout", "assets", "open", "guides", "docs",
-                  "connector", "health", "connector.py")
+                  "connector", "health")
 
 
 # -- The library -----------------------------------------------------------------------------
@@ -1603,42 +1598,22 @@ class Sender:
     # The printer connector's frames.
 
     def connector_frames(self, trace):
-        """The frames of a connector's `trace` kept: each `module:function:line` whose
-        `module:function` the connector's own code defines and whose line is a whole number
-        under 100,000. The Rust connector's `module:line` is kept when the module is one of its
-        own, with the function `unknown`. Gives (frames, dropped)."""
+        """The one frame of a printer connector's `trace`, `module:line`, kept when the module is
+        one of its own and the line a whole number under 100,000, with the function `unknown`.
+        Gives (frames, dropped)."""
         known = getattr(self.connector, "known_functions", frozenset())
-        modules = {name.partition(":")[0] for name in known}
-        kept, dropped = [], 0
         if not isinstance(trace, str):
-            return kept, dropped
-        for frame in trace.split(" > "):
-            if frame == "…":
-                continue
-            module, _, rest = frame.partition(":")
-            function, _, line = rest.partition(":")
-            if not line and module in modules:
-                function, line = "unknown", function
-            if (function == "unknown" or f"{module}:{function}" in known) and module in modules and line.isdigit() and int(line) < 100_000:
-                kept.append({"file": module, "line": int(line), "function": function})
-            else:
-                dropped += 1
-        return kept, dropped
+            return [], 0
+        module, _, line = trace.partition(":")
+        if module in {name.partition(":")[0] for name in known} and line.isdigit() \
+                and int(line) < 100_000:
+            return [{"file": module, "line": int(line), "function": "unknown"}], 0
+        return [], 1
 
     def connector_class(self, kind):
-        """A connector's exception class kept when Python or the connector's code defines
-        it, else `other`."""
-        known = getattr(self.connector, "known_classes", frozenset())
-        if isinstance(kind, str) and (kind in known or _builtin_exception(kind)):
-            return kind
-        return "other"
-
-
-def _builtin_exception(name):
-    import builtins
-
-    found = getattr(builtins, name, None)
-    return isinstance(found, type) and issubclass(found, BaseException)
+        """The kind of a printer connector's error kept when its own code names it, else
+        `other`."""
+        return kind if kind in getattr(self.connector, "known_classes", frozenset()) else "other"
 
 
 def _attribute(value):
@@ -1828,33 +1803,6 @@ def _request_identity():
     if not has_request_context():
         return None
     return g.get("penguin_identity")
-
-
-# -- The printer connector's code, read at its packing ---------------------------------------
-
-def connector_names(folder):
-    """The `module:function` pairs and class names the connector's package defines, read
-    with `ast` from its folder (each `.py` under `penguin_delivery_connector/`)."""
-    folder = Path(folder)
-    functions, classes = set(), set()
-    package = folder / "penguin_delivery_connector"
-    for path in sorted(package.rglob("*.py")) if package.is_dir() else ():
-        relative = path.relative_to(folder).with_suffix("")
-        parts = list(relative.parts)
-        if parts[-1] == "__init__":
-            parts = parts[:-1]
-        module = ".".join(parts)
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                functions.add(f"{module}:{node.name}")
-            elif isinstance(node, ast.ClassDef):
-                classes.add(node.name)
-        functions.add(f"{module}:<module>")
-    return frozenset(functions), frozenset(classes)
 
 
 # -- The test send (the plan's decision 7) ---------------------------------------------------

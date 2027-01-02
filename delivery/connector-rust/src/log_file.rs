@@ -1,4 +1,4 @@
-//! The log file, from `log_file.py`: what happened while `run` ran, on the connector's own computer,
+//! The log file: what happened while `run` ran, on the connector's own computer,
 //! also while PenguinSlicer could not be reached. Only `run` writes one: two programs that
 //! move the same files stop each other on Windows. The printer's messages are never in it.
 //!

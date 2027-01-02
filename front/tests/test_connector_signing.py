@@ -2,6 +2,8 @@
 (penguin_front/connector_signing.py; contracts/wizard-front-server.md, "The signature of a connector
 version")."""
 
+import json
+
 import pytest
 
 from penguin_front.buckets import BucketUnavailable
@@ -107,7 +109,7 @@ def test_a_signature_that_could_not_be_kept_offers_nothing(tmp_path, clock, monk
                                     data=signed_by("ours", folder / "waiting"))
     assert answer.status_code == 503 and offers(app) == CODE
     # Nor does a look that cannot read it stop anything.
-    app.extensions[EXTENSION]["connector_files"].versions.look()
+    app.extensions[EXTENSION]["connector_versions"].look()
     assert offers(app) == CODE
 
 
@@ -152,6 +154,17 @@ def test_one_that_waits_with_its_signature_beside_it_is_offered_at_the_start(tmp
     assert offers(start(tmp_path, clock, folder)) == NEWER
 
 
+def test_the_names_of_each_version_it_may_offer_are_kept_for_sentry_from_the_start(tmp_path, clock):
+    folder = folders(tmp_path, waits=False)
+    for name, code in (("waiting", NEWER), ("waited", "c" * 12)):
+        names = {"functions": [f"{name}:run"], "classes": [name.capitalize()]}
+        make_version(folder / name, {**FILES, "names.json": json.dumps(names).encode()}, code=code)
+    versions = start(tmp_path, clock, folder).extensions[EXTENSION]["connector_versions"]
+    assert versions.known_functions == \
+        versions.offered.known_functions | {"waiting:run", "waited:run"}
+    assert versions.known_classes == versions.offered.known_classes | {"Waiting", "Waited"}
+
+
 def test_a_signature_taken_while_a_deploy_ran_is_used_by_the_front_server_after_it(tmp_path, clock):
     for name in ("before", "after"):
         (tmp_path / name).mkdir()
@@ -165,7 +178,7 @@ def test_a_signature_taken_while_a_deploy_ran_is_used_by_the_front_server_after_
     after = start(tmp_path, clock, folder)
     assert offers(after) == CODE
     assert before.test_client().post("/connector/waiting", data=signed).status_code == 200
-    versions = after.extensions[EXTENSION]["connector_files"].versions
+    versions = after.extensions[EXTENSION]["connector_versions"]
     versions.look()
     assert offers(after) == NEWER and versions.waiting.code == newest
     # Once the newest is offered, no earlier one takes its place.

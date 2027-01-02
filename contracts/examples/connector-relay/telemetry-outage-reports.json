@@ -1,7 +1,7 @@
 {
   "connector": "d3f8a61c09b27e450",
   "boot": "b71c0e2a",
-  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "CPython 3.12.7"},
+  "platform": {"os": "Windows", "os_version": "10.0.19045", "machine": "AMD64", "runtime": "Rust 1.100.1"},
   "reports": [
     {"n": 41, "at": "2026-12-06T22:18:11.204Z", "event": "printer_probe", "level": "info",
      "fields": {"case": "no_answer", "tries": 7, "last_reason": "timeout",

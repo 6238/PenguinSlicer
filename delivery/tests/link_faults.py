@@ -38,10 +38,9 @@ import requests
 from hypothesis import HealthCheck, Phase, settings
 from werkzeug.wrappers import Response
 
-from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_relay import RelaySettings, UnknownDelivery
 
-import connector_fakes
+import fake_clocks
 import joined_steps
 from service_fakes import ALEX, CODE, CONNECTOR, Bench, sliced_file
 from together.stand_in import StandInPrinter
@@ -262,6 +261,10 @@ class FaultyLink:
         return self._send('GET', url, **kwargs)
 
 
+class PrinterAway(Exception):
+    """An upload found no printer."""
+
+
 class CountingPrinter(StandInPrinter):
     """The stand-in printer, which also finishes a print a set time after it started, can
     be switched off, and reports the age of its last word (`report_age_s`) the way
@@ -407,8 +410,7 @@ class CountingPrinter(StandInPrinter):
             hook, self.before_upload = self.before_upload, None
             hook()
         if self.off:
-            from penguin_delivery_connector.printer import UploadFailed
-            raise UploadFailed('the printer is off')
+            raise PrinterAway('the printer is off')
         return super().upload(local_path, remote_name, **kwargs)
 
     def start(self, remote_name, source=None):
@@ -499,8 +501,8 @@ class _Message:
 
 
 class _ShopMqtt:
-    """bambulabs_api's MQTT client as far as PrinterLink uses it: the two hooks, pushall,
-    and the paho client's disconnect."""
+    """The status connection to the printer: its two hooks, the question for a whole report
+    (`pushall`) and the disconnect."""
 
     def __init__(self):
         self.on_message_handler = None
@@ -516,11 +518,10 @@ class _ShopMqtt:
 
 
 class ShopLibrary:
-    """bambulabs_api.Printer as the connector's PrinterLink meets it, over the stand-in's
-    truth: it merges every status document into the last, keeps the last connection's
+    """The printer as its status connection shows it, over the stand-in's truth: it merges every status document into the last, keeps the last connection's
     picture across a reconnect, and calls the connect hook on each (re)connect. On a
     connection the printer's whole document arrives only `whole_after` seconds later
-    (the library asked for it; the printer is slow to answer); until then only partial
+    (it was asked for; the printer is slow to answer); until then only partial
     documents, which never carry the main state. One document a second while the printer
     speaks; none while its stream is quiet; disconnected while it is off."""
 
@@ -596,13 +597,11 @@ class Shop:
         self.tmp_path = tmp_path
         self.bench = Bench(settings=SHOP_SETTINGS)
         self.next_round = self() + SHOP_SETTINGS.tick_s
-        self.mono = connector_fakes.FakeClock(now=1000.0 + connector_clock_offset)
+        self.mono = fake_clocks.FakeClock(now=1000.0 + connector_clock_offset)
         self.timers = []
         self.sent = 0
         self.link = FaultyLink(self.relay.connector_app, self)
         self.printer = CountingPrinter(self)
-        self.config = ConnectorConfig(backend_url=BASE, pairing_code=CODE, connector_id=CONNECTOR,
-                                   path=str(tmp_path / 'config.toml'))
         self.rand = rand
         self.whole_after = whole_after
         self.heard = None

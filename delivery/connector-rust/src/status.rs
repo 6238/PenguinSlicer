@@ -1,4 +1,4 @@
-//! The command `status`, from `__main__.py` (`cmd_status`): what the settings hold, the connection check of
+//! The command `status`: what the settings hold, the connection check of
 //! each printer, and what PenguinSlicer says of this connector. It may run beside a run: it takes no lock,
 //! changes no file, and its reports go without the token, so that they never pass for the run's.
 

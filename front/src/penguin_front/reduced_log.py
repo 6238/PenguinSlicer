@@ -69,7 +69,7 @@ IDS = _set("""
     company_id user_id id part_id wvm_id microversion_id selectionId workspaceMicroversionId
     source_microversion document_microversion element_microversion after previous process previous_process
     from_file_group put_back ref part_id_from path_from occurrencePath path_ids
-    code_of connector_code_of filament_id profile_id
+    code_of filament_id profile_id
     """) | {"group"}
 #: Words of the code's own, a fixed set each where the line is written.
 WORDS = _set("""
@@ -89,7 +89,7 @@ WORDS = _set("""
 #: Moments.
 MOMENTS = _set("""
     time connector_time started_at newer_started_at refreshed_at seen_at since lost_at silent_since
-    ended_at ended_after slice_ended_at last_print_ended_at counted_since build_time connector_build_time
+    ended_at ended_after slice_ended_at last_print_ended_at counted_since build_time
     until first_sent oldest_at
     """)
 #: What a computer, a browser or a release is, its kind and version, each in its own form.
@@ -103,7 +103,7 @@ KINDS = {
     **dict.fromkeys(("browser", "os", "machine"), re.compile(r"[A-Za-z][\w-]{0,29}")),
     "browser_version": re.compile(r"\d{1,4}(?:\.\d{1,4})?"),
     "os_version": re.compile(r"\d{1,4}(?:\.\d{1,6}){0,2}(?:-[\w.+-]{1,40})?"),
-    "runtime": re.compile(r"(?:CPython|PyPy|Rust) [\w.+-]{1,30}"),
+    "runtime": re.compile(r"Rust [\w.+-]{1,30}"),
     "user_agent": re.compile(r"[\w.-]+/[\d.]+(?: .*)?"),
     # What a Prusa says of itself (the relay's `prusa_stated`): "1.4.1", "PrusaLink I3MK3S", "9.2.0+13478".
     "stated_as": re.compile(r"\d{1,3}(?:\.\d{1,3}){2}|PrusaLink [A-Z0-9]{1,12}"),

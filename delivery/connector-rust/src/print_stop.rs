@@ -1,4 +1,4 @@
-//! A print stop, from `print_stop.py`: whether the stop message may go now, and what this process did
+//! A print stop: whether the stop message may go now, and what this process did
 //! about each print stop.
 //!
 //! PenguinSlicer names a print stop at each sync until the print ends or the stop lapses. The message

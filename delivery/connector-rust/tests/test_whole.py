@@ -13,7 +13,7 @@ import zipfile
 
 import test_connections as connections
 from programs import MAC, OWN, SYSTEM, ProgramCase
-from relay_stand_in import FAMILY, PRUSA_FAMILY, Relay
+from relay_stand_in import FAMILY, P1_FAMILY, PRUSA_FAMILY, Relay
 
 from simulator.prusalink import LOGIN, SimulatedPrusaLink  # test_connections puts its folder on the path
 
@@ -125,6 +125,45 @@ class Whole(ProgramCase):
             self.assertNotIn(secret, log + said + json.dumps(self.server.events()))
         self.the_next_process_is_another_to_the_start_gate(printer)
         self.status_and_a_new_code()
+
+    def test_a_p1_prints_from_its_card_and_its_file_is_removed(self):
+        """What only this shows is one print in which the parts of `run` meet a P1's ways together: its
+        whole report only when asked, changes alone after that, the file at the root of its card, and a
+        finish that names no file."""
+        printer = self.printer("p1_changes_only_print")
+        process = self.pair_and_add(printer, P1_FAMILY)
+        data = b"PK" + os.urandom(100_000)
+        self.server.job("j01234567", PRINTER, data, print_from={"kind": "ams", "unit": 0, "slot": 1})
+        ack = self.server.wait_for("jobs/j01234567/ack", process=process)
+        name = "bracket-20261223-1200-j01234567.gcode.3mf"
+        self.assertEqual((ack["ok"], ack["printer_file"]), (True, name), ack)
+        self.assertEqual((printer.files, printer.started), ({name: data}, [name]))
+
+        printer.step()
+        going = self.of_printer(process, lambda entry: entry["state"] == "running"
+                                and entry["printer_report"]["mc_percent"] == 27)
+        self.assertEqual(going["watching"]["job"], "j01234567")
+        # The name, the nozzle and the other slots came before: a change names none of them.
+        report = going["printer_report"]
+        self.assertEqual((report["subtask_name"], report["nozzle_diameter"], report["ams"]["tray_now"],
+                          len(report["ams"]["ams"][0]["tray"])),
+                         (name.removesuffix(".gcode.3mf"), "0.4", "1", 4))
+        while printer.step():
+            pass
+        ended = self.of_printer(process, lambda entry: entry["state"] == "finished")
+        # PenguinSlicer takes it for the end of the print it saw going (test_relay_deliveries.py).
+        report = ended["printer_report"]
+        self.assertEqual((report["gcode_state"], report["mc_percent"], report["subtask_name"]),
+                         ("FINISH", 100, ""))
+
+        self.server.remove = [{"printer": PRINTER, "file": name}]
+        self.server.say()  # the sync that is held is answered, and so is the next, which may be held too
+        printer.wait_for(lambda: printer.removals, None)
+        self.server.say()
+        self.of_printer(process, lambda entry: entry.get("removed") == [name])
+        self.assertEqual((printer.files, printer.removals), ({}, [(name, "removed")]))
+        status, said = self.stop(process)
+        self.assertEqual((status, len(printer.started)), (0, 1), said)
 
     def test_what_run_joins_beside_a_print(self):
         """The harness's wiring (src/wire.rs) is another, so only this holds that `run` gives the held

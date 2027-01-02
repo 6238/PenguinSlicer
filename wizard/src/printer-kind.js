@@ -24,7 +24,7 @@ export const hasRaspberryPi = (model) => (model ?? FIRST_PRUSA) === FIRST_PRUSA;
 export const asSent = (key, text) => (key === 'password' ? text : text.trim());
 
 // The word that says whether a printer connector can add a Prusa of that model: 'yes', 'restart', 'not_out',
-// 'other_program' or 'not_known' (any word the page does not know), or null from a front server of
+// or 'not_known' (any word the page does not know), or null from a front server of
 // before, which knows no kind of printer. One that knows the first Prusa alone says nothing of the others.
 export function addsPrusa(connector, model = FIRST_PRUSA) {
   const adds = connector && connector.adds && typeof connector.adds === 'object' ? connector.adds : {};
@@ -42,6 +42,5 @@ export function lacksPrusa(texts, connector, word, model) {
   const what = hasRaspberryPi(model) ? 'Prusa printer' : model;
   const text = (texts[known] ?? texts.not_known)(connector.name, what, computer);
   if (known === 'restart') return { text, link: { text: HOW_TO_RESTART, href: DOCS_LINKS.connectorRestart } };
-  if (known === 'other_program') return { text, link: { text: P.HOW_TO_RUN, href: DOCS_LINKS.connectorStart } };
   return { text, link: null };
 }

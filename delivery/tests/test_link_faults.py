@@ -16,12 +16,10 @@ from hypothesis import strategies as st
 
 from penguin_delivery_relay import relay as relay_module
 
-from penguin_delivery_connector import printer as pr
 from penguin_delivery_relay import deliveries as dl
 from penguin_delivery_relay import errors
 
 from harness import FRESH_REPORT_SECONDS, SYNC_INTERVAL, ProcessShop
-from harness.python_build import on_one_chunk
 from link_faults import CONTENT, DOWNLOAD_FAULTS, EXCHANGES, FAULTS, Canned, ConnectorDied
 from link_faults import PROPERTY_SETTINGS, check_start_path, die
 
@@ -495,7 +493,6 @@ def test_random_faults_never_print_twice_and_always_tell_the_truth(
                 cancel_at=cancel_at, death=death, start_fault=start_fault, someone=someone)
 
 
-@on_one_chunk
 def faults_case(tmp_path, *, faults=None, outages=(), down=0, restart_connector_at=None,
                 jitter=0.0, after_start=None, quiet=(), whole_after=0, quiet_from_upload=None,
                 cancel_at=None, death=None, start_fault=None, someone=None):
@@ -607,7 +604,13 @@ def to_printing(shop):
 def printer_says(shop, **fields):
     """The stand-in printer reports this H2S document from now on."""
     document = dict(H2S_RUNNING, subtask_name=shop.printer._snapshot['job_name'], **fields)
-    shop.printer._snapshot = pr.map_status(document, printer=shop.printer._snapshot['printer'])
+    shop.printer._snapshot = dict(
+        shop.printer._snapshot,
+        state={'RUNNING': 'running', 'PAUSE': 'paused', 'FINISH': 'finished',
+               'FAILED': 'failed'}[document['gcode_state']],
+        percent=document['mc_percent'], remaining_min=document['mc_remaining_time'],
+        layer=document['layer_num'], layers=document['total_layer_num'],
+        stage_code=document['stg_cur'])
     # The connector is sent the document itself, not what is left of it in the snapshot.
     shop.printer.report_extra = document
 

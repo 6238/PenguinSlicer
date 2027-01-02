@@ -1,4 +1,4 @@
-//! The connector whole, from `__main__.py` (`_run_locked`): the parts put together on this computer's own
+//! The connector whole: the parts put together on this computer's own
 //! clock, threads and network, run until someone stops them. `wire.rs` puts the same parts together on the
 //! harness's.
 

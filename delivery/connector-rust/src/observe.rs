@@ -1,13 +1,12 @@
 //! What the connector sees of the network when a printer does not answer: the probe and the search
-//! (README-details.md, "The probe" and "The search"), from `observe.py`.
+//! (README-details.md, "The probe" and "The search").
 //!
 //! These are observations, and `outage.rs` concludes from them. What a system's tool did not say, or
 //! said in words not known here, is `NotRead` and never a guess: a wrong explanation sends a person to
 //! look in the wrong place.
 //!
 //! Each system's tools are read by its row of `row`. BELIEVED, every row, until the tools' real output
-//! is recorded: `../connector/tests/fixtures/tools/README.md`. A pattern found wrong is mended here and
-//! in the Python connector.
+//! is recorded: `tests/fixtures/tools/README.md`. A pattern found wrong is mended here.
 
 use std::net::{IpAddr, Ipv4Addr};
 

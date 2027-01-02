@@ -277,7 +277,7 @@ fn an_address_leaves_the_computer_only_when_it_is_a_private_one() {
     for own in ["203.0.113.7", "172.32.0.1", "100.64.0.5", "2001:db8::1"] {
         assert_eq!(travelling(own), "public");
     }
-    // As the Python connector makes it.
+    // The same from every connector version, so that two runs can be compared.
     assert_eq!(digest("d3f8a61c09b27e450", Some("02:00:00:4F:2A:01")).as_deref(), Some("a41c5828e815"));
     assert_eq!(digest("d3f8a61c09b27e450", None), None);
 }

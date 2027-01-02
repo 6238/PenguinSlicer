@@ -20,8 +20,8 @@ Printer delivery takes a sliced file (`.gcode.3mf`) and gets it printed on a Bam
 - **The connector** (the printer connector) runs on **the connector's computer** (the
   computer the connector runs on, on the same network as its printers). It serves up to ten
   printers, each added on the page. It connects outward to the relay, downloads the sliced
-  file, uploads it to the printer and starts it. It opens no port. It is a plain Python
-  program for Windows, macOS or Linux; it was first run on Windows on Sat 2026-12-05.
+  file, uploads it to the printer and starts it. It opens no port. It is one program for
+  Windows, macOS or Linux, written in Rust ([its own page](connector-rust/README.md)).
 
 The **caller** is the application that runs the relay and asks it to deliver sliced files
 (in PenguinSlicer, the front server, from phase 5 of
@@ -29,8 +29,8 @@ The **caller** is the application that runs the relay and asks it to deliver sli
 user and their current group on each call, supplies the store and the sliced files, and
 writes the relay's log lines ([the relay and its caller](../contracts/relay-caller.md)).
 Printer delivery knows nothing of slicing or of how the caller signs anyone in. The front
-server runs the relay in its own process; printer delivery's own tests, the together run
-and [Try it on one machine](#try-it-on-one-machine) run it behind the stand-in caller
+server runs the relay in its own process; printer delivery's own tests and
+[Try it on one machine](#try-it-on-one-machine) run it behind the stand-in caller
 (`together/caller.py`).
 
 The two faults the first hardware test found are fixed (see
@@ -43,8 +43,7 @@ The phases named here are those of [the plan](../docs/plans/penguin-slicer-plan.
 **Built and tested** (on `main` after pull request 5): the relay and the connector, their
 pairing, delivery jobs with progress reports through the whole delivery and the print,
 cancellation up to the start command, the rules for deciding a start, the hold after a
-start command, restarts of either half, the log lines, and `make upgrade-printer-library`
-with the upstream check. They are tested by the fast suite, by the property tests' random
+start command, restarts of either half, and the log lines. They are tested by the fast suite, by the property tests' random
 sequences of faults on both links, and against the simulated printer over real sockets.
 Since phase 5's first item, no test of any suite sleeps or waits a number of seconds, and
 a check fails any test that sleeps or reads one of `time`'s wall clocks (by its full name
@@ -56,8 +55,8 @@ Since phase 5's items 2 and 3, the relay is also the contract's `Relay`, with it
 in a store its caller supplies and a call for each of the page's printer requests
 ([The contract's Relay](#the-contracts-relay)), which the front server's command runs
 (the front server's item 10, joined in batches printer-join-1 and printer-join-2, against
-the simulated printer only). Try it on one machine, the together run and a whole delivery
-against the simulated printer in printer delivery's own suites run it behind the stand-in
+the simulated printer only). Try it on one machine and printer delivery's own
+tests of a whole delivery run it behind the stand-in
 caller (`together/caller.py`), and the shop of faults (`tests/link_faults.py`) drives it
 through `service_fakes.Bench`. It is the only relay.
 Since items 4 to 6, pairing and sending are built on both halves: the connector
@@ -78,9 +77,7 @@ a printer's three values passing through the relay's memory only
 each cell marked, a standing for each model and the refusals at Send
 ([Other Bambu Lab models](#other-bambu-lab-models)); and one reading of the printer's
 report for every model on the connector's side
-([One reading for every model](#one-reading-for-every-model)). A printer connector as
-released keeps its token and its printer but must be restarted
-([A printer connector as released, meeting this relay](#a-printer-connector-as-released-meeting-this-relay)).
+([One reading for every model](#one-reading-for-every-model)).
 Every family's cell but the H2S's is believed.
 Since items 7 to 10, the contract's `Relay` holds an idle connector's sync for up to 55 s and
 answers it the moment a delivery job arrives; the connector, with a relay that holds, syncs
@@ -124,13 +121,12 @@ Nothing has been sent to real Sentry yet.
   and everything in
   [Before trusting it at the H2S](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)
   is unconfirmed.
-- **Run on Windows once**, at the first prints on Sat 2026-12-05; the tests fake each
-  platform-dependent choice, the run lock's among them.
+
 - **Never run with two printers at once** at real printers, nor sent to any model but the
   H2S: every other model's standing and family facts are believed
   ([Other Bambu Lab models](#other-bambu-lab-models)).
 - **Connector telemetry has never been sent from another machine** nor heard a real
-  printer's connection: its tests play the printer library's callbacks on a fake, and the
+  printer's connection: its tests play the printer's side of the connection, and the
   joined suite's real connector sends its reports through the real front server on the same
   machine, about the simulated printer
   (`together/tests/test_printer.py::test_the_connectors_story_of_a_print_reaches_the_log_folder_with_no_secret`).
@@ -256,8 +252,7 @@ printer-join-2-wizard-browser), against the simulated printer only.
 1. **Built:** the six tests that waited on the real clock, rewritten on fakes, with the
    check that fails any test that sleeps on or reads the wall clock (with the limits that
    section names); its text is in the
-   body, under [Tests](#tests) ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock),
-   [The fakes for threads and the network](#the-fakes-for-threads-and-the-network)), and in
+   body, under [Tests](#tests) ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)), and in
    [the guide](README.md#no-test-waits-on-the-wall-clock).
 2. **Built:** the relay as the contract's `Relay`, with the store, the sliced files, the
    clock, the log and the secret keys its caller supplies, `connector_app` serving every path
@@ -368,7 +363,7 @@ connector relies on ([the architecture](../docs/architecture.md)).
 
 Whether Cloudflare's protection against automated clients ever challenges a connector's
 requests is not checked (the connector already names a challenge when it meets one,
-`ChallengeDetected` in `relay_client.py`). The connector as built fetches a sliced file again
+`relay_client.rs`). The connector as built fetches a sliced file again
 when the connection drops mid-way, up to three attempts (see
 [The sliced file](#the-sliced-file)).
 
@@ -431,8 +426,7 @@ Everything in this section is not code yet.
   messages in a log folder, and no `record` command; its text is in the body, under
   [Printer messages](#printer-messages), [Running the connector](#running-the-connector),
   [Supportable from the server](#supportable-from-the-server) and
-  [Stopping](#stopping)) are built, and so are PR-4 to PR-7: `connector.py` served by the
-  front server with the connector's code fetched at each start, any address with no
+  [Stopping](#stopping)) are built, and so are PR-4 to PR-7: any address with no
   redirect followed, the relay taking plain HTTP, an offer every six seconds
   ([Running the connector](#running-the-connector)); the connection check
   ([The connection check](#the-connection-check)); the connector's screen
@@ -482,12 +476,7 @@ Everything in this section is not code yet.
   ([Supportable from the server](#supportable-from-the-server)); a print that fails by
   itself, and whether its health report outlasts it, are still unseen.
 
-  The joined test of a connector of the previous version, with its `PreviousConnector`,
-  was retired with the rename, since the names on the wire changed with no old form kept.
-  The printer connector as released is run against the relay by
-  `tests/test_previous_connector.py`
-  ([A printer connector as released, meeting this relay](#a-printer-connector-as-released-meeting-this-relay)).
-- **Left of stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)**,
+  - **Left of stage 2 of [the plan before other Onshape groups](../docs/plans/2026-12-17-before-other-groups-plan.md)**,
   whose items are otherwise in the body: the fault tables of the X1, P1 and A1 families
   ([the backlog entry](../docs/plans/penguin-slicer-plan.md#fault-sentences-for-the-x1-p1-and-a1));
   the link "How to check" beside the step about LAN Only Mode and Developer Mode on the print
@@ -503,316 +492,142 @@ Everything in this section is not code yet.
 | Path | What it is |
 |---|---|
 | `relay/` | The relay: the `penguin-delivery-relay` project, package `penguin_delivery_relay`, and its tests |
-| `connector/` | The connector: the `penguin-delivery-connector` project (its `pyproject.toml` is the one pin of its dependencies), package `penguin_delivery_connector`, the template `connector.py` the front server hands out, its tests and fixtures |
-| `simulator/` | The simulated printer: an H2S played over loopback sockets, its scenarios and its suite |
-| `together/` | The together run: the contract's `Relay` behind the stand-in caller, the connector and a stand-in printer in one process, on one clock (sped-up real time by hand, a fake one in its tests); `caller.py`, the stand-in caller (the front server's part for one machine); `relay_server.py`, the relay on its own behind it for [Try it on one machine](#try-it-on-one-machine) |
+| `connector-rust/` | The connector: [its own page](connector-rust/README.md) says what its parts are and how it is built |
+| `simulator/` | The simulated printer: an H2S played over loopback sockets, its scenarios and its tests |
+| `together/` | The contract's `Relay` in one process with what a test or a person plays beside it: `caller.py`, the stand-in caller (the front server's part for one machine); `relay_server.py`, the relay on its own behind it for [Try it on one machine](#try-it-on-one-machine); `stand_in.py`, the stand-in printer; `transport.py`, a session that reaches the relay without a socket |
 | `tests/` | Tests that need both halves at once, the fault-injecting link among them |
-| `scripts/` | `upgrade_printer_library.py`, behind `make upgrade-printer-library`; `printer_messages.py`, behind `make printer-messages` and `make scenario-from-log` ([Supportable from the server](#supportable-from-the-server)) |
-| `conftest.py` | Bounds every sleep a test injects into the connector, and fails any test that sleeps on or reads the wall clock, within the limits [No test waits on the wall clock](#no-test-waits-on-the-wall-clock) names |
-| `pyproject.toml` | The uv workspace that holds both projects and the dev tools |
+| `scripts/` | `printer_messages.py`, behind `make printer-messages` and `make scenario-from-log` ([Supportable from the server](#supportable-from-the-server)); `take_fault_tables.py`, behind `make fault-tables` ([Upstream](#upstream)) |
+| `conftest.py` | Fails any test that sleeps on or reads the wall clock, within the limits [No test waits on the wall clock](#no-test-waits-on-the-wall-clock) names |
+| `pyproject.toml` | The uv workspace that holds the relay's project and the dev tools |
 
-**Why two projects in one workspace.** The connector must install alone with only its five
-pinned dependencies (`bambulabs_api`, `paho-mqtt`, `pillow`, `requests`, `tomli-w`), and must never pull in
-Flask. The relay needs Flask and nothing of the connector's. So each half is its own project
-with its own dependencies, and the workspace root (not a package itself) installs both
-into one development environment, with pytest, Hypothesis and coverage. A test checks that
-the connector imports nothing but itself, the standard library and its pins; another that
-the relay state module imports no Flask.
+**Why the relay is a project of its own.** The workspace root (not a package itself) installs it
+into one development environment, with pytest, Hypothesis and coverage. The connector needs
+nothing of it, and is built by `cargo` alone. A test checks that the relay state module
+imports no Flask.
 
 ## Running the connector
 
-People install the Rust printer connector
-([Set up a printer](../docs/user/pages/set-up-a-printer.md)). This section is for whoever maintains the
-Python one, whose code the front server still serves and the suites still run.
+A person installs it as [Set up a printer](../docs/user/pages/set-up-a-printer.md) says, and
+[its own page](connector-rust/README.md) says how it is built, which code a file is of and how
+it brings itself up to date.
 
-From the checkout, for development and the suites, its commands `run`, `status` and `pair` are
-`python -m penguin_delivery_connector <command> --home <folder>`, and `pair` takes the
-address as `--backend <address>`; neither option is shown by `--help` or named by any
-sentence, since `connector.py` gives both itself. `run` also takes its intervals as
-options for the suites, which wait on no real time and give figures near zero
-(`--pairing-offer-seconds`, `--tick-seconds`, `--sync-taking-seconds`,
-`--sync-printing-seconds`, `--start-poll-seconds`, `--restart-jitter-seconds`,
-`--retry-seconds`; [the table of intervals](#how-often-a-connector-talks-to-the-relay) has
-each default; the outage's, [A printer that cannot be connected to: the connector's
-half](#a-printer-that-cannot-be-connected-to-the-connectors-half); an addition's
-`--serial-check-seconds` (15) and `--first-status-seconds` (20),
-[Adding a printer](#adding-a-printer); and `--whole-report-seconds` (300), the gate's gap
-until the printer's family is named, [One reading for every model](#one-reading-for-every-model)).
-`--help` shows none of them, and every person's connector runs at the
-defaults (`test_the_help_a_person_reads_shows_no_option_for_any_rhythm`).
+Its commands are `run`, also when none is typed, `pair`, `status` and `version`
+(`connector-rust/src/commands.rs`). `--backend ADDRESS` names the PenguinSlicer to use when there are
+no settings yet. `--home DIR`, which no sentence names, puts the settings folder elsewhere.
+`run` also takes its intervals as options for the suites, which wait on no real time and give
+figures near zero; `connector-rust/src/timing.rs` holds each with its default and its option, and
+the sections below name those they rest on. `--help` shows none of them, and every person's
+connector runs at the defaults.
 
 **Any address.** An address of PenguinSlicer is `http` or `https`, a host of letters,
 digits, dots and hyphens or a bracketed IPv6 literal, an optional port, and nothing else: no
-path, since PenguinSlicer is served at the root of its address (`config.check_backend_url`,
-which takes no option; a trailing `/` is dropped). `http://` is taken as readily as `https://`,
-with no option and no warning. The settings no longer hold `dev`: a file that still does is
-read without error, and the next write drops the key. Every request is made with
-`allow_redirects=False`: an answer of `300` to `399` is `RelayRedirected`, a `RelayError` of its
-own whose line names the method and the route (a download's as `/printer/download/<token>`)
-and never the place it pointed to, so the token and a download's secret are never asked of
-another host (`test_connector_relay_client.py`, `TestRedirects`).
+path, since PenguinSlicer is served at the root of its address (`settings::is_address`; a
+trailing `/` is dropped). `http://` is taken as readily as `https://`, with no option and no
+warning. No redirect is followed: an answer of `300` to `399` is `RelayError::Redirected`, whose
+line names the method and the route (a download's as `/printer/download/<token>`) and never the
+place it pointed to, so the token and a download's secret are never asked of another host
+(`a_redirect_is_an_error_and_its_place_is_not_named` in `relay_client.rs`).
+`run` with settings paired to another address than the one `--backend` names says so, names
+`pair` and ends with status `2` before anything is opened, so a token is never pointed at another
+server; `pair` to another address keeps only the connector id. A settings folder that cannot be
+made or written is a sentence, from `pair` and from `run`.
 
-**Started from `connector.py`.** `connector.py` calls `entry.run(address=, script=, home=,
-fetched=, fetch_error=, argv=)`, the call frozen by the contract
-([the connector and the relay](../contracts/connector-relay.md#the-connectors-code-as-served)).
-Before anything else it imports every module of the package and `bambulabs_api`
-(`entry.MODULES`, held equal to the package's files by a test), so that a `pair` or a `status`
-that reinstalls the package beside a running `run` changes no code `run` goes on to use; no
-module of the package imports inside a function (`test_connector_entry.py` scans their syntax
-trees and finds a planted one). It sets the screen's streams to `errors="backslashreplace"`,
-so a printer's name outside the console's code page is written escaped and never stops a line,
-and calls `__main__.main(argv, address=, home=, commands=, fetch=)`. `pair` writes the address
-the entry gives and asks for none; `run` with settings paired to another address (compared
-but for a trailing `/` and case, `config.same_address`) says so, names `pair` and
-exits `2` before anything is opened, so a token is never pointed at another server; `pair`
-to another address keeps only the connector id. A settings folder that cannot be made or written is a sentence
-("the settings folder … cannot be made or written to …. Put connector.py in a folder you can
-write to, and start it from there."), never a traceback, from `pair` and from `run`.
-`connector_started` carries `fetched`, `fetch_error` and `code_of`
-([Connector telemetry](#connector-telemetry)).
-
-**`connector.py`, the file a person downloads** (`connector/connector.py`, the template;
-standard library only; every line of it is frozen in each copy downloaded). Its first line is
-`#!/usr/bin/env -S uv run --quiet --script`; its PEP 723 block asks for Python
-`>=3.11,<3.15`, one dependency, `penguin-delivery-connector @
-__PENGUINSLICER_ADDRESS__/connector/penguin_delivery_connector-1.1.0-py3-none-any.whl`, and
-`[tool.uv]` `required-version = ">=0.8.14"`, the only `uv` its behaviour was seen at; an older
-`uv` stops with its own sentence naming the version. `ADDRESS_PLACEHOLDER` stands twice,
-each time inside double quotes (the block's TOML string and `ADDRESS = "…"`), so the front
-server writes the address there as it is: an address of the strict form holds no quote and
-no backslash. Its one function, `main(run_child=subprocess.run,
-importer=importlib.import_module, wall=time.time, out=sys.stderr)`, takes the settings
-folder `printer-connector` beside the file (from `os.path.abspath(__file__)`, whatever the
-working folder), runs `[$UV or "uv", "sync", "--quiet", "--script", <itself>,
-"--reinstall-package", "penguin-delivery-connector"]` with `UV_HTTP_TIMEOUT=10` and
-`UV_HTTP_RETRIES=1`, its output captured and nothing read from the keyboard, and then
-returns `entry.run(address=, script=, home=, fetched=, fetch_error=, argv=sys.argv[1:])`.
-When the fetch fails or `uv` cannot be started it writes one dated line, "Could not fetch
-the printer connector's latest code; running the copy on this computer." (naming no
-culprit: the fetch asks PenguinSlicer for the wheel and the package index for its pins),
-keeps the last five lines of `uv`'s error, at most 2,000 characters, as `fetch_error`, and
-goes on. Ctrl-C during the fetch, or while the code is loaded, ends with `130`, nothing
-written and no traceback. With no copy on the computer as well, it says so in a second dated
-line naming the address and the package index, prints `uv`'s lines and exits `1`. It names
-no command: the command is what was typed after the file's name
-(`connector/tests/test_connector_file.py`, the template filled, loaded and called with the
-child process, the clock, the import and the screen injected).
-
-**`connector.py` with the real `uv`** (`make test-uv`, marker `uv`, a target of its own
-beside the fast suite as `test-sim` is, since each test starts real processes over loopback;
-`connector/tests/uv/test_connector_file_with_uv.py`). They run the real `uv` for what a fake
-of it cannot show: how the installed `uv` reads the file's metadata block, fetches a wheel
-named by its address again at each start and keeps the script's environment between starts.
-A toy package of the same name and
-version (`connector/tests/uv/toy/`, one dependency `toydep==1.0`), packed by `pack_connector`
-with the real template, is served with the filled template from a loopback server on a port
-the system picks (with `Cache-Control: no-store`, as the front server serves it); a folder of
-the test's holding `toydep`'s and `toyextra`'s wheels is `uv`'s only place to find packages
-(`UV_NO_INDEX`, `UV_FIND_LINKS`), standing for the package index; `UV_CACHE_DIR` is in the
-test's folder, `UV_PYTHON` the test's interpreter, `UV_PYTHON_DOWNLOADS=never`. It checks the
-first fetch and run; a changed code picked up at the next start, under the same wheel name
-and placeholder version, the toy's entry printing the new code id; the fallback line and the
-last code with the server stopped; the fallback line and a `fetch_error` with the server
-answering and the packages' folder gone; a new wheel that adds a dependency; a file asking
-for `uv` `>=99` stopping with `uv`'s own sentence; `uv run connector.py` and `./connector.py`
-(the second skipped on Windows); and a folder with a space inside another project, whose
-`pyproject.toml` and folder are left as they were. Fri 2026-12-04 with `uv` 0.8.14 on an
-aarch64 Linux machine: 8 passed in 3 to 4 s, nothing but loopback reached. Each test is under
-half a second but one: with the server stopped, `uv` itself waits before its one more try
-(about a second), which no setting of the connector's shortens; it is kept as the one test of
-the real `uv` falling back to the copy. A later `uv` may keep a script's environment
-otherwise; this target, run with whatever `uv` is installed, is the only check of it.
-
-**The commands in each system's form** (`commands.Commands(script, platform, executable)`,
-`.pair`, `.run`, `.status`, `.say(*words)`), from the file's own name as saved: on Windows
-`uv run connector.py pair`, and `uv run "connector (1).py" pair` for a name of anything but
-letters, digits, dots, hyphens and underscores (double quotes, which `cmd.exe` and PowerShell
-both take); elsewhere `./connector.py pair` and `./'connector (1).py' pair` when the file has
-its execute bit, and `uv run connector.py pair` and `uv run 'connector (1).py' pair` when it
-has not, as a browser saves it. A name holding `"`, `'`, `$`, a backquote, `%` or a character
-that is not printable is not printed: the command names `connector.py`, followed by "(rename
-this file to connector.py first)". Every sentence that names a command takes it from here;
-started by `python -m`, it is the form every system takes, `uv run connector.py pair`
-(`commands.DEFAULT`). No sentence names `python -m` or `--backend`, and `--help` shows neither
-`--backend`, `--home` nor `--config`, which stay for the suites. The package installs no
-command of its own.
-
-**The connector's code as one wheel** (the relay's `connector_files.py`, which the front
-server calls at its start): `pack_connector(folder, run=subprocess.run)` gives
-`ConnectorFiles(script_template, wheel_name, wheel, code_of, build_time)` from
-`delivery/connector/`, or raises `ConnectorUnusable` naming the folder and what is wrong (no
-package, no `__init__.py`, no `pyproject.toml` or one that cannot be read or names another
-version than the placeholder `WHEEL_VERSION`, 1.1.0, no `connector.py`, one that is not UTF-8
-or holds no `ADDRESS_PLACEHOLDER`, `__PENGUINSLICER_ADDRESS__`). The wheel,
-`WHEEL_NAME` = `penguin_delivery_connector-1.1.0-py3-none-any.whl`, is written with
-`zipfile`: every `.py` of the package in sorted order, `penguin_delivery_connector/_code_of.py`
-(`CODE_OF = "<code id>"` and `BUILD_TIME = "<build time>"` or `BUILD_TIME = None`, written by
-the packing and in no folder; one left in the folder is replaced), then
-`penguin_delivery_connector-1.1.0.dist-info/` with `METADATA` (`Metadata-Version: 2.1`, the
-name, the placeholder version, `Requires-Python` and one `Requires-Dist` for each pin of
-`pyproject.toml`, in its order), `WHEEL` (`py3-none-any`, purelib) and `RECORD` (the SHA-256
-and size of each file, last). Every entry carries the time 1980-01-01 00:00, so two packings
-of one folder at one commit are the same bytes. No tests, no caches and not `connector.py`.
-
-The connector has no version number. The **code id**, `code_of`, is the first twelve
-hexadecimal digits of the SHA-256 over the package's files in sorted order, each name and
-its bytes with their lengths: the template and the tests change it not. The **build time**,
-`build_time_of(folder, run=)`, is the committer time in UTC (`%Y-%m-%dT%H:%M:%SZ`) of the
-last commit that changed `:(glob)penguin_delivery_connector/*.py` (`git log -1 --format=%ct`),
-run in the folder with a bound of 10 s (`GIT_BOUND_S`, a hang guard); it is `None` when git
-cannot be started or fails, when `git rev-parse --is-shallow-repository` says anything but
-`false` (no repository, or a shallow clone, whose last commit would be the clone's and not
-the code's), when `git status --porcelain --untracked-files=all --ignored` lists any of
-those files (the code packed is not the commit's, a file an ignore rule hides included), or when the time read is not ASCII digits. So it
-changes only when the packed code does, and is the same on every machine packing that
-commit, with no step by hand. A deploy that packs a folder with no git history serves no
-build time, and the code id alone tells its code apart. The `1.1.0` in the wheel's name and
-metadata is a placeholder, never shown or compared, fixed because every `connector.py` names
-the wheel's file; a new deploy's code still reaches each connector at its next start, since
-the wheel's bytes differ whenever the code does (`test-uv`). Run from the checkout, which
-holds no `_code_of.py`, `CODE_OF` and `BUILD_TIME` are `None` and `connector_started` carries
-no `code_of` (`relay/tests/test_relay_connector_files.py`: the build time from a real
-repository made in the test's folder, a commit that changes nothing packed, a changed or
-new module uncommitted, and git missing, timing out, shallow or answering what is not a
-time, through a stand-in for `subprocess.run`).
-
-The connector calls itself "the printer connector" on its screen and in its `--help`
-("The printer connector (code fd9f31483dc2, built Sat 2026-12-05 14:03 PST)" at the head of
-`status`, "The printer connector (code …, built …) is running for PenguinSlicer at ..." when
-`run` starts), the words from `penguin_delivery_connector.code_words()`: the build time in
-the computer's own time zone, its name or else its offset from UTC, "build time not known"
-without one, and "code not packed, run from a checkout" without a code id. It is named after
-PenguinSlicer in its `User-Agent`, `penguin_delivery_connector.user_agent()`:
-`penguinslicer-connector/<code id> (built <build time>)`, the parenthesis left out without a
-build time, and `penguinslicer-connector/unpacked` without a code id. Its code id and build
-time decide nothing (abilities do); the telemetry body's `version` is retired, never sent.
+The connector has no version number. Its **code id** (`code_of`) and **build time** say which
+code runs ([Which code a file is of](connector-rust/README.md#which-code-a-file-is-of)). It calls
+itself "the printer connector" on its screen ("The printer connector (code …, built …) is running
+for PenguinSlicer at ..." when `run` starts), the words from `version::code_words`: the build time
+in the computer's own time zone, "build time not known" without one, and "code not packed, built
+by hand" without a code id. It is named after PenguinSlicer in its `User-Agent`
+(`version::user_agent`): `penguinslicer-connector/<code id> (built <build time>)`, the
+parenthesis left out without a build time, and `penguinslicer-connector/unpacked` without a code
+id. Its code id and build time decide nothing (abilities do).
 Every request it sends, the fetch of a sliced file and telemetry included, lists its
-abilities in `X-PenguinSlicer-Abilities` (`abilities.OURS`: `camera_picture`, `connection_change`,
-`connection_value_access_code`, `connection_value_address`, `fault_codes`,
-`filament_sources`, `print_stop`, `printer_messages`, `printer_values`, `remove_files` and
-`several_printers`, the Rust connector's also `prusa_link`, written by
-`abilities.write`, alphabetical and joined by commas), and `RelayClient` reads the relay's
-list from every answer, whatever its status (`abilities.parse`: a name not in `abilities.OURS`
-dropped, 512 characters read, no header meaning none), into `RelayClient.relays_abilities`,
-each answer replacing the last; `relay_can(name)` is false until an answer has been read. The
-connector uses a new thing only when the relay listed it, and knows no refusal for its
-code: a `403` other than `unpaired` is a plain failure, backed off from and tried again
-(`connector/tests/test_connector_abilities.py`, `test_connector_code_id.py`). `status` runs
-[the connection check](#the-connection-check) for each printer in turn. `status`
+abilities in `X-PenguinSlicer-Abilities` (`abilities::OURS`, alphabetical and joined by commas),
+and `RelayClient` reads the relay's list from every answer, whatever its status
+(`abilities::parse`: a name not in `abilities::OURS` dropped, 512 characters read, no header
+meaning none), each answer replacing the last; `relay_can(name)` is false until an answer has
+been read. The connector uses a new thing only when the relay listed it, and knows no refusal for
+its code: a `403` other than `unpaired` is a plain failure, backed off from and tried again.
+`status` runs [the connection check](#the-connection-check) for each printer in turn. It
 says `not paired yet` with the waiting code when there is no token, and otherwise what
 PenguinSlicer sees in plain words (whether it hears the printer connector, each printer online
 or offline, a pairing it no longer accepts, a removal). What `run` says on its screen is
 [The connector's screen and its log file](#the-connectors-screen-and-its-log-file).
 
-Everything the connector keeps is in one directory, its **home**: started from
-`connector.py`, the folder `printer-connector` beside the file; by `python -m`, `--home DIR`
-on any command, else `%LOCALAPPDATA%\PenguinDelivery` on Windows and `~/.penguin-delivery`
-elsewhere (`connector/penguin_delivery_connector/paths.py` decides). It holds `config.toml`
-(the relay's address, the connector id, the token and its pairing, and for each printer its
-id, address, serial number, access code, name and model:
+Everything the connector keeps is in one directory, its **home**: the folder `printer-connector`
+beside the program, or the one `--home` names (`connector-rust/src/paths.rs`). It holds
+`config.toml` (the relay's address, the connector id, the token and its pairing, and for each
+printer its id, address, serial number, access code, name and model:
 [The printer connector's own computer](#the-printer-connectors-own-computer)),
+`prusa-printers.toml` ([a Prusa's](connector-rust/README.md#a-prusa-printer)),
 `pairing-code.json` (the pairing code being offered, until the token is
 collected; [Pairing](#pairing)), `run.lock` (held while `run` runs), `downloads/`, `logs/`
 (the log file, below), `running` (whether the last
 run stopped on purpose, for [connector telemetry](#connector-telemetry)), one file of the last
 connection for each printer (`last-connection-<printer id>.json`) and, while a start
 command's outcome is not yet known, a start note for each printer (`start-<printer id>.json`,
-`start.json` for the printer of a home of before until `assign` moves it; see
+`start.json` for a printer with no id until `assign` moves it; see
 [How a start is decided](#how-a-start-is-decided)).
 
-The connector is started by hand. Not in this version: running it as a service or at
-start-up, and protection of the stored token and access code by the operating system.
-
-## The debug mode (temporary)
-
-For the camera's calibration only
-([the design](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode)), and taken out
-when it ends. `run --debug-mode`, which the help does not show, makes a `debug_mode.DebugMode`
-on a thread of its own; without the option none is made and no code that runs a sent script is
-reached. It asks `POST /printer/connector/debug` every `ASK_EVERY_S` (5 s) and ends after
-`LASTS_S` (24 h) by whichever of the two clocks gets there first. A script runs only when its
-signature holds (`debug_signature.py`), in a child process (`debug_child.py`), one at a time,
-for at most 300 s, 100,000 bytes of output and 4 MB of files, and never begins while a delivery
-job is on its way to a printer (`running_job_id`). The relay's half is its own `debug_mode.py`; the
-front server's, `connector_debug.py`, derives the key; the scripts are in `scripts/camera/`; the
-simulated camera is `simulator/camera.py`, which stays.
-
-**To take it out:** delete those files but the simulated camera, their tests
-(`test_connector_debug_mode.py`, `test_relay_debug_mode.py`, the front server's and the hosting
-commands' `test_connector_debug.py`), and every place marked `TEMPORARY` (`grep -rn TEMPORARY`),
-the contract's two routes among them.
+The connector has no service of its own, and the operating system does not protect the stored
+token and access code.
 
 ## The connection check
 
 What `pair` and `status` run to find the first thing that keeps the printer connector from
-the printer, and say that one thing (`connection_check.py`; PR-5). Six steps, in order; the
+the printer, and say that one thing (`connection_check.rs`; PR-5). Six steps, in order; the
 check stops at the first that fails and marks the rest `not_reached`:
 
 | Step | What it does | Its code when it fails | The sentence on the screen |
 |---|---|---|---|
-| `ports` | Opens the printer's two ports, 8883 and 990, each within `PORT_LIMIT_S` (5 s) | `delivery.check_unreachable` | "This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (<what failed>)." |
-| `system` | Asked only when `ports` failed: is something on this computer in the way (`system_check.py`, below) | `delivery.check_system_in_the_way` | The system's own sentence, below |
+| `ports` | Opens the printer's two ports, 8883 and 990, each within 5 s (`CONNECT_LIMIT_S`) | `delivery.check_unreachable` | "This computer cannot reach the printer at that address: the printer is off, the address is wrong or has changed, or this computer is on a network other than the printer's (<what failed>)." |
+| `system` | Asked only when `ports` failed: is something on this computer in the way (`system_check.rs`, below) | `delivery.check_system_in_the_way` | The system's own sentence, below |
 | `tls` | The secure connection on the status port | `delivery.check_secure_connection` | "The secure connection to the printer failed: <what failed>." |
-| `login` | The login on the status port, user `bblp` and the access code, within `LOGIN_LIMIT_S` (10 s) | `delivery.check_access_code` | Reason `access_code` (the printer answered with one of the refused-login codes of `printer.ACCESS_REFUSED`, 4, 5, 134 and 135, the one table both use): "The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there." (`pair` asks for no access code, so the sentence names the one place it is changed.) Any other reason (no answer, a dropped connection, another failed answer, which `login_failure` makes a `ConnectionError`): "The printer did not complete the login (<what failed>). Run `<status>` again; if it goes on, turn the printer off and on." (`status` runs the connection check again; `pair` asks nothing and runs no check.) |
+| `login` | The login on the status port, user `bblp` and the access code, within its limit | `delivery.check_access_code` | Reason `access_code` (the printer answered with one of the refused-login codes of `printer_values::ACCESS_REFUSED`, 4, 5, 134 and 135): "The printer refused the access code. Read the access code on the printer's touchscreen. Then, in PenguinSlicer, open the printer's screen in the configuration area, press Change beside Access code and type it there." (`pair` asks for no access code, so the sentence names the one place it is changed.) Any other reason (no answer, a dropped connection, another failed answer): "The printer did not complete the login (<what failed>). Run `<status>` again; if it goes on, turn the printer off and on." (`status` runs the connection check again; `pair` asks nothing and runs no check.) |
 | `first_message` | Subscribes under the serial and asks for a whole report; one message must come within `FIRST_MESSAGE_WAIT_S` (10 s) | `delivery.check_no_message` | "The printer accepted the access code and sent nothing under this serial number: check the serial number, then that the printer is in LAN-only mode with Developer Mode on." |
 | `file_port` | The secure connection and the same login on the file port, and one listing | `delivery.check_file_port` | "The printer's file port refused the same login: a send would fail at the upload (<what failed>)." |
 
 When `ports` fails and the system finds something, `system` is the failure and its sentence
 is said; when it finds nothing, `system` is `ok` and the failure stays `ports`. An address
-the system's name lookup refuses before sending anything (`192.168.1..5`, a `UnicodeError`,
-which is a `ValueError`) is `ports` failed with reason `name`, and the system is not asked
-(`not_reached`). A `ValueError` from the first message (the printer library refuses a
-serial holding `#` or `+`) is `first_message` failed with reason `other`. No step's
-failure is said in another's words. The real network pieces are plain sockets, paho for the
-login and the first message, and a small `ftplib` class for the file port's implicit FTPS;
-their waits are a fixed number of turns of paho's loop (`POLL_S`, 0.2 s), never a read of
-the clock. Each is an argument of `check`, so the fast suite orders each step with a fake
-(`connector/tests/test_connector_connection_check.py`); against the simulated printer, made
-to fail each step on purpose, `simulator/tests/test_simulated_connection_check.py` runs the
-real pieces through `status`. The six codes are never sent to a page: they are the
-connector's own screen's ([the error report](../contracts/error-report.md#printer-deliverys)).
+the system's name lookup refuses before sending anything (`192.168.1..5`) is `ports` failed with
+reason `name`, and the system is not asked (`not_reached`). No step's failure is said in another's
+words. The check takes its network pieces as an interface, so the connector's own tests order each
+step with a fake (`connection_check.rs`); against the simulated printer, made to fail steps on
+purpose, `connector-rust/tests/test_connections.py` runs the real pieces. The six codes are never sent
+to a page: they are the connector's own screen's
+([the error report](../contracts/error-report.md#printer-deliverys)).
 Why this is the connector's and not the relay's: the relay cannot reach the printer.
 
-**Is something on this computer in the way** (`system_check.in_the_way(platform, failure,
-host, port, run_tool)`). One table, `SYSTEMS`, keyed by `sys.platform`; a system is added by
-adding a row. A row blames its system only on evidence, never because a connection merely
-failed. The rows are what has been seen:
+**Is something on this computer in the way** (`system_check::in_the_way`). A system is blamed
+only on evidence, never because a connection merely failed. What has been seen:
 
 | System | The failure that may be its doing | Its evidence | The sentence |
 |---|---|---|---|
-| macOS (`darwin`) | `EHOSTUNREACH`, by its `errno` name | `/usr/bin/nc -z -G 3 <host> <port>`, the system's own tool, which macOS lets reach the local network, opens the same port | "macOS is keeping the printer connector from reaching the printer. In System Settings, Privacy & Security, Local Network, allow the app this window belongs to (Terminal or the one you use). If this window belongs to a session (tmux, screen) that was started before you allowed it, run the printer connector from a new window." |
-| Windows (`win32`) | Not known; filled in from the first run on Windows | None: finds nothing | |
+| macOS | No route to the host | `/usr/bin/nc -z -G 3 <host> <port>`, the system's own tool, which macOS lets reach the local network, opens the same port | "macOS is keeping the printer connector from reaching the printer. In System Settings, Privacy & Security, Local Network, allow the app this window belongs to (Terminal or the one you use). If this window belongs to a session (tmux, screen) that was started before you allowed it, run the printer connector from a new window." |
+| Windows | Not known; filled in from the first run on Windows | None: finds nothing | |
 | Linux | None known | None: finds nothing | |
 
-A tool that is missing, does not open the port or takes past `TOOL_LIMIT_S` (5 s) finds
+A tool that is missing, does not open the port or takes too long finds
 nothing. Telemetry names the system `macos`, `windows`, `linux` or `other`
-(`system_name`). Tests: `connector/tests/test_connector_system_check.py`.
+(`System::word`). Tests: those of `system_check.rs`.
 
-**`pair` and `status`.** `pair` runs the first two steps on a typed address before it asks
-for the serial; when they fail it says that step's sentence (the system's first), writes
-nothing and exits `1`. When the printer then sends nothing it runs the whole check and says
-the failing step's sentence, or, when every step passed, that the printer sent no report in
-time. `status` always runs the whole check, says each step's outcome and then the failing
+**`status`** runs the whole check for each printer, says each step's outcome and then the failing
 sentence or "all six steps of the connection check passed". Each step is a
 `connection_checked` report ([Connector telemetry](#connector-telemetry)), sent once at the
-end with no token, even by a paired connector (`__main__._WithoutToken`), so a `status`
-beside a running `run` never proves itself as that connector; a first two steps that pass
-send none, the whole check telling them later. Tests: `connector/tests/test_connector_cli.py`
-(the check faked by `connector_fakes.FakeCheck` in place of `__main__.run_check`), and
-joined, `together/tests/test_printer.py::test_a_pair_that_fails_at_the_login_is_read_from_the_log_folder`.
+end with no token, even by a paired connector, so a `status` beside a running `run` never proves
+itself as that connector (`test_status_beside_a_run_says_what_is_held_and_sends_no_token` in
+`connector-rust/tests/test_program.py`). `pair` asks nothing of a printer and runs no check.
 
 ## The connector's screen and its log file
 
-Everything the connector says goes through one object, `telling.Telling(screen, log_file,
-telemetry, wall)` (PR-6):
+Everything the connector says goes through one object, `Teller` (`telling.rs`; PR-6):
 
 - `say(text)` writes a line on the screen, dated `YYYY-MM-DD HH:MM:SS` by that computer's
   clock, and the same line in the log file;
-- `note(kind, text, **fields)` writes the line in the log file only, and sends a telemetry
+- `note(kind, text, fields)` writes the line in the log file only, and sends a telemetry
   report: the event `kind` when connector telemetry has one of that name, else the event
   `note` with `kind` and the fields; the line's text never travels;
-- `note_error(doing, error)` writes the whole traceback in the log file only, and sends the
-  `error` report;
+- `error(doing, fault)` writes the fault in the log file only, and sends the `error` report;
 - `lasting(key, began, ended)` says one line when a condition begins and one when it ends,
   with how long it lasted ("after 12 minutes", "after 40 seconds").
 
@@ -821,43 +636,38 @@ printer; the pairing code; paired ("The printer connector is paired with Penguin
 unpaired, once; the token refused after a key replacement; "PenguinSlicer has not answered
 since 8:51 pm." and "PenguinSlicer is answering again, after N minutes."; the same pair for
 the printer; "A print arrived from PenguinSlicer."; "The print could not be sent to the
-printer: <step>." (`run_loop.FAILED_STEP_WORDS`, by the acknowledgement's code); for a print
+printer: <step>." (by the acknowledgement's code); for a print
 this connector sent, "The print started.", then "The print finished.", "The print ended at
-the printer." or "The printer connector lost sight of the print." (`print_sighting.py`, a
+the printer." or "The printer connector lost sight of the print." (`print_sighting.rs`, a
 print being ours when its name carries a delivery job's id); and that it is stopping.
 Everything else (each try, each wait, each step of a delivery job, the idle line every ten
-minutes, which is not written while a print this connector sent is going, tracebacks and the
-printer library's warnings) goes to the log file and, as a `note`, to the server. A screen
+minutes, which is not written while a print this connector sent is going, and every fault) goes to the log file and, as a `note`, to the server. A screen
 line names no route, no delivery job's id and no print's file name. Tests:
-`connector/tests/test_connector_screen.py`, `test_connector_telling.py`,
-`test_connector_print_sighting.py`; joined, `together/tests/test_printer.py`
-(`test_every_line_of_a_real_runs_screen_is_dated_and_holds_no_route_id_or_file_name`,
-`test_across_a_restart_of_the_front_server_the_screen_has_one_line_for_the_silence_and_one_for_its_end`).
+those of `telling.rs`, `screen.rs` and `print_sighting.rs`, and the guard below.
 
-**The guards read both writers.** `connector/tests/secret_guard.py` hooks the Telling's
-screen and log file: a secret in either fails the test that wrote it (the pairing code is
-allowed in both). `connector/tests/conftest.py` fails a test whose screen line has no date,
-or holds a route, a delivery job's id or a print's file name, or whose `note` produced no
-telemetry report (`tests/test_secret_guard.py` plants each fault).
+**The guard reads every line.** `tests/secret_guard.py` reads what each connector of the harness says:
+a secret in a line fails the test that wrote it (the pairing code is allowed), and so does a screen
+line with no date, or one that holds a route, a delivery job's id or a print's file name
+(`tests/test_secret_guard.py` plants each fault).
 
 **The log file.** `run`, and only `run`, writes every line it says or notes to
 `logs/connector.log` in the home, as `YYYY-MM-DD HH:MM:SS <line>` in that computer's
-time (`connector/penguin_delivery_connector/log_file.py`, `LogFile`). It is five files of
+time (`connector-rust/src/log_file.rs`). It is five files of
 2 MB, `connector.log` and `connector.log.1` to `.4`, the oldest removed as a new one begins.
 A failure to write or to rotate is counted and never stops the connector. The file is closed
 before each rotation, since on Windows an open file cannot be renamed; after a rotation that
 failed, lines are written until the file is twice its size, then dropped and counted until a
 rotation succeeds. Since the screen's lines include the pairing code being offered, the files
-are made mode 600 and their folder 700, as the code's own file is (`LogFile._open`; the modes
-are ignored on Windows). Printer messages are never written to it. `pair` and `status` write no
-log file (`connector/tests/test_connector_log_file.py`).
+are made mode 600 and their folder 700, as the code's own file is (Windows has
+no such modes). Printer messages are never written to it. `pair` and `status` write no
+log file.
 
 ## Try it on one machine
 
 The whole chain by hand, on one computer, with no printer and no server: the simulated
 printer, the contract's `Relay` behind the stand-in caller (`together/caller.py`,
 `StandInCaller`), the connector, and `curl` as the page. Four terminals, each started in
-`delivery/` after `make install` (`uv` must be installed). Everything listens on 127.0.0.1
+`delivery/` after `make install` (`uv` and `cargo` must be installed). Everything listens on 127.0.0.1
 only. The home directory below is a scratch folder; any empty one will do.
 
 The stand-in caller is the front server's part cut down to one machine: every request is
@@ -895,11 +705,10 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    such as `B6MQ-DN77`, and shows it:
 
    ```
-   uv run python -m penguin_delivery_connector pair --home /tmp/pd-home --backend http://127.0.0.1:8787
-   uv run python -m penguin_delivery_connector run --home /tmp/pd-home
+   cargo run --manifest-path connector-rust/Cargo.toml -- --home /tmp/pd-home --backend http://127.0.0.1:8787
    ```
 
-   It offers the code to the relay every 6 s (`EXCHANGE_INTERVAL`); the relay's lines show
+   It offers the code to the relay every 6 s (`pairing_offer_seconds`); the relay's lines show
    each offer answered `404` until the code is typed. **Type the code**, in the fourth
    terminal, as Add a printer connector would:
 
@@ -935,7 +744,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    nozzle, levelling the bed, the figures from the first of them) and `printing` (27, 50 and
    75 percent) to `done` within about thirty seconds; the simulated printer shows the
    upload, the start command and each status document. The stages between are not on the
-   stream: the connector sends its stage at most once a second (`PROGRESS_SYNC_SECONDS`), and
+   stream: the connector sends its stage at most once a second (`progress_sync_seconds`), and
    on one machine the download and upload of the sample's 323 bytes end within that
    second, so the next report the relay records is `starting`, which it sets itself when
    the connector asks its start gate. `downloading` and `uploading` show only for a file large
@@ -943,7 +752,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    connector has no fresh report from the printer and waits for one (step 7 shows it).
 6. **Cancel one at once.** Stop the connector (Ctrl-C), so that the delivery job waits for it,
    send again and cancel: the answer is `200` with the progress report `cancelled`. Start
-   the connector again (step 4's `run`) before the next step:
+   the connector again (step 3's command) before the next step:
 
    ```
    DELIVERY=$(curl -s -X POST -H 'Content-Type: application/json' -d '{"slice": "sample"}' http://127.0.0.1:8787/api/printer/deliveries | python3 -c 'import sys, json; print(json.load(sys.stdin)["delivery"]["id"])'); curl -s -X POST http://127.0.0.1:8787/api/printer/deliveries/$DELIVERY/cancel
@@ -978,18 +787,7 @@ comment line every 15 s (`HEARTBEAT_S`), and hands every path under `/printer/` 
    start command for this print has already been sent to the printer, so it can no longer
    be cancelled from here", and the print goes on to `done`.
 
-Ctrl-C stops each program. `make together` runs the same chain in one process, with the
-stand-in printer instead of the simulated one, and checks it end to end, on a clock twenty
-times faster than real time (`--speed`): the page types the connector's code (again every 7 s,
-`RETYPE_SECONDS`, until the connector's first offer is in, within the ten wrong codes a
-minute), the connector collects its token at its next offer 6 s on, the page sends the
-sample, follows the delivery job once a second (`POLL_SECONDS`) to `printing`, ends the
-stand-in's print and follows it to `done`. It prints `PASS` when the stand-in printer
-received the very bytes, started them once and the delivery job ended `done`. Each line it
-prints carries that clock's seconds since the start; the relay's lines for the page's own
-asking are left out (`QUIET_EVENTS`). The run gives its connector no runner for a held sync and
-starts no thread of the relay's: the page does the relay's round (`tick`) at each of its
-polls, and the relay's clock (`RunClock`) never sleeps.
+Ctrl-C stops each program.
 
 ## The pairing code
 
@@ -1021,12 +819,12 @@ print. Its progress reports follow
 | Stage, in order | State | Comes from | Extra fields |
 |---|---|---|---|
 | `waiting_for_connector` | queued, then running once handed out | the send | |
-| `waiting_for_printer` | running | the connector: the printer is off or unreachable, has sent no report in the last 15 s (`FRESH_REPORT_SECONDS`), or has not reported its main state since the connector connected, and the connector waits for a whole, fresh picture that shows it free; always before the start gate, so a cancel still ends it here | |
+| `waiting_for_printer` | running | the connector: the printer is off or unreachable, has sent no report in the last 15 s (`FRESH_REPORT_S`), or has not reported its main state since the connector connected, and the connector waits for a whole, fresh picture that shows it free; always before the start gate, so a cancel still ends it here | |
 | `waiting_for_earlier_print` | running | the connector: the printer answers, but a start command sent for an earlier delivery job has not settled yet (see [How a start is decided](#how-a-start-is-decided)); before the gate, so a cancel still ends it here | |
 | `downloading` | running | the connector fetching the sliced file | `bytes_sent`, `bytes_total` |
 | `uploading` | running | the connector sending it to the printer | `bytes_sent`, `bytes_total`; `fraction` from bytes sent |
 | `starting` | running | the connector asking the start gate, then, past it, the start command and the wait for the printer to show the print | |
-| `start_not_shown` | running | the connector: the start command went 60 s (`START_SLOW_SECONDS`) ago and the printer has the file but has not shown the print yet; for a connector restarted since, that cannot know whether the command went, the time counts from the start gate | `waited_s`, the seconds since the command (or the gate) |
+| `start_not_shown` | running | the connector: the start command went 60 s (`start_slow_seconds`) ago and the printer has the file but has not shown the print yet; for a connector restarted since, that cannot know whether the command went, the time counts from the start gate | `waited_s`, the seconds since the command (or the gate) |
 | `preparing` | running, then failed or cancelled | the start's acknowledgement (or the printer showing the print), then the printer's own reports while it is in a stage of the class `preparing` or in no stage, until it says it prints ([Preparing or printing](#the-relays-reading-of-the-printers-report)) | as `printing`; `fraction` 0.10 throughout |
 | `printing` | running, then done or failed | the printer's own reports, once it says it prints | `printer_stage`, `printer_stage_label`, `printer_stages_seen`, and once they are this print's `percent`, `layer`, `total_layers`, `remaining_min`, `expected_s`; `unrecognised` when the printer reported a value the connector does not know; on a final `failed` report, `printer_fault` |
 | `waiting_for_person` | running | the printer's own reports: the print is under way but the printer waits for someone (its main state a pause, or a waiting stage). Never an end: back to `preparing` or `printing` when it resumes | as `printing` without `expected_s`, plus `printer_fault` (the printer's fault, below) and `at_the_printer` (`errors.AT_THE_PRINTER`, the relay's one sentence) |
@@ -1050,7 +848,7 @@ bytes_total` of its report of the stage `uploading`, `null` in every other stage
 upload has ended and the connector waits for the printer or the start gate), on a final report, when
 either figure is missing or `bytes_total` is 0, and for a print started at the printer; the same
 for every user of the group. The connector reports the upload's bytes at its progress syncs, once a
-second (`PROGRESS_SYNC_SECONDS`); nothing estimates the time the rest of it will take.
+second (`progress_sync_seconds`); nothing estimates the time the rest of it will take.
 **`printer_fault`** of a final `failed` report (`delivery.print_failed`, set in
 `Delivery.print_report`) is the printer's fault at the end, `{"code", "message", "kind"}` as in
 a wait, when the printer reported one; it is kept on the record's `final_report`
@@ -1108,8 +906,8 @@ progress, which goes on from the first word that comes back:
   look gets no start command and the job fails saying it was not started;
 - after the start command the printer is held (see
   [How a start is decided](#how-a-start-is-decided)): five minutes
-  (`START_SETTLE_SECONDS`) of whole, fresh pictures without the print is
-  `delivery.start_timeout`, after one minute (`START_SLOW_SECONDS`) the stage is
+  (`start_settle_seconds`) of whole, fresh pictures without the print is
+  `delivery.start_timeout`, after one minute (`start_slow_seconds`) the stage is
   `start_not_shown`, and time the printer is unreachable or quiet is not counted (the
   connector asks it for a whole report);
 - the relay's 15-minute deadline (`JOB_HANDED_OUT_TIMEOUT_SECONDS`) applies only to a job
@@ -1126,14 +924,14 @@ progress, which goes on from the first word that comes back:
   stale: it ends `failed` with `delivery.outcome_unknown`, which says contact was lost
   after the print was handed over to be started and the print may be running, finished
   or never started, and to check the printer. It frees the job slot. A connector still
-  waiting for that job's print to show leaves the wait within 30 s (`HOLD_CHECK_SECONDS`;
+  waiting for that job's print to show leaves the wait within 30 s (`hold_check_seconds`;
   it asks the start gate, which answers `unknown`), so the next delivery job is taken up;
   but the first
   start command still holds the printer until the evidence settles it (see
   [How a start is decided](#how-a-start-is-decided)), so the next job waits in
   `waiting_for_earlier_print` or `waiting_for_printer`; a first print that then shows
   refuses it as `delivery.printer_busy_at_start`, and a printer that stays quiet ends it
-  unstarted after ten minutes (`PRINTER_WAIT_SECONDS`). While the printer still reports
+  unstarted after ten minutes (`printer_wait_seconds`). While the printer still reports
   the print, stop-following
   is refused with `delivery.still_reporting` (the print can only be stopped at the
   printer); while it answers but has not shown the print yet, with
@@ -1224,13 +1022,13 @@ cannot know whether the command went never says it did, so the relay keeps answe
    start it again; rebuild the hold on the printer from the gate's age
    (`start_granted_age_s`) and wait for the evidence, as in step 7.
 3. Wait for **a free printer**: a whole, fresh picture (a report younger than 15 s,
-   `FRESH_REPORT_SECONDS`, with the main state reported since the connector connected) that
+   `FRESH_REPORT_S`, with the main state reported since the connector connected) that
    shows no print going on (idle, or its last print ended, well or badly), and no earlier
    start command holding the printer. Without one (the printer unreachable, its status
    stream quiet, only partial documents) the connector asks the printer for a whole report
-   every 10 s (`REPORT_REQUEST_SECONDS`) and waits in `waiting_for_printer` (held by an
+   every 10 s (`report_request_seconds`) and waits in `waiting_for_printer` (held by an
    earlier start, in `waiting_for_earlier_print`), where a cancel still ends the job;
-   after ten minutes (`PRINTER_WAIT_SECONDS`) the job ends, never started:
+   after ten minutes (`printer_wait_seconds`) the job ends, never started:
    `delivery.earlier_start_unsettled` when an earlier start still held the printer and the
    printer answered at all meanwhile, else `delivery.printer_unreachable_at_start`. A
    fresh report of a print going on (printing, paused, mid-calibration,
@@ -1241,9 +1039,9 @@ cannot know whether the command went never says it did, so the relay keeps answe
 4. Download, checked against the size and SHA-256 the relay sends with the job. Three
    attempts (`DOWNLOAD_ATTEMPTS`) with the waits of [Retrying](#retrying), counting only fetches the relay answered
    or that broke mid-way; a fetch that met no answer from the relay itself (no connection,
-   a timeout before an answer, a `5xx`: `RelayUnreachable`), most often a deploy of the
+   a timeout before an answer, a `5xx`: `RelayError::Unreachable`), most often a deploy of the
    front server, counts as no attempt and is asked again with the same waits for up to
-   ten minutes (`GATE_WAIT_SECONDS`, as the start gate), then fails
+   ten minutes (`gate_wait_seconds`, as the start gate), then fails
    `delivery.download_failed` ([Stopping](#stopping)). The ten minutes run from the first
    unanswered fetch since the last answered one: an answered fetch between two outages
    starts them again, and the three answered attempts bound the whole.
@@ -1258,27 +1056,27 @@ cannot know whether the command went never says it did, so the relay keeps answe
    no answer, with what happened ("no answer: timed out", "no connection: …").
 6. Wait for a free printer once more, as in step 3 (still cancellable), ask the printer
    for a whole report, and ask the start gate; before every further ask of the gate the
-   wait is made again, and after ten minutes (`GATE_WAIT_SECONDS`) of a gate that cannot
+   wait is made again, and after ten minutes (`gate_wait_seconds`) of a gate that cannot
    be reached the job ends unstarted (`delivery.job_failed`). On the gate's yes, look
    once, without waiting: on a free printer write the note of the start (`start.json` in
    the connector's home, below) and send the start command, once; otherwise send nothing,
    remove the file and acknowledge the failure. A start command is never sent on a
-   picture older than 15 s (`FRESH_REPORT_SECONDS`), one without the main state, one that
+   picture older than 15 s (`FRESH_REPORT_S`), one without the main state, one that
    shows a print going on, or while an earlier start holds the printer, and never without
    its note on the disk (`delivery.start_not_recorded`). A start command that raises is
    never sent again: the printer's report decides. Nor is one sent when, right before it,
-   the gate was asked more than 60 s ago (`GATE_YES_SECONDS`) or the picture is older than
+   the gate was asked more than 60 s ago (`GATE_YES_S`) or the picture is older than
    15 s, a sleep of the computer included
    (`delivery.printer_unreachable_at_start`; [below](#how-a-start-is-decided)).
 7. Hold the printer and wait for the evidence of what became of the command (see
    [How a start is decided](#how-a-start-is-decided)): seen going is success; a proven end
    of ours is success (finished) or `delivery.printer_error_at_start`; five minutes
-   (`START_SETTLE_SECONDS`) of whole, fresh pictures without our print is
+   (`start_settle_seconds`) of whole, fresh pictures without our print is
    `delivery.start_timeout` (or `delivery.start_other_file`). Time the printer is
    unreachable, quiet, without its main state or in a state this version does not know is
    not counted: the connector waits, asks it for a whole report every 10 s
-   (`REPORT_REQUEST_SECONDS`), and the relay shows the job stale meanwhile. Every 30 s
-   (`HOLD_CHECK_SECONDS`) the connector asks the start gate whether the relay still holds
+   (`report_request_seconds`), and the relay shows the job stale meanwhile. Every 30 s
+   (`hold_check_seconds`) the connector asks the start gate whether the relay still holds
    the job; on `unknown`
    (the caller stopped following it, or the relay dropped it) it leaves the wait, leaves
    the file on the printer (it may be printing) and is free for the next delivery job,
@@ -1289,35 +1087,35 @@ cannot know whether the command went never says it did, so the relay keeps answe
 The moment a print starts is one design: what counts as a free printer, when the start
 command goes, what holds the printer after it, and what counts as the end of *this* print.
 
-**A whole, fresh picture.** The printer library merges each status document into the
+**A whole, fresh picture.** The connector merges each status document into the
 last (a printer may send only the fields that changed). The connector's picture is **whole**
 only once a document carrying the main state (`gcode_state`) has arrived since the
 current connection to the printer began; partial documents are merged onto it for the
 fields they carry. It is **fresh** while the last document of any kind is at most
-`FRESH_REPORT_SECONDS` old. A picture with no main state says nothing about whether a
+`FRESH_REPORT_S` old. A picture with no main state says nothing about whether a
 print is going on: its snapshot reads `unrecognised` ("no main state reported yet"), it
 is never free, and the connector treats it as it treats an old one: it asks the printer for
-a whole report every `REPORT_REQUEST_SECONDS` and waits.
+a whole report every `report_request_seconds` and waits.
 
-**A sleep of the computer counts.** `time.monotonic`, on which the connector measures its
-waits, stands still while a computer that runs Linux or macOS sleeps, so a report from before
+**A sleep of the computer counts.** The clock on which the connector measures its
+waits stands still while a computer that runs Linux or macOS sleeps, so a report from before
 the sleep would read as seconds old hours later. The ages a start or a print stop rests on are
-therefore measured by `real_time.RealTime`, the longest that any of three clocks shows:
+therefore measured by `Clock::since` (`ports.rs`), the longest that any of three clocks shows:
 
 | Clock | In a sleep (by the systems' documentation) |
 |---|---|
-| The connector's own, `time.monotonic` | Linux and macOS: stands still. Windows: goes on |
-| The one that counts sleep, `real_time.counts_sleep()` | Linux, `CLOCK_BOOTTIME`, and macOS, `CLOCK_MONOTONIC`: goes on. Windows: none, and none needed |
+| The connector's own, `Clock::now` | Linux and macOS: stands still. Windows: goes on |
+| The one that counts sleep, `Clock::counting` | Linux, `CLOCK_BOOTTIME`, and macOS, `CLOCK_MONOTONIC`: goes on. Windows: none, and none needed |
 | The wall clock | Goes on, and anyone may set it: it counts only when it is more than `WALL_STEP_S` (5 s) ahead of the connector's own, so a time server's small correction ages nothing, and one put back makes nothing younger |
 
 Measured so: the printer's report (`report_age_s`, for every whole, fresh picture); the start
 gate's yes, and the report once more, right before the start command; the main loop's last look
-at the printer, on which a print stop rests (`print_sighting.SIGHT_SECONDS`, 15 s), and the
-watch a print stop names, broken by two minutes with no look (`WATCH_GAP_SECONDS`); and the
+at the printer, on which a print stop rests (`SIGHT_S` of `print_sighting.rs`, 15 s), and the
+watch a print stop names, broken by two minutes with no look (`WATCH_GAP_S`); and the
 start wait's last look: a gap of two minutes there means that the connector could not watch, so
 an end of our print found after the sleep counts as below. The times that only settle a hold
 stay on the connector's own clock: a sleep makes those waits longer, never shorter. Tests:
-`connector/tests/test_connector_computer_sleep.py`.
+`connector-rust/src/run_loop/tests/sleeps.rs`.
 
 **The printer is free** only on a whole, fresh picture whose main state positively means
 no print: `IDLE`, or the previous print's end (`FINISH`, `FAILED`, `IDLE` with an error
@@ -1341,7 +1139,7 @@ printer until the evidence settles what became of the first:
 - the print is **seen going**: a whole, fresh picture names our file under a going or
   waiting state (`PREPARE`, `RUNNING`, `PAUSE`). The delivery job is acknowledged and
   followed;
-- or `START_SETTLE_SECONDS` of whole, fresh pictures after the command show no print of
+- or `start_settle_seconds` of whole, fresh pictures after the command show no print of
   ours (idle, another file, or an end that is not ours by the rule below). The job ends
   `delivery.start_timeout` ("the printer did not show the print as started"), or
   `delivery.start_other_file` when the printer was printing another file;
@@ -1349,23 +1147,23 @@ printer until the evidence settles what became of the first:
 
 Time without a whole, fresh picture is not counted, and neither is time nobody watched
 the printer: a hold counts the time between two looks only when they are at most
-`FRESH_REPORT_SECONDS` apart, so the gap between one delivery job that stopped waiting
+`FRESH_REPORT_S` apart, so the gap between one delivery job that stopped waiting
 (its caller stopped following it) and the next is never counted, whatever the printer
 did meanwhile. The time the start wait spends asking the relay whether it still holds
-the job (every `HOLD_CHECK_SECONDS`, up to the relay client's 20 s timeout) is watched
+the job (every `hold_check_seconds`, up to the relay client's 20 s timeout) is watched
 time: it is left out of that 15 s limit, so a slow relay does not slow the count. A
 printer that is slow to show the
-print gets, after `START_SLOW_SECONDS`, the non-final stage `start_not_shown` ("The
+print gets, after `start_slow_seconds`, the non-final stage `start_not_shown` ("The
 printer has the file and has not shown the print yet") with `waited_s`. A delivery job
 that arrives while an earlier start still holds the printer waits in
-`waiting_for_earlier_print`; if the hold has not settled within `PRINTER_WAIT_SECONDS`
+`waiting_for_earlier_print`; if the hold has not settled within `printer_wait_seconds`
 it ends unstarted with `delivery.earlier_start_unsettled` (or, when the printer did not
 answer at all in that time, `delivery.printer_unreachable_at_start`). The hold outlives the
 job that made it (a caller that stopped following it, a relay that dropped it), and it
 outlives the connector and the relay, alone or together:
 
 - **The note in the connector's home.** Before it sends a start command the connector writes
-  `start.json` in its home (`start_record.py`): the printer's serial, the job id, the
+  `start.json` in its home (`start_record.rs`): the printer's serial, the job id, the
   file's name on the printer, and `sending`; once the command has gone (or raised on its
   way) it rewrites it as `sent`; when the evidence settles the hold it removes it. Each
   write goes whole to a temporary file, is flushed to the disk and renamed over the old
@@ -1374,7 +1172,7 @@ outlives the connector and the relay, alone or together:
   evidence settles it; its time counts from the first picture it watches after the
   restart (never from the note's own clock time, because the connector's computer's clock may be
   wrong), unless the relay gives the gate's age. A note that is there but cannot be read
-  or understood holds the printer too, until `START_SETTLE_SECONDS` of whole, fresh
+  or understood holds the printer too, until `start_settle_seconds` of whole, fresh
   pictures show no print going on, or a print going settles it, unless the relay names
   the start (below). A note about another printer (the connector was paired again since) is
   set aside. A note that cannot be written means no start command: the file is removed
@@ -1395,7 +1193,7 @@ outlives the connector and the relay, alone or together:
   (its delivery job `done`), `previous_start` carries `ended: true`, and the connector holds
   nothing for it, dropping a hold its note rebuilt, so that a connector restarted during a
   print that then finished does not hold the next send for minutes. That is so once the start
-  is `START_SETTLE_SECONDS` old. A younger one holds the printer whatever the relay says, since
+  is `start_settle_seconds` old. A younger one holds the printer whatever the relay says, since
   the end it read may have been left over from the print before. A print that truly ended
   sooner than that, with the connector restarted since, therefore keeps the next send in
   `waiting_for_earlier_print` until its start is five minutes old; a cancel still ends it.
@@ -1404,7 +1202,7 @@ While a job waits for an earlier start, its stage is `waiting_for_earlier_print`
 for the printer to show that no earlier print is about to start": true of a start known to
 have gone, of one that may have gone, and of the start an unreadable note stood for. It
 stays in that stage while the printer's last whole, fresh picture is at most
-`HELD_WORD_SECONDS` (*proposed*: 60 s) old, so that a printer reporting every twenty
+`held_word_seconds` (*proposed*: 60 s) old, so that a printer reporting every twenty
 seconds does not flip it to `waiting_for_printer` and back; quieter than that, the stage is
 `waiting_for_printer`.
 
@@ -1421,19 +1219,19 @@ when one of these is true:
 
 - the print was seen going after the start command (then the relay follows it, and the
   end comes from the printer's report as usual);
-- the command is at least `LEFTOVER_END_SECONDS` old (no print ends sooner, and a
+- the command is at least `leftover_end_seconds` old (no print ends sooner, and a
   left-over is seen in the first moments) and the main state changed after the command:
   the connector's last picture before the command had another main state, or one of its
   pictures since did, so the end arrived after the start, not before it;
 - the connector could not watch continuously since the command, so it cannot tell a
   left-over from a real end: it did not send the command (a restarted connector; the relay
   sends `start_granted_age_s`, the gate's age) or it had no whole, fresh picture for
-  `LEFTOVER_END_SECONDS` after it. Then the end counts once the command is
-  `START_SETTLE_SECONDS` old, the same time after which a printer that has not shown the
+  `leftover_end_seconds` after it. Then the end counts once the command is
+  `start_settle_seconds` old, the same time after which a printer that has not shown the
   print is taken not to have started it: a real end is found, never waited on for ever.
 
 Otherwise it is the previous print's end with our name already on it: "not showing our
-print yet", counted towards `START_SETTLE_SECONDS` like any other picture without our
+print yet", counted towards `start_settle_seconds` like any other picture without our
 print. The relay holds to the same rule: it moves a job to `printing` on its own only when
 the printer's report names the file under a going state; an end is taken from the
 connector's acknowledgement. A delivery job the relay took up after a restart, its start
@@ -1451,14 +1249,14 @@ real printer measures.
 
 1. **A connector that could not watch takes a left-over end, shown long enough, for this
    print's end.** A connector restarted just after the start command, or one that had no
-   whole, fresh picture for 2 minutes (`LEFTOVER_END_SECONDS`) after it, cannot tell the
+   whole, fresh picture for 2 minutes (`leftover_end_seconds`) after it, cannot tell the
    previous print's `FINISH` (or `FAILED`) under our file's name from our own print's end:
    the fields it reads are the same. It takes such an end once the command is 5 minutes
-   (`START_SETTLE_SECONDS`) old. If the printer keeps the previous print's end under the
+   (`start_settle_seconds`) old. If the printer keeps the previous print's end under the
    new name for longer than that and only then starts the file, the job ends `done` (or
    `delivery.printer_error_at_start`) for a print that has not begun, the printer counts as
    free, and a resend sends a second start command while the first is pending.
-2. **A printer slower than 5 minutes (`START_SETTLE_SECONDS`) to show a print it accepted
+2. **A printer slower than 5 minutes (`start_settle_seconds`) to show a print it accepted
    is taken not to have started it.** The job ends `delivery.start_timeout` (whose remedy
    says to look at the printer first, because the part may be printing, and if it is not,
    to check that LAN Only Mode and Developer Mode are on), the printer
@@ -1475,18 +1273,21 @@ clear.
 
 #### The settings
 
-| Setting (`run_loop.py`) | Default | What it bounds |
+The connector's, each a field of `Timing` (`connector-rust/src/timing.rs`) but the first, which is in
+`printer_values.rs`. One with an option is set by `run`'s option of its name for the suites.
+
+| Setting | Default | What it bounds |
 |---|---|---|
-| `FRESH_REPORT_SECONDS` | 15 s | The oldest picture that counts as the printer's word |
-| `REPORT_REQUEST_SECONDS` | 10 s | How often the printer is asked for a whole report while the picture is not whole and fresh |
-| `PRINTER_WAIT_SECONDS` | 10 min | The wait for a free printer, before the gate, before the job ends unstarted |
-| `PRINTER_POLL_SECONDS` | 5 s | How often that wait looks at the printer again |
-| `GATE_WAIT_SECONDS` | 10 min | How long a start gate that cannot be reached is asked again before the job ends unstarted |
-| `START_SLOW_SECONDS` | 60 s | After the command, when the stage becomes `start_not_shown` |
-| `START_SETTLE_SECONDS` | 5 min | Whole, fresh pictures without our print after the command, before "did not start" and before the printer is free for another start |
-| `LEFTOVER_END_SECONDS` | 2 min | How old a start command must be before an end naming our file, never seen going, can count at all; and how long without a whole, fresh picture makes the connector one that could not watch |
-| `START_POLL_SECONDS` | 2 s | How often the wait after the start command looks at the printer; `run --start-poll-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.02 s), the default unchanged |
-| `HOLD_CHECK_SECONDS` | 30 s | How often that wait asks the relay whether it still holds the job |
+| `FRESH_REPORT_S` | 15 s | The oldest picture that counts as the printer's word |
+| `report_request_seconds` | 10 s | How often the printer is asked for a whole report while the picture is not whole and fresh |
+| `printer_wait_seconds` | 10 min | The wait for a free printer, before the gate, before the job ends unstarted |
+| `printer_poll_seconds` | 5 s | How often that wait looks at the printer again |
+| `gate_wait_seconds` | 10 min | How long a start gate that cannot be reached is asked again before the job ends unstarted |
+| `start_slow_seconds` | 60 s | After the command, when the stage becomes `start_not_shown` |
+| `start_settle_seconds` | 5 min | Whole, fresh pictures without our print after the command, before "did not start" and before the printer is free for another start |
+| `leftover_end_seconds` | 2 min | How old a start command must be before an end naming our file, never seen going, can count at all; and how long without a whole, fresh picture makes the connector one that could not watch |
+| `start_poll_seconds` | 2 s | How often the wait after the start command looks at the printer (`run --start-poll-seconds`) |
+| `hold_check_seconds` | 30 s | How often that wait asks the relay whether it still holds the job |
 
 Every figure is a guess until the real H2S is timed; the
 [hardware checklist](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm)
@@ -1494,22 +1295,22 @@ asks for the measurements that set them. Every other time limit of printer deliv
 
 | Setting | Where | Default | What it bounds |
 |---|---|---|---|
-| `SYNC_INTERVAL` | `run_loop.py` | 5 s | The connector's sync when nothing changes, with a relay that does not say it holds, and for an idle connector with no runner for a held sync |
-| `PROGRESS_SYNC_SECONDS` | `run_loop.py` | 1 s | With a relay that does not hold, the quickest sync while a job's progress moves |
-| `SYNC_TAKING_SECONDS` | `run_loop.py` | 1 s | With a relay that holds, the sync while the connector takes a delivery job; `run --sync-taking-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
-| `SYNC_PRINTING_SECONDS` | `run_loop.py` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print; `run --sync-printing-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
-| `RESTART_JITTER_SECONDS` | `run_loop.py` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping; `run --restart-jitter-seconds SECONDS` (zero or more) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default unchanged |
-| `TICK_SECONDS` | `run_loop.py` | 1 s | The run loop's sleep between two looks at the printer and at the relay's answers, and the longest piece of a delivery job's wait; `run --tick-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine (the joined suite gives 0.02 s), the default unchanged |
-| `RelayClient.HELD_SYNC_TIMEOUT` | `relay_client.py` | 75 s | How long a held sync waits for its answer |
+| `sync_seconds` | `timing.rs` | 5 s | The connector's sync when nothing changes, with a relay that does not say it holds, and for an idle connector with no runner for a held sync |
+| `progress_sync_seconds` | `timing.rs` | 1 s | With a relay that does not hold, the quickest sync while a job's progress moves |
+| `sync_taking_seconds` | `timing.rs` | 1 s | With a relay that holds, the sync while the connector takes a delivery job (`run --sync-taking-seconds`) |
+| `sync_printing_seconds` | `timing.rs` | 10 s | With a relay that holds, the sync while the printer prints or holds a paused print (`run --sync-printing-seconds`) |
+| `restart_jitter_seconds` | `timing.rs` | 10 s | The longest random wait before the next sync after a relay answered that it is stopping (`run --restart-jitter-seconds`) |
+| `tick_seconds` | `timing.rs` | 1 s | The run loop's sleep between two looks at the printer and at the relay's answers, and the longest piece of a delivery job's wait (`run --tick-seconds`) |
+| `held_sync_seconds` | `timing.rs` | 75 s | How long a held sync waits for its answer |
 | `RelaySettings.held_wait_s` | `contract.py` | 55 s | How long the relay holds an idle connector's sync that asks to be held |
-| `EXCHANGE_INTERVAL` | `run_loop.py` | 6 s | How often the connector asks to trade its pairing code for a token, the fastest the relay's ten offers a minute from one address allows; a `429` is waited out for its `Retry-After`. Every person's connector offers every six seconds: `run --pairing-offer-seconds SECONDS` (above zero) replaces it for one run, a setting for tests on one machine that `--help` does not show (the joined suite gives 0.05 s, with the relay's ten offers a minute from one address raised by the front server's `PENGUIN_RELAY_RATE_LIMITS`) |
-| `FIRST_WAIT_S`, `RATIO`, `CEILING_S`, `SPREAD` | `retrying.py` | 1 s, 1.414, 60 s, a tenth | The first wait after a failure, the growth of each wait after it, the longest wait and each wait's random spread either way ([Retrying](#retrying)); `run --retry-seconds SECONDS` (above zero) replaces the first wait of the run loop's retries for one run, a setting for tests on one machine (the joined suite gives 0.05 s), the default, the ratio and the ceiling unchanged |
-| `LOG_EVERY`, `IDLE_LOG_EVERY` | `run_loop.py` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
+| `pairing_offer_seconds` | `timing.rs` | 6 s | How often the connector asks to trade its pairing code for a token, the fastest the relay's ten offers a minute from one address allows; a `429` is waited out for its `Retry-After`. The joined suite gives `run --pairing-offer-seconds 0.05`, with the relay's ten offers a minute from one address raised by the front server's `PENGUIN_RELAY_RATE_LIMITS` |
+| `FIRST_WAIT_S`, `CEILING_S`, `SPREAD` | `retrying.rs` | 1 s, 60 s, a tenth | The first wait after a failure, the longest wait and each wait's random spread either way ([Retrying](#retrying)); `run --retry-seconds` replaces the first wait of the run loop's retries |
+| `log_every_seconds`, `idle_log_every_seconds` | `timing.rs` | 1 min, 10 min | How often the connector repeats a waiting line, and its idle line |
 | `STALE_AFTER_SECONDS` | `deliveries.py` | 40 s | A connector not heard for longer than this makes the report stale; the default of `RelaySettings.stale_after_s`, which the front server sets only when its `PENGUIN_RELAY_STALE_AFTER_S` is given |
 | `PRINTER_QUIET_SECONDS` | `deliveries.py` | 60 s | A printer silent this long, past the gate, makes the report stale |
 | `END_SETTLE_SECONDS` | `deliveries.py` | 15 s | A print shown ended other than finished, with no sign of a stop, is held this long for a cancelling code that comes after the end ([How a print ended](#how-a-print-ended)); the default of `RelaySettings.end_settle_s`, which the front server never sets |
 | `PRINT_VANISH_SECONDS` | `deliveries.py` | 2 min | Reports of the print not under way, before `delivery.print_vanished` |
-| `RESTORED_VANISH_SECONDS` | `deliveries.py` | 5 min | The same, for a print taken up from its record after a restart, its start command said sent, until this process has seen it under way: the printer has the connector's `START_SETTLE_SECONDS` to show a print whose command went just before the restart |
+| `RESTORED_VANISH_SECONDS` | `deliveries.py` | 5 min | The same, for a print taken up from its record after a restart, its start command said sent, until this process has seen it under way: the printer has the connector's `start_settle_seconds` to show a print whose command went just before the restart |
 | `OUTCOME_UNKNOWN_AFTER_SECONDS` | `deliveries.py` | 24 h | Continuous staleness past the gate, before `delivery.outcome_unknown` |
 | `FINAL_TTL_SECONDS` | `deliveries.py` | 24 h | How long the engine keeps a final report in memory (the record keeps it a day after the end, `record_keep_s`) |
 | `STATUS_ONLINE_SECONDS` | `relay.py` | 2 min | A printer status older than this refuses a send in the engine (the Relay says `delivery.connector_silent` from `online_s` first) |
@@ -1535,28 +1336,27 @@ The design of Sun 2026-12-06 sets one policy for retrying in every part of Pengu
 ([its section "Retrying: one policy"](../docs/specs/2026-12-06-phase-4-after-first-use-design.md#retrying-one-policy)).
 A **retry** is a request made again because it failed; a poll of a healthy thing on a timer
 (a tick, a sync on its rhythm, the pairing offer) is not one. The connector's figures are in
-one module, `retrying.py`, and nowhere else:
+one module, `retrying.rs`, and nowhere else:
 
 | Name | Value | What it is |
 |---|---|---|
 | `FIRST_WAIT_S` | 1 s | The wait after a request's first failure |
-| `RATIO` | 1.414 (the square root of two) | Each wait is the one before it times this, so the waits double every second failure |
+| The growth | The square root of two | Each wait is the one before it times this, so the waits double every second failure |
 | `CEILING_S` | 60 s | The longest wait; from there a retry every 60 s |
-| `SPREAD` | 0.1 | Each wait lengthened or shortened by up to this share of itself, at a draw from the injected random source (`spread(wait, draw)`: a draw of 0 shortens by a tenth, 0.5 leaves the wait as it is, 1 lengthens by a tenth) |
-| `MOST_ATTEMPTS_A_MINUTE` | 12 | The most attempts one failing request may make in any 60 s |
+| `SPREAD` | 0.1 | Each wait lengthened or shortened by up to this share of itself, drawn at random |
 
-`next_wait(wait)` gives the wait after the next failure, so the waits are 1, 1.414, 2, 2.83,
+The waits are 1, 1.414, 2, 2.83,
 4, 5.66, 8, 11.3, 16, 22.6, 32, 45.3, then 60 s for ever. One failing request makes at most
 ten attempts in any 60 s, with every draw at its shortest; at the ceiling, two at most.
 
 | Retry | Where | Ends |
 |---|---|---|
-| The run loop's requests of the relay: the sync (held or not), the pairing offer, progress (`_fail`, `backoff`, `backoff_until`) | `run_loop.py` | Never; a success starts the waits again from the first |
-| An acknowledgement the relay did not receive (`pending_acks`, its `wait` and `due`) | `run_loop.py` | When the relay answers, or the connector is unpaired |
-| Telemetry's requests (`_wait_after_failure`) | `telemetry.py` | Never; an accepted request starts the waits again from `FIRST_WAIT_S` and the next request is `EVERY_S` (10 s) later |
-| The download of the sliced file (`_fetch_wait`) | `run_loop.py` | Three answered failures (`DOWNLOAD_ATTEMPTS`), or ten minutes with no answer (`GATE_WAIT_SECONDS`) |
-| The upload to the printer | `run_loop.py` | Three attempts (`UPLOAD_ATTEMPTS`) |
-| The start gate (`_gate`) | `run_loop.py` | Ten minutes with no answer (`GATE_WAIT_SECONDS`) |
+| The run loop's requests of the relay: the sync (held or not), the pairing offer, progress | `run_loop.rs` | Never; a success starts the waits again from the first |
+| An acknowledgement the relay did not receive | `run_loop.rs` | When the relay answers, or the connector is unpaired |
+| Telemetry's requests | `telemetry.rs` | Never; an accepted request starts the waits again from `FIRST_WAIT_S` and the next request is `EVERY_S` (10 s) later |
+| The download of the sliced file | `job.rs` | Three answered failures (`DOWNLOAD_ATTEMPTS`), or ten minutes with no answer (`gate_wait_seconds`) |
+| The upload to the printer | `job.rs` | Three attempts (`UPLOAD_ATTEMPTS`) |
+| The start gate | `job.rs` | Ten minutes with no answer (`gate_wait_seconds`) |
 
 The run loop's retries start from `retry_seconds` (`run --retry-seconds`, `FIRST_WAIT_S` by
 default); telemetry's from `FIRST_WAIT_S` always. A retry's wait never brings forward what
@@ -1564,10 +1364,8 @@ keeps a rhythm of its own: the pairing offer is made at most every `EXCHANGE_INT
 (6 s), and a relay that does not hold is synced at most every `SYNC_INTERVAL` (5 s) when
 nothing changes. A `429` is waited out for its `Retry-After` and grows no wait.
 
-The printer's connection is not one of these: the printer library's MQTT client (paho-mqtt
-2.2.0) reconnects by itself, from a wait of 1 s doubling to 120 s, its defaults
-(`_reconnect_min_delay`, `_reconnect_max_delay`, unset here), with no spread and no end;
-`printer.py` only reads that delay to report it.
+The printer's connection is not one of these: after a try that failed it is made again from a wait
+of 1 s doubling to 120 s (`FIRST_RECONNECT_S`, `MOST_RECONNECT_S`), with no spread and no end.
 
 **The relay's limits hold.** One failing request makes at most ten attempts in any minute:
 under the 120 syncs, the 60 of the start gate, the acknowledgement and the ping together
@@ -1575,16 +1373,12 @@ under the 120 syncs, the 60 of the start gate, the acknowledgement and the ping 
 The pairing offer stays at one every six seconds, ten a minute, the relay's count for one
 address. Telemetry, sent every 10 s while accepted and retried from 1 s once it fails,
 makes at most eleven requests in any minute, under the relay's twelve for one connector;
-the test runs the real `Telemetry` against the relay's own `RateLimiter` and none is
-refused (`tests/test_retrying_within_the_relays_limits.py`).
+a connector of the harness that
+nothing answers is counted against the relay's figures
+(`tests/test_retrying_within_the_relays_limits.py`).
 
-Required tests: the sequence to 60 and on, the spread at its two ends and its middle, and at
-most 12 attempts in any 60 s whatever the draws (`test_connector_retrying.py`); the sync's
-waits to the ceiling with no end, a success starting them again, the offer kept at six
-seconds, `--retry-seconds` replacing the first wait (`test_connector_run_loop.py`); the
-acknowledgement's waits to the ceiling with no end, the download's, the upload's and the
-start gate's waits (`test_connector_job_flow.py`); telemetry's first two waits
-(`test_connector_telemetry.py`); and the relay's limits above.
+The sequence, the spread and each request's waits are held by the connector's own tests
+(`retrying.rs`, `telemetry.rs`, `connector-rust/src/run_loop/tests/`).
 
 An acknowledgement the relay did not receive is queued and sent again with these waits
 until the relay answers. A `404` is final only
@@ -1597,9 +1391,8 @@ retried, at the acknowledgement, the start gate and the pairing exchange alike.
 **The connector reads of the printer's report only its main state** (`gcode_state`), for
 its own three rules: the start gate (whether a print is going when a job arrives and just
 before its start), the hold of a start ([How a start is decided](#how-a-start-is-decided))
-and whether the printer is free for a send. `PRINTER_VALUES` in
-`connector/penguin_delivery_connector/printer.py` is the one table, from each main state to
-its class; a test checks that the table below names each. Nothing else moves a class: not
+and whether the printer is free for a send. `state_of` in
+`connector-rust/src/printer_link.rs` is the one table, from each main state to its class. Nothing else moves a class: not
 the stage (`stg_cur`), not an error of the print (`print_error`), not a health report
 (`hms`) of any level. An idle printer is idle whatever stands on its screen, and a paused
 print is paused whatever paused it. What a fault weighs, whether a print waits for a
@@ -1617,7 +1410,7 @@ stage's number and the figures as numbers (`stage_code`, `percent`, `remaining_m
 | `PAUSE` | `paused` | waiting (never an end) |
 | `FINISH` | `finished` | ended well |
 | `FAILED` | `error` | ended badly |
-| `UNKNOWN` | `unrecognised` | unrecognised as a whole (the library's own placeholder) |
+| `UNKNOWN` | `unrecognised` | unrecognised as a whole |
 | a value not listed | `unrecognised` | unrecognised as a whole (the raw value is kept in `unrecognised`) |
 | missing, `null` or empty | `unrecognised` | unrecognised as a whole, whatever else the document says (`unrecognised` says "no main state (gcode_state) reported yet"); never free, and the connector asks for a whole report and waits |
 
@@ -1650,27 +1443,25 @@ evidence for support, may still hold it.
 ### The printer's report
 
 The connector passes on the printer's `print` object in every sync as `printer_report`,
-merged from the printer's messages by its own merge (`printer_report.Merged`, in
-`connector/penguin_delivery_connector/printer_report.py`): each message's `print` object
+merged from the printer's messages by its own merge (`connector-rust/src/printer_report.rs`): each message's `print` object
 merged in, objects key by key at every depth, lists replaced whole, anything that is not a
 JSON object with an object `print` passed over, NaN and the infinities kept as `null`, and
 the merge started again at each connection to the printer. The merge is the connector's
 because the relay sees only what a sync carries and the printer's messages can be turned
-off, and because the printer library merges one level deep, which loses the list of AMS
+off, and because a merge of one level would lose the list of AMS
 units when a message carries part of `ams`. *Believed, not yet seen from the H2S:* that a
 message carries part of `ams` (only `tray_now`, say), the spec's table "What is not yet
 seen from the H2S"; the merge keeps whatever arrives, so either form needs no change here.
 Seen Sun 2026-12-13: every status report of an AMS print carried `ams` whole; a partial `ams`
 still believed.
 
-The report is passed whole up to `printer_report.LIMIT`, 49,152 bytes as the relay client
-sends it, with `printer_report_cut: false`; past it, only the contract's keep list
-(`printer_report.KEEP`), with `printer_report_cut: true`, and a kept key that alone would
+The report is passed whole up to 49,152 bytes as the relay client
+sends it, with `printer_report_cut: false`; past it, only the contract's keep list, with `printer_report_cut: true`, and a kept key that alone would
 take the report past the bound, or that cannot be written as JSON, is left out too, so the
 sync always goes. A cut is said once in the log file and in telemetry
 (`printer_report_cut`, with the whole report's size in `bytes`), and again only after a
 report has fitted. With no word from the printer (`state` `unreachable`) the report is
-`null`. A library with no message hook (a stand-in) passes on the library's own report.
+`null`.
 *Believed:* how large the H2S's merged report is; T9.0 of the plan writes it down from the
 log. The connector lists the ability `fault_codes`.
 
@@ -1879,8 +1670,9 @@ that the status's verdict and the send's refusal are the same answer.
   variant `build_plate`, for a connector heard from that does not list `build_plate`. The word goes into the job
   (`claim_job`) and into the record's `needs`, from which a restart restores it, and `wire_job` gives it only to a
   connector that lists the ability. Textured PEI is named in none of them, so any connector prints it. Each connector writes the word as the start's
-  `bed_type` (`printer.start_message`; `printer_values.rs`, `TEXTURED_PEI` when the job names none). Tests: `test_relay_build_plate.py`,
-  `test_start_message.py`, `test_connector_filament_source.py`, and the Rust `run_loop/tests/jobs.rs`.
+  `bed_type` (`TEXTURED_PEI` of `printer_values.rs`
+  when the job names none). Tests: `test_relay_build_plate.py`, and the connector's own in `printer_values.rs`
+  and `run_loop/tests/jobs.rs`.
 - *A printer that draws from another source,* `source_used`: once the start was sent and the
   printer's stage is `printing` or a layer is printed, the loaded source the report shows is
   compared with the one named; when they differ, one `filament_source_not_used` line
@@ -2110,13 +1902,10 @@ any other model, or none, falls back to the serial's first three characters, upp
 
 The connector's half (unit 2N, Thu 2026-12-17, shipped Sat 2026-12-19;
 [the details](../docs/specs/2026-12-15-other-bambu-models-design-details.md#one-reading-for-every-model-the-connector)).
-*Tests:* `connector/tests/test_connector_merge_by_model.py`,
-`test_connector_merge_properties.py` (marked `properties`),
-`test_connector_whole_report_gate.py`, `test_connector_before_start.py`,
-`test_start_message.py`, and against the simulated printer
-`simulator/tests/test_simulated_other_models.py`.
+*Tests:* those of `printer_report.rs`, `printer_link.rs` and `printer_values.rs`, and the simulated
+printer's `simulator/tests/test_simulated_other_models.py`.
 
-**The merge** (`printer_report.Merged.take`):
+**The merge** (`printer_report.rs`):
 
 1. `push_status` with `msg` 0 replaces the held report.
 2. `push_status` with `msg` 1 is merged: objects key by key at every depth; a list whose
@@ -2124,46 +1913,40 @@ The connector's half (unit 2N, Thu 2026-12-17, shipped Sat 2026-12-19;
    replaces whole (`hms` among them).
 3. No `msg`: replaces when it carries the main state; otherwise merged as in 2.
 4. A `msg` 1 with no whole report since the connection began is merged, and a whole report
-   is asked for (`ask_whole`).
+   is asked for.
 5. A command's answer merges as before; a `msg` of another value is merged and noted once a
    connection (the note `printer_report_form`).
 
-The report cut's keep list (`printer_report.KEEP`) holds `fun`, `home_flag` and `aux` after
+The report cut's keep list holds `fun`, `home_flag` and `aux` after
 `reason`, for the relay's card and signing readings.
 
-**The gate** (`printer.WholeReportGate`): every request for the printer's whole report
-(`pushall`) goes through one gate per printer: the run loop's waits (`request_report`,
-`whole_report`), the connection's own request, rule 4's ask, the connection check's, and the
-printer library's own request, whose `pushall` is replaced on its client by a held request
-(its `pushall_aggressive` set off). The gap is `--whole-report-seconds` (300,
-`WHOLE_REPORT_SECONDS`, hidden from `--help`) until a sync answer names the printer's family,
+**The gate** (`WholeReportGate` in `printer_link.rs`): every request for the printer's whole report
+(`pushall`) goes through one gate per printer: the run loop's waits, the connection's own request
+and rule 4's ask. The gap is `--whole-report-seconds` (300, `whole_report_seconds`, hidden from `--help`) until a sync answer names the printer's family,
 then the smaller of the family's `whole_report_every_s` and that setting, so the joined
 suite's small value holds for every family; a family named `null` returns it to the setting
-(`PrinterLink.take_family`, called at each answer naming the printer). A held request is
-never dropped; many become one. Requests from the library's thread are published without
-waiting; the library's own is sent at the connector's next tick. The connection check, run by
-`status` in a process of its own, has a gate of its own that lets its one request go at once.
+(`PrinterLink::take_family`, called at each answer naming the printer). A held request is
+never dropped; many become one. The connection check asks once, at once, on a connection of its own.
 One request does not wait for the gap: the one before a start, below. It goes at once, the gap
 begins anew at it, and a held request is taken as this one.
 
-**Before the start** (`PrinterLink.before_start(job)`, asked once by the run loop after the
+**Before the start** (`PrinterLink::before_start`, asked once by the run loop after the
 upload and before the start gate, in the stage `waiting_for_printer`): for a printer whose
 family reports `changes`, or is named `null`, one whole report is asked, once and at once
-whatever the time since the last (with no connection, as soon as there is one), and the job waits, looking every second, at most `BEFORE_START_WAIT_SECONDS` (600, equal to
-`PRINTER_WAIT_SECONDS`), for a report with the main state that arrived after the request. None:
+whatever the time since the last (with no connection, as soon as there is one), and the job waits, looking every second, at most `printer_wait_seconds` (600), for a report with the main state that arrived after the request. None:
 the job ends unstarted with `delivery.printer_unreachable_at_start` (without minutes). The
-chosen source is checked against it (`printer.source_refusal`): a slot shown empty is
+chosen source is checked against it (`source_refusal`): a slot shown empty is
 `delivery.filament_source_empty`, a slot not listed `delivery.filament_source_gone`. A refusal
 removes the file and ends the job unstarted. A link never told its family (a relay without
 `several_printers`, or the H2S's family) is ready at once. A cancel, or a stop of the
 connector, ends the wait at its next look: the file is removed, and the job ends cancelled or,
 at a stop, is left for the next run.
 
-**The start** is the connector's own message on the library's command topic, as the stop is
-(`printer.start_message`): field for field the start the H2S took on Sat 2026-12-05 (its echo
-in the scenario `first_print_at_the_h2s`), `sequence_id` `START_SEQUENCE_ID` ("10000000"),
+**The start** is the connector's message on the printer's command topic, as the stop is
+(`printer_values::message`): field for field the start the H2S took on Sat 2026-12-05 (its echo
+in the scenario `first_print_at_the_h2s`), `sequence_id` `START_SEQUENCE` ("10000000"),
 but `url`, `ftp:///<name>` for `start_address` `store` (seen) and `file:///sdcard/<name>` for
-`sdcard` (claim). It is published at QoS 0; one not sent within 5 s raises, and the printer's
+`sdcard` (claim). It is published at QoS 0; when it is not sent within 5 s, the printer's
 report then decides. Its answer is kept for the job whose name it carried, only string
 `result` and `reason`, each cut to 80 characters, and passed on in the acknowledgement as
 `start_answer`.
@@ -2174,8 +1957,7 @@ folder holding `..`, `\` or `:` is not followed. The upload, the listing that ch
 the removal of printed files all use it.
 
 **The notes for a believed model** (the family's standing `believed`), each a `note` report at
-level `info`, never `warning` or `error`, so Sentry's routing sends none, sent through
-`PrinterLink.on_note`: `believed_model_answer` (the model question's answer whole, held until
+level `info`, never `warning` or `error`, so Sentry's routing sends none: `believed_model_answer` (the model question's answer whole, held until
 the family says `believed`, once for each answer), `believed_model_start` (the start as
 published, with its `url`), `believed_model_start_answer`, and `believed_model_listing` (of the
 listing after the upload, only the line of the file just sent). The access code is replaced by
@@ -2196,7 +1978,7 @@ sync names the serial, so a disagreement reaches no page and no line.
 Built Tue 2026-12-29 from [its design's details](../docs/specs/2026-12-29-prusa-printers-design-details.md).
 Implements [A Prusa printer](README.md#a-prusa-printer). Contracts: "Prusa printers" in
 [the connector and the relay](../contracts/connector-relay.md) and in
-[the relay and its caller](../contracts/relay-caller.md). The Python connector has none of it.
+[the relay and its caller](../contracts/relay-caller.md). [The connector's part](connector-rust/README.md#a-prusa-printer) is on its own page.
 
 - **`relay/penguin_delivery_relay/kinds.py`**: the kind of a printer's record (`kind`, left out for a
   Bambu Lab one), the abilities `prusa_link` and `prusa_models` and which of them a model needs (`needs`), the word of `adds` (`adds_word`) and the report
@@ -2214,7 +1996,7 @@ Implements [A Prusa printer](README.md#a-prusa-printer). Contracts: "Prusa print
 - **The model a person chose stands** in the record; what the printer says of itself (`stated`, by the table `STATED`)
   is the printer object's `stated_model` and the line `prusa_stated`
   ([the design](../docs/specs/2026-12-29-prusa-filaments-and-models-models.md)).
-- **Two connectors as released**: `tests/test_released_rust_connector.py` runs the one of commit
+- **Two printer connectors as released**: `tests/test_released_rust_connector.py` runs the one of commit
   `3717e64c`, which knows no Prusa, and the one of `4be4975b`, which knows the MK3S+ alone, against the relay of
   now. Each is built once in a checkout, `make -C delivery released-connector COMMIT=3717e64c`.
 
@@ -2359,14 +2141,11 @@ The connector's own log file says what it is doing and what it is waiting for, a
 it looks like an error unless something failed; every line of it that no event names reaches
 the server as a `note` report, so the server's log folder tells a connector's story without
 its log file ([The connector's screen and its log file](#the-connectors-screen-and-its-log-file)).
-The printer library's log is taken over
-(see `printer.py`): its lines during an upload become the upload's evidence (the H2S's
-harmless `426` among them), and its warnings elsewhere become one plain line. Network
+Network
 failures are named in plain words ("PenguinSlicer closed the connection before answering (it
-may be restarting)"), and an idle connector notes so every ten minutes (`IDLE_LOG_EVERY`).
-Each `pair` and `status` sends the connection check's steps as `connection_checked` reports,
-with no token, so a pairing that fails is read from the log folder alone, the step that
-failed and the system named ([The connection check](#the-connection-check)).
+may be restarting)"), and an idle connector notes so every ten minutes (`idle_log_every_seconds`).
+Each `status` sends the connection check's steps as `connection_checked` reports,
+with no token, so the step that failed and the system are read from the log folder ([The connection check](#the-connection-check)).
 
 **Reading the printer messages in a log folder** (PR-3, T3.13): `scripts/printer_messages.py`,
 standard library only, tested in `tests/test_printer_messages_tool.py`.
@@ -2570,16 +2349,15 @@ state and each result.
 **Tests:** `relay/tests/test_relay_outage.py` (the snapshot's forms, the printer object,
 `test_offline_is_connector_offline_whatever_the_connector_sent_last`,
 `test_the_time_of_loss_survives_a_restart_of_the_relay`,
-`test_the_time_of_loss_for_each_kind_of_connector`, `test_the_name_stays_after_a_restart`,
+`test_the_time_of_loss_for_each_kind_of_outage`, `test_the_name_stays_after_a_restart`,
 `test_a_connector_of_before`, `test_the_incidents_snapshots`) and
 `relay/tests/test_relay_connection_change.py` (`test_each_state_of_a_change`,
 `test_a_connector_of_before`, `test_a_held_sync_is_answered_for_a_change`,
 `test_two_users`, `test_each_refusal`, `test_a_second_relay_that_never_held_the_change`,
 `test_no_count_of_rejections`, `test_the_access_code_is_in_no_line_record_or_answer`).
 
-**Both halves together** (`tests/`): `test_connection_change_together.py` runs the
-connector's real `RunLoop` and `Looking` (on `outage_fakes.FakeNetwork`, its login a fake
-status port) against the contract's `Relay` on one fake clock (`ChangeShop`):
+**Both halves together** (`tests/`): `test_connection_change_together.py` runs a
+connector of the harness (on `Network`, `tests/harness/network.py`) against the contract's `Relay` on one fake clock (`ChangeShop`):
 `test_each_result_reaches_the_printer_object` (each result of each value, the `pending`
 access code tried once the printer answers), `test_a_change_across_two_relays` (a deploy
 between Save and the next sync; the tab's resend with `id` and `entered_age_s` reaches the
@@ -2593,8 +2371,7 @@ that carried them). `test_abilities_together.py::test_a_connector_of_now_with_a_
 holds a connector of now against a relay without the three abilities, and
 `test_connector_relay_contract.py` the connector's sync bodies, the relay's sync answer and
 the five events to the contract's examples. `tests/secret_guard.py` notes the access code of
-every change, as the page's call hands it to the relay and as a sync answer hands it to a
-connector, so every test of the suite fails on a line that holds one.
+every change, as the page's call hands it to the relay, so every test of the suite fails on a line that holds one.
 
 ## Error reports
 
@@ -2680,20 +2457,20 @@ with the code kept in `detail`. Each code has a test that produces it on purpose
 | `delivery.job_not_picked_up` | Not collected within 3 min (`JOB_PENDING_TIMEOUT_SECONDS`) | yes |
 | `delivery.job_not_confirmed` | Collected, but the start gate was not asked within 15 min (`JOB_HANDED_OUT_TIMEOUT_SECONDS`); the gate is then shut, so it never started | yes |
 | `delivery.cancelled` | Cancelled before the start | yes |
-| `delivery.printer_unreachable_at_start` | No whole, fresh picture from the printer at all for ten minutes (`PRINTER_WAIT_SECONDS`) while the connector waited to go on (the printer unreachable, its status stream quiet, or no main state reported), or none at the one look after the start gate; never started | yes |
+| `delivery.printer_unreachable_at_start` | No whole, fresh picture from the printer at all for ten minutes (`printer_wait_seconds`) while the connector waited to go on (the printer unreachable, its status stream quiet, or no main state reported), or none at the one look after the start gate; never started | yes |
 | `delivery.printer_busy_at_start` | A fresh report showed a print going on when the job arrived, after the upload, or at the one look after the start gate (someone started another print before ours) | yes |
 | `delivery.printer_state_unrecognised_at_start` | A fresh report showed a main state this version does not know when the job arrived, after the upload or at the look after the gate; never started (the value in `detail`) | yes |
-| `delivery.earlier_start_unsettled` | An earlier start command still held the printer (it had not shown what became of it) for ten minutes (`PRINTER_WAIT_SECONDS`) while this job waited and the printer answered at least once, or at the look after the gate; never started. `detail` gives the seconds of whole, fresh reports the hold has counted and needs, and how long the printer answered during the wait | yes |
+| `delivery.earlier_start_unsettled` | An earlier start command still held the printer (it had not shown what became of it) for ten minutes (`printer_wait_seconds`) while this job waited and the printer answered at least once, or at the look after the gate; never started. `detail` gives the seconds of whole, fresh reports the hold has counted and needs, and how long the printer answered during the wait | yes |
 | `delivery.start_not_recorded` | Past the gate, the connector could not write its note of the start command (`start.json` in its home) to the disk, so it did not send the command; the file is removed from the printer | yes |
 | `delivery.printer_error_at_start` | After the start command, the printer named our file in an error state that is an end of this print (see [How a start is decided](#how-a-start-is-decided)) before it was seen going | yes |
 | `delivery.start_without_instance` | A start gate request that named no connector process (only a connector not of this version can send one): refused, nothing granted | no |
-| `delivery.download_failed` | Three downloads failed, or the relay could not be reached for ten minutes (`GATE_WAIT_SECONDS`) of fetching | yes |
+| `delivery.download_failed` | Three downloads failed, or the relay could not be reached for ten minutes (`gate_wait_seconds`) of fetching | yes |
 | `delivery.download_corrupt` | Three downloads arrived with the wrong length or checksum | yes |
 | `delivery.upload_failed` | Three uploads did not leave the whole file on the printer; the sentence says the printer's storage may be full, the remedy to check that it has room and that LAN Only Mode and Developer Mode are on. By the printer's own answer in the `detail` (`model_families.failure_variant`): `storage_full` for 452, 552 or "no space left"; `storage_card` for 451, 550 or 553 of a model that prints only from a storage card | yes |
 | `delivery.start_refused` | The printer refused the start command | yes |
-| `delivery.start_timeout` | Five minutes (`START_SETTLE_SECONDS`) of whole, fresh pictures after the start command never showed our print (time it was unreachable or quiet is not counted; an end left over from the previous print does not count as ours) | no |
+| `delivery.start_timeout` | Five minutes (`start_settle_seconds`) of whole, fresh pictures after the start command never showed our print (time it was unreachable or quiet is not counted; an end left over from the previous print does not count as ours) | no |
 | `delivery.start_other_file` | The same, and the printer was printing a different file (named) | no |
-| `delivery.job_failed` | Anything unexpected on the connector, the gate unreachable for ten minutes (`GATE_WAIT_SECONDS`), or an unknown code | yes |
+| `delivery.job_failed` | Anything unexpected on the connector, the gate unreachable for ten minutes (`gate_wait_seconds`), or an unknown code | yes |
 | `delivery.printer_refused_stop` | "The printer refused to stop the print.", "The print can be stopped on the printer's screen.": in a print stop's `error`, when the printer answered the stop message with a `result` other than `SUCCESS` ([The print stop](#the-print-stop)); the printer's `result` and `reason` in `detail` | yes |
 | `delivery.print_failed` | "The print failed.": the printer's own report says the print ended (`FAILED`) with no cancelling code, and it was not waiting for a person with a fault; its codes in `detail`, the fault in the final report's `printer_fault` (null when none). An error code while the print is paused or running is not this: it is the stage `waiting_for_person` | yes |
 | `delivery.print_ended_while_waiting` | "The print ended while the printer was waiting for someone.": the print ended while it waited for a person with a fault, and with no cancelling code (`where.stage` `waiting_for_person`); the fault in `printer_fault`. A print that ends with a cancelling code is no failure: it ends `cancelled` with `stopped_by` `{"kind": "printer"}` ([How a print ended](#how-a-print-ended)) | yes |
@@ -2709,8 +2486,7 @@ The six codes of the connection check (`delivery.check_unreachable`,
 `delivery.check_access_code`, `delivery.check_no_message`, `delivery.check_file_port`) are
 the connector's own and never reach a page; their sentences are in
 [The connection check](#the-connection-check), and each has a test that produces it on
-purpose (`connector/tests/test_connector_connection_check.py`, and against the simulated
-printer `simulator/tests/test_simulated_connection_check.py`).
+purpose (in `connector-rust/src/connection_check.rs`).
 
 No error report carries a meaning of the printer's code: the printer's own words for it are
 `printer_fault.message`, from the fault tables, and PenguinSlicer's own words beside them
@@ -3013,57 +2789,46 @@ when the connector can stop a print.
 `reason`), `print_stop_dropped` (`why`: the print finished first, the print ended, or a print
 stop of another print replaced it), and `stop_print` for the request.
 
-**Abilities.** Both halves list the same five, `fault_codes`, `filament_sources`,
-`print_stop`, `printer_messages` and `remove_files` (`abilities.RELAYS` and the connector's
-`abilities.OURS`, held equal by `tests/test_abilities_together.py`); the relay gives a print
+**Abilities.** The relay gives a print
 stop only to a connector that listed `print_stop` in its last request.
 
-**The connector's part** (`print_sighting.py`, `print_stop.py`, `printer.py`,
-`run_loop.py`). Each reason is the connector's because only it sees the printer:
+**The connector's part** (`print_sighting.rs`, `print_stop.rs`, `printer_link.rs`, `run_loop.rs`). Each reason is the connector's because only it sees the printer:
 
-- *Each unbroken watch has an id.* `Watch.id` is `w` and sixteen hexadecimal digits
-  (`secrets.token_hex`), new for each watch, so the same file printed again is another
-  watch; `Watch.job` is the delivery job's id its name carries. `started_by_us` maps a
+- *Each unbroken watch has an id.* `Watch`'s `id` is `w` and sixteen hexadecimal digits, new for each watch, so the same file printed again is another
+  watch; its `job` is the delivery job's id its name carries. `started_by_us` maps a
   delivery job this process sent the start command of to the first watch that showed it (the
   last 50, in memory only: a restarted connector has none). To a relay that lists
   `print_stop`, every sync body carries `watching` (`{"id", "job"}`, null when no print is
   going or waiting, or what is known is not whole and fresh) and `print_stops_sent`.
-- *The one message that stops a print.* `PrinterLink.stop()` publishes
-  `printer.stop_message(STOP_FORM, …)` on the library's command topic through its paho
-  client, waits up to `STOP_PUBLISH_LIMIT_S` (5 s) for it to leave, returns whether it was
-  published, and never raises. `STOP_FORM` is `"orca"`: `{"print": {"command": "stop",
-  "param": "", "sequence_id": "<n>"}}` at QoS 1, `n` a count from a random start between
-  `STOP_SEQUENCE_FROM` (10⁸) and twice it, so that it is never the small count of a stop at
-  the printer's screen; `last_stop_sequence` keeps the last one sent. *Seen* on Sat
-  2026-12-05: the H2S answered the printer library's plain form (`"library"`,
-  `{"print": {"command": "stop"}}` at QoS 0) with `{"command": "stop", "is_from_mqtt": true,
+- *The one message that stops a print.* `PrinterLink::stop` publishes the message of
+  `printer_values::message` on the printer's command topic, waits up to `PUBLISH_LIMIT_S` (5 s) for
+  it to leave and returns whether it was published. Its form is Orca's: `{"print": {"command":
+  "stop", "param": "", "sequence_id": "<n>"}}` at QoS 1, `n` a count from a random start between
+  `FIRST_SEQUENCE` (10⁸) and twice it, so that it is never the small count of a stop at
+  the printer's screen. *Seen* on Sat
+  2026-12-05: the H2S answered a plain form (`{"print": {"command": "stop"}}` at QoS 0) with `{"command": "stop", "is_from_mqtt": true,
   "reason": "ERROR COMMAND", "result": "FAIL"}` and went on waiting, while every command it
   accepted carried a `sequence_id`. *Seen* later that day: the H2S stopped a print that was
-  printing on Orca's form and answered `result` "SUCCESS". Changing the form is that constant and that function;
-  the upstream check pins the library's own payload and command topic. The connector sends
-  no other command of its own: the start and the request for the whole report are the
-  library's (the start, `project_file`, was accepted with a `sequence_id` the library sets).
+  printing on Orca's form and answered `result` "SUCCESS". Changing the form is
+  that one function.
 - *The printer's answer.* From the moment a stop message is published, `PrinterLink` keeps
-  each message on the report topic whose `print.command` is `"stop"` with a `result`
-  (`stop_answer`: `result`, `reason`, `err_code`, `sequence_id`, `is_from_mqtt`, each plain,
-  a text cut to `ANSWER_TEXT_LIMIT`, 80), the last `STOP_ANSWERS_KEPT` (5), until the next
-  stop message; `stop_answers()` gives them with the `sequence_id` sent, and
-  `stop_answers_heard` counts them. To a relay that lists `print_stop`, every sync carries
+  each message on the report topic whose `print.command` is `"stop"` with a `result` (`result`, `reason`, `err_code`, `sequence_id`, `is_from_mqtt`, each plain,
+  a text cut to `REPLY_TEXT_LIMIT`, 80), the last `REPLIES_KEPT` (5), until the next
+  stop message; `stop_answers` gives them with the `sequence_id` sent. To a relay that lists `print_stop`, every sync carries
   `print_stop_answers` `{"id", "sequence_id", "answers"}` for the print stop the relay last
   gave, when this process published its message, else null; a new answer makes a sync due at
-  once (`_answer_unsynced`), not at the sync's rhythm. The connector judges nothing: which
+  once, not at the sync's rhythm. The connector judges nothing: which
   answer is its own and what it means are the relay's.
-- *The rule, in one function,* `print_stop.may_stop(stop, watch, whole, fresh, acted,
-  started_by_us)`: not acted on yet; what is known whole and fresh; a watch current; and
+- *The rule, in one function,* `print_stop::why_held`: not acted on yet; what is known whole and fresh; a watch current; and
   the print stop names that watch, or names none and this process started its delivery job
-  under that watch. Then the id is claimed in `Acted` (`claim`, one step under its lock, since
+  under that watch. Then the id is taken in `Acted` (one step under its lock, since
   the loop's sync and the held sync may be answered with the same print stop on two threads),
   `stop()` once, and the id kept (the last 50) with whether it was published, the telemetry event `print_stop_sent` and the screen line "Stopping the
   print, as asked in PenguinSlicer.". Held back, nothing is sent and nothing said to the
   relay but `print_stop_held` (`why`: `not_known`, `no_print`, `another_watch`,
   `not_started_here`), once for each print stop and reason; the relay lapses it at its
   minute. A sync answer's `print_stop` of another shape is dropped with a `note`, never
-  acted on (`print_stop.read`).
+  acted on.
 - *Telling the relay.* `print_stops_sent` names the id the relay gave in its last answer
   when its message was published here, at every sync while the relay still gives it, so a
   sync lost to a deploy, a restart of the relay or the network loses nothing. Nothing is
@@ -3094,7 +2859,7 @@ A user's answer to the warning a paused print waits on
 | `relay/…/pause_warnings.py` | The three sets of codes (`ANSWERABLE`), with the day each was seen passed at the H2S or None for one only believed; what each set may be answered with, and what the connector is given for it (`ANSWERS`); the relay's words; the models whose warnings may be answered (`ANSWERABLE_MODELS`), with the evidence that adds one; `pause_of`, which reads a pause from a report |
 | `relay/…/warning_answers.py` | `WarningAnswers`: the answer in the printer record, its states, what a sync is given, what the page reads |
 | `relay/…/camera_pictures.py` | `relay.pictures`, [the camera](#camera-pictures), asked one thing, `can_take(group, printer)`: whether to offer a picture beside the warning |
-| `connector/…/warning_answer.py` | The connector's own look before it sends (`why_held`), and which pause a report shows or shows left; the run loop sends or holds (`_settle_warning_answer`) |
+| `connector-rust/src/warning_answer.rs` | The connector's own look before it sends (`why_held`), and which pause a report shows or shows left; the run loop sends or holds |
 
 **To add or remove a code,** change `ANSWERABLE`. No new connector is needed.
 
@@ -3103,9 +2868,9 @@ reports with `gcode_state`, `print_error` and `err` together, another `err` at e
 print, and `ignore` taken. A printer that reports only what changed can show, for one message, a new
 warning under the mark of the last one.
 
-**A recent report.** The connector sends only on a report younger than `WARNING_REPORT_SECONDS` (3; the H2S
+**A recent report.** The connector sends only on a report younger than `WARNING_REPORT_S` (3; the H2S
 reports about every 1.1 seconds). With an older one it asks for a whole report and waits
-`WARNING_REPORT_WAIT_SECONDS` (5), then holds the answer for good. In both a sleep of the computer counts
+`warning_report_wait_seconds` (5), then holds the answer for good. In both a sleep of the computer counts
 ([How a start is decided](#how-a-start-is-decided)), so no answer from before one goes after it.
 
 **One pause, one message.** Three things keep it. The connector remembers the pause it last sent for until a
@@ -3146,40 +2911,37 @@ seen: the first `warning_answer_accepted` or `warning_answer_refused` line settl
 ### Printed files removed from the printer: the connector's half
 
 Built in PR-12 (T12.2). The relay names the files to remove (the sync answer's `remove`, read
-by `relay_client.read_remove`: its first 20 texts, anything but a list none), each a name the
+by `relay_client.rs`: anything but a list is none), each a name the
 connector gave it as the acknowledgement's `printer_file`. The connector sends `printer_file`,
 to a relay that lists `remove_files`, on every acknowledgement of a delivery job from the
 moment its upload began (and for a job it finds printing, or with its start granted), the
-very name `_run_job` wrote; a job that ended before its upload names none.
+very name its upload wrote; a job that ended before its upload names none.
 
-- *The rule, in one function,* `file_removal.may_remove(name, snapshot, whole, fresh, hold,
-  running_job, start_note)`: the name is exactly of the form the connector writes
-  (`own_name`: `suffixed_name(safe_file_name(<name>), <job id>)`, no folder, ending
-  `-j<the job's id>.gcode.3mf`); what is known is whole and fresh; the printer's main state is
+- *The rule, in one function,* `file_removal.rs`: the name is exactly of the form the connector
+  writes (`own_name`: no folder, ending `-j<the job's id>.gcode.3mf`); what is known is whole and fresh; the printer's main state is
   `idle`, `finished` or `error` (no print going or waiting, and not unrecognised); no start is
-  unsettled (`RunLoop.hold`); no delivery job runs in this process (the upload and the removal
-  share the printer library's one file connection); and the name is not the one the note of a
+  unsettled; no delivery job runs in this process; and the name is not the one the note of a
   start names (a note that cannot be read removes nothing).
-- *The main loop,* `RunLoop._remove_named_file`, after each tick's sync: at most one removal a
+- *The main loop,* after each tick's sync: at most one removal a
   tick. A name not of the connector's form is refused and said once while named
   (`file_removed`, `outcome` `refused_name`). The printer's answer to the delete decides,
   with its listing after a 550 that does not say that the file is missing (next point):
   `removed` and `not_on_printer` are named in the sync body's `removed`, to a relay that lists
   `remove_files`, at every sync while the relay still names the file, so a sync lost to a
   deploy loses nothing. `unconfirmed` is not, and the file is tried again at a free moment
-  after the wait of the retry policy (`retrying.py`, up to 60 s), each file by itself; a file
+  after the wait of the retry policy (up to 60 s), each file by itself; a file
   not tried yet goes before one that failed. A file its own job removed (the last 50,
   `MOST_GONE`) is named in `removed` once the relay names it, and not asked about again.
   Nothing else is removed that no sync answer named, and nothing is kept on disk.
 - *A 550 in other words* (seen from a P1P on Fri 2027-01-01, for a file already removed): the
   connector lists the upload folder, and the file is `not_on_printer` when the listing came
-  whole and no line could be it (`printer._is_not_listed`). It stays `unconfirmed` when a line
+  whole and no line could be it. It stays `unconfirmed` when a line
   holds the job's id in any spelling, a name that is the beginning of the file's, or a short
   name of DOS; when a line cannot be read, the listing is empty or did not come; and when the
   file's name is not plain ASCII. `detail` is the printer's answer with the file's name
   written `[file]`, then what the listing showed.
 - *Nothing waits for a removal* but a job that comes while one is under way, which starts at
-  its end. The Rust connector's update when idle does not wait for files still named.
+  its end. The connector's update when idle does not wait for files still named.
 
 Why this is the connector's: "a file is never removed while it prints" is one of the three
 rules the design keeps in the connector; the relay chooses the names, the connector checks for
@@ -3189,7 +2951,7 @@ the name stays in one place.
 Believed, not seen from the H2S: that the printer lets a file be removed just after its print
 and loses nothing by it. So a removal that fails is only tried again.
 
-*Tests:* `connector/tests/test_connector_remove_files.py`.
+*Tests:* those of `file_removal.rs`, `connections/file_port.rs` and `run_loop/tests/answers.rs`.
 
 ### Starting from the chosen filament source: the connector's half
 
@@ -3197,18 +2959,16 @@ Built in PR-14 (T14.2). A job's `print_from`, given to a connector that lists
 `filament_sources`, is `{"kind": "external"}` or `{"kind": "ams", "unit": <int>, "slot":
 <int>}`; left out, the start command is sent as built (the external spool).
 
-- *The start's fields,* `printer.start_fields(source)`: the external spool is `use_ams`
+- *The start's fields,* `printer_values::source` and `message`: the external spool is `use_ams`
   false and `ams_mapping` `[0]`, the one form that has run on the H2S; an AMS unit 0 to 3 with
   its slot 0 to 3 is `use_ams` true and `[unit * 4 + slot]`; an AMS HT unit 128 to 135 with its
-  one slot, 0, is `[unit]`. Any other shape or number (an extra key, a `bool`, a text, `null`)
-  raises `printer.Unnamable`, and `_run_job` acknowledges the job
-  `delivery.filament_source_unnamable` before anything is fetched or uploaded. The places are
-  the contract's `filament-source-places.json`, which `test_connector_filament_source.py` reads.
-  `PrinterLink.start(remote_name, source)` passes them to the printer library's `start_print`,
-  which adds no `ams_mapping2` (the upstream suite holds that).
-- *The one look after the gate,* `RunLoop._slot_empty` in `_start`, in the same picture as the
+  one slot, 0, is `[unit]`. Any other shape or number (an extra key, a `bool`, a text, `null`) is refused, and the job
+  acknowledged `delivery.filament_source_unnamable` before anything is fetched or uploaded. The places
+  are the contract's `filament-source-places.json`, which the tests of `printer_values.rs` read. The
+  start carries no `ams_mapping2`.
+- *The one look after the gate,* in `job.rs`, in the same picture as the
   free printer's check, after the start gate and before the note of a start: for an AMS slot,
-  `printer.slot_look` reads one path of the merged printer's report, `ams.ams[].tray[]`, units
+  `slot_look` reads one path of the merged printer's report, `ams.ams[].tray[]`, units
   and trays matched by their `id` as text or number. Only when the tray is there with no
   `tray_type` is nothing started: the file is removed and the job acknowledged
   `delivery.filament_source_empty_at_start`. When the tray is not there (`no_units`,
@@ -3226,9 +2986,7 @@ Believed, not seen from the H2S: that a print starts from the slot the start com
 (seen Sun 2026-12-13 for unit 0 slot 0) and from the external spool when it names none; that an empty slot's tray carries no
 `tray_type`; that an AMS HT unit's one tray is numbered 0.
 
-*Tests:* `connector/tests/test_connector_filament_source.py`, and
-`test_start_print_passes_use_ams_and_ams_mapping_through_and_sends_no_ams_mapping2` in the
-upstream suite.
+*Tests:* those of `printer_values.rs`, `printer_link.rs` and `run_loop/tests/jobs.rs`.
 
 ## The contract's Relay
 
@@ -3434,7 +3192,7 @@ stop-followings, repeated; a failing store raising `StoreUnavailable` from every
 nothing changed; a print ended under one pairing named by neither `last_print` once the
 printer is unpaired, nor after it is paired again, while one sent under the new pairing is
 (`relay/tests/test_relay_wizard_needs.py`,
-`test_a_last_print_belongs_to_the_pairing_it_was_sent_under`); a print the printer's reports
+`test_a_last_print_belongs_to_the_printer_it_was_sent_to`); a print the printer's reports
 stop showing reported stale at once, its figures and its age from the last report that showed
 it, and a started print not yet seen under way not called stale by the printer's idle
 (`relay/tests/test_relay_deliveries.py`,
@@ -3507,7 +3265,7 @@ of the gate kept for the process it named, its stage `waiting_for_connector`, `s
 `sequence` plus one. A print taken up as `printing` (its start command said sent) may not
 have been shown by the printer yet, which the record cannot say: until this process sees
 it under way, it vanishes only after five minutes of reports without it
-(`RESTORED_VANISH_SECONDS`, the connector's `START_SETTLE_SECONDS`), not two. Until its start
+(`RESTORED_VANISH_SECONDS`, the connector's `start_settle_seconds`), not two. Until its start
 is five minutes old, counted from the gate's yes, an end that names its file is not taken for
 this print's, since it may be the previous print's with our name already on it
 ([How a start is decided](#how-a-start-is-decided)), unless the record says the print was
@@ -3711,12 +3469,14 @@ of one printer connector print at once: each printer holds its own delivery job.
 | `relay/penguin_delivery_relay/service.py` | `Relay.offer`, `printers`, `pair_connector`, `rename_connector`, `remove_connector`, `add_printer`, `update_printer`, `printer_values`, `remove_printer`, `send`, `sync_records` (what a sync says of the records), `connector_synced`, `_upgrade` and `_end_of_overlap`, `_Offer` with the code's fifteen minutes (`RelaySettings.code_life_s`) |
 | `relay/penguin_delivery_relay/moving.py` | `Moving`, as `Relay.moving`: [Moving a printer connector](#moving-a-printer-connector) and reading a token (`place`) |
 | `relay/penguin_delivery_relay/printer_values.py` | [The three values](#the-three-values) |
-| `connector/penguin_delivery_connector/pairing.py` | The connector id (`new_connector_id`, `is_connector_id`), the pairing code (`generate_pairing_code`, `format_pairing_code`, `is_pairing_code`, `PAIRING_CODE_SECONDS`), the pairing code's file (`load_code`, `save_code`, `clear_code`), the run lock (`RunLock`, `lock_path`, `LOCK_NAME`) and the pairing a token names (`token_pairing`) |
-| `connector/penguin_delivery_connector/config.py` | The settings file: `ConnectorConfig`, one `PrinterSettings` for each `[[printers]]` table, and `SettingsWriter`, its one writer |
-| `connector/penguin_delivery_connector/additions.py` | `Additions` (the additions collected, checked one at a time off the loop) and `check_printer` |
-| `connector/penguin_delivery_connector/run_loop.py` | `RunLoop`, the printer connector (pairing, one sync for every printer, the held wait, the acknowledgements' queue, `forget`, `assign`, names, families, model marks, the asks for three values, additions), and `PrinterRun`, one printer (its link, its looking, its delivery jobs on an executor of its own, the start hold and note, sightings, print stops, files to remove) |
-| `connector/penguin_delivery_connector/__main__.py` | `pair`, `run` (with `wait_for_paired_config` and `_settle_connector_id`) and `status` |
-| `connector/penguin_delivery_connector/relay_client.py` | The pair offer and its answer (`last_paired`), `sync_answer`, `Removed` (`403` naming a removed pairing) told from `Unpaired` (a bare `403`), `TokenRejected` (`401`), and `printer_values` |
+| `connector-rust/src/pairing.rs` | The connector id, the pairing code and its file, and the pairing a token names |
+| `connector-rust/src/run_lock.rs` | The run lock |
+| `connector-rust/src/settings.rs`, `settings_writer.rs` | Reading the settings file, and `SettingsWriter`, its one writer |
+| `connector-rust/src/additions.rs` | `Additions`: the additions collected, checked one at a time off the loop |
+| `connector-rust/src/run_loop.rs` | `RunLoop`, the printer connector (pairing, one sync for every printer, the held wait, the acknowledgements' queue, `forget`, `assign`, names, families, model marks, the asks for three values, additions) |
+| `connector-rust/src/printer_run.rs` | `PrinterRun`, one printer (its link, its looking, its delivery jobs on a runner of its own, the start hold and note, sightings, print stops, files to remove) |
+| `connector-rust/src/commands.rs`, `pair.rs`, `status.rs` | `run`, `pair` and `status` |
+| `connector-rust/src/relay_client.rs` | The pair offer and its answer, the sync, a `403` naming a removed pairing told from a bare one, a `401`, and the three values |
 
 ### The two records
 
@@ -3814,38 +3574,35 @@ once. Pairing needs the code on the connector's screen.
    pairing code itself, and `pair` makes a new one (eight letters and digits shown as two
    groups of four, `B6MQ-DN77`, forty random bits, the easily misread letters left out:
    Crockford base32 without I, L, O and U) and, unless the settings file already holds one, a
-   connector id (`d` and sixteen lowercase hexadecimal digits, `secrets.token_hex(8)`), kept
+   connector id (`d` and sixteen lowercase hexadecimal digits), kept
    for good. `pair` asks nothing and clears no printer: it forgets the token, keeps the
    earlier pairing and every printer, writes the code's file and shows the code with the
    words to type it into PenguinSlicer, under Add a printer connector, within fifteen
    minutes; the answer to the pairing decides which printers stay (rule 9, [Pairing
    again](#pairing-again)). It refuses to start while `run` runs in the same home ("The
-   printer connector is running in another window. Stop it there first, then run … again.",
-   `PAIR_WHILE_RUNNING`). PenguinSlicer's address is the one `connector.py` came from
-   (`--backend` under `python -m`, else the settings' own); `pair` to another address keeps
-   only the connector id. `run` with no settings file and the address `connector.py` came
-   from writes one (a new connector id, that address, no printer), so a new computer needs no
-   `pair` first; `run` with no address says so in plain words (`config.NO_ADDRESS`) and
-   waits. The pairing code's own file is `pairing-code.json` in the connector's home
+   printer connector is running in another window. Stop it there first, then run … again.").
+   PenguinSlicer's address is the settings' own, else the one `--backend` names, else the hosted
+   one (`settings::BUILT_IN_ADDRESS`); `pair` to another address keeps
+   only the connector id. `run` with no settings file writes one (a new connector id, that address,
+   no printer), so a new computer needs no `pair` first. The pairing code's own file is `pairing-code.json` in the connector's home
    (`{"format": 1, "code"}`, mode 600); the code is never written to the settings file.
 2. **`run` offers it.** While it has no token, the run loop reads the pairing code's file
    at each round, so that a code `pair` writes is taken up at once, and shows the code on its
    screen ("Pairing code: … Type it into PenguinSlicer, under Add a printer connector, within
    15 minutes."). It offers `POST /printer/connector/pair` `{"code", "connector", "pairing"}`
    (`pairing` the Onshape group and `paired_at` of the pairing it held before, read from its
-   settings file, or none) every six seconds (`EXCHANGE_INTERVAL`), so one
+   settings file, or none) every six seconds (`pairing_offer_seconds`), so one
    unpaired connector uses the whole of its address's ten offers a minute and a second one
    behind the same address waits its `Retry-After`; once it has its token it syncs at its next
-   pass, within a second (`TICK_SECONDS`). Fifteen
-   minutes after its first offer of a code (`PAIRING_CODE_SECONDS`, on the monotonic
+   pass, within a second (`tick_seconds`). Fifteen
+   minutes after its first offer of a code (`pairing_code_seconds`, on the monotonic
    clock), a connector still unpaired makes a new code, writes it to the file, and shows it
    with the words that the old one ran out. A connector with no token and no code makes
-   one (`RunLoop._pairing`); a `run` waiting for a settings file that is missing or
-   unreadable (started by `python -m` with no address) says why once
+   one; a `run` waiting for a settings file that cannot be read says why once
    on the screen, again when the reason changes, and once a minute in its log file only
-   (`config.wait_for_config`, `repeat`). A code whose
+   (`settings_writer::wait_for_settings`). A code whose
    token was collected is never offered again, even when its file could not be removed
-   then: the run loop remembers it (`RunLoop.used_code`) and removes the file when it
+   then: the run loop remembers it and removes the file when it
    finds it again.
 3. **The relay remembers the offers in its memory only**, keyed by connector id and code
    hash (`_Offer`), so that a stranger offering a code of her own under a connector's id
@@ -3922,8 +3679,8 @@ sixty: pairing then waits until the minute has passed, for everybody. That is ac
 phase 5 ([The rate limits](README.md#the-rate-limits)).
 
 A settings file written by a connector of an earlier version holds a lasting `pairing_code`
-and no connector id. `load_config` reads that code into `ConnectorConfig.pairing_code`, in memory;
-`run` gives the connector an id (`_settle_connector_id`) and writes the settings file without
+and no connector id. `settings::read` reads that code, in memory;
+`run` gives the connector an id (`pairing::settle_connector_id`) and writes the settings file without
 the code. Only a connector with no token moves the code to the pairing code's file and offers
 it like any other code; a connector that already holds a token drops it, so that a
 removal later never offers a lasting, widely known code again. The
@@ -3971,11 +3728,10 @@ keeps every printer: when in doubt, the connector keeps.
 **Built meanwhile:** ten wrong pairing codes a minute for each user
 ([The rate limits](README.md#the-rate-limits)).
 
-*Tests* (`connector/tests/test_connector_pairing.py`, `connector/tests/test_connector_cli.py`,
-`connector/tests/test_pairing_again.py`, `connector/tests/test_connector_run_lock.py`,
+*Tests* (`connector-rust/src/run_loop/tests/pairing.rs`, `connector-rust/tests/test_program.py`,
 `relay/tests/test_relay_printers.py`, `relay/tests/test_relay_one_group_per_connector.py`,
-`tests/test_pairing_together.py`, `tests/test_orderings_connectors.py`, and against the
-simulated printer `simulator/tests/test_simulated_pairing.py`): a typed code a connector is
+`tests/test_pairing_together.py`, `tests/test_orderings_connectors.py`, and the program itself,
+`connector-rust/tests/test_whole.py`): a typed code a connector is
 offering writes the printer connector record for the current Onshape group, with its name
 and the hash, and answers `201`; the next offer gets a token naming the connector id, the
 Onshape group and the pairing, with the connector's name, the hash is then gone, the
@@ -4041,17 +3797,17 @@ The page sends `POST /api/printer/printers` `{"connector", "name", "values": {"s
    for that answer, is `adding` and names that connector, and never without every `forget`
    pending for that connector (`additions_for`). It drops the values once a sync names the
    printer in `checking` (collected) or after `connection_change_hold_s` (600 s).
-4. **The connector's check** (`additions.Additions`, `check_printer`): one check for each
+4. **The connector's check** (`additions.rs`): one check for each
    addition id, one at a time, off the sync loop; the same addition handed out again is
    ignored while collected. Each collected addition is tagged with the token it was
    collected under, and every sync body lists in `checking` each addition collected and
    neither reported nor abandoned. The check reads the printer's certificate at the typed
-   address within 15 s (`SERIAL_CHECK_SECONDS`, `run --serial-check-seconds`, hidden from
+   address within 15 s (`serial_check_seconds`, `run --serial-check-seconds`, hidden from
    `--help`) and compares its common name with the typed serial, then logs in and waits for a
-   first status within 20 s (`FIRST_STATUS_SECONDS`, `--first-status-seconds`, hidden).
+   first status within 20 s (`first_status_seconds`, `--first-status-seconds`, hidden).
    Results: no certificate or one with no common name, `address_silent`; another serial,
    `address_other_serial`; the login refused, `rejected`; the port refused, no answer, no
-   first status, or a check that raises, `not_accepting`; the serial already held under
+   first status, or a check that fails otherwise, `not_accepting`; the serial already held under
    another printer id, `already_added` with `existing`; the same id with the same serial,
    `applied` at once. On success the settings file's one writer writes the printer, only when
    its id is not among those forgotten in this run and its token is the one held now, and then
@@ -4088,8 +3844,8 @@ server, each port 1 to 65535 (`connection_change.WITH_PORTS_RE`, in `address_ref
 does not know whether it is hosted. The connector takes the ports only when PenguinSlicer's
 address is not `https`; from a hosted one it uses the host alone.
 
-*Tests* (`relay/tests/test_relay_additions.py`, `connector/tests/test_connector_additions.py`,
-`connector/tests/test_connector_settings_file.py`, `tests/test_orderings_additions.py`): each
+*Tests* (`relay/tests/test_relay_additions.py`, `connector-rust/src/additions.rs`,
+`connector-rust/src/settings_writer.rs`, `tests/test_orderings_additions.py`): each
 refusal on purpose with no part of a value in any answer or line; a repeat of one press (the
 request lost, the answer lost, after `applied` with the connector offline, at minute nine,
 with another name or connector, at the other relay) naming one record; each result of the
@@ -4144,7 +3900,7 @@ hand or not. Only a start already sent goes on, unfollowed. The screen says "<na
 removed in PenguinSlicer. This printer connector no longer keeps its access code." An answer
 that leaves a printer out forgets nothing.
 
-*Tests* (`relay/tests/test_relay_removals.py`, `connector/tests/test_forgetting.py`,
+*Tests* (`relay/tests/test_relay_removals.py`, `connector-rust/src/run_loop/tests/answers.rs`,
 `tests/test_orderings_removals.py`): each live job's ending by how far it had gone; the gate
 against the ending in both orders on two relays; a front server stopped between the write and
 the endings, completed by a repeat or a round; the connector offline across one and two
@@ -4196,7 +3952,7 @@ proxy or a challenge, and when in doubt it keeps:
 - **Any other refusal, a `5xx`, a timeout:** nothing is forgotten.
 
 *Tests* (`relay/tests/test_relay_removals.py`, `relay/tests/test_relay_one_group_per_connector.py`,
-`connector/tests/test_forgetting.py`, `tests/test_orderings_connectors.py`): removed online,
+`connector-rust/src/run_loop/tests/pairing.rs`, `tests/test_orderings_connectors.py`): removed online,
 offline and across a deploy; the acknowledgement, the gate and telemetry with the removed token
 at the other relay, each `403`; a late repeat naming the earlier pairing; the old token after a
 new pairing (bare `403`, nothing forgotten); refusals that are not a removal (bare `403`, `401`,
@@ -4252,12 +4008,11 @@ collected is collected, or undone, where it went.
 The lines are `move_connector` (the call) and `connector_moved` (finished).
 
 *Tests* (`relay/tests/test_relay_move_connector.py`, `relay/tests/test_relay_two_relays.py`,
-`tests/test_move_together.py`, `tests/test_released_rust_connector.py`,
-`tests/test_previous_connector.py`): the relay stopped after each write of a move in turn, each
+`tests/test_move_together.py`, `tests/test_released_rust_connector.py`): the relay stopped after each write of a move in turn, each
 ending as an uncut one; each refusal; printers being added and removed; a job by how far it had
 gone; moved twice, back, while the connector is off, removed and paired again after it; a sync
-held during it; and the connector in Python, the Rust one as released and the Python one of
-before several printers, each going on with nothing done at its computer.
+held during it; and the connector of now and one as released, each going on with
+nothing done at its computer.
 
 ### Sending
 
@@ -4300,7 +4055,7 @@ never retries it. They are tried in this order, and the first that holds is the 
 |---|---|---|
 | Too many sends from this user | `429` `delivery.rate_limited` | yes |
 | The Onshape group has no printer | `delivery.not_paired` | no |
-| The printer's connector synced without `several_printers` ([A printer connector as released](#a-printer-connector-as-released-meeting-this-relay)) | `delivery.connector_needs_restart` | no |
+| The printer's connector synced without `several_printers` ([A connector without the ability `several_printers`](#a-connector-without-the-ability-several_printers)) | `delivery.connector_needs_restart` | no |
 | Paired, and no sync since the token was collected or since the front server started | `delivery.connector_never_reported` | yes |
 | The connector's last sync is more than two minutes old | `delivery.connector_silent` with the minutes | yes |
 | A sync, and no status of the printer yet | `delivery.no_printer_status` | yes |
@@ -4367,35 +4122,34 @@ delivery job; the sliced file is started once through the whole delivery
 
 **The settings file** (`config.toml`, mode 600): top level `backend_url`, `connector_id`,
 `token` and `pairing` (`group` and `paired_at` of the pairing it holds, read from its token);
-one `[[printers]]` table for each printer it holds (`PrinterSettings`): `printer` (the id),
+one `[[printers]]` table for each printer it holds: `printer` (the id),
 `pairing` (the `paired_at` it was added or kept under), `unknown` (true for a printer unknown
 to PenguinSlicer), `name` (the Onshape group's name for it, from the sync answer),
 `printer_ip`, `printer_serial`, `access_code`, `printer_model`, `printer_found_by` and
 `printer_found_at` (`typed`, `discovered`, `entered` or `searched`), and
 `printer_mqtt_port` and `printer_ftps_port` (only for the simulated printer). At most ten
-printers (`config.MAX_PRINTERS`). A home of before (flat `printer_*` fields) is read as one
+printers (`settings::MAX_PRINTERS`). A home of before (flat `printer_*` fields) is read as one
 entry with no id and written in the new form at the first write; its id comes from the relay's
 `assign`. A `former_token` in a file of before is dropped. A `printers` that is not a list of
-tables (`[printers]` typed for `[[printers]]`) is refused as a file that cannot be parsed is
-(`config.PrintersNotAList`, a sentence naming no value): `run` waits and says why, so that no
-write drops every printer's values
-(`connector/tests/test_connector_settings_file.py::test_printers_written_as_one_table_are_refused_and_the_file_never_rewritten`).
+tables (`[printers]` typed for `[[printers]]`) is refused as a file that cannot be parsed is, in a
+sentence naming no value: `run` waits and says why, so that no write drops every printer's values.
+`connector-rust/tests/fixtures/settings/` holds each form of the file with the reading expected of it.
 
-**One writer** (`config.SettingsWriter`: `set_token`, `paired`, `removed`, `add`, `forget`,
-`update`, `save_entry`) owns the printers list and writes the file whole after each change:
+**One writer** (`SettingsWriter`: `set_token`, `paired`, `removed`, `add`, `forget`,
+`update`) owns the printers list and writes the file whole after each change:
 an addition (only under the token held now, never an id forgotten in this run), a `forget`,
 a followed IP address, a change of access code, a new token or pairing, a name or model heard
 in an answer. No other code writes the file. **The run lock** (`run.lock` in the home, an
-operating system lock: `fcntl.flock`, or `msvcrt` on Windows; a crash lets it go) is held by
+operating system lock; a crash lets it go) is held by
 `run`; `pair` and a second `run` in the same home refuse to start while it is held.
 
 **One run for each printer.** `RunLoop` is the printer connector: one sync for every
 printer, the held wait, telemetry and the acknowledgements' queue. `PrinterRun` is one
 printer: its `PrinterLink`, its `Looking` (probe, search, following), its printer messages'
-filter, its delivery jobs on an executor of its own, its start note and its file of the last
+filter, its delivery jobs on a runner of its own, its start note and its file of the last
 connection (`last-connection-<printer id>.json`, moved at `assign`, removed at `forget`).
 The search looks for every printer out of reach, in a case that calls for one, on one pass of
-the network (`looking.Searcher`, `observe.search_many`). `status` runs the connection check for
+the network (`looking::Searcher`). `status` runs the connection check for
 each printer in turn and prints for each the lines it printed for one.
 
 **The sync body** is `{boot, os, connection_changes, checking, printers}`; each entry of
@@ -4405,7 +4159,7 @@ no name, serial number or IP address (a connection change's entry keeps its
 `other_serial_end`, four characters). **The model** is the relay's short form ("H2S"): the
 printer's answer to the model question, else the serial's first three characters looked up
 in the sync answer's `model_marks` (`printer_reading.model_marks()`, from
-`SERIAL_PREFIXES`), else the settings file's `printer_model` (`PrinterRun.model`). The relay
+`SERIAL_PREFIXES`), else the settings file's `printer_model`. The relay
 adds "Bambu Lab " when it writes the printer record's `model`. **The sync answer** to a
 connector with `several_printers` always carries `printers` (each printer `added` on it, with
 its `name` and `printer_family`), `jobs`, `forget`, `connection_changes` (additions among
@@ -4422,9 +4176,8 @@ a process, and the screen says "PenguinSlicer has no record of the printer <name
 again on the page, or delete this printer connector's folder to remove its access code."
 The page shows nothing for it. Adding the same serial again replaces it.
 
-*Tests* (`connector/tests/test_connector_settings_file.py`, `test_connector_run_lock.py`,
-`test_connector_relay_client_printers.py`, `test_connector_several_printers.py`,
-`test_connector_search_several.py`, `test_connector_printer_messages_by_printer.py`): the file
+*Tests* (those of `settings_writer.rs`, `run_lock.rs`, `relay_client.rs`, `run_loop/tests/syncs.rs`,
+`looking/tests.rs` and `printer_messages.rs`): the file
 of before read and written anew; one writer losing and restoring no printer across a followed
 address, a `forget` and an addition; the lock; one sync body for several printers with no
 serial character in it; one search pass for two printers.
@@ -4473,7 +4226,7 @@ Onshape group (else `404 delivery.printer_unknown`) and calls `printer_values.fe
   one.
 
 *Tests* (`relay/tests/test_printer_values.py`, `relay/tests/test_relay_printer_values_calls.py`,
-`connector/tests/test_printer_values_answer.py`, `tests/test_orderings_values.py`):
+`connector-rust/src/run_loop/tests/answers.rs`, `tests/test_orderings_values.py`):
 `test_planted_values_never_kept` plants made-up values in the connector's answer and in an
 addition (through `add_printer`), has an exception raised while they pass, and searches the
 store, every line, the printed output and the Sentry stand-in; the request on one relay with
@@ -4502,22 +4255,22 @@ read from `ipcam.rtsp_url` by `printer_reading.camera`, a table row like every o
 
 **The connector** (three modules, all of them given their clock):
 
-- `camera_reader.py` reads one complete H.264 picture over RTSP inside TLS with the standard library.
+- `camera_reader.rs` reads one complete H.264 picture over RTSP inside TLS.
   It sends `DESCRIBE`, `SETUP`, `PLAY` and `TEARDOWN`, and the access code only after the
   certificate named the serial number. One deadline holds the whole of it: the time left is read
   before every wait, for the connection, the handshake, each arrival and each request, so a camera that drips gains nothing.
-  `cancel` ends any of those waits at once (the wait to connect within `LOOK_S`, 0.25). `USER`, `FORMAT` and `PICTURE_WAIT_S` (15) held at the
+  `cancel` ends any of those waits at once (the wait to connect soon after). `USER`, `CAMERA_FORMAT` and `PICTURE_WAIT_S` (15) held at the
   H2S on Wed 2026-12-23.
-- `chamber_light.py` turns on the chamber lights the printer reports `off` and puts those same ones
+- `chamber_light.rs` turns on the chamber lights the printer reports `off` and puts those same ones
   back. The lights it owes are written to `light-<printer id>.json` in the home before the first
   command goes, so that the next start can put them back. With no way to write that note it
-  switches nothing. The note holds the time of day too: a debt older than `OWED_S` (300), one tried
-  `TRIES` (8) times, or a note with no time is dropped, the light left as it is (`gave_up`, line
-  `light_left_on`). `light_message`, `LIGHTS`, `LIGHT_ON_S` (4) and `SETTLE_S` (1) held at the H2S on
+  switches nothing. The note holds the time of day too: a debt older than `LIGHT_OWED_S` (300), one tried
+  `LIGHT_TRIES` (8) times, or a note with no time is dropped, the light left as it is (`gave_up`, line
+  `light_left_on`). `LIGHTS`, `LIGHT_ON_S` (4) and `LIGHT_SETTLE_S` (1) held at the H2S on
   Wed 2026-12-23.
-- `camera_pictures.py` takes each ask once, on one thread for each printer, and sends the answer
+- `camera_pictures.rs` takes each ask once, on one thread for each printer, and sends the answer
   with a relay client of its own, three times at most. The run loop only hands asks over
-  (`CameraPictures.asked`) and lets it look for a light still owed (`tick`), so no sync, print or
+  and lets it look for a light still owed, so no sync, print or
   print stop waits for it. A stop ends the reading and puts the light back before the printers'
   links end.
 
@@ -4528,7 +4281,8 @@ Its lines in the log file are `picture_taken`, `picture_not_taken`, `light_not_p
 [the design](../docs/specs/2026-12-22-printer-camera-design.md#what-is-known-about-the-camera). For another model: the values above, the row of `printer_reading.py`, and the
 simulated camera ([The simulated camera](#the-simulated-camera)), together.
 
-*Tests* (`relay/tests/test_relay_camera_pictures.py`, `connector/tests/test_connector_camera_pictures.py`).
+*Tests* (`relay/tests/test_relay_camera_pictures.py`, and the connector's own in those three
+files, `connector-rust/src/run_loop/tests/pictures.rs` and `connector-rust/tests/test_pictures.py`).
 That a browser can show what the connector sends is the joined suite's
 (`together/tests/test_browser_camera.py`).
 
@@ -4553,18 +4307,20 @@ serial number, is removed (`_end_of_overlap`, line `paired_printer_record_remove
 removal tried again at each round). Until then the previous front server's relay may take the
 work up again (`take_up`) if the deploy fails.
 
-The printer connector's first start with the new code sends its printer of before with
+A printer connector whose settings hold one printer with no id sends it with
 `printer` `null`; the relay answers `assign` `{"printer": <upgraded_printer>}`, and the
 connector writes the id, the current pairing, and moves its file of the last connection and its
 start note to the id's names. With no record yet the relay sends no `assign` and the connector
 keeps the printer.
 
 *Tests* (`relay/tests/test_relay_upgrade.py`): the upgrade with its first write refused; the
-copy again at the end of the overlap; the removal refused once.
+copy again at the end of the overlap; the removal refused once. A connector started on settings of one
+printer, whose group has only the paired-printer record, goes on with its token, is given its printer's id
+and prints (`tests/test_settings_of_one_printer.py`).
 
-### A printer connector as released, meeting this relay
+### A connector without the ability `several_printers`
 
-The one ability `several_printers` stands for the whole release: these sync shapes, the
+The one ability `several_printers` stands for these sync shapes, the
 merged reports, the start command and `printer_family`. **A connector without it**
 (`connector_synced`): the relay answers its sync `200` with no job and no change, keeps
 nothing of its snapshot, gives its printers the outage case `connector_needs_restart`
@@ -4572,42 +4328,10 @@ nothing of its snapshot, gives its printers the outage case `connector_needs_res
 the start gate with the final report `delivery.connector_needs_restart`; a job whose start was
 granted stays live. A send to its printer is refused `delivery.connector_needs_restart`.
 
-`delivery/tests/test_previous_connector.py` runs the copy of the printer connector of `main`
-at 6f717fb5 (`delivery/tests/previous_connector/`, made by `make -C delivery
-previous-connector COMMIT=<commit>`, taken with git from that commit) on a home paired before
-the deploy (the paired-printer record in the store, a delivery job sent and not collected, a
-print going at the printer whose job was started before the deploy), against this relay, past
-the overlap and for a fake day, then the current code on the same home. What each route
-answers it:
+It keeps its token and its printer, and is sent nothing. A restart brings such a connector back,
+since it takes the newer program at its start, with no pairing again.
 
-| Route | What it answers the printer connector as released | What that connector does |
-|---|---|---|
-| `POST /printer/connector/sync` | `200 {"job": null, "jobs": [], "holds": true, "stopping": false}` every time | Reads no job; goes on syncing at its own rhythm (at most twelve a minute idle, no `429`) |
-| `POST /printer/connector/telemetry` | `200`, taken | Goes on |
-| `GET /printer/connector/ping` | `200 {"ok": true, "online": false, "waiting": true}` | Nothing (only `status` asks it) |
-| `POST /printer/connector/jobs/<the job not collected>/start` | `404 {"error": "unknown job"}` (the job is ended) | No start |
-| `POST /printer/connector/jobs/<the going print's job>/ack` | `404` | Reads the job as no longer held |
-
-- **It keeps its token** (its settings file unchanged; the token the relay of before issued
-  still verifies, its claims unchanged) and its printer, and sends the printer nothing: no
-  start, no file, no stop, no delete. It meets no rate limit and trips no loop guard.
-- The job not yet collected ends `failed` `delivery.connector_needs_restart`; the printer reads
-  the case `connector_needs_restart` on `GET /api/printers`. The going print's job stays
-  `running`. The paired-printer record is removed at the end of the overlap.
-- Its screen says nothing of it: the code as released has no words for a restart; the page is
-  where it shows.
-- **What brings it back: a restart of the printer connector** (it fetches the new code at its
-  start). No pairing again: started on the same home with the same token, the current code is
-  given its printer's id by `assign` at its first sync and writes it into the settings file;
-  the printer is listed `free`, the going print's job ends `done` from the printer's own word
-  (the print ended before the restart), and a send goes through. One that restarts only after
-  the print ended shows that ending; one that never restarts leaves the job `running` (nothing
-  ends it until the printer's word arrives).
-
-Believed, not shown: the owner's printer connector runs across the deploy with the print's
-start in its memory, where the test starts the copy afresh after the deploy; its requests are
-the same routes. A home of before paired into a new Onshape group that never had its printer
-keeps the printer of before with no id; not built or tested.
+*Tests:* `relay/tests/test_relay_upgrade.py`, `tests/test_abilities_together.py`.
 
 ### A connector that was off
 
@@ -4664,8 +4388,8 @@ with the tests that hold each.
 | `relay/penguin_delivery_relay/service.py` | `Relay.hold_begin`, `hold_end`, `_wake_holds` and `may_hold`; `_note_silences` (in `tick`) and `clear_silence` |
 | `relay/penguin_delivery_relay/relay.py` | `PrinterRelay.hand_out`, the job a held sync is answered with |
 | `relay/penguin_delivery_relay/deliveries.py` | `STALE_AFTER_SECONDS`, 40 |
-| `connector/penguin_delivery_connector/run_loop.py` | `RunLoop._sync_due`, `_begin_held`, `_post_sync`, `HeldThread`, `SYNC_TAKING_SECONDS`, `SYNC_PRINTING_SECONDS`, `RESTART_JITTER_SECONDS` |
-| `connector/penguin_delivery_connector/relay_client.py` | `RelayClient.sync_answer` and `HELD_SYNC_TIMEOUT` |
+| `connector-rust/src/run_loop.rs`, `timing.rs` | When a sync is due, the held sync, and the intervals `sync_taking_seconds`, `sync_printing_seconds`, `restart_jitter_seconds` and `held_sync_seconds` |
+| `connector-rust/src/relay_client.rs` | `RelayClient::sync` |
 
 ### How often a connector talks to the relay
 
@@ -4678,18 +4402,18 @@ is doing:
 | The printer is | The connector syncs | What that gives |
 |---|---|---|
 | Idle | Once for each held wait, and again at once when it is answered | A send reaches the connector immediately; the idle printer's information is at most about a minute old; about one request a minute |
-| Taking a delivery job (fetching the file, uploading it to the printer, starting it) | Each second (`SYNC_TAKING_SECONDS`) | The Send step moves smoothly, and a cancel reaches the connector within a second |
-| Printing, whoever started the print (`running` or `paused`) | Every 10 seconds (`SYNC_PRINTING_SECONDS`) | The percentage and time left are at most 10 seconds old; six requests a minute |
+| Taking a delivery job (fetching the file, uploading it to the printer, starting it) | Each second (`sync_taking_seconds`) | The Send step moves smoothly, and a cancel reaches the connector within a second |
+| Printing, whoever started the print (`running` or `paused`) | Every 10 seconds (`sync_printing_seconds`) | The percentage and time left are at most 10 seconds old; six requests a minute |
 | Changing state (idle, printing, paused, failed, finished, offline) | At once, whatever else is going on | The printer-status icon never waits to show a change |
 
 **Which relay holds.** Every answer of the contract's `Relay` to a sync is
 `{"job", "holds": true, "stopping"}`, with `token` beside them for a connector whose token
 was signed with the previous secret key ([Replacing the relay's secret key](#replacing-the-relays-secret-key)).
-The connector reads both flags from each answer (`RelayClient.sync_answer`; anything but
+The connector reads both flags from each answer (`RelayClient::sync`; anything but
 `true` is false, a relay of an earlier version answering `{"job"}` alone among them) and
 follows the table only while the last answer said `holds`. Otherwise it keeps a sync
 every 5 s when nothing changes (`SYNC_INTERVAL`), at most once a second while a delivery
-job's progress moves (`PROGRESS_SYNC_SECONDS`), and at once when the snapshot's `state`
+job's progress moves (`progress_sync_seconds`), and at once when the snapshot's `state`
 changes. A connector of an earlier version sends no `hold`, so the `Relay` answers each of its
 syncs at once and it goes on working at its 5 s, its client's 20 s time limit never
 reached.
@@ -4717,23 +4441,22 @@ one at once (answered with the job then waiting, or none), so a connector re-pos
 proxy cut its connection, or one token used twice, holds one request thread and never one
 per sync.
 
-**The connector's side.** `run` gives the run loop a runner for the held sync (`HeldThread`,
-each held sync on a background thread of its own; `RunLoop(held_executor=...)`). Idle, the
-connector keeps one held sync out at a time (`held_in_flight`) and posts the next at the
-loop's next tick (one second, `TICK_SECONDS`) once it is answered. While a held sync is
+**The connector's side.** `run` gives the run loop a runner for the held sync, on a
+thread of its own. Idle, the connector keeps one held sync out at a time and posts the next at the
+loop's next tick (one second, `tick_seconds`) once it is answered. While a held sync is
 out the loop goes on watching the printer, and a change of the snapshot's `state` posts a
 further sync at once, unheld, without waiting for the held one. While the connector takes a
 delivery job it syncs each second, progress or not, so that a cancel reaches it within a
 second; while the printer prints or holds a paused print, every 10 s. Taking a delivery job
 outranks printing: while the job waits for a free printer during someone else's print, or
 waits for evidence after its start, the printer reads `running` and the connector still syncs
-each second (`RunLoop._sync_due` asks about the job before the printer's state). The
+each second. The
 rhythm follows the last answer: once an answer comes without `holds` (a relay rolled back
 to an earlier version), the connector is back on the 5 s rhythm from its next sync. A held sync waits up
-to 75 s for its answer (`RelayClient.HELD_SYNC_TIMEOUT`, the relay's 55 s and 20 s more);
+to 75 s for its answer (`held_sync_seconds`, the relay's 55 s and 20 s more);
 every other request keeps the client's 20 s. A held sync that fails is a failure like any
 sync's: the waits of [Retrying](#retrying), from 1 s. A job a held sync's
-answer brings is handed on under the run loop's `_hand_lock`, since it arrives on the held
+answer brings is handed on once, though it arrives on the held
 sync's thread while the loop's own sync may bring the same job. A run loop made without a
 runner (the tests, except those of the held sync) keeps an idle connector on `SYNC_INTERVAL`
 with every request on the loop's thread.
@@ -4762,9 +4485,9 @@ hear from the printer. Two minutes with no sync make it `offline`.
 **After a restart of the front server** every held sync closes at the same moment: the
 relay asked to stop answers each at once with `stopping: true`, and every sync after the
 stop the same, held or not. The connector then sends no sync for a random time of up to 10 s
-(`RESTART_JITTER_SECONDS` times the injected `rand()`, `quiet_until`), and logs the wait,
+(`restart_jitter_seconds`), and logs the wait,
 but for a change of the printer's state, which the table syncs at once whatever else is
-going on: it is posted at the loop's next tick and ends the wait (`RunLoop._sync`). So
+going on: it is posted at the loop's next tick and ends the wait. So
 connectors whose held syncs closed together reach the new
 front server spread over ten seconds. A sync that fails because the old process has gone
 is a failure like any other, with the waits of [Retrying](#retrying), from 1 s.
@@ -4786,7 +4509,7 @@ the next sync is `403`; the wait is the setting; a held sync whose collection th
 refuses is `503` and its repeat has the job; a print silent 40 s is fresh and 41 s stale;
 a connector silent 120 s is online and 121 s offline; a connector paired and not yet heard from
 refuses a send with `delivery.connector_never_reported` and reads `offline` after two
-minutes. On the connector (`connector/tests/test_connector_rhythms.py`, the held sync's runner a
+minutes. On the connector (`connector-rust/src/run_loop/tests/syncs.rs`, the held sync's runner a
 stand-in the test answers): one held sync at a time, none posted while it is out over 54 s,
 the next at once when it is answered; a held answer's job started; a change of state
 during a held sync posts a further unheld sync, whether to a print or from idle to
@@ -4798,9 +4521,8 @@ no sync for `rand()` of 10 s, but a change of state synced at once, 2 s into a w
 ending the wait; a sync at once when the wait ends, a printing connector's included, not 10 s after the last; twenty connectors whose held syncs
 close together, with a fixed random source, sync again spread over at least 5 s at 15 or
 more different moments; an idle connector makes 60 to 70 requests over an hour; a held sync
-that fails backs off; `HeldThread` runs each on a background thread; the client asks with
-`"hold": true` and a time limit of at least 70 s, and reads `holds` and `stopping` only when
-`true`; `run` gives its loop a `HeldThread` (`connector/tests/test_connector_cli.py`). Both halves
+that fails backs off; the client asks with
+`"hold": true`, and reads `holds` and `stopping` only when `true`. Both halves
 together (`tests/test_rhythms_together.py`, the real client and the contract's `Relay`
 through an in-process session, the held sync on a thread): the connector learns from its first
 sync that the relay holds; a send during a held sync reaches the connector at once; an idle
@@ -4839,8 +4561,8 @@ service ends a slice whose file would be larger and the front server refuses to 
 (`front.sliced_file_too_large`), so the relay and the connector never meet a larger file. The
 connector checks the fetched file against the length and SHA-256 sent with the delivery job
 and fetches again from the start a sliced file whose fetch was cut off, up to three
-attempts (`DOWNLOAD_ATTEMPTS`, `_download` in `run_loop.py`), leaving no partial file
-(`RelayClient.download`). It uploads the file under its own name with the delivery job's
+attempts (`DOWNLOAD_ATTEMPTS` in `job.rs`), leaving no partial file
+(`RelayClient::download`). It uploads the file under its own name with the delivery job's
 id added; the sliced file's contract guarantees that its name never already ends in such a
 suffix ([Name](../contracts/sliced-file.md#name)).
 
@@ -4943,7 +4665,7 @@ front server answers `404` `front.delivery_unknown`. The delivery job ends
 `failed` with `delivery.outcome_unknown`, recorded `stopped_following`; the refusals are
 `delivery.still_reporting`, `delivery.start_not_shown_yet`, `delivery.not_started` and
 `delivery.already_finished`. It does not lift the connector's hold on the printer: within 30 s
-(`HOLD_CHECK_SECONDS`) the connector learns that the relay has let go and takes the next
+(`hold_check_seconds`) the connector learns that the relay has let go and takes the next
 delivery job, which waits, cancellable, until the evidence settles the earlier start. The
 relay ends a delivery job past the gate in the same way by itself after a day of unbroken
 staleness (`OUTCOME_UNKNOWN_AFTER_SECONDS`), recorded `given_up`; a fresh report within the
@@ -4967,7 +4689,7 @@ no `delivery`; `delivery` appears for every user of the group; a stale print rea
 `stale` with its age; `last_print` carries `ended_at`, `ended` and, for a failed one,
 `error`, `layer` and `total_layers`, and is there for a day after it ended and gone a second
 after (fake clock), and is never one sent under an earlier pairing, in the printer object or
-in `mine` (`test_a_last_print_belongs_to_the_pairing_it_was_sent_under`); a user asking `mine` gets their own live delivery job and last print and
+in `mine` (`test_a_last_print_belongs_to_the_printer_it_was_sent_to`); a user asking `mine` gets their own live delivery job and last print and
 never another user's, found by user key and never by display name; Stop following from any
 user of the group of a stale print past the gate ends it with `delivery.outcome_unknown` and
 `last_print.ended` `stopped_following`, and a day of staleness ends one with `given_up`,
@@ -5039,8 +4761,8 @@ this section is the whole of the four, on both halves, with the tests that hold 
 |---|---|
 | `relay/penguin_delivery_relay/service.py` | `Relay.read_token_and_key`, `key_used` (the new token, `previous_key_used`, `token_key_moved`), `previous_key_connectors`; `_refused` and `_limited` (the lines of every refusal); `trace_text` |
 | `relay/penguin_delivery_relay/connector_app.py` | The gate of every route with a token (limit, HTTPS, token, record), the offer's two limits in their order, the sync answer's `token`, the `code_of` and `build_time` of every line |
-| `connector/penguin_delivery_connector/relay_client.py` | `RelayUnreachable`, the `token` of `sync_answer` |
-| `connector/penguin_delivery_connector/run_loop.py` | `RunLoop._take_new_token`; `_download`'s wait for a relay that does not answer |
+| `connector-rust/src/relay_client.rs` | `RelayError::Unreachable`, the `token` of a sync's answer |
+| `connector-rust/src/run_loop.rs`, `job.rs` | Taking a new token; the download's wait for a relay that does not answer |
 | `tests/secret_guard.py`, `conftest.py` | The guard that finds a secret in any line of any test (`no_secret_in_a_line`) |
 
 ### Replacing the relay's secret key
@@ -5063,11 +4785,11 @@ connector is known to use.
   key. Only the sync hands it out, since every connector syncs; the ack, the start gate and
   the ping answer as before. A connector of an earlier version ignores the field and goes on
   with its old token until the previous key is removed.
-- **The connector saves it first** (`RunLoop._take_new_token`): the new token is written to
-  its settings file by `save_token`, then used for every later request, with one line on
+- **The connector saves it first**: the new token is written to
+  its settings file (`settings_writer::save_token`), then used for every later request, with one line on
   its screen, "PenguinSlicer's secret key was replaced: saved the new token it gave this
-  connector". A token it cannot save (an `OSError`, or a `ValueError` from a settings file
-  that no longer parses, which `save_token` reads back) is not used: the connector goes on with the
+  connector". A token it cannot save (the disk, or a settings file
+  that no longer parses) is not used: the connector goes on with the
   old one, which the relay still accepts, says so, and is handed the token again at its
   next sync; so it never runs on a token its next start would not read. Decided under the
   loop's lock: the loop's sync and a held sync may both carry it, and a token the user
@@ -5113,7 +4835,7 @@ is not kept). Every token is then refused (`401`), every connector shows a new p
 and keeps its printers, and an administrator of each Onshape group types the code under Add
 a printer connector; the pairing again keeps the printers ([Pairing again](#pairing-again)).
 
-*Tests* (`relay/tests/test_relay_keys.py`, `connector/tests/test_connector_keys.py`,
+*Tests* (`relay/tests/test_relay_keys.py`, `connector-rust/src/run_loop/tests/pairing.rs`,
 `tests/test_keys_together.py`): the record shows the key its token was issued under; a
 token under the previous key is accepted and answered with a new one that verifies under
 the current key alone, the record still showing the previous key until the connector uses it,
@@ -5225,9 +4947,9 @@ to its end.
 tried again after the waits of [Retrying](#retrying) (1 s growing to 60 s, each spread by up
 to a tenth either way at random) when the
 relay does not answer: the sync for ever, a queued acknowledgement until it is answered,
-the start gate for up to ten minutes (`GATE_WAIT_SECONDS`), and the fetch of the sliced
+the start gate for up to ten minutes (`gate_wait_seconds`), and the fetch of the sliced
 file for the same ten minutes. A fetch that met no answer from the relay itself
-(`RelayUnreachable`: no connection, a timeout before an answer, a `5xx` from the relay or a
+(`RelayError::Unreachable`: no connection, a timeout before an answer, a `5xx` from the relay or a
 proxy in front of it) counts as none of its three attempts; only a fetch the relay
 answered (a `404`, a body cut off mid-way, the wrong bytes) counts, so that a deploy in the
 middle of a fetch never fails the delivery job.
@@ -5259,15 +4981,13 @@ keeps them in memory for each connector, writes them as `code_of` and `build_tim
 not known), and answers them in the printer object's `connector`
 `{"code_of", "build_time", "outdated"}`. They decide nothing: no connector is refused for
 them, and `outdated` is true while the relay lists an ability the connector did not list in
-its last request heard (`abilities.RELAYS` against `_Heard`'s `abilities`). Self-updating is
-left to the design of the single executable.
+its last request heard (`abilities.RELAYS` against `_Heard`'s `abilities`). How a connector comes by newer
+code is [the update](../contracts/connector-relay.md#the-update-of-a-connector-that-runs).
 
 *Tests* (`tests/test_deploys_together.py`, `tests/test_abilities_together.py`,
 `tests/test_keys_together.py`, `relay/tests/test_relay_code_id.py`,
-`relay/tests/test_relay_abilities.py`, `connector/tests/test_connector_code_id.py`,
-`connector/tests/test_connector_abilities.py`, `connector/tests/test_connector_job_flow.py`,
-and those
-of the held wait in `relay/tests/test_relay_rhythms.py` and `tests/test_rhythms_together.py`):
+`relay/tests/test_relay_abilities.py`, `connector-rust/src/version.rs`,
+`connector-rust/src/abilities.rs`, `connector-rust/src/run_loop/tests/jobs.rs`, and those of the held wait in `relay/tests/test_relay_rhythms.py` and `tests/test_rhythms_together.py`):
 with the connector's process, the stand-in printer and the contract's
 `Relay`, a delivery job with no deploy is whole; then the front server is stopped and a new
 one started on the same store before each request the connector makes from the send to the
@@ -5282,7 +5002,7 @@ stream, and the printer takes the next send; two deploys in one delivery job; a
 replacement that answers nothing for 90 s, at four moments, waited for; a deploy while the
 connector's computer is off during the print, the connector following it to its end once back.
 On the connector: a relay that does not answer the fetch is waited for and counts no attempt;
-a `5xx` on the fetch or a sync is `RelayUnreachable` (`test_connector_relay_client.py`); one
+a `5xx` on the fetch or a sync is `RelayError::Unreachable`; one
 unreachable for ten minutes fails the fetch with `delivery.download_failed` at the 14th
 fetch, before ten minutes and one capped wait; an answered fetch between two outages
 starts the ten minutes again. Code ids and abilities: every connector line carries the code
@@ -5386,9 +5106,9 @@ around every test of every suite (`no_secret_in_a_line`), notes every line the c
 that test: the secret keys given to `Relay` (as given and in hexadecimal), every token it
 issues, every pairing code offered or typed (normalised, in its display form and in lower
 case), every unguessable part of a download address, and every access code, pairing code
-and token a connector's settings hold, at their creation or set afterwards. At the test's end
-it fails the test when a line holds any of them whole. It notes too every line a connector's
-`RunLoop` writes through its `log` (a property while the guard is installed), and fails a
+and token a connector's settings hold, as a test writes or reads them. At the test's end
+it fails the test when a line holds any of them whole. It notes too every line a connector of the
+harness writes, and fails a
 test when one holds any of them but a pairing code, which the screen shows on purpose; a
 secret shorter than eight
 characters is not looked for, and neither is a part of one. The examples' group id holds the
@@ -5422,7 +5142,7 @@ from the lines the relay hands its `log`, with no table of the relay's typed in 
 server. **The relay itself loads no Sentry library** (`sentry_sdk` is imported only by the
 front server's `sentry.py` and the slice service's) and talks to no outside service; **the
 connector sends nothing to Sentry** and loads no Sentry library either, which the front
-server's `tests/test_sentry_imports.py` holds by reading `delivery/connector/`. The relay
+server's `tests/test_sentry_imports.py` holds. The relay
 adds, to its lines and its object:
 
 - **`error_kind`** beside every code of the error report's on a line (the relay's lines name
@@ -5531,7 +5251,7 @@ printer delivery's sentences. The guide's sections are
 ### Connector telemetry
 
 The connector notes **reports** about itself as things happen
-(`penguin_delivery_connector/telemetry.py`) and sends them to the relay in a request of their
+(`connector-rust/src/telemetry.rs`) and sends them to the relay in a request of their
 own; the relay (`penguin_delivery_relay/telemetry.py`) checks each against a fixed list of
 events and fields, keeps only those, and hands each to the caller's `log` as one line of
 component `connector`. Modelled on the wizard's reports about itself
@@ -5546,7 +5266,7 @@ unknown event or field is dropped. The front server only routes the request
 ([the connector's requests](../contracts/relay-caller.md#the-connectors-requests)) and writes the
 lines.
 
-**The request.** `RelayClient.telemetry` sends it, with the token when the connector has one it
+**The request.** `RelayClient::telemetry` sends it, with the token when the connector has one it
 may use, and waits ten seconds for its answer at most. The body's 32,768 bytes
 (`MAX_BODY_BYTES`, both halves: the whole body of a request that carries no printer
 messages, and the telemetry reports of one that does, [Printer messages](#printer-messages))
@@ -5555,7 +5275,7 @@ are measured by the connector as the relay client sends it
 another language counts six bytes or twelve for each of its characters): the connector puts
 in a request as many of its oldest reports as keep the whole body within that, and the rest
 wait for the next request. The connector id is made at the first `pair` and kept (a connector
-with none yet makes it at its first start); `platform` is `platform_facts`. Each report the
+with none yet makes it at its first start); `platform` is what `computer.rs` reads of the computer. Each report the
 connector notes takes the next `n`, but for a `reports_dropped`, which takes the number of the
 first report it counts when the relay cannot have taken it (below, under the memory of unsent
 reports). So the numbers rise through a request, but a `reports_dropped` may carry a lower `n`
@@ -5616,8 +5336,7 @@ written.
 
 **What a report never holds.** The printer's access code, the token, a pairing code, the
 contents of any file, the settings file's text, an environment variable, or a path on the
-connector's computer. The connector builds every text field through one function (`clean`, and
-`clean_trace` for a trace) that replaces each of the secrets it holds (the access code, its
+connector's computer. The connector builds every text field through one place (`secrets.rs`) that replaces each of the secrets it holds (the access code, its
 token and any token the relay refused, the pairing code in each of its forms), wherever it
 appears and in any case, by `<secret>`, the connector's home folder and the user's home by
 `<home>` and its other folders (its downloads, the system's temporary folder) by
@@ -5654,7 +5373,7 @@ otherwise; a field of the wrong kind is dropped.
 
 | Event | Level | When | Fields | Before pairing |
 |---|---|---|---|---|
-| `connector_started` | info | The process starts (`run`) | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model`, `fetched` (bool: whether this start's fetch of the code succeeded), `fetch_error` (the last lines of `uv`'s error when it did not, at most 400 characters, `MAX_FETCH_ERROR_CHARS`, cleaned as every text is), `code_of` (the code id, the twelve hexadecimal digits of the wheel's `CODE_OF`, kept so that a relay of before code ids, which reads none from the `User-Agent`, still shows it); the last three only when started from `connector.py` (`entry.run`), and `code_of` only from the wheel. Its text names the code as the start line does | yes |
+| `connector_started` | info | The process starts (`run`) | `paired` (bool), `previous_run` (`clean`, `cut_off`, `first`), `relay_host` (the relay's host name only), `printer_model`, `fetched` (bool: whether this start's look for a newer program worked), `fetch_error` (why it did not, cleaned as every text is), `code_of` (the code id, kept so that a relay of before code ids, which reads none from the `User-Agent`, still shows it); the last three only from a built program. Its text names the code as the start line does | yes |
 | `connector_stopping` | info | The process stops on purpose | `why` (`keyboard`, `signal`, `unpaired`, `error`), `ran_s` | yes |
 | `connector_unpaired` | warning | A request is answered that the connector's pairing was removed (once) | | yes |
 | `pairing_offered` | info | The first offer of a new pairing code (never the code) | `code_valid_s` | yes |
@@ -5700,26 +5419,17 @@ answer; and the listing. A part not come to is left out, and a Prusa's upload ha
 An event not in this list, or a field not in its row, is dropped by the
 relay and counted in one relay line `telemetry_unknown` (`connector`, `event`, `count`) at most
 once a minute for each connector, written at the connector's next request or the relay's next
-round. The `tls_version` of an upload is the version of the upload's own data connection
-(`PrinterLink.upload_tls_version`): `PrinterLink.upload` wraps `ntransfercmd` on the
-printer library's `ftps` object for that one upload, the call ftplib's transfer opens the
-data connection through, reads the connection's `version()` there and takes the wrapper off
-again; a plain connection, or an upload refused before its data connection opened, names
-none, and the field is then left out. The upstream check pins that the library's
-`storbinary` opens its connection through the object's `ntransfercmd`
-(`test_the_upload_opens_its_data_connection_through_ntransfercmd_of_its_object`), and the
-suite against the simulated printer reads `TLSv1.2` and `TLSv1.3` from its two scenarios.
+round. The `tls_version` of an upload is the version of the upload's own data connection; an upload refused
+before its data connection opened names none, and the field is then left out.
+`connector-rust/tests/test_connections.py` uploads to the simulated printer over each version.
 
-**Where the connector notes each.** The printer's connection: `PrinterLink` hands what the
-printer library underneath says (paho's `on_pre_connect` for each attempt, `on_connect_fail`
-inside the handler of the error, so that the error gives the reason; the connect hook's
-reason code, 4, 5, 134 or 135 being the access code refused; the disconnect hook) to
-`on_connection`, which is `PrinterWatch`; the wait before the next attempt is the library's
-doubling delay, from one second to 120 ([Retrying](#retrying)). The relay out of reach: `RelayWatch`, fed by every
+**Where the connector notes each.** The printer's connection: the status port tells
+each attempt, its failure with the reason (the codes 4, 5, 134 and 135 being the access code refused),
+the connection made and its loss, and `PrinterWatch` (`watches.rs`) makes the reports; the wait
+before the next attempt doubles, from one second to 120 ([Retrying](#retrying)). The relay out of reach: `RelayWatch`, fed by every
 failed and answered request of the run loop and of telemetry itself, the reason read from the
 words `RelayClient` gives each failure. The computer asleep and the connector late: `LoopWatch`,
-around each one-second wait of the loop. The rest: the run loop (`_note`, `_note_error`) and
-`run` (`connector_started`, `connector_stopping`, an error while starting). `found_by` is
+around each one-second wait of the loop. The rest: the run loop and `run` (`connector_started`, `connector_stopping`, an error while starting). `found_by` is
 `discovered` when the settings hold the printer's name, which only the printer's own
 announcement gives, and `typed` otherwise.
 
@@ -5727,7 +5437,7 @@ announcement gives, and `typed` otherwise.
 only. Past it the oldest is dropped and counted (never a `reports_dropped` waiting to be
 sent); the next request notes a `reports_dropped` for each reason with the count and the
 time of the first drop (`since`). It takes the `n` of the first report it counts, which
-that report's drop left free (`_say_dropped`), and so stands where that report stood: for a
+that report's drop left free and so stands where that report stood: for a
 full memory and for a refused request, whose reports are the oldest, at the head of the
 next request, so that `n` still rises through the request. When the relay may have taken
 that `n` already (the report was in a request in flight, or the relay's `accepted_through`
@@ -5739,12 +5449,9 @@ first report after a start, and after a request that failed when the wait of
 since the run loop sends it at the start of each tick, apart from the sync and its backoff,
 while the held sync waits on a thread of its own. At a stop, `run` notes `connector_stopping`
 and makes one last request (`flush`); what it cannot send is lost with the process. As
-built, `why` is `keyboard` for Ctrl-C, `error` for a start that failed, and `signal` when the
-loop returns of itself; a termination signal (`SIGTERM`, a service manager's stop) is not
-caught, so it sends no `connector_stopping` and the next start says `cut_off`; and `unpaired`
-is never written, since an unpaired connector does not stop but waits to be paired again. Whether
-the previous run was cut off is known from a marker file in the connector's home (`running`,
-`paths.ConnectorHome.running`), written `running` at start and `stopped` at a stop on purpose,
+built, `why` is `signal` for Ctrl-C and `error` for a start that failed; a termination signal (`SIGTERM`, a service manager's stop) is not
+caught, so it sends no `connector_stopping` and the next start says `cut_off`; `keyboard` and `unpaired` are never written, the second since an unpaired connector does not stop but waits to be paired again. Whether
+the previous run was cut off is known from a marker file in the connector's home (`running`), written `running` at start and `stopped` at a stop on purpose,
 so that a connector with no marker is `first`; it holds no secret.
 
 **The relay's limits.** For a verified connector: 12 requests a minute (`429` past them;
@@ -5812,19 +5519,19 @@ stands. Reports at `info` (every `note` among them) send nothing, and neither do
 `connection_checked`, which is always sent without the token. The front server's
 routing and its tests are [its details'](../front/README-details.md#the-log).
 
-**Carrying it to another language.** What a connector in Rust or Go must keep: this request,
+**What a connector must keep.** This request,
 these answers and what the connector does on each; the connector id and `boot` and `n`; the events
 and fields of the table with their types and lengths; the cleaning of every text; the
 memory of 500; one request at a time, every ten seconds at most, waiting on `Retry-After`.
-The protocol is kept in files a connector of any language can be checked against, in
+The protocol is kept in files a connector is checked against, in
 `delivery/relay/tests/fixtures/telemetry/`: `events.json`, an example report of each event
 with exactly its fields, its level and whether it may be sent before pairing, which the
 relay's tests send and both halves' tables are checked against; `exchanges.json`, example
 requests with the relay's answer to each (accepted with the token and without it, a token
 that does not verify, an unpaired connector's token, two bodies not of the shape); and
 `scripted-run.json`, the reports of one scripted run (a cut-off previous run, two refused
-connections, pairing, a connection lost and back, one delivery job, one exception in the
-printer library at the upload), which `tests/test_telemetry_together.py` compares with what
+connections, pairing, a connection lost and back, one delivery job, one fault at
+the upload), which `tests/test_telemetry_together.py` compares with what
 the connector sent, field by field, ignoring only the fields that measure time and an error's
 `where` and `trace`, whose line numbers move with the code.
 
@@ -5865,7 +5572,7 @@ once, unverified and verified apart; an unverified request naming a verified con
 from `n` 18, are still written; unverified requests of 2,001 different `boot`s keep 2,000
 keys, the first forgotten, and keys unused for an hour are forgotten; a verified connector's
 request of a new `boot` leaves one key for it; each answer writes its request line. In the
-connector (`connector/tests/test_connector_telemetry.py`, on fake clocks and a fake relay): the
+connector (`connector-rust/src/telemetry.rs`, `watches.rs` and `secrets.rs`, on a fake clock): the
 connector's table is the fixture file's; a report carries exactly its event's fields, its level,
 `n` from 1 and the wall clock to the millisecond; no report holds the access code, the
 token, a pairing code in any form, whichever field it was put in, nor a home folder or the
@@ -5887,8 +5594,8 @@ and said as `too_large`, and `since` is the time of the first drop; a relay's an
 first report goes at once and then one request in ten seconds, 50 reports at most, and a
 body of twenty errors of about two kilobytes each stays within 32,768 bytes, the rest going
 in the next request, and so does one of twenty errors whose message is in Japanese, as the
-relay client sends it, and a body the connector filled to exactly 32,768 bytes is 32,768
-bytes as `requests` puts it on the wire; `accepted_through` forgets only what it names;
+relay client sends it, and a body the connector filled to exactly 32,768 bytes is that on the
+wire; `accepted_through` forgets only what it names;
 the 501st report drops the oldest and a `reports_dropped` in the dropped report's `n` begins
 the next request, as does the drop of a refused request, while a drop the relay may have
 taken past (in flight, or after an `accepted_through` beyond it) takes a new `n`, and so
@@ -5898,9 +5605,8 @@ request, so a drop after it begins the next request in its own `n`; a `429` wait
 reports and waits the backoff; a refused token sends the reports again without it; no
 request is in flight twice; a held sync does not delay a report; a note never raises; the
 relay client reads each answer; the platform names macOS, Windows and the runtime. `run`
-reports its start and its stop and writes the marker (`test_connector_cli.py`), and the next run
-says whether the previous one was cut off. The upstream check pins the printer library's
-hooks PrinterLink reads (`test_upstream_printer_library.py`). Both halves together
+reports its start and its stop and writes the marker (`starting.rs`), and the next run
+says whether the previous one was cut off. Both halves together
 (`tests/test_telemetry_together.py`): one connector's story end to end, read from the log alone,
 compared with `scripted-run.json`; and a full memory's `reports_dropped` the first line the
 relay writes of the next request. And the guard of every test of the suite
@@ -5922,18 +5628,15 @@ and [the relay and its caller](../contracts/relay-caller.md#the-log-1), with
 [its answer](../contracts/examples/connector-relay/telemetry-answer-printer-messages.json)
 and [the line](../contracts/examples/relay-caller/log-line-printer-message.json).
 
-**Hearing them.** `PrinterLink._listen` wraps paho's `on_message` on the library's client:
-the wrapper calls `on_printer_message(payload, at)` inside a guard, with the payload as the
-printer sent it and the time on `wall_clock`, and then the library's own callback. So a
-payload the library cannot read (not JSON, or JSON that is not an object) is still heard,
-and a fault of the hook never reaches paho's thread or the library. The upstream check pins
-that paho's `on_message` is the library's bound method until the connector wraps it.
+**Hearing them.** Each message of the status port is handed over as the printer sent it, with the
+time it came, before the connector reads anything in it. So a message that is not JSON, or is no
+object, is still heard.
 
-**Holding them** (`penguin_delivery_connector/printer_messages.py`, `PrinterMessages`).
+**Holding them** (`connector-rust/src/printer_messages.rs`, `PrinterMessages`).
 `arrived` gives each message the next `seq`, from 1 for this run, and makes its entry:
 `message` when the payload is a JSON object, else `raw_base64`. An object holding `NaN`,
 `Infinity` or a number past a double's range (`1e999`), which no request body may hold, and
-one nested deeper than 63 levels, the object itself counted (`MAX_MESSAGE_DEPTH`; the front
+one nested deeper than 63 levels, the object itself counted (`MAX_DEPTH`; the front
 server's log writes a value whole to 64 levels, the line being the first), travel as
 `raw_base64` too, so that every message reaches the log folder whole. Before that the
 access code is replaced by `[access code]` and `access_code_found` set: in an object,
@@ -5941,8 +5644,7 @@ wherever its characters are in a text or a key, or a number, integer or not, equ
 any other payload, wherever its UTF-8 bytes are. An entry over 262,144 bytes as the relay client sends it (`MAX_ENTRY_BYTES`) is
 dropped (`too_large`); held entries over 8,388,608 bytes (`MAX_HELD_BYTES`) drop the oldest
 (`memory`). Each reason dropped for is said in one `printer_messages_dropped` telemetry
-report, with the count and the bytes as the printer sent them, made only as a request is
-about to be sent (`Telemetry._send`; `due` only asks `has_dropped`), so a full store makes at
+report, with the count and the bytes as the printer sent them, made only as a request is about to be sent, so a full store makes at
 most one report per reason per request and never pushes the reports of a long silence out
 of the memory. The store has three states,
 set by each sync answer's `printer_messages` (`told`, called by the run loop): not yet told
@@ -5967,11 +5669,10 @@ marked seen or believed beside the relay's other readings of the printer, built 
 `print.device.extruder.info[].temp`, `print.info.temp`, `print.device.ctc.info.temp`,
 `print.device.bed.info.temp`, `print.bed_temper` and `print.device.bed_temp`, seen moving a
 degree while idle on Sat 2026-12-05; and `print.wifi_signal`, believed to jitter (constant
-in that log). The connector holds no list of its own. `told(yes, message_filter)` reads it
-(`read_filter`: at most 64 paths (`MAX_IGNORED_PATHS`), each at most 200 characters
-(`MAX_IGNORED_PATH_CHARS`), each key one or more characters with no `.`, `[` or `]` and
+in that log). The connector holds no list of its own. `told` reads it (at most 64 paths (`MAX_IGNORED_PATHS`), each at most 200 characters
+(`MAX_PATH_CHARS`), each key one or more characters with no `.`, `[` or `]` and
 `[]` after it for each list it goes into, the interval a number from 1 to 3,600 s
-(`MIN_PASS_ON_EVERY_S`, `MAX_PASS_ON_EVERY_S`)); a filter not of that shape is no filter,
+(`PASS_ON_EVERY_S`)); a filter not of that shape is no filter,
 and `told` returns what is wrong only when the filter given differs from the last one given,
 which the run loop says once as the `note` of kind `printer_messages_filter_unread` with
 `reason`. A filter that differs from the last starts the comparisons again, as does an
@@ -5979,8 +5680,7 @@ entry dropped for `memory`, and a no forgets the count. At most 64 kinds are rem
 (`MAX_KINDS`); a message of a further kind is always passed on. In `arrived`, a message that is a JSON object is compared by its kind
 (its top-level keys, each with its `command`) with the last of that kind passed on: the
 canonical JSON (sorted keys, so `true` is not `1`) of a copy with the ignored paths
-removed. Equal, and passed on less than the interval ago by the connector's clock (the
-store's `clock`, the run's own; read only when a filter compares), it is left out and
+removed. Equal, and passed on less than the interval ago by the connector's clock, it is left out and
 counted; otherwise it takes the next `seq` and its entry carries the count as
 `unchanged_left_out` (left out when 0). An entry dropped as too large carries its count on
 to the next. A message that is not a JSON object is always passed on. Left-out messages are
@@ -5989,11 +5689,10 @@ state (`PrinterLink`) sees every message, as before.
 
 **Sending them.** Telemetry's request carries the list only when the relay's last answer
 listed the ability `printer_messages`, the connector has a token it may use, and the store
-was told yes. `_body` fills `reports` as before, within 32,768 bytes and 50, then adds as
+was told yes. The request's `reports` are filled as before, within 32,768 bytes and 50, then adds as
 many of the oldest waiting entries as keep the whole body within 1,048,576 bytes
-(`MAX_PROVEN_BODY_BYTES`). Waiting entries alone make a request due, at telemetry's one
-request in ten seconds. Only an accepted answer's `printer_messages_through`
-(`RelayClient.printer_messages_through`) makes the store forget, and only at or below it
+(`MAX_BODY_BYTES_WITH_MESSAGES`). Waiting entries alone make a request due, at telemetry's one
+request in ten seconds. Only an accepted answer's `printer_messages_through` makes the store forget, and only at or below it
 (`acknowledged`); a `400`, a `429`, a failure or a lost answer forgets none, and the same
 entries go again under the same `seq`. A relay that lists no abilities is sent a request of
 the earlier shape and size, with no list. At a stop the last request (`flush`) carries what
@@ -6073,7 +5772,7 @@ count left out written only as a whole number from 1) and
 ability, to one that does not, and with the setting off; the filter's table, its seen rows
 and its believed one); the per-route 65,536 bytes in
 `test_relay_deliveries.py`. The connector's, in
-`connector/tests/test_connector_printer_messages.py` (the entry's shape from the contract's
+`connector-rust/src/printer_messages.rs` (the entry's shape from the contract's
 example, the three states, the pairing, each outcome of a request forgetting none or only
 through the mark, twenty messages a second for a minute with none dropped, the largest
 entry and one byte more, a long silence dropping the oldest and saying so, the access code
@@ -6083,9 +5782,7 @@ passed on, another kind in between hiding no repeat, one of each kind at least e
 interval on the fake clock, no filter passing on everything, a new filter or a no starting
 afresh, `true` not `1`, lists of lists, the count carried past an entry too large, a
 memory drop starting afresh, kinds past 64 passed on, a filter at its bounds, each malformed filter as no
-filter named once and said once as a `note`, the relay client handing the filter on) and
-`test_connector_printer.py` (the hook hears what the library cannot read, and a hook that
-raises harms nothing). Both halves together, in `tests/test_telemetry_together.py`:
+filter named once and said once as a `note`, the relay client handing the filter on). Both halves together, in `tests/test_telemetry_together.py`:
 telemetry reports and printer messages made in one interleaved order arrive whole, each in
 its own order, none twice, some heard before the pairing and with a `429` in the middle;
 and the real relay's filter, given at a real sync, leaving out the real connector's
@@ -6115,7 +5812,7 @@ printer is "connected to the same network as the computer running the printer co
 and the service is "PenguinSlicer". The relay, in a
 sentence of the connector an administrator reads (its screen, its `--help`, its failure reasons
 and the `error` and `detail` of its acknowledgements), is "PenguinSlicer" too, never "the
-relay": `tests/test_words.py`'s `test_no_sentence_of_the_connector_names_the_relay` reads every
+relay": `tests/test_words.py`'s `test_no_string_of_the_connector_says_an_old_word_program_or_relay` reads every
 string of the connector's code but its docstrings for the word. The sentences of
 the codes the page's example files carry are those of
 [the contract](../contracts/wizard-front-server.md#the-codes-of-the-printer-requests) and its
@@ -6126,16 +5823,14 @@ asks. The engine's one-line refusal texts (`PrinterRelay._refusal`, read as code
 setup guide.") reach no page: a page reads the code's own sentence.
 
 *Tests* (`tests/test_words.py`, and the guard): no string written in printer delivery's code
-(the two halves, the together run, the simulated printer and the scripts), docstrings
+(the two halves, the simulated printer and the scripts), docstrings
 apart but for a module's docstring that its `--help` prints (a file naming `__doc__`), says
 any of the three words or the words of before the rename in any case, and the scan finds one
 planted on purpose, in a string and in such a docstring, and leaves Python's thread flag,
 which is code and no string, alone; no string of the connector's code, docstrings apart,
-says "program" or a kind of network ("School networks", "shop network"):
+says "program", names the relay or says a kind of network ("School networks", "shop network"):
 the connector's screen and its `--help` say "the printer connector"
-(`test_no_string_of_the_connector_says_program_or_a_kind_of_network`), and the connector's
-own tests (`test_connector_cli.py`) hold its `pair`, `run` and `status` lines and its
-`--help` to those words, the help with no bare "connector";
+(`test_no_string_of_the_connector_says_an_old_word_program_or_relay`);
 no code's sentence or remedy, stage label, printer stage's words or printer error's meaning
 says them, and no code's sentence or remedy names a kind of network
 (`test_no_code_sentence_or_remedy_names_a_kind_of_network`); each code's sentence and remedy that an example file carries matches the code's
@@ -6178,7 +5873,7 @@ reach and never counts toward a `relay_unreachable`.
 
 `simulator/printer.py` plays a Bambu H2S to the connector over real loopback sockets: MQTT
 3.1.1 over TLS for status and commands, implicit FTPS for the upload, as much of each as
-the printer library uses, on ports the system picks, with a throwaway certificate made
+the connector uses, on ports the system picks, with a throwaway certificate made
 by `openssl`. Scenario files in `simulator/scenarios/` script it (see
 [the scenarios' README](simulator/scenarios/README.md)): a whole print, the 426 upload,
 a cut, a short and a refused upload, a start ignored, another file started, an error mid
@@ -6191,9 +5886,8 @@ door opened (`cover_open`, 0x03008042) and the plate not in place (`plate_not_in
 homing then a pause with 0x05008061); `error_mid_print` is the error that ends the print.
 `left_over_figures` starts a print from the finished state of the one before, the
 printer's answer to the start still carrying that print's layer 59 of 59, 0 minutes and
-stage -1. The simulated printer's suite holds of these only what the printer sends and the
-real library carries to the connector (each field as sent, the class from the main state,
-the end the relay follows); what a stage or a code means is the relay's reading, tested in
+stage -1. The simulated printer's suite holds of these what the printer sends, and
+`relay/tests/test_relay_whole_scenarios.py` plays them into the relay; what a stage or a code means is the relay's reading, tested in
 the relay's suite. Every code is BELIEVED, from Orca's table for the H2S, and the scenarios'
 descriptions and [their README](simulator/scenarios/README.md) say what was seen and what
 is believed. Three play the readings
@@ -6210,11 +5904,8 @@ followed). One plays the whole print as a printer that sends its whole status on
 connection and only the changed keys after (`changes_only`), which the joined suite uses
 to show that the first printer message kept is the whole report. `python -m simulator` runs it on its own for a hand-run connector (see
 [Try it on one machine](#try-it-on-one-machine)). `drop_mqtt()` cuts the MQTT connection mid-print,
-and `answer_pushall` decides whether the reconnecting library hears anything. A test
-plays the print's status documents one at a time; every wait is on the library's own
-message callback, which `PrinterLink` hands on through `on_document`, and the library
-reconnects after a drop only when the test lets it
-([The fakes for threads and the network](#the-fakes-for-threads-and-the-network)).
+and `answer_pushall` decides whether a client that connects again hears anything. A test
+plays the print's status documents one at a time.
 The simulated printer sends whole messages: `publish_message(message)` sends a dict with any
 top-level keys as its JSON, or bytes as they are, and merges a dict's `print` part into the
 status a `pushall` is answered with; `published` keeps every message sent, whole. A
@@ -6247,7 +5938,7 @@ believed to be "BBL CA". The six scenarios of other models and their keys are un
 [the scenarios' README](simulator/scenarios/README.md).
 
 **A print stop.** The printer records every `print` command it receives (`commands`) and
-answers `stop` in both forms, the printer library's `{"print": {"command": "stop"}}` and
+answers `stop` in both forms, the plain `{"print": {"command": "stop"}}` and
 Orca's with `param` and `sequence_id`; a command at QoS 1 is acknowledged with its packet id
 before it is acted on, so that a client's wait for its publish ends. The scenario key `stop`
 (`STOP_ANSWERS`; any other value is a `ValueError`) is `obey` (the default), `refuse` or
@@ -6342,37 +6033,20 @@ in the hardware test notes; the fixture `running_as_reported_by_h2s`) and what t
 say the H2S reports. Replace them with the printer messages the front server's log folder
 holds: the scenarios' README says how.
 
-`make test-sim` runs the connector (the real `PrinterLink` and the real pinned library)
-against it. One test of it, `test_paired_sent_through_every_stage_to_a_finished_print`,
-is the whole delivery through the contract's `Relay`, behind the stand-in caller and
-reached through an in-process session: the connector offers its pairing code, it is typed
-through the relay's `pair`, the token is collected, the sample is sent with `send`, and a
-subscription follows the delivery job through `waiting_for_connector`, its collection,
-`downloading`, `uploading`, `starting`, `preparing` with each of `whole_print`'s stages of
-the preparation (preparing the chamber, homing, cleaning the nozzle, levelling the bed; the
-figures from the first, at 0 percent) and `printing` at 27, 50 and 75 percent, to `done`
-with `sliced_file_kept`,
-the printer free again and the delivery job the user's last print. The job runs inside the
-loop's tick (`InlineExecutor`), so the fetch and the upload are each given one second of
-both clocks, in which the loop ticks once as its own thread would and syncs the job's
-stage; without that second both end within the tick, as on one machine by hand. The suite found two
-things the fakes could not: a deadlock in the connector's
-handling of the library's log, and that the library's upload loses the end of the file
-when the printer speaks TLS 1.3 (the client closes the data connection with the
-printer's session tickets unread, and the reset discards what the printer had not yet
-read). `printer.py` sets the library's own `unwrap` option, which says the TLS close before
-the connection is closed; under TLS 1.3 the whole file arrives at the first
-attempt. The library's `unwrap` also waits for the printer's own TLS close, which a P1P is
-believed to give only once the connection ends (Fri 2027-01-01: about 60 s, the whole limit of
-a silence). So `printer._DataConnection` says the TLS close, ends the sending side alone, and
-closes the connection only after the printer's answer, as `Secure::finish` in the Rust
-connector does. The size check stays the guard either way. The simulator speaks TLS 1.2 unless a
-scenario says `"tls": "1.3"`; which the H2S speaks is on the
-[hardware checklist](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
+**What holds it.** `simulator/tests/` holds what the simulated printer sends, takes and refuses, on
+its own. `relay/tests/test_relay_whole_scenarios.py` plays the scenarios into the relay and holds the
+stages and the end a user is told. `connector-rust/tests/test_connections.py` runs the connector's
+status port, file port, camera reader and connection check against it, and
+`connector-rust/tests/test_whole.py` the program itself through a whole print.
 
-Most of the suite's time is the library's MQTT client connecting and its certificate being
-made. `PrinterLink.disconnect` sends the MQTT DISCONNECT before stopping the library's
-network thread, which otherwise sat out its one-second poll in every test.
+**The end of an upload.** A client that closes the data connection with the printer's TLS 1.3 session
+tickets unread resets it, which discards what the printer had not yet read. So the connector says the
+TLS close, ends the sending side alone, and closes the connection only after the printer's answer
+(`Secure::finish` in `connector-rust/src/connections/secure.rs`), and does not wait for the printer's own
+TLS close, which a P1P is believed to give only once the connection ends (Fri 2027-01-01: about 60 s, the
+whole limit of a silence). The size check stays the guard either way. The simulator speaks TLS 1.2
+unless a scenario says `"tls": "1.3"`; which the H2S speaks is on the
+[hardware checklist](#before-trusting-it-at-the-h2s-what-the-session-at-the-h2s-must-confirm).
 
 ### The simulated camera
 
@@ -6403,100 +6077,94 @@ answers is believed until the session at the H2S and a calibration run on each s
 
 | Module | What it holds |
 |---|---|
-| `outage.py` | `Outage`: the outage's facts, fed by the printer library's thread (`attempting`, `failed`, `connected`, `lost`, `heard`, `other_serial`), the run loop (`tick`) and the looking thread (`take_probe`, `take_search`, `followed_to`); `decide`, the case; `report`, the sync's `outage`; `followed`; `OutageSettings`, every interval |
-| `observe.py` | `TOOLS`, each system's tools as a believed table; `probe`, the observations of appendix B; `network_facts`; `search` and `addresses_to_search` (a network within `SEARCHED`, 10/8, 172.16/12 and 192.168/16, or `Tools.searched`, which only the simulated printer's tests set to the loopback, of at most 1,022 host addresses; else none); `travelling`, the rule of addresses; `digest`, a hardware address as the log holds it; `Tools`, every network piece as an argument |
-| `last_connection.py` | the file of the last connection, `last-connection.json` in the connector's home: `load`, `save`, `refreshed` |
-| `certificate.py` | `read`, a reader of a certificate's DER form (the subject's and the issuer's common names, the SHA-256 of the public key); `CheckedContext`, the serial check; `OtherSerial`, an `ssl.SSLError` |
-| `connection_change.py` | `read` (the sync answer's `connection_change` checked against the contract), `Changes` (the change held, its results, the access code kept `pending`) |
-| `looking.py` | `Looking`, which ties them together and runs the work on its own thread (`LookingThread`): the file of the last connection, the announcement, the probe and the search, following, a change; `snapshot_keys`, the sync body's keys; `Listener`, the announcement on UDP 2021 while an outage lasts |
+| `outage.rs` | `Outage`: the outage's facts, fed by the printer's connection (`attempting`, `failed`, `connected`, `lost`, `heard`, `other_serial`), the run loop (`tick`) and the looking's own work (`take_probe`, `take_search`, `followed`); the case; `report`, the sync's `outage` |
+| `observe.rs` | Each system's tools as a believed table; `probe`, the observations of appendix B; `facts`; `search` and `to_search` (a network within 10/8, 172.16/12 and 192.168/16, of at most 1,022 host addresses, `MOST_SEARCHED`; else none); `travelling`, the rule of addresses; `digest`, a hardware address as the log holds it; `Network`, every network piece as an interface |
+| `last_connection.rs` | the file of the last connection, one for each printer in the connector's home: `load`, `save`, `refreshed` |
+| `connections/certificate.rs`, `connections/secure.rs` | `read`, a reader of a certificate's DER form (the subject's and the issuer's common names, the public key); the serial check, which every secure connection makes before it is handed over |
+| `connection_change.rs` | `Changes` (the sync answer's `connection_change` checked against the contract, the change held, its results, the access code kept `pending`) |
+| `looking.rs` | `Looking`, which ties them together and gives its work to a runner of its own: the file of the last connection, the announcement, the probe and the search, following, a change; `Looking::keys`, the sync body's keys; the announcement on UDP 2021 while an outage lasts (`connections/announcements.rs`) |
 
-`run` (`__main__._run_logged`) makes one `Looking` and hands it to the `RunLoop`
-(`looking=`); `Both` tells the printer library's facts to `PrinterWatch` and to the looking
-alike. The run loop calls `Looking.tick()` at each of its ticks, before the sync's backoff,
-and adds the new keys to every sync body (`RunLoop._with_new_keys`): `boot` and `os` from
+The modules are in `connector-rust/src/`. There is one `Looking` for each printer; what the printer's
+connection tells goes to `PrinterWatch` and to the looking
+alike. The run loop calls `Looking::tick` at each of its ticks, before the sync's backoff,
+and adds the new keys to every sync body: `boot` and `os` from
 telemetry, and `printer.address`, `printer.found_by`, `printer.found_age_s`, `outage` (only
 while `state` is `unreachable`), `followed` and `connection_change` from the looking. A
-change of `Looking.news()` (a case, a following, a result) makes a sync due at once, held
+change of `Looking::news` (a case, a following, a result) makes a sync due at once, held
 sync or not. They go to every relay, whatever it lists: a relay of before drops the keys it
 does not know.
 
 ### The case
 
-`outage.decide(last_reason, login, probe, other_serial_end)`, in the order of
-`outage.CASES`. `failed('access_code')` decides at once; any other reason waits for the probe
+`outage.rs` decides it from the last failure's reason, the login, the probe and the other serial
+number seen, in the order of `Case`. A refused access code decides at once; any other reason waits for the probe
 it calls, so a case is never decided from a try and an earlier probe. Two readings of the
 design are this module's: "the computer's network is unchanged" (`other_device`,
 `no_answer`) holds unless the probe read a change, since `connector_computer_moved` takes
 every probe that did and appendix C gives `no_answer` where the router is not read; and
 `other_device` by another serial number needs no file of the last connection, while by
 another hardware address it does. `connected_no_status` is a login the printer accepted
-with no message for `no_status_s`. `rejected_age_s` counts from the last rejection of the
+with no message for `no_status_seconds`. `rejected_age_s` counts from the last rejection of the
 outage, as the plan decided.
 
 ### The rhythm
 
-| Setting of `run` (help hidden) | `OutageSettings` | Default |
+| Setting of `run` (help hidden) | `Timing` | Default |
 |---|---|---|
-| `--probe-seconds` | `probe_every_s` | 600 |
-| `--search-after-seconds` | `search_after_s` | `60,120,300,600` |
-| `--search-every-seconds` | `search_every_s` | 1800 |
-| `--no-status-seconds` | `no_status_s` | 10 |
-| `--last-connection-seconds` | `last_connection_every_s` | 60 |
-| `--port-seconds` | `port_limit_s` | 5 |
-| `--search-port-seconds` | `search_limit_s` | 1 |
-| `--address-try-seconds` | `address_try_s` | 15 |
+| `--probe-seconds` | `probe_seconds` | 600 |
+| `--search-after-seconds` | `search_after_seconds` | `60,120,300,600` |
+| `--search-every-seconds` | `search_every_seconds` | 1800 |
+| `--no-status-seconds` | `no_status_seconds` | 10 |
+| `--last-connection-seconds` | `last_connection_seconds` | 60 |
+| `--port-seconds` | `port_seconds` | 5 |
+| `--search-port-seconds` | `search_port_seconds` | 1 |
+| `--address-try-seconds` | `address_try_seconds` | 15 |
 
 A probe falls due at the outage's first failed try, at a change of reason and every
-`probe_every_s` after the last one ended. A search falls due at each of `search_after_s`
-into the outage, then every `search_every_s`; one that falls due while the case is not in
-`outage.SEARCHED_IN` waits, and runs once when a probe concludes one that is. One with no
-address to look at (`addresses_to_search` empty) is passed by and reported nowhere
-(`Outage.take_search(None)`): the last search stays the one reported. The followed
-printer's notice lasts `followed_for_s`, 24 hours. The outage begins at the connection's loss
+`probe_seconds` after the last one ended. A search falls due at each of `search_after_seconds`
+into the outage, then every `search_every_seconds`; one that falls due while the case is not one that is searched in waits, and runs once when a probe concludes one that is. One with no
+address to look at (`to_search` empty) is passed by and reported nowhere: the last search stays the one reported. The followed
+printer's notice lasts 24 hours (`FOLLOWED_S`). The outage begins at the connection's loss
 or at the first failed try, and ends at the printer's next message.
 
 ### The tools of each system
 
-`observe.TOOLS[os]`, `os` as telemetry names it (`Windows`, `macOS`, `Linux`): `ping` (one
+The table of `observe.rs` has a row for each system (Windows, macOS, Linux): `ping` (one
 echo, 2 s; Windows counts only `TTL=`), `neighbours` (Linux `ip neigh show`, Windows `netsh
 interface ipv4 show neighbors`, both read only in a reachable standing; macOS `arp -n`, which
 has no standing, read only when the ping was answered or, for the file of the last
-connection, written at a working connection and at `pair` without a ping, when the printer has
-just answered: `network_facts(..., printer_answered=True)`), `network` (`ip -o -4 addr show`,
+connection, written at a working connection without a ping, when the printer has just
+answered), `network` (`ip -o -4 addr show`,
 `ipconfig`, `ifconfig`) and `route` (`ip route show default`, `route print -4`, `netstat
 -rn -f inet`). Every row is believed; its recorded output is
-`connector/tests/fixtures/tools/<os>/`, written by hand
-([its README](connector/tests/fixtures/tools/README.md)). A calibration run on each system
+`connector-rust/tests/fixtures/tools/<os>/`, written by hand
+([its README](connector-rust/tests/fixtures/tools/README.md)). A calibration run on each system
 replaces the fixtures with what the tools printed and corrects the row, never the code. The
 computer's own address is a UDP socket connected toward the printer (nothing sent). macOS's
 block is asked of `system_check` only for a `no_route` that came at once (under a second).
 
 ### The serial check
 
-`certificate.CheckedContext` wraps every SSL context that carries the access code: the
-printer library's MQTT client (`paho._ssl_context`) and its file-port client
-(`ftps.context`), replaced in `PrinterLink._check_serial`; an access code's own login
-(`connection_check.mqtt_login(context=)`); and the connection check's `tls`, `login` and
+Every connection that carries the access code is made by `Tls::secure` (`connections/secure.rs`): the status
+port, the file port, the camera, an access code's own login, and the connection check's `tls`, `login` and
 `file_port` steps when the serial number is known (a failure is the `tls` step with reason
-`serial`, and its own sentence). Its `wrap_socket` finishes the handshake and checks the
-certificate's common name against the serial number before handing the socket back; a
-mismatch closes the socket and raises `OtherSerial`, inside the library's own connect, so no
-byte after the handshake is sent and paho's swallowed callbacks cannot skip it. Each check
-that passes is `printer_certificate` (`Looking.certificate`), its `issuer` passed through
-`certificate.reduced_issuer`: every place the issuer's name holds the configured serial number
+`serial`, and its own sentence). It finishes the handshake and checks the
+certificate's common name against the serial number before handing the connection over; a
+mismatch closes it, so no byte after the handshake is sent
+(`test_a_device_that_is_not_the_printer_is_sent_nothing_on_any_port`). Each check
+that passes is `printer_certificate`, its `issuer` passed through `reduced_issuer`: every place the issuer's name holds the configured serial number
 or the certificate's common name (5 characters or more, any case) becomes `<serial ending
 XXXX>` and the connector's own log line adds "(reduced: it held the serial number)", so a
-self-signed certificate never sends a whole serial number
-(`connector/tests/test_connector_certificate_line.py`, with the simulated printer's own
-certificate); one that fails at the standing connection feeds
-`Outage.other_serial`. `observe.read_certificate` is the search's: the handshake, the
+self-signed certificate never sends a whole serial
+number; one that fails at the standing connection feeds
+`Outage::other_serial`. `read_certificate` of `connections/secure.rs` is the search's: the handshake, the
 certificate, the close.
 
 ### Following
 
-`Looking._follow(address, found_by)`: the settings' `printer_ip`, `printer_found_by` and
-`printer_found_at` written (`config.save_config`), `PrinterLink.move_to` (the connection made
-again there, `PrinterWatch.moved` naming the new address), `printer_followed`, and the
+The settings' `printer_ip`, `printer_found_by` and
+`printer_found_at` are written, the connection is made again there (`PrinterLink::move_to`), and there are
+the event `printer_followed` and the
 screen's line, the design's sentence word for word: "The printer's IP address changed from
 192.168.1.40 to 192.168.1.57 at 2:16 pm. PenguinSlicer found the printer by its serial number
 and reconnected." `printer_found_by` (`entered`, `searched`) survives a restart in the
@@ -6504,30 +6172,27 @@ settings, so `found_by` and `found_age_s` do too.
 
 ### A connection change
 
-`Changes.given(answer['connection_change'])` from every sync answer (`RunLoop._take_change`):
-a change of another shape is not taken (a `note` `connection_change_unread`, once); an `id`
-seen in this run is not taken again; the access code is added before anything else to
-`Telling.add_secret` (screen and log file, as `[access code]`), `Telemetry.add_secret` and
-`PrinterMessages.add_access_code`. A change naming another serial number is
+`Changes::given` takes the `connection_change` of every sync answer: a change of another shape is not taken (a `note` `connection_change_unread`, once); an `id`
+seen in this run is not taken again; the access code is added before anything else to the
+secrets that the screen, the log file, telemetry and the printer messages replace (`secrets.rs`). A change naming another serial number is
 `not_this_printer` for each value. The address is tried first
-(`observe.read_certificate` for `address_try_s`), then the access code, at `PrinterLink.ip`
-(`connection_check.mqtt_login` with `CheckedContext`): `LoginRefused` is `rejected`, any
-`OSError` (no port, no answer, another serial) `pending`. A `pending` code is tried again
-when `Outage.take_answered()` says the printer answered (a rejected or accepted login, a
-message). `Changes.report()` is the sync's `connection_change` until `Changes.synced` sees a
+(the certificate read there, for `address_try_seconds`), then the access code, by a login at the printer's address:
+a refused login is `rejected`, any other failure (no port, no answer, another serial) `pending`. A `pending` code is tried again
+when `Outage::take_answered` says the printer answered (a rejected or accepted login, a
+message). `Changes::report` is the sync's `connection_change` until `Changes::synced` sees a
 sync answered `200` with every result final, and in any case for
-`OutageSettings.change_kept_s` (`connection_change.KEPT_S`, 600, the relay's
+`KEPT_S` (600, the relay's
 `connection_change_hold_s`) after the last result became final: during a deploy that sync
 may be answered by a relay that does not hold the change. Once every result is final the
-change's values are forgotten (`Changes._finished`) and its results kept in `Changes._kept`
+change's values are forgotten and its results kept
 for that time; a change given again under a seen `id` in that time is named again with them,
-the time starting again, and never tried again (`Changes._given_again`). Each step is the
+the time starting again, and never tried again. Each step is the
 event `connection_change`.
 
 ### Events
 
-The five events of the contract, in the connector's `telemetry.EVENTS`, the relay's
-`telemetry.EVENTS` and `relay/tests/fixtures/telemetry/events.json`, each kept from a paired
+The five events of the contract, in the `EVENTS` of the connector's `telemetry.rs` and of the relay's
+`telemetry.py` and `relay/tests/fixtures/telemetry/events.json`, each kept from a paired
 connector only: `printer_probe`, `printer_certificate`, `printer_followed`,
 `printer_follow_refused`, `connection_change`; and beside them `printer_values_given`
 (`info`, not before pairing, field `ask`, a text: the connector answered an ask for a
@@ -6535,19 +6200,18 @@ printer's three values, [The three values](#the-three-values)), an event of both
 tables. Each of the six, and `printer_connecting`, carries `printer` beside its fields when
 the connector names one (`PRINTER_EVENTS` of each half). `printer_connecting`'s `found_by` gains
 `entered` and `searched` on the relay's table. The three abilities `connection_change`,
-`connection_value_access_code` and `connection_value_address` are in `abilities.OURS`.
+`connection_value_access_code` and `connection_value_address` are in `abilities::OURS`.
 
 ### The printer's model
 
-At each connection `PrinterLink` publishes `printer.MODEL_QUESTION` (`get_version`) and reads
-the answer by `printer.MODEL_ANSWER` (the `ota` module's `product_name`, "Bambu Lab "
+At each connection `PrinterLink` publishes `printer_values::model_question` (`get_version`) and reads
+the answer by `printer_values::model_answer` (the `ota` module's `product_name`, "Bambu Lab "
 dropped): believed for every model but the H2S, from OpenBambuAPI's account; a calibration
 run changes the two tables. The answer was seen once on the H2S, Sun 2026-12-13, in the hosted
 log (module `ota`, `product_name` "Bambu Lab H2S"). The snapshot's `printer.model` is then that
 model, and the sync entry's `model` the short form ([The printer connector's own
 computer](#the-printer-connectors-own-computer)); the listener's announcement is taken only
-when the certificate at the announced address passes the serial check (`Looking._announcement`,
-`test_an_announcement_alone_moves_nothing`), a handshake made only when the model
+when the certificate at the announced address passes the serial check, a handshake made only when the model
 would change or the address would be followed. The printer's name on the page is the one a
 user typed, never an announcement's.
 
@@ -6557,45 +6221,37 @@ user typed, never an announcement's.
 number by default, as the connector's serial check needs), `host` (127.0.0.2 stands for a
 second address), `status_port_late` with `open_status_port()`, `move_to(host)`,
 `set_access_code(code)` and `announce(port)`. A silent port cannot be made on the loopback;
-refused ports stand for it there, and the fast suite's fakes (`outage_fakes.FakeNetwork`)
-play silence.
+refused ports stand for it there, and the connector's own fakes and the harness's
+`Network` play silence.
 
 ### The tests
 
 | Test | What it holds |
 |---|---|
-| `connector/tests/test_connector_cases.py` | each case from its own observations, the order, an observation not read, a rejection then silence |
-| `connector/tests/test_connector_probe.py` | each system's tool output, the probe against the file, the probe's and the search's rhythm |
-| `connector/tests/test_connector_last_connection.py` | the time across a restart, `pair` writing the file, a home of before |
-| `connector/tests/test_connector_serial_check.py` | no access code before the check on either port, the socket closed, the certificate's reading |
-| `connector/tests/test_connector_search.py` | the search sends only the handshake, another serial never followed, an announcement alone moves nothing, following |
-| `connector/tests/test_connector_connection_change.py` | each result, `pending` tried first, another printer not tried, a wrong value never kept, the access code in nothing passed on, the path through a sync |
-| `connector/tests/test_connector_incident.py` | the incident of Sun 2026-12-06 minute by minute |
-| `connector/tests/test_connector_run_wiring.py` | `run`'s wiring, the hidden settings, the model asked |
-| `simulator/tests/test_simulated_outage.py` (`make test-sim`) | following to a second address after a late start, a new access code, a login with no status, the announcement |
-
-`connector/tests/conftest.py` gives every connector test tools that read nothing and a
-listener that binds nothing, unless the test gives its own.
+| `outage.rs` | each case from its own observations, the order, an observation not read, a rejection then silence, the probe's and the search's rhythm |
+| `observe.rs` | each system's tool output, the probe against the file, the addresses a search looks at |
+| `last_connection.rs` | the file across a restart, a home of before |
+| `connections/certificate.rs`, `connector-rust/tests/test_connections.py` (`SerialCheck`) | no access code before the check on any port, the certificate's reading |
+| `looking/tests.rs`, `connector-rust/tests/test_network.py` | the search sends only the handshake, another serial never followed, an announcement alone moves nothing, following |
+| `connection_change.rs` | each result, `pending` tried again, another printer not tried, a change given again |
+| `connector-rust/tests/test_outages.py` | a night with no printer on each system, and anything in any order |
 
 ## Tests
 
 ```
-make -C delivery install          # uv sync
-make -C delivery test             # the fast suite: no socket, no real waiting; on half the
+make -C delivery install          # uv sync, and cargo fetch of the connector's crates
+make -C delivery test             # the fast suite: no real waiting; builds the connector's test
+                                  # build first; on half the
                                   # machine's processors, or WORKERS=<n> (test-parallel is the same)
 make -C delivery test-repeat      # ten runs in a row, each in a new random order
 make -C delivery coverage         # branch coverage per module
 make -C delivery test-properties  # the random sequences: before a commit, and by reviewers
-make -C delivery test-sim         # the connector against the simulated printer
-make -C delivery test-upstream    # the upstream check (the library, and test-sim)
-make -C delivery test-together    # the together run on real threads and a fake clock
-make -C delivery test-uv          # connector.py with the installed uv, over loopback
 ```
 
-The fast suite opens no socket and never waits on the clock: the relay takes a `clock`
-and the connector's run loop a `clock`, a `sleep`, a `rand` and a `stopping` event. The
-relay is called through its calls and `connector_app`'s test client or, for the connector's
-real `RelayClient`, through an in-process session. `tests/link_faults.py` is that session
+The connector's own tests are in its project ([its page](connector-rust/README.md)). The fast suite never
+waits on the clock: the relay takes a `clock`, and a connector of the harness asks the test for the time. The
+relay is called through its calls and `connector_app`'s test client or, for a connector,
+through an in-process session. `tests/link_faults.py` is that session
 with faults, its shop (`Shop`) the contract's `Relay` of a `service_fakes.Bench` (its
 round every five seconds of the shop's clock, the page's own limits out of the way) with
 the connector pairing as the contract says: every exchange (pairing, sync, download,
@@ -6605,8 +6261,7 @@ duplicates, slow answers, broken downloads, outages of seconds to hours, flappin
 restarts of the relay (a deploy: `Bench.restarted`, a new `Relay` on the same store) or of
 the connector between any two exchanges; Hypothesis runs random sequences of faults on both
 links. Its connector is a process of its own ([The harness](#the-harness)), as it is in every
-test of both halves here but that of the connector as released and, with the Python connector,
-the random sequences. A report's `sequence` is checked to rise within each relay process; across a
+test of both halves here. A report's `sequence` is checked to rise within each relay process; across a
 restart the relay goes on from the record's, which the contract allows to be lower.
 `tests/test_start_decided.py` plays [How a start is decided](#how-a-start-is-decided) on
 the same path: the reviewer's sequences one by one, a restart of the connector, of the relay
@@ -6617,8 +6272,7 @@ scales the settings of that section down so each sequence runs in a fraction of 
 connector, a process, pairs and prints one delivery
 job while every exchange is recorded, and its offers, syncs, start gate's ask and
 acknowledgement, and the relay's answers, have the keys of the contract's examples; the
-reports a connector's process sends have the examples' shapes, as has a request of the Python
-connector's `Telemetry` with every event of the examples; and the relay takes the example as it stands; and the routes headed in the contract are the
+reports a connector's process sends have the examples' shapes; and the relay takes the example as it stands; and the routes headed in the contract are the
 relay's url map, and no other.
 
 **The property tests are not in the fast suite.** The three of them (the two random ones
@@ -6639,21 +6293,16 @@ busy. A failing sequence is reported as it was found, never shrunk (`PROPERTY_SE
 busy machine it takes longer and says the same.
 
 **What the random sequences cost** is the relay's answers: each sequence plays some seventy to
-a hundred and fifty syncs, one for each second a delivery job is being taken, against the real relay. Three
-things keep them cheap. The Python connector runs in the test's own process
-(`tests/harness/in_process.py`, chosen by `tests/conftest.py`); the Rust one is a process here too.
-The relay copies its records with `records.copied`, not `copy.deepcopy`, about forty times a sync.
-And each sequence runs `on_one_chunk` (`tests/harness/python_build.py`): CPython maps and unmaps a
-piece of its stack at every call made at the edge of one, which had been a third of the time.
+a hundred and fifty syncs, one for each second a delivery job is being taken, against the real relay. The relay
+copies its records with `records.copied`, not `copy.deepcopy`, about forty times a sync.
 
-The three property tests hear the printer through the connector's own `PrinterLink`, over
-`ShopLibrary` in `tests/link_faults.py`: a stand-in for the printer library that merges
-status documents, keeps the last connection's picture over a reconnect and sends only
+The three property tests hear the printer through the connector's own `PrinterLink`, fed by
+`ShopLibrary` in `tests/link_faults.py`: the printer's side of the connection, which sends only
 partial documents until the printer's whole one arrives. Their faults: a printer slow to
 show the print or never showing it, left-over ends with our name, reconnects, quiet
 streams, outages, someone starting a print at the printer while it is off the network,
 link faults, stop-following, a cancel, a resend, a connector dying anywhere or on the way to
-the start command, a damaged note, a start command that raises, a relay restart.
+the start command, a damaged note, a start command that fails, a relay restart.
 `check_start_path` in `tests/link_faults.py` holds their invariants, read from the
 printer's own truth and from what each party was told: one start command per file, none
 while a print is going on or an earlier start command is unsettled, across restarts of
@@ -6662,7 +6311,7 @@ fresh picture of a free printer; no final state without evidence (`done` only fo
 shown, "not started" only for a file never sent a start command, "refused" only for one
 the printer did not take, "did not start" only for one it never printed); no sentence
 claiming a start that did not happen (`printing` and `delivery.cancel_too_late` only after
-a start command); no hold past `START_SETTLE_SECONDS` of whole, fresh pictures after the
+a start command); no hold past `start_settle_seconds` of whole, fresh pictures after the
 gate; nothing after a final state. Each test gets its own app, temporary directory and
 fake clocks; pytest-randomly shuffles the order.
 
@@ -6673,19 +6322,16 @@ by three layers, none of which times it. First, from outside the test,
 `test_support/slow_and_stuck.py` watches each test of every target that runs pytest and fails the
 one in which, for 60 s, nothing could run, neither in the test's process nor in one it started, or
 which has used 900 s of processor time; the failure says what the test waited for and shows every
-thread. Waiting for a processor is not counted, so a busy machine brings neither nearer. Second, every sleep a test injects into the connector (the run loop's, the
-configuration wait's, each command's) is bounded by `conftest.py` with
-`connector_fakes.SleepBound`: past two days of simulated time (`SLEEP_LIMIT_SECONDS`) or
+thread. Waiting for a processor is not counted, so a busy machine brings neither nearer. Second, the sleep of a delivery job of a connector of the harness is bounded by
+`fake_clocks.SleepBound`: past two days of simulated time (`SLEEP_LIMIT_SECONDS`) or
 100,000 calls (`SLEEP_LIMIT_CALLS`) the test fails
-with `SimulatedTimeExceeded`, which names the function that was sleeping. The run loop's
-`sleep` is a property under the tests, so a sleep a test assigns after the loop is made is
-bounded too. Third, the fake clocks of both halves count their steps and fail past
-1,000,000 (`CLOCK_STEP_LIMIT`), so a loop that moves simulated time cannot grow without limit (the connector's
-clock keeps every sleep in `slept`, which is then at most that long). The shop of
+with `SimulatedTimeExceeded`, which names what was sleeping. Third, the fake clocks of both halves count their steps and fail past
+1,000,000 (`CLOCK_STEP_LIMIT`), so a loop that moves simulated time cannot grow without
+limit. The shop of
 `tests/link_faults.py` bounds its connectors' job threads to twelve simulated hours
 (`JOB_SLEEP_LIMIT_SECONDS`). A wait on a real thread or event has no limit of its own
 (`event.wait()`, never `event.wait(10)`), and the limits printer delivery itself puts on a real
-wait, a socket's, the printer library's, a thread's end at a stop, are out in the suites
+wait, a socket's, a thread's end at a stop, are out in the suites
 (`test_support/no_real_limits.py`): what a test waits for comes, however late, and a limit is
 tested by the clock a test moves or by a limit of 0. A start path that waits for ever fails in
 under a second.
@@ -6695,7 +6341,7 @@ three runs, each with the threads late in another way
 ([test_support/late_threads.py](../test_support/late_threads.py)): a new thread begins late, whoever
 started it goes on late, and each hand-over between two threads takes a random moment. A test that
 reads something before it is done fails there at once, on any machine. Without `TESTS` it runs the
-whole fast suite and the simulator's tests so.
+whole fast suite so.
 
 When running a regression or anything that might hang by hand, bound the process that
 would hang, not a wrapper around it: run pytest straight from the project's environment
@@ -6708,14 +6354,15 @@ by the plugin.
 A test never sleeps and never waits a number of seconds; time passes through a fake clock
 the test moves, and a test waits on an event, never on a duration
 ([the plan's standing requirement "Tests"](../docs/plans/penguin-slicer-plan.md#standing-requirements)).
-[The audit](../docs/orchestration/guides/sleep-audit.md) of Fri 2026-11-27 found six tests
-that broke the rule; all six now run on the fakes below.
+Most of the suite runs on one thread with `FakeClock` (`tests/fake_clocks.py`), whose sleeps move it, and the
+shop of faults (`tests/link_faults.py`). `ThreadClock`, beside it, is for code on real threads: the
+`wait` of its events ends when a test moves it past the deadline, and `wait_for_waiters(n)` waits for
+the event "n threads have reached their wait".
 
 `tests/wall_clock.py`'s `GUARD`, installed by `conftest.py` as pytest loads it (before
 any test module is imported, so a name a test file imports from `time` at its top, `from
 time import sleep`, is the stand-in too; a call made while the tests are collected fails
-the first test) and checked after every test of every suite (the fast suite, `test-properties`, `test-sim`,
-`test-upstream`, `test-together`), fails a test with `This test waited on or read the wall
+the first test) and checked after every test of every suite (the fast suite and `test-properties`), fails a test with `This test waited on or read the wall
 clock`, naming each call, the line of printer delivery that made it, the test's own line
 that led to it and the thread:
 
@@ -6729,14 +6376,9 @@ that led to it and the thread:
   stand-in too, so a test that leaves the clock out is caught; a module imported after
   the guard already binds the stand-in, which `GUARD.uninstall` puts back to the real
   function all the same.
-- A `time.sleep` of more than nothing made by a third-party library a test drove (paho's
-  own reconnect delay, say) is recorded too, and slept, so the library runs as written. The
+- A `time.sleep` of more than nothing made by a third-party library a test drove is recorded too, and slept, so the library runs as written. The
   standard library's sleeps (`subprocess` polling a child's exit) and the test tools' own
   (pytest, xdist, Hypothesis, coverage) are left alone.
-- A run loop that sleeps on a real `threading.Event` (its default sleep, `stopping.wait`)
-  is recorded at each sleep.
-- One read of the wall clock is a stamp for people and decides nothing (`STAMPS`): the
-  start note's `written_at` (`start_record.save`). It is left alone.
 - `asyncio.sleep` (and `asyncio.tasks.sleep`, the same function under its module's
   name) of more than nothing, called from printer delivery's files, is recorded
   and only yields to the event loop (`Guard._asyncio_sleep`); `asyncio.sleep(0)` is a
@@ -6772,101 +6414,31 @@ timeout (`Event.wait(10)`, `Condition.wait_for(..., 10)`, `join(10)`, a socket's
 of its own (`event.wait()`, `thread.join()`): one whose event never comes is a stuck test, and
 the plugin ends it ([test_support/slow_and_stuck.py](../test_support/slow_and_stuck.py)). The
 limits the product puts on such waits are taken out for the suites by
-[test_support/no_real_limits.py](../test_support/no_real_limits.py): `STOP_CEILING` of the
-together run, `SimulatedPrinter.STOP_CEILING_S` and `WAIT_S` among them. The fakes take a
-`ceiling`, none by default, for the fast-suite tests that show what they do when an event never
-comes, with a ceiling of 0: `ReconnectGate.wait_for_pending` and `Arrivals.wait_until` raise in
-the test; a client left at `ReconnectGate` raises on paho's thread and is kept in
-`ReconnectGate.failures`, which the suite's `reconnects` fixture turns into the test's failure;
-`together.__main__.joined`, `Serving.stop` and `SimulatedPrinter.stop` fail, naming what still
+[test_support/no_real_limits.py](../test_support/no_real_limits.py): `SimulatedPrinter.STOP_CEILING_S` and `WAIT_S` among them. `SimulatedPrinter.stop` fails, naming what still
 runs, and leaving a `with SimulatedPrinter(...)` on an exception adds a failed stop to it as a
 note (`and then: ...`). But a timed wait used as a sleep, on an event
 that nothing sets (`threading.Event().wait(0.3)`), passes the guard: that rule is kept by
 review too.
 
-### The fakes for threads and the network
-
-Most of the suite runs on one thread with `FakeClock` (`connector/tests/connector_fakes.py`),
-whose sleeps move it, and the shop of faults (`tests/link_faults.py`). For code on real
-threads:
-
-- **`ThreadClock`** (`connector_fakes.py`) is a monotonic clock that moves only when a test
-  moves it. `sleep(s)` blocks the calling thread until the clock reaches its deadline;
-  `event()` makes a `FakeEvent` (`set`, `clear`, `is_set`, `wait`) whose `wait(s)` ends
-  when the event is set or the clock reaches the deadline. Given as a run loop's `clock`
-  and `stopping`, `stop()` ends the job thread's wait at once with the fake clock never
-  moved. By hand, `advance(s)` wakes every thread then due before it returns, and
-  `wait_for_waiters(n)` waits for the event "n threads have reached their wait". In turns
-  (`in_turns=True`), the threads that `join()` (and `leave()` when they end) move it
-  themselves: when every one of them waits on it, the clock jumps to the earliest
-  deadline, so a thread busy in a socket holds time still. No wait has a limit of
-  real time; a `ceiling` (`FakeClockStuck`) is for the tests of this clock alone.
-  `connector/tests/test_connector_fakes.py` tests it.
-- **`ReconnectGate`** (`simulator/tests/network_fakes.py`) takes over paho's reconnect
-  delay for every test of the suite against the simulated printer (its `conftest.py`): an
-  MQTT client that lost its connection waits until the test calls `release()`;
-  `wait_for_pending(n)` waits for the event "the library noticed the drop". One `release()`
-  lets exactly one reconnect through, whenever the client comes. A client being stopped
-  (`_thread_terminate`) or disconnected (`_state` `MQTT_CS_DISCONNECTING` or
-  `MQTT_CS_DISCONNECTED`) leaves the gate at once, without a reconnect and without using
-  up a release: at its arrival when it is stopped already, and otherwise only on the wake
-  (`_wake`) that the gate's own `loop_stop` and `disconnect` give it. A client still
-  waiting at the ceiling (`CEILING`, 10 s) fails the test, whatever its state by then (one
-  found stopped with no wake since it came among them), and never goes on as after paho's
-  own delay. **`Arrivals`** waits on the printer
-  library's message callback (PrinterLink's `on_document`): only a wake from the callback
-  counts. With `drop_mqtt()` and `step()` of the simulated printer, a test writes down
-  messages, drops and reconnects in the order it wants. The gate replaces paho internals
-  (`Client._reconnect_wait`, `loop_stop`, `disconnect`, and reads `_thread_terminate`,
-  `_state` and `_ConnectionState`); `ReconnectGate.check_paho()`, run by `install()`, fails
-  with a `RuntimeError` naming each one a paho release no longer has.
-  `simulator/tests/test_network_fakes.py`, in the fast suite, tests the gate's check, its
-  rules on a stand-in for paho's client (one release gives exactly one reconnect; each of
-  the three conditions of being stopped lets a client leave at once; a client stopped
-  while it waits leaves on the wake; one stopped with no wake fails at the ceiling; the
-  ceiling fails), the installed `disconnect` and `loop_stop` each waking a real paho
-  client that waits at the gate, the simulated printer's failing stop, and
-  `Arrivals`' rule that a predicate turning true with no callback does not count.
-
-The six rewritten tests:
-
-| Suite | Test | Now |
-|---|---|---|
-| Fast | `TestStoppingWithAJobInFlight`'s two tests (`test_connector_run_loop.py`) | The job thread runs on a real worker thread with the loop's default sleep on a `ThreadClock` event; the test waits for it to reach its wait, then calls `stop()`, and checks the fake clock never moved |
-| `test-sim` | `test_a_reconnect_with_no_new_document_keeps_the_old_age` | Drop, wait for the client at the gate, five minutes on the fake clock, release one reconnect, then the printer hears the pushall and answers nothing |
-| `test-sim` | `test_the_simulated_printer_runs_on_its_own_and_plays_a_print` | `simulator.__main__.run` takes a `clock`; each round the test waits for the simulator to reach its wait, moves the clock a step (3 s), and waits for that round's document to arrive |
-| `test-together` | The two tests of the together run, marker `threads` | `together.__main__.run` takes one `clock` for the relay (through `RunClock`), the connector and the page: `RealTime(speed)` by hand, a `ThreadClock` in turns in the tests, with the connector's job thread taking part through `TakingPart` and the connector's loop sleeping on its own `stopping` event of that clock; the loopback server stops on an event (`Serving`), not on socketserver's half-second poll, and `test_the_loopback_server_stops_at_once_when_woken` pins the wake. A third test reaches the run's deadline on the fake clock. A fourth, `test_a_job_thread_busy_on_the_printer_holds_the_run_still`, holds the job thread in an upload on an event it controls and checks that the caller and the connector's loop both wait, that three threads take part (`ThreadClock.taking_part()`) and that the clock has not moved; and that none takes part once the run ends. It fails when any of the three parties does not join or the job thread does not leave |
-
-Each of the six still fails when what it pins is broken by hand: a `stop()` that does not
-set its event (the two fast-suite tests fail at the fake clock's ceiling), a reconnect that
-makes the old report fresh (the age reads 0, not 300), a simulator that never steps
-("the print never finished").
-
-`connector/tests/hardware_smoke.py` starts a real print on a real printer and is never
-collected (`make hardware-smoke`).
-
 ### The harness
 
 `tests/harness/` runs a connector as a process of its own and plays the clock, the relay's
-transport and the printer to it, so that one set of tests holds the Python connector and the
-Rust one. The process says and hears one JSON object a line on its standard output and input:
+transport and the printer to it. The process says and hears one JSON object a line on its standard output and input:
 the wire, fixed in
 [the plan of the Rust connector](../docs/plans/2026-12-23-rust-connector-plan.md#the-wire).
-Such a test shows what a test of the run loop in pytest's own process cannot: a connector that
+Such a test shows what the run loop's own tests cannot: a connector that
 is killed leaves only its files behind, and whatever it does is seen only from outside.
 
 | File | Holds |
 |---|---|
-| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the Rust project's tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, the guard that ends a silent one after `guard_s`, which has no limit unless a test gives one, and `last_words`, which `tests/conftest.py` adds to a failed test: how each of its connectors stood, their last 40 lines both ways, and the machine's load |
-| `python_build.py` | The Python test build: the real run loop, relay client, settings file, note of a start and `PrinterLink`, over the wire |
+| `wire.py` | The harness's end of the wire, on Python's standard library alone, since the connector's own tests use it too: `Process`, which starts a connector, sends it commands and answers its questions, the guard that ends a silent one after `guard_s`, which has no limit unless a test gives one, and `last_words`, which `tests/conftest.py` adds to a failed test: how each of its connectors stood, their last 40 lines both ways, and the machine's load |
 | `connector.py` | `Connector`, one such process started from its settings folder, with the session its requests go through and its answers to the printer's questions; `Messages`, the printer's side of its connection |
 | `network.py` | `Network`, what the connector finds on its network when a test turns the looking on |
-| `in_process.py` | `InProcess`, a `Connector` with no process: the Python test build called where the wire would carry a line, for the random sequences only. A death unwinds its code instead of ending it. `test_harness.py` runs one sequence of each kind through both and compares every request, look at the printer and word of the relay |
 | `process_shop.py` | `ProcessShop`, a `Shop` whose connector is a `Connector` |
 | `recording.py`, `examples/` | Whole recorded exchanges, and what records and plays them |
 
-**Which connector runs** is `PENGUIN_TEST_CONNECTOR`: `python`, the default, or the path of a Rust
-test build.
+**Which connector runs** is `PENGUIN_TEST_CONNECTOR`, the path of the connector's test build, which
+`make -C delivery` builds and names for each of its targets that run tests.
 
 **A test** makes a `ProcessShop(tmp_path)` and uses it as a `Shop`. The connector dies when
 anything the harness runs for it raises `ConnectorDied`: the process is killed there, its question
@@ -6898,24 +6470,13 @@ report it sends and every message of the printer's it passes on.
 later, in the form the H2S was seen to use. What the printer does about a warning answer is the test's
 to say (`Warned` in `tests/test_warning_answer_together.py`).
 
-**What it costs.** One Python with the connector imported starts at the first process of a test
-run and forks each connector from itself: about 0.1 s once, then 2 to 4 ms for each connector and
-0.05 ms for each question or command. The tests of `test_start_decided.py` take about 1.7 times
-as long as with the run loop in pytest's process (8.8 s against 5.1 s on a quiet machine), and the
-orderings and the together tests about 1.6 times (22 s against 14 s on a busy one). That Python and every process it forked end
-with the test run, and `tests/conftest.py` ends the ones a test left.
-
 **When the wire changes, or what a connector asks changes,** `test_harness.py` fails at the
 recorded exchange that differs. Read the difference, and when it is meant, record the exchanges
 again with `.venv/bin/python tests/harness/recording.py` in `delivery/`. The ids and times of the relay's
 answers change with each recording.
 
-**The Rust test build** passes the same tests as the Python one.
-`delivery/connector-rust/scripts/harness.sh` builds it and runs `tests/` with it, as the build workflow
-does on a Mac and on Linux; `PENGUIN_TEST_CONNECTOR=<its path>` in front of any test command here does
-the same. `test_moving_by_hand.py` runs only then: one settings folder used by one connector, then the other,
-then the first again, each making a print, at rest and with a start whose outcome is not known at each
-change. `test_words.py` reads the sentences in the Rust connector's source with either.
+**In the build workflow.** `delivery/connector-rust/scripts/harness.sh` builds the test build and runs
+`tests/` with it on a Mac and on Linux.
 
 **Planted faults.** `chosen_connector('skip-the-note')` is the connector without the note written
 before the start command. The wire's section
@@ -6947,7 +6508,7 @@ this list is what an agent reads from the log folder afterwards, each a calibrat
 
 - [ ] One whole print, one print stopped on the screen, and one paused by hand, each read
       from the log folder (`make printer-messages`); make scenarios of them in
-      `simulator/scenarios/` as its README says and run `make test-sim`.
+      `simulator/scenarios/` as its README says and run `make test`.
 - [ ] **Whether the H2S sets `print_error` while a print is paused** (filament run out,
       door open, paused by hand), and whether it sets it for a moment while it keeps
       printing. The connector reads either as waiting for a person, never as an end; if the
@@ -6959,7 +6520,7 @@ this list is what an agent reads from the log folder afterwards, each a calibrat
       print beginning; now `IDLE` is no print whatever the stage, so the start wait simply
       goes on until `PREPARE` or `RUNNING` arrives). Any `gcode_state` it sends that the
       table does not list refuses every send (`delivery.printer_state_unrecognised`) and
-      must be added to `PRINTER_VALUES`.
+      must be added to `state_of` (`printer_link.rs`).
 - [ ] **That the H2S accepts a start from its finished and failed states without anything
       being cleared at the printer first**, and how long `gcode_state: FAILED` and
       `print_error` stay after a print is stopped on the screen. A printer whose last print
@@ -6974,20 +6535,20 @@ this list is what an agent reads from the log folder afterwards, each a calibrat
       after a print stopped on the screen, from power-on): does `subtask_name` change in
       the same document as `gcode_state`, or before it, and how long does the previous
       end stay? Do `print_error` and the HMS entries of the last print clear, and when?
-      This sets `LEFTOVER_END_SECONDS` (2 min) and checks the end rule of
+      This sets `leftover_end_seconds` (2 min) and checks the end rule of
       [How a start is decided](#how-a-start-is-decided).
 - [ ] **How long the H2S takes to show the print after the start command**, for a small
-      file and the largest the Popcorn Penguins print. It sets `START_SLOW_SECONDS` (60 s, when the
-      stage becomes `start_not_shown`) and `START_SETTLE_SECONDS` (5 min of fresh reports
+      file and the largest the Popcorn Penguins print. It sets `start_slow_seconds` (60 s, when the
+      stage becomes `start_not_shown`) and `start_settle_seconds` (5 min of fresh reports
       without the print before "did not start" and before another start can go), which
       must stay well above it.
 - [ ] **Whether the H2S sends whole status documents or only the fields that changed**,
       what the first document after a connect is, and how long its answer to a request
       for a whole report takes. A picture without the main state waits for a whole one.
 - [ ] How often an idle H2S sends status documents on its own, and that it answers a
-      request for a whole report every 10 s (`REPORT_REQUEST_SECONDS`) for ten minutes
-      (`PRINTER_WAIT_SECONDS`) without complaint; and how old its last report may be
-      (`FRESH_REPORT_SECONDS`, 15 s).
+      request for a whole report every 10 s (`report_request_seconds`) for ten minutes
+      (`printer_wait_seconds`) without complaint; and how old its last report may be
+      (`FRESH_REPORT_S`, 15 s).
 - [ ] Unplug the printer's network between the end of the upload and the start for two
       minutes, then plug it back: the page shows `waiting_for_printer` and a cancel works.
 - [ ] What the H2S reports after it is switched off mid-print and on again (if it offers
@@ -7001,8 +6562,7 @@ this list is what an agent reads from the log folder afterwards, each a calibrat
       ended](#how-a-print-ended)); `0500400E` is still believed. Each is a table of the
       relay's: a reading of the log corrects data, not code ([the record of what the H2S
       sends](../docs/orchestration/printer/h2s-messages.md)).
-- [x] That the H2S stops a print on Orca's form of the stop message (`printer.STOP_FORM`),
-      and what it answers: seen on Sat 2026-12-05 while it printed (`result` `SUCCESS`); a
+- [x] That the H2S stops a print on Orca's form of the stop message (`printer_values::message`), and what it answers: seen on Sat 2026-12-05 while it printed (`result` `SUCCESS`); a
       stop while it prepares or waits for a person is still to be seen. The plain form was
       seen refused the same day (`result` `FAIL`, `reason` `ERROR COMMAND`), and the relay
       reads the answer
@@ -7073,78 +6633,18 @@ Both fixed, with tests that pin the H2S's real report:
 1. **The start check read the wrong field.** It now matches the uploaded name without
    its extension against the printer's `subtask_name` (the snapshot's `job_name`), never
    against `gcode_file`, which on the H2S is the G-code path inside the archive.
-2. **The upload result was not checked.** The library swallows a failure during the
-   transfer and returns None, and the H2S answers `426` even when the whole file arrived.
+2. **The upload result was not checked.** The H2S answers `426` even when the whole file
+   arrived.
    Success is now judged by the size the printer lists for the file.
 
 ## Upstream
 
 | Upstream | Used by | Pinned in | What it does for printer delivery |
 |---|---|---|---|
-| `bambulabs_api` | connector | `connector/pyproject.toml` | MQTT over TLS to the printer, the FTPS upload, listing and deleting, the start command, the status document |
-| `paho-mqtt`, Pillow | the printer library | `connector/pyproject.toml`, moved with it | Its MQTT client (which `printer.py` reaches into), and an import it makes |
-| `requests` | connector | `connector/pyproject.toml` | HTTPS to the relay |
-| `tomli-w` | connector | `connector/pyproject.toml` | Writing the configuration file |
 | Flask, itsdangerous | relay | `relay/pyproject.toml` (ranges) | The routes, and signing the connector's token |
 | Orca's fault tables (`resources/hms/hms_en_<prefix>.json` of `OrcaSlicer/OrcaSlicer`) | relay | `relay/pyproject.toml`, `[tool.penguin-delivery] orca-fault-tables` (`v2.5.3`), not the slice service's Orca version | The printer's own message for each fault code, by model: `make fault-tables` (`scripts/take_fault_tables.py`, standard library only) fetches the English tables at that tag and writes `relay/penguin_delivery_relay/fault_tables/<prefix>.json` (seven models), keeping each code and its message and nothing else of Orca's; the owner decided on Thu 2026-12-03 that they are copied in. A failed fetch leaves the tables in place. `faults.py` is the lookup |
 
-A test fails if any other file of the connector's source names one of the pinned versions.
-
-**The seam.** Every call into `bambulabs_api` is in
-`connector/penguin_delivery_connector/printer.py`; a test fails if any other module imports it.
-
-**The upstream check**, `make test-upstream`, runs
-`connector/tests/upstream/test_upstream_printer_library.py` against the installed library
-(each test's first line says what it protects: the calls and their arguments, the ports,
-the merged status document, the GcodeState and PrintStatus tables, the start command's
-payload, the upload's replies and what it swallows, the listing, the message hook the
-report's age is measured from and the last document kept across a disconnect, `pushall`,
-the paho client's `disconnect`, the FTPS `unwrap` option) and the simulated
-printer's suite, which drives the same library over sockets.
-
-**Patches.** None. Two gaps were closed from outside, in `printer.py`: the library's
-misleading log lines are taken over, and paho's callback exceptions (a status document
-that is not JSON would otherwise end the library's network thread) are suppressed on the
-library's client. The connector accepts any certificate the printer presents, on MQTT and on
-FTPS alike.
-
-### Taking a new upstream version
-
-1. `make -C delivery upgrade-printer-library VERSION=x.y.z`. It moves the library's pin in
-   `connector/pyproject.toml`, frees the pins of what the library pulls in (`paho-mqtt`,
-   Pillow), re-locks, pins those two to what the lock resolved (`uv` on the connector's
-   computer reads the wheel's metadata, written from `pyproject.toml`, not `uv.lock`, so it
-   installs exactly the set the check runs on), installs, prints what changed in `uv.lock`, stops if any patch is kept, and runs
-   the upstream check.
-2. Read the diff of `connector/pyproject.toml` and `uv.lock` for a new dependency the
-   connector's computer would have to install.
-3. When the check fails, the first line of each failing test names the assumption. Fix
-   it in `printer.py` alone, bring `FakeBambuPrinter` in `connector/tests/connector_fakes.py`
-   and the fixtures in line, and run `make test`. If the library now reports an error or
-   progress in a way `printer.py` cannot work around, a small patch is allowed: kept as a
-   file against the named version in `connector/patches/bambulabs_api/<version>/` with a
-   note, plus the step in the upgrade command that applies it.
-4. Confirm at the printer with `make hardware-smoke`.
-5. To go back, run the command with the old version.
-
-**Patches.** None is kept, and none is needed: the one gap found (uploads losing their end
-under TLS 1.3) is closed by the library's own `unwrap` option, set in `printer.py`, with the
-connection's `unwrap` and `close` replaced there by ones that do not wait for the printer.
-Applying patches is therefore not built; the command stops with a message if a patch
-appears under `connector/patches/bambulabs_api/`, so the first patch must come with the step
-that applies it.
-
-**Proved once, Fri 11-20.** In a scratch copy of `delivery/` (with `contracts/` beside
-it), from 2.6.6 to 2.6.5 and back:
-
-- to 2.6.5: the pin moved, `uv.lock` changed only `bambulabs-api 2.6.6 -> 2.6.5`
-  (paho-mqtt 2.2.0 and Pillow 13.0.0 stayed), and the upstream check **failed** on two
-  tests, both naming the same assumption: 2.6.5's FTPS client has no `unwrap` option
-  (`test_the_ftps_client_has_the_unwrap_option_and_uses_it_in_storbinary`), and without
-  it the TLS 1.3 scenario's upload lost its end and was refused by the size check
-  (`TestTls13`). 37 other tests passed. So 2.6.5 is not a version to go back to;
-- back to 2.6.6: `uv.lock: bambulabs-api 2.6.5 -> 2.6.6`, upstream check passed (39
-  tests), and `connector/pyproject.toml` and `uv.lock` came out byte for byte as they were.
+The printer connector's own libraries, and their versions, are in its `Cargo.toml` and `Cargo.lock`.
 
 For the relay's Flask and itsdangerous, widen the range in `relay/pyproject.toml` and run
 `uv lock --project delivery --upgrade-package <name>` and `make test`.

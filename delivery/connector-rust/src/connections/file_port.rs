@@ -1,5 +1,5 @@
-//! The file port: FTP inside TLS from its first byte (FTPS), one visit for each thing done, as the
-//! Python connector does it. The data connection resumes the control connection's TLS session,
+//! The file port: FTP inside TLS from its first byte (FTPS), one visit for each thing done.
+//! The data connection resumes the control connection's TLS session,
 //! and says goodbye before it closes. An upload's does not wait for the printer's own goodbye, and stays
 //! open until the printer has answered.
 

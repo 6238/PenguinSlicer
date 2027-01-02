@@ -1,5 +1,5 @@
 //! The names of files: what a job's file is called on the printer, and which job a name the printer
-//! reports belongs to. From `printer.py`.
+//! reports belongs to.
 //!
 //! A file's name on the printer carries its job's id, `part-j8f3a2c1.gcode.3mf`. The H2S reports it
 //! without its ending (SEEN), so every reading here takes both forms.

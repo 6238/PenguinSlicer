@@ -1,6 +1,5 @@
 //! What a report says of the computer: its system, the system's version, its processor, and what the
-//! connector is written in, from `telemetry.py`. `Rust` there tells who has moved from the Python
-//! connector.
+//! connector is written in.
 
 #[cfg(unix)]
 use std::ffi::CStr;
@@ -34,7 +33,7 @@ pub fn facts() -> Fields {
     serde_json::from_value(facts).expect("an object")
 }
 
-/// The system in the Python connector's word, its version and its processor.
+/// The system by its name, its version and its processor.
 #[cfg(unix)]
 fn system() -> (String, String, String) {
     // The system ends each with a zero.

@@ -1278,47 +1278,23 @@ about once a second meanwhile. The front server leaves that wait at the relay's 
 requests carry a token the relay issued and checks, and a connector not yet paired offers
 its pairing code with neither.
 
-**It also serves the printer connector as one program to download.** A second form of the printer
-connector is being built: one program each for Mac, Windows and Linux that needs nothing else
-installed. The front server serves its files to anyone, as it does the file described next, and
-says which code they are of, with each file's size and fingerprint. The files come with the
-release: the deploy puts them beside the front server's code, and the front server checks every
-one against the build's own report when it starts, and does not start on a file that differs. A
-release may have none, and the download addresses then answer that there is nothing there. No
-page links to them until the program can do the whole of the printer connector's work.
-
-**It hands out the printer connector.** The printer connector is one file that a person
-downloads from PenguinSlicer's own address, with no sign-in, and runs with a small program
-called uv. The front server writes an address into that file, and at every start the file
-fetches the printer connector's code from that address, so a deploy reaches every connector
-at its next start and nobody installs anything again. The code comes from the front server's
-own copy of the repository, packed once at its start; a front server whose copy cannot be
-packed does not start. The printer connector has no version number: the code is known by
-its code id, worked out from the code itself, and its build time, when the last change to
-it was committed. The front server's first line in its log names both for the code it hands
-out, and each connector shows them when it starts, so the two can be compared; a front
-server whose copy of the repository has no history, or has changes not committed, names no
-build time. Which address is written depends on where the front server runs:
-
-- **On one machine** it writes the address the file was downloaded from, whatever that is,
-  and needs no setting for it. Anything that reaches a front server run on one machine is on
-  a trusted network, and a home network's addresses change too often to fix one in advance.
-  Only an address made of a name or numbers, perhaps with a port, is written: a download
-  asked at anything else is answered with one plain sentence asking for the file again from
-  the front server's address, and the log line about it never holds what the request said.
-- **Hosted**, where everything is served over HTTPS, it always writes its own HTTPS address,
-  the one people open it at, whatever the request says. A hosted front server therefore
-  never hands out a file that fetches its code unencrypted.
-
-When hosted, the front server's image holds the printer connector's code beside its own, so
-a deploy serves the code of the same commit; the image, built in phase 3, holds no
-repository history, so it serves the code id alone.
+**It hands out the printer connector.** The printer connector is one program each for Mac, Windows
+and Linux, which a person downloads from PenguinSlicer's own address, with no sign-in, and which
+needs nothing else installed. The front server says which code the programs are of, with each
+file's size and fingerprint; a printer connector asks that at its start and while it is idle, and
+takes the newer program itself, so a deploy reaches every connector and nobody installs anything
+again. The files come with the release: the deploy puts them beside the front server's code, and
+the front server checks every one against the build's own report when it starts, and does not
+start on a file that differs. A release may have none: the download addresses then answer that
+there is nothing there, and each printer connector goes on with the code it has. The printer
+connector has no version number: the code is known by its code id, worked out from the code
+itself, and its build time, when the last change to it was committed. The front server's first
+line in its log names the code id it hands out, and each connector shows its own when it starts,
+so the two can be compared.
 
 **A connector on another computer.** On one machine the connector and the front server
 share the machine. For a connector on another computer of the printer's network, the front
-server listens on an address that computer reaches, and the file downloaded at that address
-names it, so the front server is told nothing more and needs no restart when the address
-changes; a plain address over a private network, such as a tailnet, is enough. With the development
+server listens on an address that computer reaches, and the connector is given that address; a plain address over a private network, such as a tailnet, is enough. With the development
 identity on, anyone who reaches that address can pair a printer and start a print, and the
 front server says so in its log at start. The connector follows no redirect, so the address
 it is given is the one it uses, and no command it runs uses a program that one system alone
@@ -2429,20 +2405,15 @@ idle connections cheaply. That is known future work, not part of any phase.
 of PenguinSlicer of which that is true. It answers three kinds of caller: a browser
 with a cookie it can read, a connector with a token the relay signed, and, for the one
 request of offering a pairing code, an unpaired connector, which is rate-limited. Everyone
-else gets the sign-in or a refusal, but for the printer connector's file and its code,
+else gets the sign-in or a refusal, but for the printer connector's programs,
 which anyone may download.
 
-**It serves code that runs on users' computers.** From phase 5 the front server hands out
-the printer connector's file and the code that file fetches at every start, which then runs
-on a computer on the same network as an Onshape group's printers. That code comes only from the front server's own
-copy of the repository, packed at its start, and the programs from the files its release came
-with; nothing a request carries changes either. Hosted,
-the address written into the file is the front server's own setting, never one taken from
-the request. On one machine it is the address the download was asked at, written only when
-it is a name or numbers with perhaps a port and nothing else, since it lands inside code
-that a person runs. Over a plain address, one that begins `http://`, the printer connector's code is
-fetched unencrypted, so whoever can see the connection can change the code the printer
-connector runs at its next start. A plain address is for a network trusted end to end, such
+**It serves code that runs on users' computers.** The front server hands out the printer
+connector's programs, which run on a computer on the same network as an Onshape group's printers.
+They come only from the files its release came with; nothing a request carries changes them.
+Over a plain address, one that begins `http://`, the printer connector's
+programs are fetched unencrypted, so whoever can see the connection can change the code the
+printer connector runs at its next start. A plain address is for a network trusted end to end, such
 as a tailnet.
 
 The sign-in is open to anyone with an Onshape account

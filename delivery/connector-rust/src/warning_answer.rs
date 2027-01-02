@@ -1,4 +1,4 @@
-//! A person's answer to the warning a print is paused on, from `warning_answer.py`: the rule by which
+//! A person's answer to the warning a print is paused on: the rule by which
 //! its message may go, and what a report says of a pause.
 //!
 //! The message goes at most once for each answer, and only while the printer's report, taken again at

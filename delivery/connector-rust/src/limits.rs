@@ -8,8 +8,7 @@
 //! does not know the variable, and scripts/build.sh holds every built file to that. A shorter limit stays: a test gives one where it is the limit that must pass, for something
 //! that never comes.
 //!
-//! The joined suite runs a program of that feature so, as it takes the same limits out of the Python
-//! connector (`together/joined/unhurried.py`).
+//! The joined suite runs a program of that feature so.
 
 use std::time::Duration;
 

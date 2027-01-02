@@ -44,9 +44,8 @@ found by `--event error`, `--incident` and `--code`. The reports:
   (the front server's `kept_route_request` lines): how many, the last, by status, the users
   and the page versions, or "no request", so that a shape is retired only after 7 days with
   none (`report_kept_routes`: `make -C front log ARGS="--report kept-routes --since 7d"`);
-- `connectors`: for each printer connector heard from, whether it is the Python or the Rust
-  connector, the last time, its code, its computer's system and its Onshape group, then the
-  count of each (`report_connectors`: `make -C front log ARGS="--report connectors --since 7d"`).
+- `connectors`: for each printer connector heard from, the last time, its code, its computer's
+  system and its Onshape group, then how many there are (`report_connectors`: `make -C front log ARGS="--report connectors --since 7d"`).
 
 Statuses: 0 read, 1 the log bucket could not be read, 2 a setting or an argument refused.
 """
@@ -456,9 +455,8 @@ def report_kept_routes(lines):
 
 
 def report_connectors(lines):
-    """For each paired printer connector that sent telemetry, one line from its newest: which
-    connector it is by its `runtime` (`Rust ...`, else Python), then the count of each, the way
-    to see who has moved to the Rust connector."""
+    """For each paired printer connector that sent telemetry, one line from its newest, then
+    how many there are."""
     newest = {}
     for moment, line in lines:
         if line.get("component") == "connector" and line.get("verified") is True \
@@ -468,19 +466,15 @@ def report_connectors(lines):
                 newest[line["connector"]] = (moment, line)
     if not newest:
         return ["No printer connector in this time."]
-    out, count = [], Counter()
+    out = []
     for connector, (moment, line) in sorted(newest.items(), key=lambda item: item[1][0],
                                             reverse=True):
-        kind = "Rust" if line["runtime"].startswith("Rust") else "Python"
-        count[kind] += 1
         system = " ".join(str(line[name]) for name in ("os", "os_version", "machine")
                           if line.get(name))
-        out.append(f"{connector}: {kind}, last heard {pacific(moment)}; {line['runtime']}, code "
+        out.append(f"{connector}: last heard {pacific(moment)}; {line['runtime']}, code "
                    f"{line.get('code_of') or 'not known'}, on {system or 'a system not known'}; "
                    f"Onshape group {line.get('group') or 'not known'}")
-    total = sum(count.values())
-    out.append(f"{total} printer {_plural(total, 'connector')}: {count['Rust']} Rust, "
-               f"{count['Python']} Python")
+    out.append(f"{len(newest)} printer {_plural(len(newest), 'connector')}")
     return out
 
 

@@ -1,5 +1,4 @@
-//! The files of the settings folder, and how one is written, from `paths.py`. Both connectors keep
-//! the same files there, so a user moves from one to the other, and back, with nothing to do.
+//! The files of the settings folder, and how one is written.
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};

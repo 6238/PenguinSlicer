@@ -1,5 +1,4 @@
-//! A network for tests, which reaches nothing. Each look moves the clock by what it would take, as the
-//! Python tests' `FakeNetwork` does.
+//! A network for tests, which reaches nothing. Each look moves the clock by what it would take.
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -13,14 +12,13 @@ use crate::fakes::FakeClock;
 use crate::ports::Place;
 use crate::system_check::System;
 
-/// Two certificates made for the tests, which the Python connector's tests read too: the paired
-/// printer's, and another's.
+/// Two certificates made for the tests: the paired printer's, and another's.
 pub fn paired() -> Certificate {
-    read(include_bytes!("../../../connector/tests/fixtures/certificates/serial-4f2a.der"))
+    read(include_bytes!("../../tests/fixtures/certificates/serial-4f2a.der"))
 }
 
 pub fn another() -> Certificate {
-    read(include_bytes!("../../../connector/tests/fixtures/certificates/serial-9c31.der"))
+    read(include_bytes!("../../tests/fixtures/certificates/serial-9c31.der"))
 }
 
 fn read(der: &[u8]) -> Certificate {
@@ -196,7 +194,7 @@ pub fn recorded(system: System, name: &str) -> String {
         System::Mac => "macOS",
         _ => "Linux",
     };
-    let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/../connector/tests/fixtures/tools");
+    let tools = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tools");
     let path = format!("{tools}/{folder}/{name}.txt");
     std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"))
 }

@@ -36,7 +36,6 @@ from werkzeug.exceptions import HTTPException
 
 from . import abilities
 from . import camera_pictures
-from . import debug_mode
 from . import kinds
 from . import model_families
 from . import printer_reading
@@ -238,7 +237,7 @@ def make_connector_app(relay):
     def refuse_a_large_body():
         """A body over the limit is refused before anything else is looked at. Telemetry
         decides its own limit from its token before it reads its body."""
-        if request.endpoint in ('telemetry', 'debug', 'debug_operator'):
+        if request.endpoint == 'telemetry':
             return None
         limit = {'sync': MAX_SYNC_BYTES, 'picture': camera_pictures.MAX_REQUEST_BYTES}.get(
             request.endpoint, MAX_REQUEST_BYTES)
@@ -686,44 +685,6 @@ def make_connector_app(relay):
         if printed is not None:
             answer['printer_messages_through'] = printed
         return jsonify(answer)
-
-    # TEMPORARY: the debug mode (debug_mode.py), taken out when the camera's calibration ends.
-    @app.route('/printer/connector/debug', methods=['POST'])
-    def debug():
-        """A connector in debug mode asks for a test script, or gives one's result."""
-        if not relay.debug.on:
-            return jsonify({'error': 'not found'}), 404
-        connector, group, refusal = gate('debug', 'debug',
-                                         settings.connector_requests_per_minute)
-        if refusal is not None:
-            return refusal
-        own = (group, connector)
-        limit = (debug_mode.MAX_RESULT_BYTES if relay.debug.expects_result(own)
-                 else debug_mode.MAX_ASK_BYTES)
-        if (request.content_length or 0) > limit:
-            line('debug', 413, connector=connector, group=group, bytes=request.content_length,
-                 code='delivery.request_too_large')
-            return jsonify({'error': 'request too large'}), 413
-        request.max_content_length = limit
-        answer = relay.debug.heard(own, json_object())
-        line('debug', 400 if answer is None else 200, connector=connector, group=group)
-        return (jsonify({'error': 'bad request'}), 400) if answer is None else jsonify(answer)
-
-    @app.route('/printer/debug', methods=['POST'])
-    def debug_operator():
-        """The operator's signed request: which connectors are in debug mode, a script for
-        one, a script's result."""
-        refusal = limited('debug_operator', f'address:{counted()}', 60)
-        if refusal is not None:
-            return refusal
-        answer = None
-        if 0 < (request.content_length or 0) <= debug_mode.MAX_OPERATOR_BYTES:
-            answer = relay.debug.request(request.get_data(),
-                                         request.headers.get('X-PenguinSlicer-Debug-Signature'))
-        if answer is None:
-            line('debug_operator', 404)
-            return jsonify({'error': 'not found'}), 404
-        return jsonify(answer[1]), answer[0]
 
     @app.route('/printer/connector/ping')
     def ping():

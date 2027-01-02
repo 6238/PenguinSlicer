@@ -1,5 +1,5 @@
-//! Writing the settings file, from `config.py`: in the same bytes as the Python connector, so that a
-//! user can go from either connector to the other and back.
+//! Writing the settings file, in the same bytes as every connector version, so that what stays as it is
+//! stays so in the file.
 //!
 //! While `run` runs, one `SettingsWriter` holds the settings and writes the file whole after each
 //! change. So no change puts back a printer just forgotten, or drops one just added. A write that
@@ -81,7 +81,7 @@ pub fn save_token(home: &Path, token: &str) -> io::Result<()> {
     save(home, &Settings { token: token.to_owned(), ..settings })
 }
 
-/// The file's text, as the Python connector's library writes it: what is empty and optional is left
+/// The file's text, as it is written: what is empty and optional is left
 /// out.
 fn text(settings: &Settings) -> String {
     let mut out = String::new();
@@ -588,9 +588,9 @@ mod tests {
         assert!(said.contains(settings::PRUSA_FILE) && !said.contains("up words"), "{said}");
     }
 
-    /// The files of `tests/fixtures/` that both connectors write alike. With `WRITE_ALIKE` set, a test
-    /// writes its own part of them (`tests/with_packages/test_files_alike.py` says when).
-    fn alike(name: &str) -> PathBuf {
+    /// The files of `tests/fixtures/` that hold what is written. With `WRITE_RECORDED` set, a test
+    /// writes them again (`tests/recorded.py`).
+    fn fixture(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
     }
 
@@ -605,19 +605,19 @@ mod tests {
     }
 
     fn hold(made: &Path, name: &str) {
-        if std::env::var_os("WRITE_ALIKE").is_some() {
-            fs::create_dir_all(alike(name)).unwrap();
+        if std::env::var_os("WRITE_RECORDED").is_some() {
+            fs::create_dir_all(fixture(name)).unwrap();
             for (file, text) in files(made) {
-                fs::write(alike(name).join(file), text).unwrap();
+                fs::write(fixture(name).join(file), text).unwrap();
             }
         }
-        assert_eq!(files(made), files(&alike(name)));
+        assert_eq!(files(made), files(&fixture(name)));
     }
 
     #[test]
-    fn each_form_of_the_file_is_written_back_as_the_python_connector_does() {
+    fn each_form_of_the_file_is_written_back_as_recorded() {
         let written = Folder::new();
-        for entry in fs::read_dir(alike("settings")).unwrap() {
+        for entry in fs::read_dir(fixture("settings")).unwrap() {
             let entry = entry.unwrap();
             let home = Folder::new();
             fs::copy(entry.path(), home.path().join(settings::FILE)).unwrap();
@@ -632,11 +632,11 @@ mod tests {
         hold(written.path(), "settings-written");
     }
 
-    /// A settings folder goes from this connector to the Python one and back, each changing it:
-    /// `handed-on/1-rust`, `2-python` and `3-rust`. The Python connector's half is in
-    /// `tests/with_packages/test_files_alike.py`.
+    /// A settings folder written by one connector, changed by another, and changed again by this one loses
+    /// nothing: `handed-on/1-written`, `2-changed` (written once by another program, and never
+    /// again) and `3-written-back`.
     #[test]
-    fn a_settings_folder_goes_to_the_python_connector_and_back() {
+    fn a_settings_folder_another_connector_changed_has_lost_nothing() {
         let folder = Folder::new();
         let home = Home(folder.path().to_owned());
         let named = Printer { name: "Shop \"1\" é\\".into(), printer_mqtt_port: 18883, ..printer(P1, "S1") };
@@ -665,12 +665,12 @@ mod tests {
         save(&home.0, &first).unwrap();
         crate::pairing::save_code(&home.pairing_code(), "7F3K9XQ2").unwrap();
         seen.save(&last_connection::path_in(&home.0, "")).unwrap();
-        hold(&home.0, "handed-on/1-rust");
+        hold(&home.0, "handed-on/1-written");
 
-        // The Python connector moved a printer, forgot one, gave the one of before its id and added one.
+        // The other connector moved a printer, forgot one, gave the one of before its id and added one.
         let folder = Folder::new();
         let home = Home(folder.path().to_owned());
-        for (file, text) in files(&alike("handed-on/2-python")) {
+        for (file, text) in files(&fixture("handed-on/2-changed")) {
             fs::write(home.0.join(file), text).unwrap();
         }
         let of_before = Printer { printer: P3.into(), ..printer("", "S9") };
@@ -694,7 +694,7 @@ mod tests {
         writer.set_token("").saved.unwrap();
         paths::remove(&home.pairing_code()).unwrap();
         last_connection::load(&path).unwrap().refreshed(1_766_500_120.0).save(&path).unwrap();
-        hold(&home.0, "handed-on/3-rust");
+        hold(&home.0, "handed-on/3-written-back");
     }
 
     #[test]

@@ -18,7 +18,7 @@ use crate::update::{self, GoesOn, InPlace, NotStarted, Started, Waits};
 use crate::update_when_idle::Served;
 use crate::{interrupt, joined, limits, pair, pairing, settings_writer, status, swap, trial, version};
 
-/// The settings folder, beside the program, as either connector keeps it.
+/// The settings folder, beside the program.
 const SETTINGS_FOLDER: &str = "printer-connector";
 
 pub const FAILED: u8 = 1;
@@ -26,7 +26,7 @@ const REFUSED: u8 = 2;
 
 /// The longest a `pair` that has written the settings takes to end, far more than it needs.
 const PAIR_ENDS_S: f64 = 10.0;
-/// The Python connector's words when another run holds the lock.
+/// Said when another run holds the lock.
 pub const RUN_TWICE: &str = "The printer connector is already running from this folder, in \
     another window. Leave that one running, or stop it there first.";
 
@@ -431,9 +431,9 @@ mod tests {
         parse(&typed.iter().map(|word| word.to_string()).collect::<Vec<_>>())
     }
 
-    /// Both connectors keep it there: with another name a user of the Python one would pair again.
+    /// With another name, everyone who takes an update would pair again.
     #[test]
-    fn the_settings_folder_is_beside_the_program_under_the_name_both_connectors_use() {
+    fn the_settings_folder_is_beside_the_program_under_its_one_name() {
         let program = Path::new("folder").join("penguinslicer-connector");
         assert_eq!(home_of(&Asked::default(), &program), Path::new("folder").join("printer-connector"));
     }

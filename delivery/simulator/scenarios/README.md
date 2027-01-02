@@ -3,9 +3,8 @@
 Each file scripts one run of the simulated printer (`../printer.py`). Every sequence here
 but `first_print_at_the_h2s`, `ams_spools_set_at_the_h2s` and `warnings_ignored_at_the_h2s` (below)
 is **invented**: only one real status document of the H2S was recorded when they were
-written (its fields are in `connector/tests/fixtures/h2s_status.json`,
-`running_as_reported_by_h2s`), and the rest follows the first hardware test's notes and what
-the printer library reads. Since the H2S's first real print of Sat 2026-12-05, the ordinary
+written (its fields are in `delivery/tests/fixtures/h2s_status.json`,
+`running_as_reported_by_h2s`), and the rest follows the first hardware test's notes. Since the H2S's first real print of Sat 2026-12-05, the ordinary
 print (`whole_print.json`) follows the order that print showed (a moment of `PREPARE` with no
 stage, then `RUNNING` through stages of the preparation with the percent and minutes frozen,
 then the layers, then `FINISH` with no stage), and `left_over_finish.json` pairs `FINISH`
@@ -126,14 +125,14 @@ a PenguinSlicer that is not hosted.
 | `idle` | The status document before any print |
 | `upload` | How the FTPS server answers a `STOR`: `{}` stores it and answers 226; `reply` another final line (the 426 case); `short_by` keeps that many bytes fewer; `cut_bytes` drops the connection after that many bytes and answers 426; `refuse` answers 550; `close_unanswered` says nothing to the client's TLS close until the connection has ended (believed of a P1P, Fri 2027-01-01) |
 | `start` | `accept` (the default) starts the uploaded file; `ignore` does nothing |
-| `stop` | How a stop is answered, in the printer library's plain form (`{"print": {"command": "stop"}}`) or Orca's (with `param` and `sequence_id`, at QoS 1, acknowledged): `obey` (the default), as the H2S was seen to on Sat 2026-12-05, refuses a stop with no `sequence_id` (the plain form) with `{"command": "stop", "is_from_mqtt": true, "reason": "ERROR COMMAND", "result": "FAIL"}`, and takes one with a `sequence_id`, echoing it with `result` `SUCCESS` and its `sequence_id`, then ends a print going or waiting with `stopped`; `refuse` answers every stop with that `FAIL` and the print plays on; `ignore` answers nothing and the print plays on. A stop with no print going or waiting ends nothing. Every stop is in the printer's `stops`, with its command, its QoS and whether it ended a print. An answer to a command is sent but is no part of the status a `pushall` is answered with |
+| `stop` | How a stop is answered, in the plain form (`{"print": {"command": "stop"}}`) or Orca's (with `param` and `sequence_id`, at QoS 1, acknowledged): `obey` (the default), as the H2S was seen to on Sat 2026-12-05, refuses a stop with no `sequence_id` (the plain form) with `{"command": "stop", "is_from_mqtt": true, "reason": "ERROR COMMAND", "result": "FAIL"}`, and takes one with a `sequence_id`, echoing it with `result` `SUCCESS` and its `sequence_id`, then ends a print going or waiting with `stopped`; `refuse` answers every stop with that `FAIL` and the print plays on; `ignore` answers nothing and the print plays on. A stop with no print going or waiting ends nothing. Every stop is in the printer's `stops`, with its command, its QoS and whether it ended a print. An answer to a command is sent but is no part of the status a `pushall` is answered with |
 | `warning` | How `ignore` and `resume` are answered while the print is paused on an error. `play` (the default): they are only recorded and the scenario plays on. `obey`: the pause stands until it is answered; `ignore` goes on with the print, `resume` goes on for a moment and pauses on the same warning with another `err`, but on `0300-8003` it goes on with the print. `refuse`: `FAIL`, "ERROR STATE". `silent`: no answer, and the pause stands. Every one is in the printer's `warnings_answered`. Believed of commands from the network |
 | `remove` | How the file port answers a `DELE` of a file it holds: `obey` (the default) removes it with 250; `refuse_while_printing` answers 450 while a print is going or waiting and removes it after. A file it does not hold is answered `550 No such file.`, or, with `missing_unsaid`, `550 Delete operation failed.`, which does not say that it is not there. Every one is in the printer's `removals` |
 | `start_from_slot` | `obey` (the default): a start's `use_ams` and `ams_mapping` load the source it names, `ams.tray_now` (and the extruder's `snow` in the new form) moved in a message of its own before the print's first document, the external spool (254) when `use_ams` is false; a number no start can name changes nothing. `ignore`: the loaded source stays. Only a printer whose status has `ams`, and never in a scenario from the log |
 | `believed` | A list of texts, each a thing in the scenario believed and not yet seen from the H2S; every invented scenario that reports a nozzle or filament sources has it |
 | `stopped` | Whole messages in the form of `messages_after_start`, played in place of what was left of the print once a stop is obeyed, the first at once after the echo. Left out, the ending a stop at the screen was seen to have on Sat 2026-12-05: `FAILED` with `print_error` 0, the stage -1 1.2 s later, then `print_error` 0x0300400C ("The task was canceled.") 3.4 s after that |
 | `tls` | `1.2` (the default) caps both servers at TLS 1.2; `1.3` makes them speak only TLS 1.3; `fail` makes the handshake fail on both ports with the printer's alert (`tls_fail`) |
-| `data_session` | `any` (the default) takes every data connection of the file port; `resumed` refuses one that does not resume the control connection's TLS session (believed of a printer; the printer connector in Rust is tested with it) |
+| `data_session` | `any` (the default) takes every data connection of the file port; `resumed` refuses one that does not resume the control connection's TLS session (believed of a printer; the printer connector is tested with it) |
 | `listen` | `both` (the default); `status_only` or `files_only` keeps the other port bound and refusing every connection (`listen_status_only`, `listen_files_only`) |
 | `file_login` | `accept` (the default); `refuse` makes the file port answer 530 to the access code the status port takes (`file_login_refused`) |
 | `pushall` | `answer` (the default) answers a request for the whole status (`pushall`) with it; `ignore` says nothing, as a printer whose stream went quiet (a test can also switch it with `answer_pushall`) |
@@ -207,7 +206,7 @@ the printer answers a `pushall` with, so `idle` is still the status before the f
    that list is what to read. Where the reader is unsure whether a value identifies, it is
    replaced: a table at the top of the script gains its key and the stretch is cut again,
    never edited by hand. The owner is not a step.
-4. Run `make -C delivery test-sim`, which checks that every scenario loads; a scenario kept
+4. Run `make -C delivery test`, which checks that every scenario loads; a scenario kept
    for a print the simulated printer should play to its end gets a test that plays it, with
    no real waits (`first_print_at_the_h2s` has one). Where the connector reads the real
    sequence differently from the invented one, a test of the simulated printer's suite

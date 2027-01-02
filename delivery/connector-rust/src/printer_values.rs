@@ -7,9 +7,8 @@
 //! - **BELIEVED**: from other programs' source or accounts, not yet seen;
 //! - **CHOICE**: the connector's own.
 //!
-//! `../connector/tests/fixtures/printer-values.json` holds the same values, and one test in each
-//! connector holds it to that file. So a finding at a printer changes the file, one line here, one
-//! in the Python connector, and the simulated printer.
+//! `tests/fixtures/printer-values.json` holds the same values, and the tests hold this file to it.
+//! So a finding at a printer changes that file, one line here, and the simulated printer.
 
 use serde_json::{Value, json};
 
@@ -28,7 +27,7 @@ pub const USER: &str = "bblp";
 /// BELIEVED, from the MQTT standard and OpenBambuAPI: the codes with which a printer refuses the
 /// access code, of MQTT 3.1.1 and of MQTT 5.
 pub const ACCESS_REFUSED: [u8; 4] = [4, 5, 134, 135];
-/// In use since the first prints, as the printer library of the Python connector has them: the
+/// In use since the first prints, the
 /// most a connection of the status port may take, and the silence after which either side pings.
 pub const CONNECT_LIMIT_S: f64 = 5.0;
 pub const KEEP_ALIVE_S: u16 = 60;
@@ -250,8 +249,7 @@ mod tests {
     use super::*;
     use crate::ports::source_json;
 
-    const FILE: &str =
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../connector/tests/fixtures/printer-values.json");
+    const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/printer-values.json");
 
     /// This connector's values in the form of the file.
     fn ours() -> Value {
@@ -351,7 +349,7 @@ mod tests {
         }
     }
 
-    /// The contract's list, which the Python connector and the relay read too.
+    /// The contract's list, which the relay reads too.
     #[test]
     fn a_start_names_each_place_of_the_contract() {
         const PLACES: &str = concat!(

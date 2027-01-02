@@ -1,4 +1,4 @@
-"""The connector versions a deploy ships: the Rust connector's files, built by GitHub, kept in the
+"""The connector versions a deploy ships: the printer connector's files, built by GitHub, kept in the
 connector bucket and put among the files sent to Railway
 (docs/specs/2026-12-22-rust-connector-design.md, "Where the connector version is kept",
 "Signing an update" and "When the connector version cannot be had").
@@ -398,7 +398,7 @@ class ConnectorVersions:
                                "was touched (--require-connector)")
         self._say(f"WARNING: the front server ships with NO connector version to offer, since none "
                   f"can be had: {why}. The download addresses answer \"not found\" until a later "
-                  "deploy ships one, and a Rust connector goes on with the one it has. Deploy "
+                  "deploy ships one, and a printer connector goes on with the one it has. Deploy "
                   "again once the cause is gone")
         return None
 

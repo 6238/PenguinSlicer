@@ -1,4 +1,4 @@
-"""Two Rust printer connectors as released, against the relay of now: the one before Prusa printers
+"""Two printer connectors as released, against the relay of now: the one before Prusa printers
 (docs/specs/2026-12-29-prusa-printers-design-details.md, "Printer connectors of different ages") and the first
 that serves a Prusa, which knows the MK3S+ alone (docs/specs/2026-12-29-prusa-filaments-and-models-models.md).
 
@@ -14,7 +14,7 @@ import os
 import pytest
 
 import joined_steps
-from harness import ProcessShop, program, wire
+from harness import ProcessShop, program
 from link_faults import CONTENT, SLICED_NAME
 from penguin_delivery_relay import kinds
 from penguin_delivery_relay import printer_records as prc
@@ -22,9 +22,6 @@ from service_fakes import ALEX, CONNECTOR, GROUP, example, sliced_file
 
 BEFORE_PRUSAS, MK3S_ALONE = '3717e64c', '4be4975b'
 RELEASED = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.released')
-#: A run of another connector (`PENGUIN_TEST_CONNECTOR`) is of that one alone.
-pytestmark = pytest.mark.skipif(wire.named_program() is not None,
-                                reason='the run is of the connector PENGUIN_TEST_CONNECTOR names')
 LOGIN = ('maker', 'made up words')
 VALUES = {'address': '192.168.1.60', 'username': LOGIN[0], 'password': LOGIN[1]}
 

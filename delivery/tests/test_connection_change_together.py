@@ -4,23 +4,23 @@ contract's Relay, the sync answer that hands the change to a connector's process
 (harness/), the try at the printer's status port, and the result back in the printer object the
 page reads, all on one fake clock.
 
-Each half is tested alone against a fake of the other (test_connector_connection_change.py,
+Each half is tested alone against a fake of the other (the connector's own tests and
 test_relay_connection_change.py). These tests show what the fakes cannot: that the names and
 shapes one half sends are the ones the other reads, and that the access code made up at run
 time is in nothing either half writes or answers."""
 
 import json
+import os
 import secrets
 import string
 
 import pytest
 
-from penguin_delivery_connector import config as cfg
 
-import connector_fakes
+import fake_clocks
+import settings_folder
 from harness import Connector, Messages, Network
 from link_faults import CountingPrinter
-from outage_fakes import OTHER_SERIAL, SERIAL, certificate_der
 from secret_guard import GUARD
 from service_fakes import ALEX, CONNECTOR, SAM, Bench
 from together.transport import InProcessSession
@@ -33,6 +33,18 @@ OTHER_IP = '192.168.1.66'
 EMPTY_IP = '192.168.1.99'
 PLATFORM = {'os': 'Linux', 'os_version': '6.8.0', 'machine': 'x86_64',
             'runtime': 'a connector under test'}
+
+
+#: The serial numbers the two certificates name, each signed by an issuer named "BBL CA" (made
+#: for the tests; no real printer's).
+SERIAL, OTHER_SERIAL = '01P00A00004F2A', '01P00A00009C31'
+CERTIFICATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'connector-rust',
+                            'tests', 'fixtures', 'certificates')
+
+
+def certificate_der(name):
+    with open(os.path.join(CERTIFICATES, f'{name}.der'), 'rb') as handle:
+        return handle.read()
 
 
 def made_up_code():
@@ -48,7 +60,7 @@ class ChangeShop:
     def __init__(self, tmp_path, *, door='accepted'):
         self.tmp_path = tmp_path
         self.bench = Bench()
-        self.mono = connector_fakes.FakeClock()
+        self.mono = fake_clocks.FakeClock()
         self.session = InProcessSession(self.relay.connector_app)
         self.printer = CountingPrinter(self, print_seconds=float('inf'))
         paired, other = certificate_der('serial-4f2a'), certificate_der('serial-9c31')
@@ -101,16 +113,14 @@ class ChangeShop:
         the settings file holding the printer under the relay's id and the pairing, then the
         connector started with the token it collected."""
         self.bench.paired()
-        config = cfg.ConnectorConfig(
+        record = self.bench.connector_record()
+        settings_folder.save(settings_folder.Settings(
             backend_url=BASE, connector_id=CONNECTOR, token=self.bench.token,
-            printer_ip=PRINTER_IP, printer_serial=SERIAL, access_code='OLDCODE1',
-            printer_model='H2S')
-        paired_at = self.bench.connector_record()['paired_at']
-        config.pairing = {'group': self.bench.connector_record()['group'],
-                          'paired_at': paired_at}
-        config.printers[0].printer = self.bench.printer_id
-        config.printers[0].pairing = paired_at
-        cfg.save_config(config, path=self.config_path)
+            pairing={'group': record['group'], 'paired_at': record['paired_at']},
+            printers=[settings_folder.Printer(
+                printer=self.bench.printer_id, pairing=record['paired_at'],
+                printer_ip=PRINTER_IP, printer_serial=SERIAL, access_code='OLDCODE1',
+                printer_model='H2S')]), self.config_path)
         self.start_connector()
         self.tick()
         return self
@@ -153,7 +163,7 @@ def test_each_result_reaches_the_printer_object(tmp_path, values, shop_kwargs, r
     assert change['id'] == held['id']
     assert (change['state'], change['results']) == (state, results), change
     assert change['by'] == {'name': ALEX.user_name, 'you': True}
-    saved = cfg.load_config(shop.config_path)
+    saved, = settings_folder.load(shop.config_path).printers
     if results == {'access_code': 'applied'}:
         assert saved.access_code == values['access_code']
     else:
@@ -204,7 +214,7 @@ def test_a_change_across_two_relays(tmp_path):
     assert (done['id'], done['state'], done['results']) == (
         first['id'], 'done', {'access_code': 'applied'})
     assert shop.network.logins == [(PRINTER_IP, SERIAL)]
-    assert cfg.load_config(shop.config_path).access_code == code
+    assert settings_folder.load(shop.config_path).printers[0].access_code == code
 
 
 def test_a_result_answered_by_a_relay_that_does_not_hold_the_change(tmp_path):
@@ -221,7 +231,7 @@ def test_a_result_answered_by_a_relay_that_does_not_hold_the_change(tmp_path):
             break                       # the connector has it
     shop.reach(b)
     shop.ticks()
-    assert cfg.load_config(shop.config_path).access_code == code
+    assert settings_folder.load(shop.config_path).printers[0].access_code == code
     assert shop.printer_object()['connection_change']['state'] == 'sending'
     shop.reach(shop.bench)
     shop.ticks()
@@ -288,4 +298,4 @@ def test_no_access_code_anywhere(tmp_path):
         assert code not in '\n'.join(shop.logged)
         assert code in given                    # the one place each travels
     assert GUARD.found() == []
-    assert cfg.load_config(shop.config_path).access_code == kept
+    assert settings_folder.load(shop.config_path).printers[0].access_code == kept

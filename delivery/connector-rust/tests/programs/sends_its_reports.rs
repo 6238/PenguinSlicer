@@ -1,4 +1,4 @@
-//! The connector's teller, reports, watches and the printer's messages for tests/test_reports_alike.py:
+//! The connector's teller, reports, watches and the printer's messages for tests/test_reports.py:
 //! it takes a step a line, `[<what>, <with>…]`, and says after each what it then sent to PenguinSlicer,
 //! whole, and what it wrote. Never released.
 

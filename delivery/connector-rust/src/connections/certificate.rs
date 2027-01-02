@@ -219,9 +219,8 @@ pub fn reduced_issuer(issuer: &str, serials: &[&str]) -> (String, bool) {
 mod tests {
     use super::*;
 
-    /// The Python connector's tests read the same two.
-    const OURS: &[u8] = include_bytes!("../../../connector/tests/fixtures/certificates/serial-4f2a.der");
-    const OTHER: &[u8] = include_bytes!("../../../connector/tests/fixtures/certificates/serial-9c31.der");
+    const OURS: &[u8] = include_bytes!("../../tests/fixtures/certificates/serial-4f2a.der");
+    const OTHER: &[u8] = include_bytes!("../../tests/fixtures/certificates/serial-9c31.der");
 
     fn certificate(der: &[u8]) -> Certificate {
         read(der).expect("a certificate").0

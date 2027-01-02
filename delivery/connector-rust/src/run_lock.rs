@@ -1,8 +1,7 @@
-//! The lock that allows one run in a settings folder (the Python connector's
-//! `pairing.RunLock`). Both connectors take the same lock on `run.lock`, so either refuses to
-//! run beside the other: `flock` on Mac and Linux, and on Windows a lock of the file's first
-//! byte, which is what Python's `msvcrt.locking` takes. The system lets it go when the
-//! program ends, however it ends.
+//! The lock that allows one run in a settings folder, on its file `run.lock`. Every
+//! connector version takes the same one, so none runs beside another: `flock` on Mac and Linux,
+//! and on Windows a lock of the file's first byte. The system lets it go when the program ends,
+//! however it ends.
 
 use std::fs::{File, OpenOptions};
 use std::io;

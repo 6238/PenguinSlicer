@@ -71,7 +71,7 @@ class StandInPrinter:
 
     def delete(self, remote_name):
         """PrinterLink.delete's answer: (outcome, the printer's answer), the outcomes spelled
-        as penguin_delivery_connector.printer's REMOVED and NOT_ON_PRINTER."""
+        as the connector's outcomes of a removal name it."""
         with self._lock:
             existed = self.received.pop(remote_name, None) is not None
             self.deleted.append(remote_name)
