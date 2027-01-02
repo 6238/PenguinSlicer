@@ -50,7 +50,7 @@ from flask import Response, g, request
 from penguin_delivery_relay import PRUSA_MODELS
 
 from . import asking, sliced, streams
-from .acting import via_now
+from .acting import acting_now, via_now
 from .answers import json_body
 from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .context import context
@@ -372,6 +372,10 @@ def warning_answer():
     if body.get("answer") not in WARNING_ANSWERS:
         raise FrontError("front.bad_request",
                          "the body's 'answer' is neither 'try_again' nor 'ignore'")
+    if body["answer"] == "ignore" and acting_now() is not None:
+        # Going on in spite of a warning is a person's to choose (the Claude design, "A printer's
+        # warning is passed over only by a person"), so no fault of a tool can send it.
+        raise FrontError("front.no_such_request", "ignore is not asked for a person")
     return answered(call("answer_warning", who, body["print"], body["warning"], body["answer"]))
 
 
