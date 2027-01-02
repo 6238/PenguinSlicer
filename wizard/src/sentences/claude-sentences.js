@@ -8,13 +8,16 @@ export const CLAUDE_ACTING = (who) => `${who}, with Claude,`;
 
 // ---- the Claude screen
 export const CLAUDE_LABEL = 'Claude';
+export const CLAUDE_ADD = 'Add to Claude';
 export const CLAUDE_ADDRESS = 'Address for Claude';
 export const CLAUDE_COPY = 'Copy';
 export const CLAUDE_COPIED = 'Copied';
 export const CLAUDE_HOW = 'How to connect Claude';
-// the connecting page names this button (front/src/penguin_front/claude_page.py): change both together
+// claude.not_connected and claude.bad_code name this button (front/src/penguin_front/errors.py): change them together
 export const CLAUDE_SHOW_CODE = 'Show a connection code';
 export const CLAUDE_CODE = 'Connection code';
+// what the user gives Claude in a chat
+export const CLAUDE_SAY = (code) => `connect to PenguinSlicer, code ${code}`;
 export const CLAUDE_CODE_UNTIL = (time) => `Good until ${time}, for one connection.`;
 export const CLAUDE_CODE_EARLIER = (time) => `The connection code shown before is good until ${time}. A new one ends it.`;
 export const CLAUDE_CODE_OVER = 'The connection code is no longer good.';

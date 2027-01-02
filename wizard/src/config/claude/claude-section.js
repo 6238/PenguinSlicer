@@ -1,7 +1,8 @@
 // The Claude screen of the configuration area (docs/specs/2027-01-01-claude-prints-design.md,
 // "Connecting", "Seeing and ending Claude connections"), the user's own whichever configuration the
-// area shows: PenguinSlicer's address for Claude with Copy, Show a connection code, and the Claude
-// connections, each with End. What it holds is claude-model.js's.
+// area shows: Add to Claude, which opens Claude's own page, PenguinSlicer's address for Claude with Copy,
+// Show a connection code with a Copy of the sentence to give Claude, and the Claude connections, each
+// with End. What it holds is claude-model.js's.
 //
 // createClaudeSections(deps) gives the provider {id, sections()} for the area's registry
 // (sections.js's registerEach): the one section Claude, last in the list under a thin line, only for a
@@ -11,7 +12,7 @@
 import { DOCS_LINKS } from '../../docs-links.js';
 import { el, message } from '../../panel/telling.js';
 import {
-  CLAUDE_ADDRESS, CLAUDE_CODE, CLAUDE_CODE_EARLIER, CLAUDE_CODE_OVER, CLAUDE_CODE_UNTIL, CLAUDE_CONNECTED, CLAUDE_CONNECTION_ENDED,
+  CLAUDE_ADD, CLAUDE_ADDRESS, CLAUDE_CODE, CLAUDE_CODE_EARLIER, CLAUDE_CODE_OVER, CLAUDE_CODE_UNTIL, CLAUDE_CONNECTED, CLAUDE_CONNECTION_ENDED,
   CLAUDE_CONNECTIONS, CLAUDE_COPIED, CLAUDE_COPY, CLAUDE_END, CLAUDE_END_LINE, CLAUDE_HOW, CLAUDE_LABEL, CLAUDE_NONE, CLAUDE_SHOW_CODE,
 } from '../../sentences/claude-sentences.js';
 import { FORM_CANCEL } from '../../sentences/config-sentences.js';
@@ -35,21 +36,29 @@ export function createClaudeSections(deps = {}) {
     address.type = 'text';
     address.readOnly = true;
     address.setAttribute('aria-label', CLAUDE_ADDRESS);
-    const copy = button(CLAUDE_COPY, 'cfg-b', () => {
-      // (the browser's older way, which needs no permission inside another site's page)
-      address.select();
-      copy.textContent = doc.execCommand('copy') ? CLAUDE_COPIED : CLAUDE_COPY;
-    });
+    // (the browser's older way, which needs no permission inside another site's page: it copies what is
+    // selected, so what is copied is a field's text)
+    const copyOf = (input) => {
+      const copy = button(CLAUDE_COPY, 'cfg-b', () => {
+        input.select();
+        copy.textContent = doc.execCommand('copy') ? CLAUDE_COPIED : CLAUDE_COPY;
+      });
+      return copy;
+    };
+    const add = pageLink(CLAUDE_ADD, '');
+    add.className = 'cfg-b cfg-claude-add';
+    const copy = copyOf(address);
     const line = el('div', 'cfg-claude-line');
     line.append(address, copy);
     const how = el('p', 'cfg-note');
     how.append(pageLink(CLAUDE_HOW, DOCS_LINKS.claude));
     const codePlace = el('div', 'cfg-claude-code');
+    let drawn = null;             // the code drawn, which is drawn once: its Copy says Copied until another
     const show = button(CLAUDE_SHOW_CODE, 'cfg-b', () => claude.showCode());
     const said = el('div', 'cfg-claude-said');
     const list = el('div', 'cfg-claude-list');
     const whole = el('div', 'cfg-claude');
-    whole.append(field(CLAUDE_ADDRESS, line, how), codePlace, show, said, el('h3', 'cfg-grp', CLAUDE_CONNECTIONS), list);
+    whole.append(add, field(CLAUDE_ADDRESS, line, how), codePlace, show, said, el('h3', 'cfg-grp', CLAUDE_CONNECTIONS), list);
     whole.hidden = true;
     const fault = el('div');
     host.body().replaceChildren(fault, whole);
@@ -92,14 +101,24 @@ export function createClaudeSections(deps = {}) {
       whole.hidden = !m.ready;
       if (!m.ready) return;
       if (address.value !== m.address) address.value = m.address ?? '';
+      if (m.add && add.href !== m.add) add.href = m.add;
       const code = [];
       if (m.code) {
         const shown = el('output', 'cfg-claude-symbols', m.code.text);
         shown.setAttribute('aria-label', CLAUDE_CODE);
-        code.push(el('div', 'cfg-claude-code-name', CLAUDE_CODE), shown, el('p', 'cfg-note', CLAUDE_CODE_UNTIL(m.code.until)));
+        const say = el('input', 'cfg-claude-say');
+        say.type = 'text';
+        say.readOnly = true;
+        say.tabIndex = -1;
+        say.value = m.code.say;
+        say.setAttribute('aria-hidden', 'true');
+        const given = el('div', 'cfg-claude-given');
+        given.append(shown, say, copyOf(say));
+        code.push(el('div', 'cfg-claude-code-name', CLAUDE_CODE), given, el('p', 'cfg-note', CLAUDE_CODE_UNTIL(m.code.until)));
       } else if (m.over) code.push(el('p', 'cfg-note', CLAUDE_CODE_OVER));
       else if (m.earlier) code.push(el('p', 'cfg-note', CLAUDE_CODE_EARLIER(m.earlier)));
-      codePlace.replaceChildren(...code);
+      if (!m.code || m.code.text !== drawn) codePlace.replaceChildren(...code);
+      drawn = m.code ? m.code.text : null;
       show.disabled = m.asking;
       said.replaceChildren(...(m.refusal ? [message({ kind: 'error', what: m.refusal.message, todo: m.refusal.remedy })] : []));
       list.replaceChildren(...(m.connections.length ? m.connections.map(rowOf) : [el('p', 'cfg-note', CLAUDE_NONE)]));

@@ -23,7 +23,7 @@ def none(w, width):
 
 def code(w, width):
     none(w, width)
-    w.page.click(".cfg-claude > .cfg-b")
+    w.page.click(".cfg-claude > button.cfg-b")
     w.page.wait_for_selector(".cfg-claude-symbols")
 
 

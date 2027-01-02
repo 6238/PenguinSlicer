@@ -3,6 +3,10 @@
 #wizard .cfg-claude-line .cfg-in { flex: 1; }
 #wizard .cfg-claude-code-name { font-size: var(--text-small); line-height: var(--lh-small); color: #57606a; }
 #wizard .cfg-claude-symbols { display: block; font-size: var(--text-title); line-height: var(--lh-title); font-weight: var(--weight-strong); user-select: all; }
+#wizard .cfg-claude-add { display: inline-block; margin-bottom: 12px; text-decoration: none; }
+#wizard .cfg-claude-given { position: relative; display: flex; align-items: center; gap: 12px; }
+/* the sentence that Copy takes: a field, so that it can be selected, and out of sight */
+#wizard .cfg-claude-say { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 #wizard .cfg-claude-code .cfg-note { margin: 0 0 8px; }
 #wizard .cfg-claude-said .msg { margin-top: 12px; }
 #wizard .cfg-claude-list .cfg-row { align-items: flex-start; }

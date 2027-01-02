@@ -52,6 +52,8 @@ export class FakeElement {
   removeEventListener(type, listener) { this.listeners.set(type, (this.listeners.get(type) ?? []).filter((l) => l !== listener)); }
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
   focus() {}
+  // a field's text selected, as the document then has it
+  select() { this.ownerDocument.selectedField = this; }
   scrollIntoView() {}
 }
 

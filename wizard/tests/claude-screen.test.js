@@ -47,7 +47,7 @@ class Host extends FakeConfigHost {
 }
 
 async function open({ list = NONE, answers = null, claude = true } = {}) {
-  installDocument();
+  const { doc: page } = installDocument();
   const clock = new FakeClock(NOW);
   const server = new FakeFrontServer();
   const t = { clock, server, list };
@@ -59,12 +59,13 @@ async function open({ list = NONE, answers = null, claude = true } = {}) {
   store.set({ claude });
   const api = createApi({ transport: server.transport, clock, version: VERSION, currentGroup: () => 'a-configuration', random: () => 0.5 });
   const copied = [];
-  const doc = { execCommand: (what) => { copied.push(what); return true; } };
+  const doc = { execCommand: (what) => { copied.push([what, page.selectedField?.value]); return true; } };
   const registry = createSectionRegistry();
   registry.registerEach(createClaudeSections({ api, store, clock, doc, offsetMin: PT, timeZone: () => 'America/Los_Angeles' }));
   const host = new Host();
   Object.assign(t, { host, registry, copied, texts: () => texts(host.element) });
   t.button = (text) => find(host.element, (n) => n.tagName === 'BUTTON' && n.textContent === text)[0];
+  t.copies = () => find(host.element, (n) => n.tagName === 'BUTTON' && n.textContent === 'Copy');
   t.row = (id) => find(host.element, (n) => n.dataset && n.dataset.connection === id)[0];
   t.press = async (node) => { for (const listener of node.listeners.get('click') ?? []) listener({ stopPropagation() {} }); await settle(); };
   t.symbols = () => find(host.element, (n) => n.className === 'cfg-claude-symbols').map((n) => n.textContent);
@@ -85,26 +86,53 @@ test('the address for Claude stands with Copy, which copies it and says so; the 
   const t = await open();
   const address = find(t.host.element, (n) => n.tagName === 'INPUT')[0];
   assert.equal(address.value, NONE.address);
-  let selected = 0;
-  address.select = () => { selected += 1; };
   await t.press(t.button('Copy'));
-  assert.equal(selected, 1);
-  assert.deepEqual(t.copied, ['copy']);
+  assert.deepEqual(t.copied, [['copy', NONE.address]]);
   assert.ok(t.button('Copied'));
   assert.ok(t.texts().includes('None yet.'));
   assert.equal(t.server.made('GET', '/api/claude')[0].headers['x-penguinslicer-group'], undefined);
+});
+
+test('Add to Claude opens Claude\'s own page in a new tab, with the name and the address filled in', async () => {
+  const t = await open();
+  const [add] = find(t.host.element, (n) => n.tagName === 'A' && n.textContent === 'Add to Claude');
+  const at = new URL(add.href);
+  assert.equal(at.origin + at.pathname, 'https://claude.ai/customize/connectors');
+  assert.deepEqual(Object.fromEntries(at.searchParams), { modal: 'add-custom-connector', connectorName: 'PenguinSlicer', connectorUrl: NONE.address });
+  assert.deepEqual([add.target, add.rel], ['_blank', 'noopener']);
+});
+
+test('the code\'s Copy takes the sentence to give Claude', async () => {
+  const t = await open({ answers: [ofCode] });
+  await t.press(t.button('Show a connection code'));
+  await t.press(t.copies()[1]);
+  assert.deepEqual(t.copied, [['copy', 'connect to PenguinSlicer, code 7K3M-9QXT']]);
+  assert.equal(t.copies().length, 1);                       // it says Copied, the address\'s does not
+  // another code is another sentence, and is not copied yet
+  t.server.script(...created('POST', '/api/claude/code', { ...CODE, code: 'QX7KM2PD' }));
+  await t.press(t.button('Show a connection code'));
+  assert.equal(t.copies().length, 2);
+});
+
+test('a sign-in connected again after End is a new connection, though its id is the one of before', async () => {
+  const t = await open({ list: TWO, answers: [ofCode] });
+  await t.press(t.button('Show a connection code'));
+  t.list = { ...TWO, connections: [{ ...CLAUDE_CODE_CONNECTION, made_at: '2027-01-02T19:01:00Z' }] };
+  await t.clock.advance(FOLLOW_MS);
+  assert.deepEqual(t.symbols(), []);
+  assert.deepEqual(t.host.told, [{ kind: 'ok', text: 'Claude is connected.' }]);
 });
 
 test('Show a connection code shows the code with its time, and asks the list every two seconds until Claude is connected', async () => {
   const t = await open({ answers: [ofCode] });
   await t.press(t.button('Show a connection code'));
   assert.deepEqual(JSON.parse(String(t.server.made('POST', '/api/claude/code')[0].body)), { time_zone: 'America/Los_Angeles' });
-  assert.deepEqual(t.symbols(), [CODE.code]);
+  assert.deepEqual(t.symbols(), ['7K3M-9QXT']);
   assert.ok(t.texts().includes('Good until 11:15 am, for one connection.'));
   t.list = SHOWN;
   await t.clock.advance(FOLLOW_MS);
   assert.equal(t.server.made('GET', '/api/claude').length, 2);
-  assert.deepEqual(t.symbols(), [CODE.code]);
+  assert.deepEqual(t.symbols(), ['7K3M-9QXT']);
   t.list = { ...NONE, connections: [CLAUDE_CODE_CONNECTION] };
   await t.clock.advance(FOLLOW_MS);
   assert.deepEqual(t.symbols(), []);
@@ -118,7 +146,7 @@ test('a connection that was there before leaves the code on the screen', async (
   const t = await open({ list: TWO, answers: [ofCode] });
   await t.press(t.button('Show a connection code'));
   await t.clock.advance(FOLLOW_MS);
-  assert.deepEqual(t.symbols(), [CODE.code]);
+  assert.deepEqual(t.symbols(), ['7K3M-9QXT']);
   assert.deepEqual(t.host.told, []);
 });
 

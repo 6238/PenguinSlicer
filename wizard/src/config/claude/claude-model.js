@@ -1,9 +1,11 @@
 // What the Claude screen holds (contracts/wizard-front-server.md, "Claude connections"): the address,
-// a connection code while it is shown, and the Claude connections. Its drawing is claude-section.js.
+// Claude's own page for adding it, a connection code while it is shown, and the Claude connections. Its drawing is claude-section.js.
 //
 // createClaudeModel({api, clock, timeZone, offsetMin, connected}):
-//   model()      {ready, address, code: {text, until} | null, earlier, over, asking, connections,
-//                 fault, refusal}: `until` a time of day; `earlier` until when a code is good that this
+//   model()      {ready, address, add, code: {text, say, until} | null, earlier, over, asking, connections,
+//                 fault, refusal}: `add` the address of Claude's page with
+//                 PenguinSlicer filled in; `text` the code as it is read, `say` what the user gives Claude;
+//                 `until` a time of day; `earlier` until when a code is good that this
 //                 screen does not know (shown before it was opened), or null; `over` whether the code
 //                 shown went past its time; `asking` while a code is asked for; `fault` the report of a
 //                 list that could not be read; `refusal` that of a code or an end refused. Each
@@ -16,10 +18,11 @@
 //   subscribe(listener), close()
 //
 // While a code is good the list is asked every FOLLOW_MS, and the code goes once the list has a
-// connection that was not there before, which `connected()` is told.
+// connection made since, which `connected()` is told: a sign-in connected again after End has the id of
+// before and another time.
 import { timeOfDay } from '../../time-words.js';
 import {
-  CLAUDE_CLIENT, CLAUDE_END_QUESTION, CLAUDE_ENDED, CLAUDE_ENDED_TODO, CLAUDE_LAST_USED, CLAUDE_MADE,
+  CLAUDE_CLIENT, CLAUDE_END_QUESTION, CLAUDE_ENDED, CLAUDE_ENDED_TODO, CLAUDE_LAST_USED, CLAUDE_MADE, CLAUDE_SAY,
 } from '../../sentences/claude-sentences.js';
 import { savedWhen } from '../saving.js';
 
@@ -27,6 +30,8 @@ export const CLAUDE_PATH = '/api/claude';
 export const CODE_PATH = '/api/claude/code';
 export const connectionPath = (id) => `/api/claude/connections/${encodeURIComponent(id)}`;
 export const FOLLOW_MS = 2000;
+// Claude's page on adding what it does not list: https://claude.com/docs/connectors/custom/add-unlisted
+export const addAddress = (address) => `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=PenguinSlicer&connectorUrl=${encodeURIComponent(address)}`;
 // They act for no configuration.
 const OF_NONE = { group: null };
 
@@ -39,7 +44,7 @@ export function createClaudeModel({ api, clock, timeZone = browsersTimeZone, off
   let list = null;             // the answer of GET /api/claude
   let fault = null;
   let refusal = null;
-  let code = null;             // {text, goodUntil, before}: `before`, the ids listed when it was made
+  let code = null;             // {text, goodUntil, before}: `before`, what was listed when it was made
   let over = false;
   let asking = false;
   let asked = null;            // the id whose end is asked about
@@ -50,6 +55,9 @@ export function createClaudeModel({ api, clock, timeZone = browsersTimeZone, off
   const whenOf = (at) => { const ms = momentOf(at); return ms === null ? null : savedWhen(ms, clock.now(), offsetMin); };
   const nameOf = (c) => CLAUDE_CLIENT[c.client] ?? CLAUDE_CLIENT.claude;
   const connections = () => (list && Array.isArray(list.connections) ? list.connections.filter((c) => isObject(c) && typeof c.id === 'string') : []);
+
+  const markOf = (c) => `${c.id} ${c.made_at}`;
+  const marks = () => new Set(connections().map(markOf));
 
   // Until when a code is good that this screen did not ask for itself, in milliseconds, or null.
   function earlierUntil() {
@@ -77,10 +85,10 @@ export function createClaudeModel({ api, clock, timeZone = browsersTimeZone, off
     if (closed || answer.stopped) return;
     if (!answer.ok) { fault = answer.report; tell(); return; }
     fault = null;
-    const before = code ? code.before : new Set(connections().map((c) => c.id));
+    const before = code ? code.before : marks();
     const waited = Boolean(code) || earlierUntil() !== null;
     list = isObject(answer.body) ? answer.body : null;
-    if (waited && connections().some((c) => !before.has(c.id))) {
+    if (waited && connections().some((c) => !before.has(markOf(c)))) {
       code = null;
       over = false;
       connected();
@@ -92,7 +100,8 @@ export function createClaudeModel({ api, clock, timeZone = browsersTimeZone, off
     model: () => ({
       ready: list !== null,
       address: list && typeof list.address === 'string' ? list.address : null,
-      code: code ? { text: code.text, until: timeOfDay(code.goodUntil, offsetMin) } : null,
+      add: list && typeof list.address === 'string' ? addAddress(list.address) : null,
+      code: code ? { text: code.text, say: CLAUDE_SAY(code.text), until: timeOfDay(code.goodUntil, offsetMin) } : null,
       earlier: earlierUntil() === null ? null : timeOfDay(earlierUntil(), offsetMin),
       over,
       asking,
@@ -121,11 +130,11 @@ export function createClaudeModel({ api, clock, timeZone = browsersTimeZone, off
       asking = true;
       refusal = null;
       tell();
-      const before = new Set(connections().map((c) => c.id));
+      const before = marks();
       const answer = await api.post(CODE_PATH, { ...OF_NONE, json: { time_zone: timeZone() } });
       asking = false;
       if (answer.ok) {
-        code = { text: answer.body.code, goodUntil: momentOf(answer.body.good_until) ?? clock.now(), before };
+        code = { text: String(answer.body.code).replace(/^(.{4})(.{4})$/, '$1-$2'), goodUntil: momentOf(answer.body.good_until) ?? clock.now(), before };
         over = false;
       } else if (!answer.stopped) refusal = answer.report;
       tell();
