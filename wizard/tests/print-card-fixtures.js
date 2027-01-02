@@ -24,9 +24,10 @@ export function fakeCamera() {
   };
 }
 
-export async function setUp(example, { camera = fakeCamera(), change = {} } = {}) {
+export async function setUp(example, { camera = fakeCamera(), change = {}, first = null } = {}) {
   const clock = new FakeClock();
   const server = new FakeFrontServer();
+  if (first) server.setPrinter(first);
   const store = createStore();
   store.set({ group: '61a9c0d2e4b7f80012345678', groups: file('me.json').groups, step: 'send' });
   const api = createApi({ transport: server.transport, clock, version: 'v', currentGroup: () => store.get().group, random: () => 0.5 });

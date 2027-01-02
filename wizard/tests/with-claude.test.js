@@ -68,14 +68,10 @@ test('how a print ended: whose it was and who stopped it', () => {
 test('the card of the user\'s own last print: sent with Claude, and stopped by somebody with Claude', async () => {
   const free = file('printer-free.json').printer;
   const last = (ended, more = {}) => ({
-    printer: { ...free, last_print: { ...free.last_print, sender: YOU, ended, ...more } },
+    printer: { ...free, last_print: { ...free.last_print, sender: YOU, ended, ended_at: '2026-11-28T19:50:00Z', ...more } },
   });
   const outcomeOf = async (body) => {
-    const t = await setUp(null);
-    body.printer.last_print.ended_at = new Date(t.clock.now() - 60_000).toISOString();
-    t.server.setPrinter(body);
-    await t.printerStatus.refresh();
-    await t.clock.advance(0);
+    const t = await setUp(null, { first: body });
     return t.printing.model();
   };
   assert.match((await outcomeOf(last('done'))).note, /^The print you sent with Claude finished at /);
