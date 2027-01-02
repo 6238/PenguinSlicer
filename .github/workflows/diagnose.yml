@@ -1,0 +1,50 @@
+name: Diagnose
+on:
+  pull_request:
+    paths: ["diagnosis/**", ".github/workflows/diagnose.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: diagnose
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults: {run: {shell: bash}}
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - working-directory: delivery/connector-rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --no-self-update
+          cargo fetch --locked
+          cargo build -q --locked --offline --features test-build --bins
+          mkdir -p ../../programs && cp target/debug/*.exe target/debug/*.pdb ../../programs/
+          ls "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/" | head -50 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: programs, path: programs/, if-no-files-found: error, retention-days: 1}
+  hunt:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {name: programs, path: programs}
+      - run: |
+          if [ $(( ${{ matrix.shard }} % 2 )) = 0 ]; then python diagnosis/load.py & fi
+          export PENGUIN_TEST_PROGRAMS="$(cygpath -w "$PWD/programs")"
+          code=0; python -u diagnosis/hunt.py delivery/connector-rust/tests 25 ${{ matrix.shard }} || code=$?
+          exit $code
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: "dumps-${{ matrix.shard }}", path: dumps/, if-no-files-found: ignore, retention-days: 1}
