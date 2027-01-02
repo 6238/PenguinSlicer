@@ -33,15 +33,15 @@ function partsByHash() {
 const plates = readdirSync(PLACEMENT_PLATES).filter((f) => f.endsWith('.json')).sort();
 const byHash = partsByHash();
 
-test('the shared set has its twenty-seven plates', () => {
-  assert.equal(plates.length, 27);
+test('the shared set has its thirty-one plates', () => {
+  assert.equal(plates.length, 31);
 });
 
 test('an instance only too near the corner crosses no edge; one that crosses an edge as well names it', () => {
   const parts = { block: geometryOf(box(20, 20, 10)) };
   const at = (x, y) => checkPlate({ parts: { block: { name: 'Block' } }, instances: [{ ref: 'block', orientation: '+z', angle: 0, x, y }] }, parts, plateOf(P1S, false));
-  assert.deepEqual(at(20, 20), [{ rule: 'off_plate', instances: [0], edges: [], size: [20, 20] }]);
-  assert.deepEqual(at(12, 20), [{ rule: 'off_plate', instances: [0], edges: ['left'], size: [20, 20] }]);
+  assert.deepEqual(at(20, 20), [{ rule: 'off_plate', instances: [0], edges: [], reach: {}, size: [20, 20] }]);
+  assert.deepEqual(at(12, 20), [{ rule: 'off_plate', instances: [0], edges: ['left'], reach: { left: 1 }, size: [20, 20] }]);
   assert.deepEqual(at(31, 13), []);        // exactly 3 mm to its right
 });
 
@@ -52,7 +52,12 @@ for (const file of plates) {
     for (const [key, p] of Object.entries(parts)) assert.ok(p, `no part file for ${key}`);
     const lift = raftLift((name) => pc.overrides[name], 0.6);        // the H2S's 0.6 mm nozzle
     const printer = pc.printer ? PRINTERS[pc.printer] : H2S;
-    const plate = plateOf({ ...printer, height: printer.height - lift },supportsOn(pc, '0'), lift > 0);
+    // the parts with settings of their own, each over the plate's
+    const own = Object.entries(pc.parts).filter(([, part]) => part.overrides).map(([ref, part]) => {
+      const overrides = { ...pc.overrides, ...part.overrides };
+      return [ref, { supports: supportsOn({ overrides }, '0'), lift: raftLift((name) => overrides[name], 0.6) }];
+    });
+    const plate = plateOf({ ...printer, height: printer.height - lift }, supportsOn(pc, '0'), lift > 0, own.length ? Object.fromEntries(own) : null, lift);
     const problems = checkPlate(pc, parts, plate);
     assert.deepEqual(expectedAnswer(problems, instanceLabels(pc)), expected);
   });
@@ -66,6 +71,15 @@ test('supports are on when the changes say so, else when the profile does', () =
   assert.equal(plateOf(H2S, true).spacing, 12);
   assert.equal(plateOf(H2S, false).spacing, 5);
   assert.equal(plateOf(H2S, true, true).spacing, 12);        // supports ask for more than a raft
+});
+
+test('a part with no raft keeps the whole height on a plate whose own raft takes some, and says its limit', () => {
+  const parts = { post: geometryOf(box(10, 10, 339.5)) };
+  const at = (ref) => ({ ref, orientation: '+z', angle: 0, x: ref === 'post' ? 100 : 200, y: 160 });
+  const pc = { parts: { post: { name: 'Post' }, other: { name: 'Other' } }, instances: [at('post'), at('other')] };
+  const plate = plateOf({ ...H2S, height: 338 }, false, true, { post: { supports: false, lift: 0 } }, 2);
+  assert.deepEqual(checkPlate(pc, { ...parts, other: parts.post }, plate),
+    [{ rule: 'too_tall', instances: [1], height: 339.5, limit: 338, raft: true }]);
 });
 
 test('instances are named as the slice service names them', () => {
@@ -134,6 +148,8 @@ test('a problem carries what the Layout step\'s messages need: the edges crossed
   assert.deepEqual(off.edges, ['left']);
   const close = problems.find((p) => p.rule === 'too_close');
   assert.ok(Math.abs(close.distance - 3.5) < 1e-9);
+  assert.equal(close.need, 5);
+  assert.deepEqual(off.reach, { left: 13 });
   assert.deepEqual(off.size.map((v) => +v.toFixed(6)), [40, 20]);
 });
 

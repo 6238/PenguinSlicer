@@ -188,6 +188,8 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
 //   `changes()`       the plate's changes as a map, for the slice service's check of a change of
 //                     printer type and nozzle (POST /api/profiles/check, settings-choice.js's body
 //                     and line); none: {}
+//   `withPartChanges()` such a map for each part with settings of its own (settings.js), asked about
+//                     after the plate's; none: []
 //   `fitCheck(type)`  resolves to {outside, total}, the instances that do not fit the plate of
 //                     another printer type as they are laid out; none: every instance is taken to
 //                     fit, and the slice service's own placement check speaks
@@ -195,7 +197,7 @@ export function sendView(status, { now, filament, elsewhere = () => false, slice
 //   `goTo(step)`      opens a step (Change settings, Slice for, Lay out for); none: the store's step
 export function createSending({
   api, clock, store, slicing, printerStatus, offsetMin, printing = null, newsWindowMs = NEWS_WINDOW_MS, sourceChosen = () => {},
-  changes = () => ({}), fitCheck = null, printerChosen = () => {}, goTo = (step) => store.set({ step }),
+  changes = () => ({}), withPartChanges = () => [], fitCheck = null, printerChosen = () => {}, goTo = (step) => store.set({ step }),
 }) {
   const listeners = new Set();
   let action = 'send';
@@ -313,8 +315,9 @@ export function createSending({
       type, name: entryName(entry), alias: waiting ? waiting.catalog_filament : plateFilament(state)?.catalog_filament ?? null, changes: changes(),
     });
     const there = { ...state, plate: { ...state.plate, sliceFor: type } };
-    const body = checkBody(there, changes());
-    if (body && api && !line) {
+    for (const each of [changes(), ...withPartChanges()]) {
+      const body = checkBody(there, each);
+      if (!body || !api || line) break;
       const answer = await api.post(CHECK_PATH, { json: { ...body, ...(waiting ? waiting.ids : {}) } });
       if (answer.ok) line = checkLine(there, answer.body);
     }

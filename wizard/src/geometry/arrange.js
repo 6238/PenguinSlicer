@@ -13,9 +13,10 @@
 // always passes the placement check; it may leave up to about a millimetre more than the spacing.
 // On a printer that keeps an area of its plate clear, a spot within the margin of that area is
 // not free, and the finished pile moves to the plate's middle only as far as that stays so.
+// Where parts have settings of their own, the spacing is the largest any part on the plate asks for.
 import { ARRANGE_CELL_MM, ARRANGE_SLACK_MM, BESIDE_GAP_MM, PILE_GRID_MM, PILE_REFINE_MM } from './constants.js';
 import { area as outlineArea, bounds, grown } from './outline.js';
-import { checkPlate, clearOfCorner, pointsOf, turnedFootprint } from './placement.js';
+import { checkPlate, clearOfCorner, pointsOf, turnedFootprint, widestSpacing } from './placement.js';
 
 // The rows of the map's squares that the convex `outline` (in squares, about its centre at a
 // spot on a corner of the squares) touches: [row, first column, last column], relative to the spot.
@@ -80,6 +81,9 @@ class PlateMap {
 const K = 1 / ARRANGE_CELL_MM;
 const GRID = Math.round(PILE_GRID_MM * K);
 const REFINE = Math.round(PILE_REFINE_MM * K);
+
+// The plate as it is packed: one spacing for every instance, the largest any of them asks for.
+const packed = (plateConfiguration, plate) => ({ ...plate, spacing: widestSpacing(plateConfiguration, plate) });
 
 function prepare(plateConfiguration, pointsByPart, plate) {
   const cache = new WeakMap();
@@ -262,7 +266,8 @@ function standingMap(plateConfiguration, pointsByPart, plate, skip, cache) {
 // instance `index`, every other instance standing where it is: {x, y}, or null when none is
 // free. Spots are tried on a PILE_GRID_MM grid nearest first, then refined a square at a time
 // towards the target.
-export function placeNear(plateConfiguration, pointsByPart, plate, index, target, cache = new WeakMap()) {
+export function placeNear(plateConfiguration, pointsByPart, given, index, target, cache = new WeakMap()) {
+  const plate = packed(plateConfiguration, given);
   const { f, map } = standingMap(plateConfiguration, pointsByPart, plate, index, cache);
   const instance = plateConfiguration.instances[index];
   const fp = turnedFootprint(instance, pointsByPart, cache);
@@ -327,7 +332,7 @@ export function settleInstance(plateConfiguration, parts, plate, index, cache = 
   }
   const fit = turnToFit(instance, pointsByPart, plate, cache);
   const waiting = { ...instance, angle: fit.angle };
-  return { how: 'beside', instance: { ...waiting, ...besideSpot(plateConfiguration, pointsByPart, plate, index, waiting, cache) } };
+  return { how: 'beside', instance: { ...waiting, ...besideSpot(plateConfiguration, pointsByPart, packed(plateConfiguration, plate), index, waiting, cache) } };
 }
 
 const pileArea = (pile) => (pile ? ((pile[2] - pile[0]) * (pile[3] - pile[1])) / (K * K) : 0);
@@ -359,7 +364,8 @@ function centring({ spots, pile }, items, f) {
 // The plate configuration with every instance's `x` and `y` set by Arrange, nothing else of it
 // changed. `placed[i]` says whether instance i is on the plate; one that is not waits beside
 // the plate, to its right. `packer` names the packer whose result was kept, `tried` both.
-export function arrangePlate(plateConfiguration, pointsByPart, plate) {
+export function arrangePlate(plateConfiguration, pointsByPart, given) {
+  const plate = packed(plateConfiguration, given);
   const items = prepare(plateConfiguration, pointsByPart, plate);
   const f = frame(plate);
   const results = [['shelf', shelf(items, f)], ['pile', pileOf(items, f)]].map(([packer, r]) => ({

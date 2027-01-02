@@ -132,6 +132,8 @@ test('a plate whose filament or profile the configuration does not hold makes no
 test('the local time is the browser\'s clock as YYYYMMDD-HHMM', () => {
   assert.equal(localTime(new Date(2026, 0, 2, 3, 4, 59).getTime()), '20260102-0304');
   assert.equal(localTime(AT), '20261009-1432');
+  // the clock of a user seven hours behind UTC, whatever this machine's is
+  assert.equal(localTime(Date.UTC(2026, 0, 1, 6, 30), 420), '20251231-2330');
 });
 
 test('a part\'s name over 200 characters is cut to 200, as the contract allows', () => {
@@ -243,13 +245,13 @@ test('the body\'s size is counted in bytes of UTF-8, against the 1 MB of one sub
   assert.equal(MAX_PLATE_CONFIGURATION_BYTES, 1_048_576);
 });
 
-// The twenty-seven shared plates: each plate's instances, kept in the stored plate's form, come back
+// The thirty-one shared plates: each plate's instances, kept in the stored plate's form, come back
 // from the page as the plate gives them: the same orientation or rotation, angle and position.
 const PLACEMENT = join(EXAMPLES, 'placement');
 const SHARED = readdirSync(PLACEMENT).filter((f) => f.endsWith('.json'));
 
-test('there are twenty-seven shared plates', () => {
-  assert.equal(SHARED.length, 27);
+test('there are thirty-one shared plates', () => {
+  assert.equal(SHARED.length, 31);
 });
 
 for (const name of SHARED) {

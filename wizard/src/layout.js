@@ -18,7 +18,7 @@
 // their best way (auto-orient) and say nothing; the first instances of a plate are arranged, and
 // those that join a plate already laid out each take the free spot nearest the others' middle.
 import { raftLift } from './bed-adhesion.js';
-import { BESIDE_GAP_MM, MARGIN_MM, MAX_INSTANCES } from './geometry/constants.js';
+import { BESIDE_GAP_MM, MARGIN_MM, MAX_INSTANCES, SPACING_RAFT_MM, SPACING_SUPPORTS_MM } from './geometry/constants.js';
 import { turnedOutline } from './geometry/outline.js';
 import { instanceLabels, spacingOf, supportsOn } from './geometry/placement.js';
 import { instanceTurn, layOnFace, rotateVector } from './geometry/turn.js';
@@ -192,7 +192,18 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
   }
 
   // ---- the plate configuration the worker is asked about
-  function plateMessage(list = instances, p = printer()) {
+  // The message names `by_part` only the parts with settings of their own: whether each has
+  // supports, and how far its raft lifts it on the printer type and nozzle `entry`; `lift` is then
+  // the plate's own raft's, already off the printer's height.
+  function byPart(refs, entry) {
+    const own = new Map(storage.plate().parts.filter((part) => part.changes).map((part) => [`${part.sha256}.${part.units}`, part.changes]));
+    const named = [...refs].filter(([key]) => own.has(key)).map(([key, ref]) => {
+      const changes = { ...changesNow(), ...own.get(key) };
+      return [ref, { supports: supportsFor(store.get(), changes), lift: raftLiftFor(store.get(), changes, entry) }];
+    });
+    return named.length ? { by_part: Object.fromEntries(named), lift: liftOn(entry) } : {};
+  }
+  function plateMessage(list = instances, p = printer(), entry = store.get().printer) {
     const keys = [...new Set(list.map((i) => i.part))];
     const refs = new Map(keys.map((k, n) => [k, `p${n + 1}`]));
     const partsField = {};
@@ -212,6 +223,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       printer: p ? { min: p.min, max: p.max, height: p.height, ...(p.keep_clear ? { keep_clear: p.keep_clear } : {}) } : null,
       supports: supports(),
       raft: raft(),
+      ...byPart(refs, entry),
     };
   }
 
@@ -410,8 +422,6 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const list = labels();
     const out = [];
     if (!p || checked.at < 0) return out;
-    const sup = supports();
-    const spacing = spacingNow();
     const covered = new Set(shownNotes().flatMap((note) => (note.beside ? note.instances : [])));
     for (const problem of checked.problems) {
       const [n] = problem.instances;
@@ -433,20 +443,24 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
           out.push({ kind: 'error', ...words, instances: [instance.id], action: { label: W.ARRANGE, run: () => arrange() } });
         }
       } else if (problem.rule === 'too_tall') {
-        out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, p.height, raft()), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: (how) => autoOrient([instance.id], how) } });
+        out.push({ kind: 'error', ...W.TOO_TALL(list[n], problem.height, units, problem.limit, problem.raft), instances: [instance.id], action: { label: W.AUTO_ORIENT, run: (how) => autoOrient([instance.id], how) } });
       }
     }
     const close = checked.problems.filter((q) => q.rule === 'too_close'
       && !besideIndex(q.instances[0]) && !besideIndex(q.instances[1]));
     if (close.length === 1) {
       const [a, b] = close[0].instances;
-      out.push({ kind: 'error', ...W.TOO_CLOSE_TWO(list[a], list[b], close[0].distance, spacing, sup, raft()), instances: [instances[a].id, instances[b].id], action: { label: W.ARRANGE, run: () => arrange() } });
+      out.push({ kind: 'error', ...W.TOO_CLOSE_TWO(list[a], list[b], close[0].distance, close[0].need, ...roomOf(close[0].need)), instances: [instances[a].id, instances[b].id], action: { label: W.ARRANGE, run: () => arrange() } });
     } else if (close.length > 1) {
       const ids = [...new Set(close.flatMap((q) => q.instances))].sort((x, y) => x - y).map((n) => instances[n].id);
-      out.push({ kind: 'error', ...W.TOO_CLOSE_MANY(ids.length, spacing, sup, raft()), instances: ids, action: { label: W.ARRANGE, run: () => arrange() } });
+      const need = Math.max(...close.map((q) => q.need));
+      out.push({ kind: 'error', ...W.TOO_CLOSE_MANY(ids.length, need, ...roomOf(need)), instances: ids, action: { label: W.ARRANGE, run: () => arrange() } });
     }
     return out;
   }
+
+  // What asks for a distance between instances: [supports, a raft].
+  const roomOf = (need) => [need === SPACING_SUPPORTS_MM, need === SPACING_RAFT_MM];
 
   function besideCount() {
     return instances.filter((_, n) => besideIndex(n)).length;
@@ -1031,7 +1045,7 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
     const moved = instances.map((i) => ({ ...i, x: i.x + dx, y: i.y + dy }));
     const listed = listedKeys();
     if (moved.some((i) => !listed.has(i.part))) throw superseded();
-    const answer = await ask(geometry.check(plateMessage(moved, to)));
+    const answer = await ask(geometry.check(plateMessage(moved, to, entry)));
     return { outside: new Set(answer.problems.flatMap((q) => q.instances)).size, total };
   }
   async function centreMove(dx, dy) {

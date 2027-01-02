@@ -363,6 +363,7 @@ const sending = createSending({
   // plate's changes, the fit of the instances as laid out on the other printer type's plate, and
   // the page line printer_chosen
   changes: changesMap,
+  withPartChanges: () => settings.withPartChanges(),
   fitCheck: (type) => {
     const entry = catalogPrinter(store.get().settingsTable, type.printer, type.nozzle_flow);
     return entry ? layout.fitOn(entry) : Promise.resolve(null);
