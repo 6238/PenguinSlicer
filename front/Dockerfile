@@ -6,8 +6,9 @@
 #     docker build -f front/Dockerfile --build-arg PENGUIN_RELEASE_COMMIT=$(git rev-parse HEAD) .
 #
 # It holds the wizard's built files, the front server with printer delivery's relay (a path
-# dependency, delivery/relay/), and the folder of the connector version it serves
-# (front/connector-version/). It reads nothing of contracts/ at run time, so holds none of it.
+# dependency, delivery/relay/), the folder of the connector version it serves
+# (front/connector-version/), and the plate engine with Node to run it: wizard/engine/ and the
+# wizard's own code it uses, wizard/src/, as they are in the checkout. It reads nothing of contracts/ at run time, so holds none of it.
 
 # The wizard's built files: the build is the wizard's own script, on Python's standard library.
 # From phase 4 it takes the Onshape integration's browser half, onshape/src/, as a third source
@@ -20,6 +21,9 @@ COPY wizard/src wizard/src
 COPY wizard/vendor wizard/vendor
 COPY onshape/src onshape/src
 RUN python wizard/build.py
+
+# Node for the plate engine, the one program of it: from Node's own image of the same Debian.
+FROM node:24.19.0-bookworm-slim AS node
 
 FROM python:3.12-slim-bookworm
 # uv at the version the repository is worked with, to install from front/uv.lock as it is.
@@ -36,6 +40,12 @@ RUN uv sync --frozen --no-dev --project front && rm -rf /root/.cache
 COPY front/connector-version front/connector-version
 COPY delivery/connector-rust/public-keys.txt delivery/connector-rust/public-keys.txt
 COPY --from=wizard /build/wizard/dist wizard/dist
+COPY wizard/engine wizard/engine
+COPY wizard/src wizard/src
+# At the path deploy/settings.toml gives as PENGUIN_ENGINE; run once, so that an image whose
+# Debian lacks a library Node needs fails here and not at a start.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+RUN node --version
 
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin penguin
 

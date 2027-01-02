@@ -131,6 +131,7 @@ class Asker:
     user_key: str
     user_name: str
     group: str
+    via: str | None = None
 
 
 @dataclass(frozen=True)

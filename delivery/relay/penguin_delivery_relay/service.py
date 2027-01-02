@@ -55,7 +55,8 @@ from . import prusalink_reading
 from .camera_pictures import Pictures
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
-                       RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
+                       RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery, person,
+                       via_of)
 from .limits import Limit, RateLimiter
 from .moving import Moving
 from .pause_warnings import at_the_printer
@@ -271,7 +272,14 @@ def answers_our_stop(answer, sequence, kind=kinds.BAMBU):
 def _stop_user(stop):
     """A print stop's `stopped_by` for the delivery job's record."""
     asked_by = stop.get('asked_by') or {}
-    return {'kind': 'user', 'user_key': asked_by.get('user_key'), 'name': asked_by.get('name')}
+    return {'kind': 'user', 'user_key': asked_by.get('user_key'), 'name': asked_by.get('name'),
+            **via_of(asked_by)}
+
+
+def _count_key(asker):
+    """What a limit counts an asker's requests under: what is asked through Claude has a count
+    of its own, and never takes from the page's."""
+    return f'{asker.via or "user"}:{asker.user_key}'
 
 
 def _without_send_stage(report):
@@ -1768,6 +1776,7 @@ class Relay:
             start = rec.seconds_of(record.get('start_sent_at'))
             end = facts['finished_at'] or now
             self.log('delivery_ended', group=delivery.group, user_key=delivery.sender_key,
+                     **via_of(record['sender']),
                      delivery=delivery.id, connector=delivery.connector,
                      printer=delivery.printer_id, slice=record['slice'],
                      ended=record.get('ended') or self._ending(delivery, facts),
@@ -1816,7 +1825,7 @@ class Relay:
 
     def _hit(self, name, asker, count):
         """None when the request is within its limit, else the whole seconds to wait."""
-        key = f'user:{asker.user_key}'
+        key = _count_key(asker)
         retry = self.limiter.hit(name, key, Limit(count, 60.0))
         if retry is None:
             hits = getattr(self._counting, 'hits', None)
@@ -1830,7 +1839,7 @@ class Relay:
                   'remedy': wait_sentence(retry), 'retryable': True,
                   'detail': f'{detail}; retry after {retry} s'}
         self.log(call, status=429, code='delivery.rate_limited', group=asker.group,
-                 user_key=asker.user_key, user_name=asker.user_name)
+                 user_key=asker.user_key, user_name=asker.user_name, via=asker.via)
         return Answer(429, report, {'Retry-After': str(retry)})
 
     def _status_limited(self, call, asker):
@@ -1855,7 +1864,7 @@ class Relay:
         """Every error a user is shown is logged with its code, the user key and name, the
         group and the delivery job when there is one."""
         self.log(call, status=status, code=report['code'], group=asker.group,
-                 user_key=asker.user_key, user_name=asker.user_name, **fields)
+                 user_key=asker.user_key, user_name=asker.user_name, via=asker.via, **fields)
         return Answer(status, report)
 
     def _of_askers_group(self, asker, delivery_id):
@@ -1960,7 +1969,8 @@ class Relay:
         stopped_by = report.get('stopped_by')
         if isinstance(stopped_by, dict) and stopped_by.get('kind') == 'user':
             report['stopped_by'] = {'kind': 'user', 'name': stopped_by.get('name'),
-                                    'you': stopped_by.get('user_key') == asker.user_key}
+                                    'you': stopped_by.get('user_key') == asker.user_key,
+                                    **via_of(stopped_by)}
         self._group(asker.group)
         with self._lock:
             delivery = self._deliveries.get(delivery_id)
@@ -2177,7 +2187,8 @@ class Relay:
         offered = bool(can_stop and allowed and report.get('state') not in dl.FINAL)
         return {
             'from_penguinslicer': True,
-            'sender': {'name': record['sender'].get('name'), 'you': you},
+            'sender': {'name': record['sender'].get('name'), 'you': you,
+                       **via_of(record['sender'])},
             'description': record.get('description'),
             'delivery': delivery.id,
             'sent_at': record['sent_at'],
@@ -2310,7 +2321,7 @@ class Relay:
         return {'state': state,
                 'by': {'name': asked_by.get('name'),
                        'you': asker is not None
-                       and asked_by.get('user_key') == asker.user_key},
+                       and asked_by.get('user_key') == asker.user_key, **via_of(asked_by)},
                 'asked_at': stop.get('asked_at'), 'error': error}
 
     def _stop_line(self, event, group_id, connector, stop, **fields):
@@ -2624,7 +2635,8 @@ class Relay:
         stopped_by = self._stopped_by(asker, record)
         ended = 'stopped' if stopped_by is not None else record['ended']
         return {
-            'sender': {'name': record['sender'].get('name'), 'you': you},
+            'sender': {'name': record['sender'].get('name'), 'you': you,
+                       **via_of(record['sender'])},
             'description': record.get('description'),
             'delivery': delivery.id,
             'sent_at': record['sent_at'],
@@ -2649,7 +2661,7 @@ class Relay:
             return None
         if stopped_by.get('kind') == 'user':
             return {'kind': 'user', 'name': stopped_by.get('name'),
-                    'you': stopped_by.get('user_key') == asker.user_key}
+                    'you': stopped_by.get('user_key') == asker.user_key, **via_of(stopped_by)}
         if stopped_by.get('kind') == 'printer':
             return {'kind': 'printer'}
         return None
@@ -3639,7 +3651,7 @@ class Relay:
                 replaced.append(current)
             record['print_stop'] = {
                 'id': stop_id, 'print': print_id, 'watch': watch, 'job': job,
-                'asked_by': {'user_key': asker.user_key, 'name': asker.user_name},
+                'asked_by': person(asker),
                 'asked_at': rec.stamp(now), 'given_at': None, 'sent_at': None,
                 'state': 'asked'}
             made.append(record['print_stop'])
@@ -3662,7 +3674,7 @@ class Relay:
             # A held sync of the connector is answered now, to give it at once.
             self._wake_holds((asker.group, connector))
         self.log('stop_print', status=202, group=asker.group, user_key=asker.user_key,
-                 user_name=asker.user_name, connector=connector, printer=printer_id,
+                 user_name=asker.user_name, via=asker.via, connector=connector, printer=printer_id,
                  delivery=job, print_stop=made[0]['id'] if made else None,
                  repeat=not made or None)
         return Answer(202, {'printer': self._printer_object(asker, group, printer_id)})
@@ -3716,7 +3728,7 @@ class Relay:
         before it is looked at, and given back when it was not a wrong one, so that typings in
         flight together cannot pass the limit between its check and its count; a right code
         counts toward the user's changes a minute."""
-        key = f'user:{asker.user_key}'
+        key = _count_key(asker)
         held = self.limiter.hit('wrong_code', key,
                                 Limit(self.settings.wrong_codes_per_minute, 60.0))
         if held is not None:
@@ -5182,7 +5194,7 @@ class Relay:
             if refusal['code'] == 'delivery.printer_not_named':
                 return self._send_refused(asker, refusal, choice, slice=sliced_file.slice)
             self._log_send(choice, status=404, code=refusal['code'], group=asker.group,
-                           user_key=asker.user_key, user_name=asker.user_name,
+                           user_key=asker.user_key, user_name=asker.user_name, via=asker.via,
                            slice=sliced_file.slice)
             return Answer(404, refusal)
         live = self._live(asker.group, printer_id) if printer_id is not None else None
@@ -5193,7 +5205,7 @@ class Relay:
                 return limited
             self._log_send(self._send_choice(asker, printer_id, sliced_file, print_from),
                            status=202, group=asker.group, user_key=asker.user_key,
-                           delivery=live.id, printer=printer_id, slice=sliced_file.slice,
+                           via=asker.via, delivery=live.id, printer=printer_id, slice=sliced_file.slice,
                            repeat=True)
             return Answer(202, {'delivery': self._delivery_object(live, asker)})
         limited = self._changes_limited('send', asker)
@@ -5230,7 +5242,7 @@ class Relay:
             'format': rec.FORMAT, 'id': delivery_id, 'group': asker.group, 'connector': connector,
             'printer': printer_id, 'slice': sliced_file.slice, 'file': sliced_file.file,
             'size_bytes': sliced_file.size_bytes, 'sha256': sliced_file.sha256,
-            'sender': {'user_key': asker.user_key, 'name': asker.user_name},
+            'sender': person(asker),
             'description': sliced_file.description, 'sent_at': rec.stamp(now),
             'collected_at': None, 'cancel_asked_at': None, 'start_allowed_at': None,
             'start_allowed_to': None, 'start_sent_at': None, 'download': download,
@@ -5257,6 +5269,7 @@ class Relay:
         self._wake_connector(asker.group, connector)   # its held sync is answered now
         self._settle([delivery_id])
         self._log_send(choice, status=202, group=asker.group, user_key=asker.user_key,
+                       via=asker.via,
                        delivery=delivery_id, connector=connector, printer=printer_id,
                        slice=sliced_file.slice, size_bytes=sliced_file.size_bytes)
         return Answer(202, {'delivery': self._delivery_object(delivery, asker)})
@@ -5319,7 +5332,8 @@ class Relay:
     def _send_refused(self, asker, report, choice, **fields):
         """A send refused, logged as `_refused` logs every refusal, with the choice."""
         self._log_send(choice, status=409, code=report['code'], group=asker.group,
-                       user_key=asker.user_key, user_name=asker.user_name, **fields)
+                       user_key=asker.user_key, user_name=asker.user_name, via=asker.via,
+                       **fields)
         return Answer(409, report)
 
     def _reading(self, asker, printer_id):

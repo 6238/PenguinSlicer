@@ -18,6 +18,7 @@ import json
 
 from flask import Response, request
 
+from .acting import counted_as
 from .context import context
 from .errors import FrontError, PassedReport
 from .identity import acts_for_group, current_group, signed_in
@@ -72,7 +73,7 @@ def upload_part():
         raise FrontError("front.bad_request", "an upload of a part without Content-Length")
     if length > MAX_PART_BYTES:
         raise passed(413, over_size(length))
-    wait = ctx["part_uploads"].take(identity.user_id)
+    wait = ctx["part_uploads"].take(counted_as(identity))
     if wait is not None:
         raise FrontError("front.too_many_requests",
                          f"more than {ctx['part_uploads_per_minute']} uploads of parts in a "

@@ -46,6 +46,8 @@ from .errors import error_report
 PREFIX = "/printer/"
 #: The start of a connector's download of a sliced file; the rest of its path is a secret.
 DOWNLOAD_PREFIX = "/printer/download/"
+#: The start of an address for one of Claude's files (claude_files.py); the rest is a secret too.
+CLAUDE_FILES_PREFIX = "/claude/files/"
 #: The headers the front server puts on every answer, the relay's own of these names
 #: replaced.
 OWN_HEADERS = ("X-PenguinSlicer-Version", "Cache-Control", "X-PenguinSlicer-Connector")
@@ -69,17 +71,18 @@ def is_connector_request(environ):
 
 def logged_path(environ):
     """The path a line of the front server's may hold: cut to 200 characters, and for a
-    connector's download, the route alone, since what follows it is the download's secret,
-    which no line holds (contracts/relay-caller.md). A download is known by the target as
-    sent and by the decoded `PATH_INFO` the relay routes on (which both waitress and the test
-    client decode from the target, `%2F` included), each with its runs of slashes made one,
-    so that no spelling of the route (`/printer/%64ownload/`, `/printer/download%2F`,
+    connector's download or the address of one of Claude's files, the route alone, since what
+    follows it is a secret, which no line holds (contracts/relay-caller.md). Such a path is known
+    by the target as sent and by the decoded `PATH_INFO` the relay routes on (which both waitress
+    and the test client decode from the target, `%2F` included), each with its runs of slashes
+    made one, so that no spelling of the route (`/printer/%64ownload/`, `/printer/download%2F`,
     `/printer//download/`) brings its secret into a line. The web server's refusal of a large
     body, which has no environment, passes its decoded path as `PATH_INFO`."""
     path = target_path_of(environ)
     spellings = (path, environ.get("PATH_INFO", ""))
-    if any(re.sub("/+", "/", spelling).startswith(DOWNLOAD_PREFIX) for spelling in spellings):
-        return DOWNLOAD_PREFIX + "…"
+    for prefix in (DOWNLOAD_PREFIX, CLAUDE_FILES_PREFIX):
+        if any(re.sub("/+", "/", spelling).startswith(prefix) for spelling in spellings):
+            return prefix + "…"
     return path[:200]
 
 

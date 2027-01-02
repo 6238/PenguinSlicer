@@ -21,7 +21,7 @@ import secrets
 from . import errors
 from . import faults
 from . import records as rec
-from .contract import Answer
+from .contract import Answer, person, via_of
 from .model_families import record_model
 from .pause_warnings import ANSWERS, RISKS, TODO, pause_of, shown_by, warning_set
 
@@ -324,7 +324,8 @@ class WarningAnswers:
     def _shown(self, answer, asker):
         by = answer['asked_by']
         return {'state': answer['state'], 'answer': answer['answer'],
-                'by': {'name': by.get('name'), 'you': by.get('user_key') == asker.user_key},
+                'by': {'name': by.get('name'), 'you': by.get('user_key') == asker.user_key,
+                       **via_of(by)},
                 'asked_at': answer['asked_at'], 'error': self._error(answer)}
 
     def _error(self, answer):
@@ -376,7 +377,7 @@ class WarningAnswers:
             'id': 'a' + secrets.token_hex(8), 'warning': pause['id'], 'watch': pause['watch'],
             'job': pause.get('job'), 'code': pause['code'], 'print_error': pause['print_error'],
             'mark': pause['mark'], 'answer': kind,
-            'asked_by': {'user_key': asker.user_key, 'name': asker.user_name},
+            'asked_by': person(asker),
             'asked_at': rec.stamp(now), 'given_at': None, 'sent_at': None, 'reply': None,
             'state': 'asked', 'held': None, 'earlier': False}
 
@@ -398,8 +399,8 @@ class WarningAnswers:
             self._line('warning_answer_asked', printer, answer)
             relay._wake_holds((asker.group, connector))
         relay.log(call, status=202, group=asker.group, user_key=asker.user_key,
-                  user_name=asker.user_name, connector=connector, printer=printer[1],
-                  answer=kind, warning_answer=answer['id'] if made else None,
+                  user_name=asker.user_name, via=asker.via, connector=connector,
+                  printer=printer[1], answer=kind, warning_answer=answer['id'] if made else None,
                   repeat=not made or None)
         return Answer(202, {'printer': relay._printer_object(asker, group, printer[1])})
 

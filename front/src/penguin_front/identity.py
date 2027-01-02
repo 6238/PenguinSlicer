@@ -16,6 +16,7 @@ from dataclasses import replace
 
 from flask import g, redirect, request
 
+from .acting import acting_now
 from .answers import target_path
 from .context import context
 from .cookie import (COOKIE_EXTEND_AFTER_S, COOKIE_LIFETIME_S, COOKIE_SIZE_LINE_BYTES,
@@ -115,11 +116,19 @@ def me():
 
 
 def me_answer(identity):
+    """The answer of `GET /api/me`, and the person's Claude record brought up to date with the
+    groups it lists (`claude_users.note_reach`). `claude` is there, true, for a person who may
+    use PenguinSlicer through Claude."""
+    from .claude_users import let_in, note_reach
+
+    ctx = context()
+    note_reach(ctx, identity)
     return {"user": {"id": identity.user_id, "name": identity.user_name},
             "groups": [{"id": gid, "name": name} for gid, name in identity.groups],
             "configurations": [{"id": cid, "name": name}
                                for cid, name in identity.configurations],
-            "last_printer": last_printer(context(), identity.user_id)}
+            "last_printer": last_printer(ctx, identity.user_id),
+            **({"claude": True} if let_in(ctx["settings"], identity.user_id) else {})}
 
 
 def identity_or_none():
@@ -129,6 +138,11 @@ def identity_or_none():
     cookie keys, and replacing one")."""
     if "penguin_identity" in g:
         return g.penguin_identity
+    acting = acting_now()
+    if acting is not None:
+        # Asked by the front server itself for a person (acting.py): no cookie is looked at.
+        g.penguin_identity = acting.identity
+        return acting.identity
     ctx = context()
     now = ctx["clock"].now()
     identity, previous = ctx["cookie_key"].open_noting_key(
@@ -154,7 +168,8 @@ def signed_in():
         raise FrontError("front.not_signed_in",
                          f"{request.method} {request.path}: no cookie this front server can "
                          "read and in date")
-    panel_user = request.headers.get(USER_HEADER)
+    # No browser, and so nobody else at it, when the front server asks for a person itself.
+    panel_user = None if acting_now() is not None else request.headers.get(USER_HEADER)
     if request.path.startswith("/api/") and request.path != LINES_PATH \
             and is_onshape_id(panel_user) and panel_user.lower() != identity.user_id.lower():
         page_id = request_page_id(request.headers)
@@ -236,7 +251,10 @@ def extend_cookie(response):
     """After every answer: the new cookie moving the thirty days on, when one is due and the
     answer does not already set the cookie. From phase 4 it carries the newest pair of
     Onshape's tokens this front server holds for the user, never an older one its request
-    arrived with (token_renewal.py), and says so in the line `cookie_tokens_newer`."""
+    arrived with (token_renewal.py), and says so in the line `cookie_tokens_newer`. An answer
+    to the front server's own request for a person (acting.py) never carries one."""
+    if acting_now() is not None:
+        return response
     extended = g.get("penguin_extend")
     if extended is None:
         return response

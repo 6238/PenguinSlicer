@@ -22,7 +22,7 @@ from waitress.channel import HTTPChannel
 from waitress.task import ErrorTask
 from waitress.utilities import RequestEntityTooLarge
 
-from . import configuration, connector_routes, hosting, parts, sentry, slices
+from . import claude_files, configuration, connector_routes, hosting, parts, sentry, slices
 from .app import EXTENSION, VERSION_HEADER, create_app
 from .errors import error_report, frames_of
 from .parts import MAX_PART_BYTES
@@ -137,6 +137,10 @@ def _serve(args, settings, app, log, clock, stderr, on_listening):
                                     threads=settings.threads, ident="",
                                     max_request_body_size=MAX_BODY_BYTES + 1,
                                     connection_limit=CONNECTION_LIMIT,
+                                    # One request read ahead on a connection, which is how the web
+                                    # server sees a client gone while its request is being
+                                    # answered: a call of Claude's that waits then ends.
+                                    channel_request_lookahead=1,
                                     url_scheme="https" if settings.hosted else "http")
     server.stop_asked = _Asked()
     stopping = threading.Event()
@@ -387,6 +391,8 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
                       **frames_of(exc))
             raise RelayStartFailed() from exc
         ctx["relay_started"] = True
+    if ctx["claude_mcp"] is not None:
+        ctx["claude_engine"].start()
     # No background work before this front server claims it, which it does once Railway
     # gives it traffic (`claiming`), never here: a new front server whose health check never
     # passes leaves the one still serving at work. The claim, and each taking up again after
@@ -468,6 +474,8 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
     if ctx.get("relay_started"):
         stop_relay(ctx["relay"], log)
         _send_connector_answers(server, in_flight, clock, log, deadline.bound(CONNECTOR_ANSWERS_S))
+    if ctx["claude_mcp"] is not None:
+        ctx["claude_mcp"].halt()             # a call that waits for a slice or a print is answered
     _wait_for(ctx["collector"], "collecting", deadline, log)
     ctx["streams"].stop()
     follower.stop()
@@ -489,6 +497,9 @@ def _end(follower, ctx, server, log, settings, in_flight, clock):
         _wait_for(part, work, deadline, log)
     server.task_dispatcher.shutdown(timeout=deadline.bound(DISPATCHER_S))
     wasyncore.close_all(server._map)
+    if ctx["claude_mcp"] is not None:
+        _wait_for(ctx["claude_engine"], "claude_engine", deadline, log)
+        ctx["claude_mcp"].stop()
     # The drain is over: each call registered for its end (`ctx["at_drain_end"]`), once; one
     # that raises is written as a loop's failure is, and the next is made all the same.
     for call in ctx["at_drain_end"]:
@@ -550,6 +561,8 @@ def large_body_refusal(method, path, length):
                                      f"cap {slices.MAX_PLATE_CONFIGURATION_BYTES:,}")
     if (method, path) == ("PUT", "/api/configuration"):
         return 422, configuration.over_size(length)
+    if method == "PUT" and path.startswith(claude_files.PATH):
+        return 413, claude_files.over_size(length)
     if path.startswith(connector_routes.PREFIX):
         # The relay's own limits (1,048,576 bytes for a paired connector's telemetry, 32,768
         # for other telemetry, 65,536 elsewhere) are far below: this bound is met only by a
