@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="5243fb618b4c9ae0c546c1dfe75a9a1ccc8251fca97863297ca030c177611a6f">
+<meta name="penguin-docs-inputs" content="8042ff37e25547c5330de9678a4bce26a7af11a903aa69449e09bcddeb1382e4">
 <title>What PenguinSlicer keeps about you · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -31,6 +31,7 @@
 <p class="nav-group">Using PenguinSlicer</p>
 <ul>
 <li class="docs-nav"><a href="/docs/signing-in">Signing in and your Onshape group</a></li>
+<li class="docs-nav"><a href="/docs/claude">Print with Claude</a></li>
 </ul>
 <p class="nav-group">The five steps</p>
 <ul>
@@ -93,41 +94,53 @@ the rest:</p>
 <colgroup><col class="w60"><col class="w40"></colgroup>
 <thead>
 <tr>
-<th class="cell-text">What</th>
+<th class="cell-mid">What</th>
 <th class="cell-mid">How long</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-text">The shapes of the parts you slice</td>
+<td class="cell-mid">The shapes of the parts you slice</td>
 <td class="cell-mid">Until 2 hours after they were last used</td>
 </tr>
 <tr>
-<td class="cell-text">The <a href="/docs/glossary#sliced-file">sliced file</a></td>
+<td class="cell-mid">The <a href="/docs/glossary#sliced-file">sliced file</a></td>
 <td class="cell-mid">2 hours after the slice, or after its last print</td>
 </tr>
 <tr>
-<td class="cell-text">A print you sent: your name, the parts' names and how it went</td>
+<td class="cell-mid">A print you sent: your name, the parts' names and how it went</td>
 <td class="cell-mid">Until a day after the print ends</td>
 </tr>
 <tr>
-<td class="cell-text">Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration and your own, <a href="/docs/glossary#only-me">Only me</a>, each with its last 100 saved changes and the name of who made each</td>
+<td class="cell-mid">Your <a href="/docs/glossary#onshape-group">Onshape group</a>'s configuration and your own, <a href="/docs/glossary#only-me">Only me</a>, each with its last 100 saved changes and the name of who made each</td>
 <td class="cell-mid">As long as the Onshape group, or you, use PenguinSlicer</td>
 </tr>
 <tr>
-<td class="cell-text">Which printer you last printed on, so that new parts start on it</td>
+<td class="cell-mid">Each <a href="/docs/glossary#claude-connection">Claude connection</a>, described under <a href="/docs/privacy#when-you-connect-claude">When you connect Claude</a></td>
+<td class="cell-mid">Until you end it, or 7 days after it ended by itself</td>
+</tr>
+<tr>
+<td class="cell-mid">What Claude works on for you: its parts, layout, settings and slice</td>
+<td class="cell-mid">7 days after it was last used, the newest 20</td>
+</tr>
+<tr>
+<td class="cell-mid">A design file Claude sends</td>
+<td class="cell-mid">An hour</td>
+</tr>
+<tr>
+<td class="cell-mid">Which printer you last printed on, so that new parts start on it</td>
 <td class="cell-mid">Until you print on another</td>
 </tr>
 <tr>
-<td class="cell-text">Each <a href="/docs/glossary#printer-connector">printer connector</a> and printer: its name, the last four characters of the <a href="/docs/glossary#serial-number">serial number</a>, and who set it up</td>
+<td class="cell-mid">Each <a href="/docs/glossary#printer-connector">printer connector</a> and printer: its name, the last four characters of the <a href="/docs/glossary#serial-number">serial number</a>, and who set it up</td>
 <td class="cell-mid">Until someone removes it</td>
 </tr>
 <tr>
-<td class="cell-text">The record of what happened, described below</td>
+<td class="cell-mid">The record of what happened, described below</td>
 <td class="cell-mid">90 days</td>
 </tr>
 <tr>
-<td class="cell-text">Reports of faults, which hold ids in place of names</td>
+<td class="cell-mid">Reports of faults, which hold ids in place of names</td>
 <td class="cell-mid">30 days</td>
 </tr>
 </tbody>
@@ -153,6 +166,19 @@ the <a href="/docs/glossary#access-code">access code</a> are taken out first.</l
 <p>For the Onshape group of the Popcorn Penguins, who run PenguinSlicer, the record and the reports of faults are
 kept in full. They also hold the names of people, parts and printers, what Onshape answered, and all
 that the printer reports, with its serial number and its address on the network.</p>
+<h3 id="when-you-connect-claude">When you connect Claude</h3>
+<p>This is only for the people who have been let in to <a href="/docs/claude">print with Claude</a>. PenguinSlicer then keeps:</p>
+<ul>
+<li>for your connections: your name, your time zone, the configurations you can open, when Onshape was last
+asked about them, and when each connection was made and last used. Your permission from Onshape is not
+kept there;</li>
+<li>in the record of what happened: which of its tools Claude used, when, on which printer and print, and how it
+ended. The codes, the designs and the pictures are never in it.</li>
+</ul>
+<p>Claude is Anthropic's. What PenguinSlicer tells Claude for you becomes part of your chat there: the names of
+your printers, filaments and profiles, what a printer is doing, who changed a configuration, and a camera
+picture you ask for. Anthropic's terms say how long a chat is kept and what it is used for. PenguinSlicer
+never tells Claude an access code, a serial number in full or a PrusaLink password.</p>
 <h3 id="what-it-never-keeps">What it never keeps</h3>
 <ul>
 <li>A Bambu Lab printer's <a href="/docs/glossary#access-code">access code</a>, and the username and password of a
@@ -160,7 +186,7 @@ Prusa's <a href="/docs/glossary#prusalink">PrusaLink</a>, are kept only by the p
 computer. They pass through the server when you type them or look at them, and are not stored
 there.</li>
 <li>Camera pictures: a picture you ask for passes through the server's memory on its way to your page,
-and is dropped within 2 minutes. It is not saved.</li>
+and is dropped within 2 minutes. It is not saved. One that Claude takes for you goes on into your chat.</li>
 <li>Your Onshape password: you type it only on Onshape's own page.</li>
 </ul>
 <h2 id="who-can-see-it">Who can see it</h2>
@@ -182,6 +208,8 @@ print, and collects nothing in order to train an AI model.</p>
 <h2 id="stop-using-it">Stop using it</h2>
 <ol>
 <li>In a browser tab, press <strong>Sign out</strong> at the foot of any step.</li>
+<li>If you connected Claude, open the Claude screen in the <a href="/docs/glossary#configuration-area">configuration area</a> and press <strong>End</strong> on each
+connection.</li>
 <li>In Onshape, open My account, then Applications, and revoke PenguinSlicer. It can then read nothing
 more from Onshape.</li>
 <li>If you set up a printer, remove it, as

@@ -11,7 +11,7 @@
     "when-something-goes-wrong"
   ],
   "reference": [
-    {"group": "Using PenguinSlicer", "pages": ["signing-in"]},
+    {"group": "Using PenguinSlicer", "pages": ["signing-in", "claude"]},
     {"group": "The five steps", "pages": ["parts-step", "settings-step", "advanced-settings", "layout-step", "preview-step", "send-step", "printer-status"]},
     {"group": "The configuration area", "pages": ["configuration-area", "printers-section", "filaments-section"]},
     {"group": "Printers", "pages": ["printer-connector", "printer-models", "built-in-profiles"]},
@@ -34,8 +34,8 @@
   },
   "glossary": "glossary",
   "glossary_terms": [
-    "access code", "advanced settings", "built-in default", "catalog", "configuration",
-    "configuration area", "Developer Mode", "filament", "filament source", "High Flow", "History",
+    "access code", "advanced settings", "built-in default", "catalog", "Claude connection", "configuration",
+    "configuration area", "connection code", "Developer Mode", "filament", "filament source", "High Flow", "History",
     "instance", "LAN Only Mode", "Layers", "model", "nozzle flow", "Onshape group",
     "printer connector", "printer details", "printer type", "printer-status icon", "profile",
     "PrusaLink", "serial number", "slice", "sliced file", "step", "view tips"

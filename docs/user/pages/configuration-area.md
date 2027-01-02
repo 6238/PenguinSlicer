@@ -62,7 +62,9 @@ The sections are:
 - One section for each of the configuration's filaments, in alphabetical order under the heading
   **Filaments**, then **Add a filament** and **Import from Bambu Studio or Orca Slicer**. See
   [Filaments and profiles](filaments-section.md).
-- **History**, at the foot of the list. See [The History](configuration-area.md#the-history) below.
+- **History**, under them. See [The History](configuration-area.md#the-history) below.
+- **Claude**, last, for the people who have been let in to print with Claude. It is yours alone, whichever
+  configuration is shown. See [Print with Claude](claude.md).
 
 In a wide panel the sections are listed in a column on the left, and the section you chose fills
 the rest. In a narrow panel, such as Onshape's right panel at its usual width, they are in a menu

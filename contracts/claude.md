@@ -115,6 +115,7 @@ refusal: `see_slice` answers with the `state` `failed`.
 | `claude.slice_not_current` | `start_print` with a slice that is not of the plate as it is now |
 | `claude.cannot_print_now` | The printer cannot take a print: what the page's Send step says while Send is off |
 | `claude.print_not_there` | The print named is not the one on the printer now |
+| `claude.person_answers_warning` | `answer_printer_warning` with `ignore`, or for a warning that offers no `try_again` |
 | `claude.print_cannot_stop` | This print cannot be stopped from PenguinSlicer |
 | `claude.print_not_followed` | The print was not sent from PenguinSlicer |
 | `claude.unexpected` | Anything unexpected |
@@ -158,6 +159,15 @@ person or needs one for another warning, or when such a need is over.
   every 30 seconds, for up to seven days. Once there is news the task is `completed`, with the result of
   `see_print`, and stays so. `tasks/cancel` ends the following and never the print.
 - To any other the call is held for up to 45 seconds, then answered with the state as it is.
+
+### A printer's warning
+
+Only a person passes over a printer's warning. `answer_printer_warning` takes `try_again` alone. `ignore`, and a
+warning that offers no `try_again`, are refused as `claude.person_answers_warning` before any request is made,
+and the front server answers `404 front.no_such_request` to an `ignore` asked for Claude. In `see_print`
+each of a warning's `answers` has `by`, `claude` or `person`. While a warning waits, `see_print` and
+`see_printers` carry `tell_person`, the line that asks Claude to tell the person now and send them to the
+printer.
 
 ## Who holds this contract
 
