@@ -35,7 +35,7 @@ export function createPictures({ wizard, inThread }) {
       const marked = new Set([...problems].flatMap((p) => (typeof p === 'object' ? p.instances : [p])));
       const order = wizard.parts.rows().map((row) => row.key);
       return png('drawPlate', {
-        printer: { min: printer.min, max: printer.max, height: printer.height, keep_clear: printer.keep_clear ?? null },
+        printer: { min: printer.min, max: printer.max },
         instances: instances.map((i) => ({
           number: wizard.numbers.of(i.id), ref: i.part, rotation: i.lay, angle: i.angle, x: i.x, y: i.y,
           colour: partColour(Math.max(0, order.indexOf(i.part))), problem: marked.has(i.id),
