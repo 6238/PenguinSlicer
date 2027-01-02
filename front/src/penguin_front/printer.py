@@ -71,6 +71,8 @@ _ANSWERED_BY_THE_RECORD = ("stored", "expired", "failed", "lost")
 
 
 def register(app):
+    # Also without a relay: Claude's sign-in holds its codes and tokens (claude_signin.py).
+    app.teardown_request(_release_held)
     if app.extensions["penguin_front"]["relay"] is None:
         return
     app.add_url_rule("/api/printer", "printer_status", status, methods=["GET"])
@@ -95,7 +97,6 @@ def register(app):
                      methods=["POST"])
     app.add_url_rule("/api/printer/connection-change", "printer_connection_change",
                      connection_change, methods=["POST"])
-    app.teardown_request(_release_held)
 
 
 def _register_several(app):
