@@ -14,8 +14,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
 // every file of src/sentences/ (stage 2's four, and from stage 3 the shared words and one file for
-// each unit), each of which the text table re-exports
-const UNIT_FILES = readdirSync(join(SRC, 'sentences')).filter((f) => f.endsWith('-sentences.js')).sort();
+// each unit), each of which the text table re-exports but those of CLAUDE_FILES
+const ALL_FILES = readdirSync(join(SRC, 'sentences')).filter((f) => f.endsWith('-sentences.js')).sort();
+// What only Claude is told (wizard/engine/): no screen shows it, so it is no part of the text table.
+const CLAUDE_FILES = ALL_FILES.filter((file) => ['design-sentences.js', 'tool-sentences.js'].includes(file));
+const UNIT_FILES = ALL_FILES.filter((file) => !CLAUDE_FILES.includes(file));
 const NAME = 'Shop H2S';
 
 export const RULES = [
@@ -76,7 +79,7 @@ test('every sentence file of the build is part of the text table, none exporting
 
 test('every sentence of src/sentences/ follows the wording rules', async () => {
   const faults = [];
-  for (const file of UNIT_FILES) {
+  for (const file of ALL_FILES) {
     const module = await import(pathToFileURL(join(SRC, 'sentences', file)).href);
     for (const [key, value] of Object.entries(module)) faults.push(...faultsOf(`sentences/${file} ${key}`, value));
   }
