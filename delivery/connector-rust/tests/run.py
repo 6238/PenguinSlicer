@@ -3,7 +3,8 @@
 No test passes or fails by how long it took. One over SLOW_S passes and is named at the end. One that is
 stuck is ended by test_support/stuck_watch.py, which counts the time in which nothing in it could run, and
 not the time that a busy computer takes: on Linux, since it reads /proc. On Mac and Windows only the build
-workflow's own limit ends one."""
+workflow's own limit ends one. The log then holds what it takes to find it: the order, printed first, and
+where every thread stood once the test had run for LONG_S, which ends nothing."""
 
 import faulthandler
 import os
@@ -20,6 +21,7 @@ WATCH = HERE.parents[2] / "test_support"
 SLOW_S = 5.0
 #: Seconds in which nothing in a test could run, and of processor time: then it is stuck.
 IDLE_S, PROCESSOR_S = 60, 900
+LONG_S = 60
 MODULES = ["cargo", "test", "-q", "--locked", "--offline", "--features", "test-build", "--lib"]
 
 
@@ -46,6 +48,10 @@ class Watch:
         if self.process is not None:
             self.process.stdin.write(test + "\n")
             self.process.stdin.flush()
+        elif test:
+            faulthandler.dump_traceback_later(LONG_S)
+        else:
+            faulthandler.cancel_dump_traceback_later()
 
     def end_all(self):
         sys.path.insert(0, str(WATCH))
@@ -92,6 +98,7 @@ def main():
     tests = sorted(each(unittest.defaultTestLoader.discover(str(HERE), top_level_dir=str(HERE))),
                    key=lambda test: test.id())
     random.Random(seed).shuffle(tests)
+    print(f"the order: tests/run.py {seed}", flush=True)
     watch = Result.watch = Watch()
     watch.tell("the modules' own tests")
     if subprocess.run(MODULES, cwd=HERE.parent).returncode:
@@ -101,7 +108,7 @@ def main():
     for took, test in sorted(Result.slow, reverse=True):
         print(f"SLOW: {test} took {took:.1f} s, over the target of {SLOW_S:g} s. That fails nothing.")
     if not ended.wasSuccessful():
-        sys.exit(f"the order: tests/run.py {seed}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

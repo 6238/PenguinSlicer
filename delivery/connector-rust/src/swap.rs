@@ -8,7 +8,7 @@
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
 
 /// Set for the new program: it comes from an update and makes none itself in that start. A
 /// variable and not an option, since a program that does not know it takes no harm from it.
@@ -105,11 +105,29 @@ pub fn start(program: &Path, given: &[OsString]) -> io::Error {
     }
 }
 
+/// Start a program that this one only asks something: a system's tool, or a new program in its trial. No
+/// shell takes part, and on Windows it is not in this program's window.
+///
+/// READ in Microsoft's source of the window (`ProcessCtrlEvents`, before Windows 11 26100): Ctrl-C goes to
+/// the programs in it from the newest to the oldest, and to none after one that has just ended. So a tool
+/// in the window took a Ctrl-C with it that came at its end, and the connector ran on (SEEN).
+pub fn spawn_apart(command: &mut Command) -> io::Result<Child> {
+    #[cfg(unix)]
+    never_by_a_shell(command)?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command.spawn()
+}
+
 /// Have the system itself start this command's program, whose path is whole. The calls Rust makes
 /// for it otherwise (`execvp`, and `posix_spawnp` on a Mac) hand a file the system refuses to
 /// `/bin/sh`, which would run whatever was downloaded as a script.
 #[cfg(unix)]
-pub fn never_by_a_shell(command: &mut Command) -> io::Result<()> {
+fn never_by_a_shell(command: &mut Command) -> io::Result<()> {
     use std::collections::BTreeMap;
     use std::ffi::CString;
     use std::os::unix::ffi::OsStringExt;
@@ -300,6 +318,44 @@ mod tests {
         // Were a shell to run it, this process would become that shell and end with its 1.
         let error = start(&bad, &[]);
         assert!(error.raw_os_error().is_some() && !marker.exists(), "{error}");
+    }
+
+    /// Only one in the window can keep a Ctrl-C from this program, so none of them is there.
+    #[cfg(windows)]
+    #[test]
+    fn a_program_started_apart_is_not_in_this_window() {
+        use std::io::{BufRead, BufReader};
+        use std::process::Stdio;
+        use windows_sys::Win32::System::Console::GetConsoleProcessList;
+
+        let in_this_window = || {
+            let mut programs = [0u32; 1024];
+            // SAFETY: the call writes at most as many numbers as it is told there is room for.
+            let count = unsafe { GetConsoleProcessList(programs.as_mut_ptr(), 1024) } as usize;
+            programs[..count].to_vec()
+        };
+        if in_this_window().is_empty() {
+            // The build's computers have one.
+            assert!(std::env::var_os("GITHUB_ACTIONS").is_none(), "the tests run in no window");
+            return;
+        }
+        let starts: [(fn(&mut Command) -> io::Result<Child>, bool); 2] =
+            [(Command::spawn, true), (spawn_apart, false)];
+        for (start, is_there) in starts {
+            // It speaks, so it has its window by then, and waits for a line.
+            let mut command = Command::new("cmd.exe");
+            command
+                .args(["/d", "/c", "echo here& set /p line="])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped());
+            let mut child = start(&mut command).unwrap();
+            let mut said = String::new();
+            BufReader::new(child.stdout.take().unwrap()).read_line(&mut said).unwrap();
+            assert_eq!(said.trim_end(), "here");
+            assert_eq!(in_this_window().contains(&child.id()), is_there);
+            drop(child.stdin.take());
+            child.wait().unwrap();
+        }
     }
 
     #[test]
