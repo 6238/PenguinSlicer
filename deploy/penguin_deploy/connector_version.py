@@ -186,7 +186,8 @@ class Shipping:
     `known` whether `code` is known, so that the deploy check can ask for it; `folder` its
     files, when the front server is deployed with one; `waiting` the code id of the one that waits
     for a signature, `waiting_folder` its files; `waited` and `waited_folder` the
-    same of the one that waited until now, whose signature may come while the deploy runs; `short` why the commit's own is neither; `mac` the
+    same of the one that waited until now, whose signature may come while the deploy runs; `short` why the
+    commit's own is neither; `mac` the
     earlier code the Mac's program offered is of, None when that is of `code` too, which only an
     unsigned one of before can be."""
     front: bool
