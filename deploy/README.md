@@ -64,7 +64,7 @@ Railway and the hosted address where the release is, and goes on from there.
    a stop.
    - Only GitHub's conclusion `success` on the head commit is a pass. Every check on it must pass, and
      those the changed paths call for must be there.
-   - Jobs skipped by design are named in `SKIPPED_BY_DESIGN` there: none today.
+   - Jobs skipped by design are named in `SKIPPED_BY_DESIGN` there: `attest`, which runs for `main` alone.
    - A job GitHub gave up on because no computer was free is asked for again, at most three times. A
      job a person cancelled is not.
    - **When only Mac jobs had no computer** (the workflow Connector's two, and `pack` skipped for want of
@@ -76,20 +76,19 @@ Railway and the hosted address where the release is, and goes on from there.
 5. **The setup command,** when the pull request changed `settings.toml` or a service runs with
    other settings than the file gives it. In the second case both services are deployed.
 6. **The connector's programs,** waited for at most 90 minutes when their code changed since the ones
-   served now, their build asked for again as in step 2. When it did not change, the release goes on
-   without them, and the last line says so and why. `NOT_CODE` in `penguin_deploy/git.py` lists what
+   offered now, their build asked for again as in step 2. They are then put up for the owner's signature, and
+   **the release does not wait for it:** it ships the signed ones offered already, and its last line says
+   `WAITS FOR A SIGNATURE` with the code id. When their code did not change, or was built earlier than what is
+   offered, nothing is put up, and the last line says why. `NOT_CODE` in `penguin_deploy/git.py` lists what
    is no code: Markdown files, `tests/`, `Makefile`, `.gitignore` and `rustfmt.toml`. Anything else in
    the folder is code. The code id is still of the whole folder.
    - When GitHub has no Mac free for `main`'s build either, it is asked for once more, for at most 45
-     minutes. Then the new programs for Windows and Linux are released with the Mac's program served
-     until now ([Without a Mac](#without-a-mac)), and the last line says of which earlier code that is.
-   - **To bring out the Mac's later, run the same command again.** While the Mac's program served is of
-     an earlier code, every release, of any pull request, asks GitHub for the Mac's build, and deploys
-     the front server with it when it is there.
+     minutes. Then the release goes on without the new programs, and the last line says so. **To bring them
+     out, run the same command again later.**
 7. **The deploy,** by the deploy command's own code, of `main`'s newest commit, with the deploy check and
    the walk. When `main` holds other pull requests not deployed yet, they go with it: the line
    `ships along:` names each, before the merge and in a dry run too. Their checks are not looked at.
-8. **What runs:** both services answer as the commit recorded for each; the programs served were
+8. **What runs:** both services answer as the commit recorded for each; the programs offered were
    each fetched and held to their SHA-256 by the deploy check; of the paired printer connectors
    heard in the ten minutes before the front server's start, at least one is heard again within ten. One not
    heard three minutes on, while another is, is named in a `WARNING` line and in the last line, and stops
@@ -99,8 +98,7 @@ Railway and the hosted address where the release is, and goes on from there.
 
 Its tests (`tests/test_release.py`) run the whole command against the stand-ins, each stop among them.
 As of Tue 2026-12-29 its reading steps have met the real services; the merge, asking for a job again, and
-the deploy as part of this command have not. The programs of a build of `main` that had no Mac were read
-from GitHub that day by this code, and nothing was released with them.
+the deploy as part of this command have not.
 
 ## The connector version
 
@@ -113,49 +111,88 @@ version** of its commit, keeps it in the bucket `penguinslicer-connector`, and p
 [the design](../docs/specs/2026-12-22-rust-connector-design.md),
 [the files](../contracts/connector-relay.md#a-connector-version)).
 
-- **Which one.** Its code id is the first twelve digits of git's hash of `delivery/connector-rust/`
-  at the commit. A commit without that folder ships none.
-- **What is served now** is read from `/connector/current` at the hosted address. An answer
-  that is lost, or that does not carry the front server's `X-PenguinSlicer-Version`, says nothing: it is
-  asked for again after 2, 5 and 10 s, and then taken to be the one of the commit the front server
-  runs. When it is the commit's
-  own and the front server is not deployed, neither GitHub nor R2 is asked anything.
-- **Where the files come from:** the bucket, else the build GitHub made of the commit that last
+- **Two are shipped.** The one **offered** is signed by the owner, and is what downloads and updates give. The
+  commit's own **waits for a signature** in the folder's `waiting/` while it is newer than that, until the owner
+  has signed it ([below](#signing-a-connector-version)).
+- **Which one is the commit's own.** Its code id is the first twelve digits of git's hash of
+  `delivery/connector-rust/` at the commit, and its build time that of the last commit that changed the folder.
+  In the bucket it is named by both, so code that comes back by undoing a change is another connector version. It is put
+  up only when it was built later than the one offered, of another code id, with a change in a file of its code. A commit
+  without that folder ships none.
+- **What is offered now, and what waits,** is read from `/connector/current` and `/connector/waiting` at the hosted
+  address. An answer that is lost, or that does not carry the front server's `X-PenguinSlicer-Version`, says
+  nothing: it is asked for again after 2, 5 and 10 s. When nothing changes about either and the front server is not
+  deployed, neither GitHub nor R2 is asked anything.
+- **Where the files of the one offered come from:** the bucket, else its own download addresses, held to its
+  signature by the front server's command `connector-bucket check`; a signature the bucket lacks is stored there.
+  When neither has it, or what is offered could not be read, the signed one of the bucket built last takes its
+  place. Before the first signature, the one served now goes on being offered, held to the SHA-256 at the addresses.
+- **Where the commit's own come from:** the bucket, else the build GitHub made of the commit that last
   changed the folder on `main` (`git log --first-parent`), checked and then stored. Files that
   cannot be stored are not shipped.
 - **Which build is accepted** (`penguin_deploy/github.py`): a run of
   [the workflow](../.github/workflows/connector.yml) from this repository's own `main`, started by a
   push or by a request that names the commit; it succeeded; its commit is on `main`; the results
-  match the digest GitHub gives; the report names the commit and the code id; every file has the
+  match the digest GitHub gives; the report names the commit, the code id and the build time; every file has the
   report's size and SHA-256, and each program carries that code id and no other. When several runs
   are of the commit, an accepted one is taken, else the newest speaks for them.
-- **When it cannot be had**, the front server ships with the connector version served now, from the
-  bucket or from its own download addresses, held to the SHA-256 there. When neither
-  has it, or what is served could not be read, the newest whole one of the bucket takes its place. The
-  front server ships with none only when it serves none now, or when nothing at all can be had,
-  which a line beginning `WARNING` says. The deploy says why and ends with status 4. When only
-  the connector changed, the front server is not deployed.
+- **When the commit's own cannot be had**, the front server ships with the one offered now, and the one that waits
+  goes on waiting. The deploy says why and ends with status 4. When only
+  the connector changed, the front server is not deployed. Only when nothing signed can be had at all does the
+  front server ship with none to offer, which a line beginning `WARNING` says.
 - **`--require-connector`** stops with status 1, before either service is touched, unless the
   commit's own can be had. It waits at most 30 minutes for a build that is running, asking every
   30 seconds, and asks GitHub for a build once when there is none or its results are gone. A build
   that failed only because GitHub had no computer free for a job is asked for again, at most three
   times. Any other failed build is not asked for again: run it again at GitHub, then deploy again.
-- <a id="without-a-mac"></a>**Without a Mac.** When GitHub had no Mac free, and for no other reason, the
-  programs for Windows and Linux are taken from that build's own results, which GitHub keeps for a day,
-  held to its digests and to the code id. The Mac's program is the one served until now, else that of the
-  newest whole connector version of the bucket, with its own code and build time under `earlier` in
-  `version.json` ([the shape](../contracts/connector-relay.md#a-connector-version)).
-  - Such a connector version is never stored in the bucket. Every deploy looks for the whole one again.
-  - With `--require-connector` the Mac's build is asked for again first, once. When GitHub no longer
-    keeps the results for Windows and Linux, a new build of all three is asked for in its place.
-  - A deploy with one ends with status 0: the commit's own code is out for Windows and Linux.
-- **Clearing up.** After a deploy that shipped one, all but the newest 50 and the one shipped are
+- **Without a Mac.** A build for which GitHub had no Mac free is never used in part. With `--require-connector` the
+  Mac's build is asked for again, once. When GitHub no longer keeps the results for Windows and Linux, which is a
+  day, a new build of all three is asked for in its place.
+- **Clearing up.** After a deploy that shipped one, all but the newest 50 and those shipped are
   deleted from the bucket. A failure there is said and stops nothing.
 
 It uses `GH_TOKEN` and the agents' Cloudflare token, from which the bucket's keys are derived for the
 front server's command `connector-bucket` alone. Without either, a deploy goes on as above, and
 so it does after any error of this step, an unexpected one among them, whose kind alone is said. Each call
 waits at most 10 s for an answer. The addresses GitHub sends a download on to are given no token.
+
+## Signing a connector version
+
+Printer connectors install only what the owner signed
+([the design](../docs/specs/2026-12-22-rust-connector-design.md#signing-an-update)). The owner signs on
+a Mac with one script, [sign-connector.sh](sign-connector.sh), which is kept there and run with no
+arguments:
+
+```
+~/sign-connector.sh
+```
+
+It says which connector version waits, or that none does; has GitHub confirm that it built this from `main`; prints the
+build time and the address of the changes since the one signed last; lets minisign ask for the
+password; sends the signature, and prints PenguinSlicer's one-line answer. The password and the key are seen
+by minisign alone. It keeps the commit it signed last in `~/.minisign/penguinslicer-last-signed`.
+
+**Once, on the Mac:**
+
+```
+brew install minisign gh
+gh auth login
+mkdir -p ~/.minisign
+minisign -G -E -p ~/.minisign/penguinslicer.pub -s ~/.minisign/penguinslicer.key
+tail -1 ~/.minisign/penguinslicer.pub
+curl -fsSo ~/sign-connector.sh https://raw.githubusercontent.com/6238/PenguinSlicer/main/deploy/sign-connector.sh
+chmod +x ~/sign-connector.sh
+```
+
+`-E` is needed: without it minisign 2.0.1 makes a key of another kind, which the printer connector cannot check.
+The line `tail` prints, which begins `RW`, is the public key. It goes into
+`delivery/connector-rust/public-keys.txt`, and no connector version can be built for release before it is there.
+The key file and its password have no copy anywhere else: keep both where they will not be lost
+([changing the key](../delivery/connector-rust/README.md#the-signature-of-an-update)).
+
+Its test (`tests/test_sign_connector.py`) has stand-ins for minisign, `gh`, `curl` and macOS's `date`. On Sat
+2027-01-02 it was also run by hand with the real minisign 2.0.1 against a real front server on one Linux machine.
+It has not yet run on a Mac, nor met a real attestation.
 
 ## Sentry
 

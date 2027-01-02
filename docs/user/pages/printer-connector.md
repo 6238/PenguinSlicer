@@ -146,8 +146,7 @@ the printer.
 Each time it starts, the printer connector asks PenguinSlicer whether there is a newer version. If
 there is one for that kind of computer, it downloads it, puts it in its own place and carries on. It does the
 same while it runs, once it has nothing to do, and its window says that it starts again. To update it
-sooner, stop it and start it again. There is no installer. A new version does not always come out for
-Windows, Mac and Linux at the same time.
+sooner, stop it and start it again. There is no installer.
 
 When that does not work, it says why in one line that begins
 `Could not update the printer connector`, and runs the version on the computer. So a printer

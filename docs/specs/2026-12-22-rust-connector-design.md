@@ -229,11 +229,13 @@ stays the answer whenever PenguinSlicer needs a newer connector. `pair` and `sta
    the one given by `--backend`, else the built-in address.
 2. It takes the lock that allows one run in a settings folder. When another run holds it, it says
    the usual sentence and stops, and changes nothing.
-3. It asks PenguinSlicer which connector version it serves. When that is its own, it goes on.
+3. It asks PenguinSlicer which connector version it offers, and checks the owner's signature of it
+   ([Signing an update](#signing-an-update)). When that is its own, or one built no later, it goes on.
 4. Otherwise it downloads the new executable beside its own, under a new random name, and checks its
-   size and SHA-256. When they do not match, because a deploy came in between, it asks once more.
+   size and SHA-256 against the signed statement. When they do not match, because a deploy came in
+   between, it asks once more.
 5. It starts the new file for a moment to see that the computer allows it to run and that it reports
-   the code id PenguinSlicer named.
+   the code id and the build time that were signed.
 6. It renames its own file aside, under another random name, and the new file into its place. It
    never writes over a program.
 7. It lets the lock go and starts the new program, telling it that it comes from an update. The new
@@ -261,14 +263,45 @@ An update fetched this way carries no internet mark, so the warnings of the firs
 return (*believed*). Smart App Control can still block an unsigned update; the connector then stays on its
 old connector version.
 
-**A faulty connector version** is mended as today: the previous release is deployed again, and the
-next restart takes it. The one fault this cannot mend is in the update itself, or in reading the
+**A faulty connector version** is mended by a new one: its change is undone in a new commit, and the
+connector version built of that is signed like any other. A printer connector never goes back to one
+built earlier. The one fault this cannot mend is in the update itself, or in reading the
 settings and taking the lock, which come before it. So those three are kept small, and the build
 tries them on each system. If it ever breaks, users paste the line again.
 
-Whoever controls PenguinSlicer's address controls the code that runs, as today. The SHA-256 catches
-a damaged download, not a hostile server. Signing would later let the connector check the signer
-too. How a school's virus scanner reacts to a program that replaces itself is not known.
+How a school's virus scanner reacts to a program that replaces itself is not known.
+
+### Signing an update
+
+The owner signs each new connector version with [minisign](https://jedisct1.github.io/minisign/), with a
+key that is only on the owner's own computer, protected by a password. The public key is built into the
+printer connector.
+
+```mermaid
+flowchart TB
+    A["GitHub builds main<br/>and attests the statement"] --> B["Release<br/>the new one waits"]
+    B --> C["Owner's script<br/>checks the attestation, signs"]
+    C --> D["Front server<br/>checks the signature, offers it"]
+    D --> E["Printer connectors<br/>check the signature, update"]
+```
+
+- **The statement** that is signed is the build's report: the code id, the build time, the commit, and the
+  size and SHA-256 of every file. A printer connector believes nothing else about an update.
+- **A release never waits for a signature.** It goes out with the signed connector version offered
+  already, and its last line names the one that waits. People who download the program meanwhile get the
+  signed one.
+- **The owner's script** has GitHub confirm that its own build of `main` made the statement, shows
+  the address of the changes, signs, and sends the signature. So neither the front server nor the connector
+  bucket can have it sign anything else. It is one file, kept on the owner's computer, and never updates
+  itself.
+- **The signature needs no sign-in,** since the front server checks it with the same public keys. It keeps it in
+  the state bucket, offers the connector version from then on without another release, and does so after a restart.
+  The next deploy stores the signature beside the files in the connector bucket.
+- **Several public keys** may be built in, and any one suffices, so a key can be replaced. A build for
+  release fails while there is none.
+
+The exact rules are in [the contract](../../contracts/connector-relay.md#a-connector-version), the
+owner's commands in [the deploy commands' README](../../deploy/README.md#signing-a-connector-version).
 
 ## Building and publishing
 
@@ -303,7 +336,8 @@ The build runs code written by others: libraries and GitHub's own actions. So th
 says, and a test holds it to these:
 
 - it may read the repository and nothing else (`permissions: contents: read`), and holds no
-  credential of PenguinSlicer's;
+  credential of PenguinSlicer's. One job alone may also have GitHub attest the build's report; it runs only for
+  `main`, never for a pull request, and runs no code of the repository's or of a library's;
 - it starts only on a push to `main`, on a pull request, and on a request that names a commit
   (`push`, `pull_request`, `workflow_dispatch`), never on `pull_request_target` or `workflow_run`;
 - every action it uses is named by its full commit;
@@ -329,9 +363,10 @@ branch may be called `main` as well; the test of this rule includes one.
 
 ### When the connector version cannot be had
 
-**A deploy is never stopped by the connector.** When the connector version of its commit differs from the one
-served now, the deploy command looks for it once, without waiting. When it cannot be had, the front
-server ships with the connector version served now. The deploy says so plainly, and ends with a
+**A deploy is never stopped by the connector.** When the connector version of its commit is newer than the one
+offered now, the deploy command looks for it once, without waiting, and gives it to the front server to
+wait for its signature. When it cannot be had, the front
+server ships with the one offered now alone. The deploy says so plainly, and ends with a
 status of its own that is neither success nor failure. Connectors of an earlier version work with a
 newer relay, by the contract's abilities.
 
@@ -340,20 +375,24 @@ Only then does the deploy command wait, at most 30 minutes, or ask for a build.
 
 | What it finds | Without the option | With the option |
 |---|---|---|
-| The connector version is in the connector bucket, or built and accepted | Ships it | Ships it |
-| GitHub is still building it | Ships the one served now | Waits, then ships it |
-| The build failed | Ships the one served now and names the failed build | Stops before touching either service |
-| GitHub's results are gone, 90 days after the build | Ships the one served now | Asks for the build again and waits |
-| GitHub or R2 does not answer, or its token is missing | Ships the one served now | Stops before touching either service |
-| The commit is not on `main` (a deploy of unmerged work) and changed the connector | Ships the one served now | Stops before touching either service |
+| The connector version is in the connector bucket, or built and accepted | Ships it to wait for a signature | Ships it to wait for a signature |
+| GitHub is still building it | Ships the one offered now | Waits, then ships it to wait for a signature |
+| The build failed | Ships the one offered now and names the failed build | Stops before touching either service |
+| GitHub's results are gone, 90 days after the build | Ships the one offered now | Asks for the build again and waits |
+| GitHub or R2 does not answer, or its token is missing | Ships the one offered now | Stops before touching either service |
+| The commit is not on `main` (a deploy of unmerged work) and changed the connector | Ships the one offered now | Stops before touching either service |
 
-The files of the connector version served now come from the connector bucket. When that cannot be
-read, they come from PenguinSlicer's own download addresses, checked against the SHA-256 given there.
-When those fail too, or PenguinSlicer does not say what it serves, the newest whole connector version
-of the connector bucket is shipped. One lost answer therefore never takes the downloads away.
+The files of the connector version offered now come from the connector bucket. When that cannot be
+read, they come from PenguinSlicer's own download addresses. Either way they are checked against the signed
+statement. When those fail too, or PenguinSlicer does not say what it offers, the newest signed connector
+version of the connector bucket is shipped. One lost answer therefore never takes the downloads away.
+Before the first signature there is no signed one, and the one served until then goes on being offered.
+
+**Only whole connector versions are signed.** When GitHub had no Mac free, the release goes on without the
+new connector version, and the same release command run later brings it out.
 
 **A change to the connector alone is deployed too.** The front server counts as changed when the
-connector version of the commit is not the one served and can be had.
+connector version that waits for a signature is another than before.
 
 **Building an old commit again.** GitHub starts a build only from a branch, and runs a finished one
 again only within 30 days. So the deploy command asks for a build on `main` and gives it the commit.
@@ -361,13 +400,12 @@ The build checks out that commit and calls that commit's own build script. The d
 first that the commit is on `main`. The files may differ byte for byte from the first ones, and have
 the same code id.
 
-**Putting an earlier release back.** The deploy command does the same with the earlier commit: its
-code id leads to the connector version stored in the connector bucket, and connectors take it at
-their next restart. A commit from before the Rust connector has none. The download addresses then
+**Putting an earlier release back** leaves the signed connector version offered, since no printer
+connector would take an earlier one. A commit from before the Rust connector has none. The download addresses then
 answer "not found", and a Rust connector goes on with the connector version it has.
 
 **Clearing up.** After a successful deploy, the deploy command deletes all but the newest 50
-connector versions and the one just deployed. A rule by age alone would be wrong, since one that has
+connector versions and those just deployed. A rule by age alone would be wrong, since one that has
 not changed for a year may still be in use. A connector version is estimated at 10 to 15 MB, so 50
 stay under 1 GB, within the 10 GB that [R2 gives free](https://developers.cloudflare.com/r2/pricing/).
 A failure to clear up is reported and stops nothing.
@@ -386,7 +424,7 @@ nothing was made or changed at Cloudflare:
   files travel in the image.
 
 A deploy today needs Railway's token alone. It will use the Cloudflare and GitHub tokens too; both
-are already where deploys are run, and a deploy without them ships the connector version served now.
+are already where deploys are run, and a deploy without them ships the connector version offered now.
 
 **Room for signing.** The build script has an empty step before it keeps the results. Signing fills
 it. The addresses, file names, settings folder, pairing and update stay as they are.
@@ -403,8 +441,9 @@ which the connector saves at its first start and uses from then on.
 | Connector version | The files built from one state of the Rust connector's folder. Never just "version", which already names the front server's release |
 | Code id | Twelve hexadecimal digits: the start of git's own hash of the folder `delivery/connector-rust/` at a commit. It decides nothing at the relay, as today |
 | `penguinslicer-connector` | The connector bucket, named in the deploy settings |
-| `versions/<code id>/` | One connector version in it: `mac`, `mac.zip`, `windows.exe`, `linux`, `names.json` (the names for Sentry) and `version.json` (the build's report), which is written last. Without it, the rest counts as absent |
-| `/connector/current` | What is served now: the code id, the build time, and each file's size and SHA-256 |
+| `versions/<code id>-<build time>/` | One connector version in it: `mac`, `mac.zip`, `windows.exe`, `linux`, `names.json` (the names for Sentry) and `version.json` (the build's report), which is written last. Without it, the rest counts as absent. `version.json.minisig`, the signature, comes later |
+| `/connector/current` | What is offered now: the code id, the build time, each file's size and SHA-256, and the signed statement with its signature |
+| `/connector/waiting` | The statement of the connector version that waits for a signature, and the address its signature is sent to |
 | `/connector/mac`, `/connector/mac.zip`, `/connector/windows`, `/connector/linux`, `/connector/names.json` | The files. The zip is for the browser |
 
 ## Moving from the Python connector, by hand
@@ -517,7 +556,10 @@ first: it never waits for the Rust one, which follows in a piece of work of its 
 **These wait:** the run loop, the printer's connections (also for the report of the cipher), the
 relay's client, writing the settings, and the two new abilities.
 
-## Signing, before wider release
+## Signing the programs for macOS and Windows, before wider release
+
+This is another signature than [that of an update](#signing-an-update): it is for the computer's own
+system, and decides which warnings a first download meets.
 
 | | Mac | Windows |
 |---|---|---|

@@ -654,6 +654,7 @@ own computer is described under
 | Configuration | The state bucket: one document of differences per Onshape group, the document of before kept untouched beside it | Until saved again; an unusable one is left untouched and the built-in default is served in its place | Kept |
 | Configuration history | The state bucket, one entry per save, printer change or change of PenguinSlicer's, per Onshape group | The newest 100 entries | Kept |
 | Printer connector record (its name, who paired it and when, its pairing, the key of its token), with the time of its last sync, noted when it goes offline | The state bucket, one per printer connector of an Onshape group, at most 20 | Until removed, then kept `ended` for 24 hours; the time is written once each time the connector goes offline and cleared at the connector's next sync, a clearing the bucket refused being tried again at each following sync (built so, the recommendation of an item still open to the owner: [Clearing the recorded time of silence](../delivery/README.md#clearing-the-recorded-time-of-silence)) | Kept |
+| The owner's signature of a version of the printer connector | The state bucket, one small file per version signed, and from the next deploy the connector bucket beside that version | Kept | Kept |
 | Delivery jobs, each naming the sliced file it used | The state bucket, one record each | Until a day after the delivery job ends | Kept |
 | Printer status and the progress of a print | The relay's memory | Until the next sync replaces them | Gone; the connector's next sync brings them back, within seconds |
 | A printer: its name, its printer connector, its model, the last four characters of its serial number, its list of nozzles, and the time of its last connection during an outage | The printer record, in the state bucket, at most 10 for a printer connector | The time until the printer is connected again; the rest until removed, then kept `ended` for 24 hours | Kept |
@@ -1049,6 +1050,11 @@ other secrets and reach a coding agent as environment variables; the log is read
 Cloudflare token, and Sentry with the Sentry token, which no service holds. None is in the
 repository, a bucket, a log line, Sentry or a page.
 
+The key that signs the printer connector's updates is none of these: it is a file on the owner's own
+computer, protected by a password, and no service, agent or build holds it. A printer connector installs only
+what it signed, so nobody who holds the six secrets can change the program on a user's computer that way
+([signing an update](specs/2026-12-22-rust-connector-design.md#signing-an-update)).
+
 Without the first or the fourth (or the Onshape app's client identifier), the hosted front
 server still starts, in a stated reduced form (the owner's decision of Sat 2026-12-05, so
 production can be brought up before those values exist): without the Onshape app's values
@@ -1070,6 +1076,7 @@ at any deploy.
 | The buckets' credentials | A new credential is made at Cloudflare and given to the front server, or for the read-only one to the owner's secrets, and the old one is then cancelled |
 | The Onshape app's secret | Onshape's developer portal makes a new secret for the same app. No cookie depends on it, so nobody is signed out |
 | The owner's sign-in to Cloudflare | Changed at Cloudflare; nothing in PenguinSlicer holds it |
+| The key that signs the printer connector's updates | A new public key is built into the printer connector beside the old one, in an update signed with the old key; any one of the keys built in suffices ([changing the key](../delivery/connector-rust/README.md#the-signature-of-an-update)) |
 | The DSN | An agent makes a new client key for the project, the setup command writes its DSN to both services, both are deployed, and the old key is then revoked ([the deploy command's README](../deploy/README.md#sentry)). Nobody who uses PenguinSlicer notices; sends between the revoking and a container still holding the old key would be refused and counted as drops |
 
 The previous key of either pair is removed after one week, or sooner for the relay's
