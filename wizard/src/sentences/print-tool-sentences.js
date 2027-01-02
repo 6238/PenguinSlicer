@@ -15,7 +15,7 @@ const report = (code, message, remedy) => ({ code, message, remedy, retryable: f
 
 // The print named is not the one that is on the printer now.
 export const printNotThere = (printer) => report(PRINT_NOT_THERE, `${printer} is not printing that print now.`, `Look at what ${printer} is printing, then choose that print.`);
-export const printNotFollowed = () => report(PRINT_NOT_FOLLOWED, 'This print was not sent from PenguinSlicer, so PenguinSlicer does not follow it.', 'Look at the printer itself to see how the print goes.');
+export const printNotFollowed = () => report(PRINT_NOT_FOLLOWED, 'This print was not sent from PenguinSlicer, so PenguinSlicer does not follow it.', 'Check on the printer\'s own screen how the print goes.');
 
 // A print asked for with a sliced file that is not the one of the parts as they are now.
 // `held` is the line that holds the Send step (why-not-leave), "the plate is not sliced yet."
