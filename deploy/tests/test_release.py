@@ -580,8 +580,9 @@ def test_the_checks_expected_are_those_of_the_workflow():
         *(f"build ({system}, {runner})" for system, runner in build),
         *(f"harness ({runner})" for runner in harness.split(", ")), "pack"]
     assert re.findall(r"^  (\w+):$", jobs, re.M) == ["build", "harness", "pack"]
-    # None is skipped by design while no job has a condition.
-    assert not re.search(r"^    if:", jobs, re.M) and not checks.SKIPPED_BY_DESIGN
+    # No job has a condition yet. `attest`, which comes with the next change, runs for main alone.
+    assert not re.search(r"^    if:", jobs, re.M)
+    assert checks.SKIPPED_BY_DESIGN == {("github-actions", "attest")}
 
 
 @pytest.mark.parametrize("path, wanted", [

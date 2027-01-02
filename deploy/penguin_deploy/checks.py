@@ -28,9 +28,9 @@ CONNECTOR_PATHS = (
     "delivery/relay/**", "delivery/simulator/**", "delivery/tests/**", "delivery/together/**",
     "delivery/pyproject.toml", "delivery/uv.lock", "contracts/examples/connector-relay/**",
     "test_support/**")
-#: The one place for jobs that are skipped by design, as (application, name): none today. `pack`
-#: is skipped only when a job it needs did not succeed, which is no pass.
-SKIPPED_BY_DESIGN = frozenset()
+#: The one place for jobs that are skipped by design, as (application, name): `attest` runs for builds
+#: of main alone. `pack` is skipped only when a job it needs did not succeed, which is no pass.
+SKIPPED_BY_DESIGN = frozenset({("github-actions", "attest")})
 #: How often GitHub is asked again for jobs no computer took. It gives a job up after 15 minutes
 #: (SEEN Tue 2026-12-29).
 AGAIN = 3
