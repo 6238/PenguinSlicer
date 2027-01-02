@@ -13,12 +13,23 @@ FILE = ROOT / ".github" / "workflows" / "connector.yml"
 SCRIPTS = ROOT / "delivery" / "connector-rust" / "scripts"
 
 ACTIONS = {"actions/checkout", "actions/upload-artifact", "actions/download-artifact"}
+#: The job that attests the statement the owner signs, whole but for its steps' pins: the only one that
+#: may write anything, and never for a pull request or another branch.
+ATTEST = {"needs": "pack", "if": "github.ref == 'refs/heads/main'", "runs-on": "ubuntu-24.04",
+          "timeout-minutes": "10",
+          "permissions": {"contents": "read", "id-token": "write", "attestations": "write"}}
+ATTEST_STEPS = [
+    "actions/checkout", "git merge-base --is-ancestor HEAD origin/main",
+    ("actions/download-artifact", {"name": "connector-version", "path": "connector-version"}),
+    ("actions/attest", {"subject-path": "connector-version/version.json"})]
 RUNS = {
     'delivery/connector-rust/scripts/build.sh "$SYSTEM" --release',
     "delivery/connector-rust/scripts/harness.sh",
     "python3 delivery/connector-rust/scripts/pack.py --from systems --to connector-version",
 }
 COMMIT = "${{ inputs.commit || github.sha }}"
+CHECKOUT = {"ref": COMMIT, "fetch-depth": "0", "persist-credentials": "false"}
+PIN = re.compile("[0-9a-f]{40}")
 #: Every expression the file may hold: none names a secret or a token.
 EXPRESSIONS = {COMMIT, "${{ matrix.system }}", "${{ matrix.runner }}"}
 KEY = re.compile(r"([A-Za-z][\w-]*):(?: (.*))?$")
@@ -100,7 +111,9 @@ def faults(text):
     if not isinstance(on, dict) or set(on) != {"push", "pull_request", "workflow_dispatch"} or \
             on["push"].get("branches") != ["main"]:
         found.add("triggers")
-    for job in file["jobs"].values():
+    jobs = dict(file["jobs"])
+    found |= attest_faults(jobs.pop("attest", {}))
+    for job in jobs.values():
         if set(job) - {"strategy", "needs", "runs-on", "timeout-minutes", "env", "defaults",
                        "steps"}:
             found.add("permissions" if "permissions" in job else "form")
@@ -110,10 +123,9 @@ def faults(text):
             uses, runs = step.get("uses"), step.get("run")
             if uses:
                 action, _, at = uses.partition("@")
-                if action not in ACTIONS or not re.fullmatch("[0-9a-f]{40}", at):
+                if action not in ACTIONS or not PIN.fullmatch(at):
                     found.add("actions")
-                if action == "actions/checkout" and step.get("with") != {
-                        "ref": COMMIT, "fetch-depth": "0", "persist-credentials": "false"}:
+                if action == "actions/checkout" and step.get("with") != CHECKOUT:
                     found.add("checkout")
             if (runs is None) == (uses is None) or set(step) - {"uses", "run", "with"}:
                 found.add("form")
@@ -122,6 +134,21 @@ def faults(text):
     if file["jobs"]["pack"].get("needs") != ["build", "harness"]:
         found.add("everything passed")
     return found
+
+
+def attest_faults(job):
+    """What in the job that attests is other than `ATTEST` and `ATTEST_STEPS`."""
+    steps = job.get("steps", [])
+    done = []
+    for step in steps:
+        action, _, at = step.get("uses", "").partition("@")
+        with_ = step.get("with")
+        plain = "run" in step or action == "actions/checkout" and with_ == CHECKOUT
+        done.append(step.get("run") or (action if plain else (action, with_)))
+        if action and not PIN.fullmatch(at) or set(step) - {"uses", "run", "with"}:
+            return {"attested"}
+    rest = {key: value for key, value in job.items() if key != "steps"}
+    return set() if rest == ATTEST and done == ATTEST_STEPS else {"attested"}
 
 
 #: A path in a Rust file that climbs out of its folder.
@@ -172,7 +199,7 @@ class Workflow(unittest.TestCase):
             ("permissions", "contents: read", "contents: write"),
             ("permissions", "contents: read", "contents: read\n  actions: write"),
             ("permissions", "    needs: [build, harness]",
-             "    permissions:\n      contents: write\n    needs: [build, harness]"),
+             "    permissions:\n      id-token: write\n    needs: [build, harness]"),
             ("everything passed", "needs: [build, harness]", "needs: build"),
             ("credentials", "SYSTEM: ${{ matrix.system }}", "SYSTEM: ${{ secrets.CLOUDFLARE }}"),
             ("credentials", "SYSTEM: ${{ matrix.system }}", "SYSTEM: ${{ github.token }}"),
@@ -186,6 +213,12 @@ class Workflow(unittest.TestCase):
             ("checkout", "ref: " + COMMIT, "ref: ${{ matrix.system }}"),
             ("script", '"$SYSTEM" --release', '"$SYSTEM" --release && curl example.invalid'),
             ("script", "- run: python3", "- run: ls\n      - run: python3"),
+            ("attested", "    if: github.ref == 'refs/heads/main'\n", ""),
+            ("attested", "refs/heads/main'", "refs/heads/main' || github.event_name == 'pull_request'"),
+            ("attested", "attestations: write", "attestations: write\n      packages: write"),
+            ("attested", "subject-path: connector-version/version.json", "subject-path: connector-version/*"),
+            ("attested", "      - run: git merge-base --is-ancestor HEAD origin/main\n", ""),
+            ("attested", "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6", "actions/attest@v4"),
             ("form", "- run: python3", "- run: |\n          python3"),
             ("form", "    needs: [build, harness]", "    container: x\n    needs: [build, harness]"),
         ]

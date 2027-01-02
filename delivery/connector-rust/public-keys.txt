@@ -1,0 +1,8 @@
+# The public keys of PenguinSlicer's connector versions, one to a line: the second line of the
+# file that `minisign -G -E` writes. Every printer connector and the front server take a connector version only
+# with a signature by one of them (README.md, "Signing").
+#
+# A key is added here before the first connector version signed with it alone, and taken out only
+# once the connector version offered is signed with another of these.
+#
+# There is none yet. No printer connector is built for release before there is one.

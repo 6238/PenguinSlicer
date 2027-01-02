@@ -24,6 +24,7 @@ use crate::limits::limit;
 use crate::relay_client::{in_words, over_https};
 use crate::run_lock::RunLock;
 use crate::screen::say;
+use crate::signed::{self, Signed};
 use crate::swap::{self, NotSwapped};
 use crate::trial::{self, Shown};
 use crate::{interrupt, version};
@@ -45,9 +46,8 @@ const BEGINNINGS: &[&[u8]] = if cfg!(windows) {
 } else {
     &[b"\x7fELF"]
 };
-/// The answer to "which connector version" is small, and a program is never larger than this.
+/// The answer to "which connector version" is small.
 const MAX_ANSWER: u64 = 64 * 1024;
-const MAX_PROGRAM: u64 = 200 * 1024 * 1024;
 const PIECE: usize = 64 * 1024;
 const TRIAL_ASKS_S: f64 = 20.0;
 
@@ -84,14 +84,6 @@ struct Limits {
 /// Why there was no update, in words for the screen.
 type Reason = String;
 
-/// What PenguinSlicer serves this system now.
-#[derive(Debug, PartialEq)]
-struct Current {
-    code: String,
-    size: u64,
-    sha256: String,
-}
-
 /// Why a running connector has no new program to put in its place.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NoNew {
@@ -124,7 +116,7 @@ pub struct Started {
 /// A start that goes on with the program as it is.
 pub struct GoesOn {
     pub lock: RunLock,
-    /// Whether PenguinSlicer said that this program is the one it serves, or why not. None when the
+    /// Whether PenguinSlicer said that it offers this program or none newer, or why not. None when the
     /// program has no code id and asked nothing.
     pub fetched: Option<Result<(), String>>,
     /// The code of a new program that failed by itself. This run does not try it again.
@@ -136,19 +128,21 @@ pub struct GoesOn {
 /// it meanwhile.
 pub fn run(address: &str, started: &Started, waits: Waits, lock: RunLock) -> Option<GoesOn> {
     let Some(own) = version::code_id() else { return Some(GoesOn { lock, fetched: None, faulty: None }) };
+    let own_built = version::build_time();
     let mut code = None;
-    let another = |current: &Current| {
-        let wanted = current.code != own;
+    let newer = |current: &Signed| {
+        let later = own_built.as_ref().is_some_and(|own_built| current.built > *own_built);
+        let wanted = current.code != own && later;
         if wanted {
             say("Updating the printer connector.");
             code = Some(current.code.clone());
         }
         wanted
     };
-    let fetched = fetch_new(address, started, another, waits);
+    let fetched = fetch_new(address, started, newer, waits);
     let new = match fetched {
         Ok(None) => return Some(GoesOn { lock, fetched: Some(Ok(())), faulty: None }),
-        Ok(Some((new, _))) => new,
+        Ok(Some(new)) => new,
         Err(NoNew::Faulty(reason)) => return not_updated(reason, Some(lock), code),
         Err(NoNew::Gone(reason) | NoNew::Failed(reason)) => return not_updated(reason, Some(lock), None),
     };
@@ -199,32 +193,33 @@ pub struct New {
 }
 
 /// For a connector that runs and was built at `built`: the program `code`, which PenguinSlicer named as a
-/// newer one. Whether it is newer, the program itself says: one that only the answer calls newer would be
-/// taken again and again.
+/// newer one. Whether it is newer, the signed statement says.
 pub fn fetch_newer(
     address: &str,
     started: &Started,
     (code, built): (&str, &str),
     waits: Waits,
 ) -> Result<New, NoNew> {
-    match fetch_new(address, started, |current| current.code == code, waits)? {
-        None => Err(NoNew::Gone("PenguinSlicer no longer has the newer one".to_owned())),
-        Some((new, Some(of_the_new))) if *of_the_new > *built => Ok(new),
-        Some((new, _)) => {
-            let _ = std::fs::remove_file(&new.file);
-            Err(NoNew::Faulty("the new one is not newer than this one".to_owned()))
-        }
+    let mut newer = true;
+    let wanted = |current: &Signed| {
+        newer = current.code != code || *current.built > *built;
+        current.code == code && newer
+    };
+    match fetch_new(address, started, wanted, waits)? {
+        Some(new) => Ok(new),
+        None if newer => Err(NoNew::Gone("PenguinSlicer no longer has the newer one".to_owned())),
+        None => Err(NoNew::Faulty("the new one is not newer than this one".to_owned())),
     }
 }
 
-/// The program PenguinSlicer serves, downloaded beside this one, checked and tried, with the build time it
-/// gives itself; None when it is not `wanted`.
+/// The program PenguinSlicer offers, downloaded beside this one, held to the signed statement and tried;
+/// None when it is not `wanted`.
 fn fetch_new(
     address: &str,
     started: &Started,
-    mut wanted: impl FnMut(&Current) -> bool,
+    mut wanted: impl FnMut(&Signed) -> bool,
     waits: Waits,
-) -> Result<Option<(New, Option<String>)>, NoNew> {
+) -> Result<Option<New>, NoNew> {
     let mut asked_again = false;
     let limits = Limits {
         silence: limit(waits.silence.as_secs_f64()),
@@ -238,10 +233,10 @@ fn fetch_new(
         let new = swap::new_name(&started.program).map_err(|error| cannot_write(&error))?;
         let tried = match download(address, &current, &new, limits) {
             Ok(true) => trial::judged(
-                || try_new(&new, &current.code, started, limit(waits.first_start.as_secs_f64())),
+                || try_new(&new, &current, started, limit(waits.first_start.as_secs_f64())),
                 || ask_current(address, limits).map(|_| ()),
             )
-            .map(|built| Some((New { file: new.clone(), code: current.code }, built))),
+            .map(|()| Some(New { file: new.clone(), code: current.code })),
             // A deploy between the question and the download: ask once more.
             Ok(false) if !asked_again => {
                 asked_again = true;
@@ -339,8 +334,8 @@ fn cannot_write(error: &std::io::Error) -> Reason {
 }
 
 /// Start the new program for its trial (`trial.rs`): this computer lets it run, and it says that it is the
-/// code PenguinSlicer named, and how it fared.
-fn try_new(new: &Path, code: &str, started: &Started, limit: Duration) -> Result<Shown, NoNew> {
+/// one the signed statement names, and how it fared.
+fn try_new(new: &Path, named: &Signed, started: &Started, limit: Duration) -> Result<Shown, NoNew> {
     let refused =
         |error: std::io::Error| format!("this computer did not start the new one: {}", one_line(error));
     let typed = match started.given.split_first() {
@@ -380,14 +375,15 @@ fn try_new(new: &Path, code: &str, started: &Started, limit: Duration) -> Result
     match (said, ended) {
         (Ok(said), Some(status)) if status.success() => {
             let said = String::from_utf8_lossy(&said);
-            trial::read(&said, code, &started.home, version::build_time().as_deref())
+            trial::read(&said, &named.code, &named.built, &started.home)
         }
         (Ok(_), Some(status)) => Err(NoNew::Faulty(format!("the new one stopped with an error: {status}"))),
         _ => Err(NoNew::Failed("the new one did not say what it is in time".to_owned())),
     }
 }
 
-fn ask_current(address: &str, limits: Limits) -> Result<Current, Reason> {
+/// The connector version PenguinSlicer offers, by its signed statement.
+fn ask_current(address: &str, limits: Limits) -> Result<Signed, Reason> {
     let mut body = Vec::new();
     twice(|| {
         body.clear();
@@ -396,31 +392,27 @@ fn ask_current(address: &str, limits: Limits) -> Result<Current, Reason> {
             if body.len() as u64 > MAX_ANSWER { Err(not_as_expected()) } else { Ok(()) }
         })
     })?;
-    read_current(&body).ok_or_else(not_as_expected)
+    let (statement, signature) = read_current(&body)?;
+    signed::read(&statement, &signature, &signed::keys())
 }
 
 fn not_as_expected() -> Reason {
     "PenguinSlicer's answer was not of the form expected".to_owned()
 }
 
-/// `GET /connector/current` for this system; None for anything of another form. A system whose program is
-/// of an earlier connector version than the others' has it under `earlier`, with that version's code.
-fn read_current(body: &[u8]) -> Option<Current> {
-    let answer: Value = serde_json::from_slice(body).ok()?;
-    let earlier = || answer.get("earlier")?.get(SYSTEM);
-    let own = if answer.get("files")?.get(SYSTEM).is_some() { &answer } else { earlier()? };
-    let code = own.get("code")?.as_str().filter(|code| version::is_code_id(code))?;
-    let file = own.get("files")?.get(SYSTEM)?;
-    let size = file.get("size")?.as_u64().filter(|size| (1..=MAX_PROGRAM).contains(size))?;
-    let sha256 = file
-        .get("sha256")?
-        .as_str()
-        .filter(|text| text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))?;
-    Some(Current { code: code.to_owned(), size, sha256: sha256.to_owned() })
+/// The signed statement and its signature in the answer of `GET /connector/current`. Nothing else of the
+/// answer is read.
+fn read_current(body: &[u8]) -> Result<(String, String), Reason> {
+    let answer: Value = serde_json::from_slice(body).map_err(|_| not_as_expected())?;
+    let Some(signed) = answer.get("signed") else {
+        return Err("PenguinSlicer's answer has no signature".to_owned());
+    };
+    let text = |name| signed.get(name)?.as_str().map(str::to_owned);
+    text("statement").zip(text("signature")).ok_or_else(not_as_expected)
 }
 
 /// Download the program to `new`; whether its size, its SHA-256 and its beginning are right.
-fn download(address: &str, current: &Current, new: &Path, limits: Limits) -> Result<bool, Reason> {
+fn download(address: &str, current: &Signed, new: &Path, limits: Limits) -> Result<bool, Reason> {
     let mut matches = false;
     twice(|| {
         let _ = std::fs::remove_file(new);
@@ -593,41 +585,16 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn what_is_served_now_is_read_only_in_its_own_form() {
-        let right = json!({"code": "0123456789ab", "built": "2026-12-23T16:00:00Z", "later": 1,
-                           "files": {SYSTEM: {"size": 5, "sha256": "a".repeat(64)}}});
-        let read = |value: &Value| read_current(value.to_string().as_bytes());
-        assert_eq!(
-            read(&right),
-            Some(Current { code: "0123456789ab".to_owned(), size: 5, sha256: "a".repeat(64) })
-        );
-        let changes = [
-            ("/code", json!("0123456789AB")),
-            ("/code", json!(7)),
-            ("/files", json!({})),
-            (&format!("/files/{SYSTEM}/size"), json!(0)),
-            (&format!("/files/{SYSTEM}/size"), json!(MAX_PROGRAM + 1)),
-            (&format!("/files/{SYSTEM}/size"), json!("5")),
-            (&format!("/files/{SYSTEM}/sha256"), json!("a".repeat(63))),
-        ];
-        for (at, value) in changes {
-            let mut wrong = right.clone();
-            *wrong.pointer_mut(at).unwrap() = value;
-            assert_eq!(read(&wrong), None, "{wrong}");
+    fn only_the_signed_part_of_the_answer_is_read() {
+        let read = |answer: Value| read_current(answer.to_string().as_bytes());
+        let signed = json!({"statement": "s", "signature": "g"});
+        assert_eq!(read(json!({"code": 7, "signed": signed})), Ok(("s".to_owned(), "g".to_owned())));
+        let unsigned = read(json!({"code": "0123456789ab"})).unwrap_err();
+        assert_eq!(unsigned, "PenguinSlicer's answer has no signature");
+        for other in [json!({"signed": "s"}), json!({"signed": {"statement": "s", "signature": 7}})] {
+            assert_eq!(read(other), Err(not_as_expected()));
         }
-        assert_eq!(read_current(b"<!doctype html><title>Sign in</title>"), None);
-
-        // GitHub had no Mac free: that system's program is of an earlier connector version.
-        let mut without = right.clone();
-        without["files"] = json!({"another": {"size": 9, "sha256": "b".repeat(64)}});
-        without["earlier"] = json!({SYSTEM: {"code": "ba9876543210", "built": "2026-12-20T16:00:00Z",
-                                             "files": right["files"]}});
-        assert_eq!(
-            read(&without).unwrap(),
-            Current { code: "ba9876543210".to_owned(), ..read(&right).unwrap() }
-        );
-        without["earlier"][SYSTEM]["code"] = json!(7);
-        assert_eq!(read(&without), None);
+        assert_eq!(read_current(b"<!doctype html><title>Sign in</title>"), Err(not_as_expected()));
     }
 
     #[test]

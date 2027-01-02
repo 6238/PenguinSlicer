@@ -117,3 +117,30 @@ jobs:
           path: connector-version/
           if-no-files-found: error
           retention-days: 90
+
+  # GitHub's own word that this file, on main, made the statement that the owner signs. The only job that
+  # may write anything, and it writes that alone. It runs no script of the repository.
+  attest:
+    needs: pack
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # A build asked for by hand may name any commit.
+      - run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: connector-version
+          path: connector-version
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: connector-version/version.json

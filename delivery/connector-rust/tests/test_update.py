@@ -6,8 +6,8 @@ import os
 import threading
 import unittest
 
-from programs import (RUNS, EXE, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, SYSTEM, THIRD, WINDOWS,
-                      ProgramCase, connector, stand_in)
+from programs import (BUILT, EXE, LATER, MAC, NAME, NOT_UPDATED, OTHER, OWN, RUN_TWICE, RUNS, SYSTEM, THIRD,
+                      WINDOWS, ProgramCase, connector, stand_in)
 
 CURRENT, FILE = "/connector/current", "/connector/" + SYSTEM
 #: Short waits for a server that stays silent.
@@ -59,13 +59,26 @@ class Update(ProgramCase):
         self.assertNotIn("made-up", said)
         self.assertEqual((folder(), self.server.asked), (before, [CURRENT]))
 
-    def test_an_earlier_release_of_before_the_trial_is_taken(self):
-        earlier = "2026-12-22T16:00:00Z"
-        self.serve(OTHER, stand_in(OTHER, earlier), earlier)
-        process = self.start(STAND_IN="knows no trial")
-        process.stdout.readline()
-        self.assertIn(f"stand-in {OTHER} runs", process.stdout.readline())
-        process.communicate("\n")
+    def test_one_without_a_good_signature_is_not_even_downloaded(self):
+        """What only the whole program shows: that the start asks for the signature, and goes on without
+        one. What a good one is, is in src/signed.rs."""
+        self.serve(OTHER, connector(OTHER))
+        self.server.key = "another"
+        _, said = self.run_it()
+        self.assert_kept(said, "signature in PenguinSlicer's answer is not valid")
+        self.server.answers[CURRENT] = lambda request: request.answer(
+            json.dumps({"code": OTHER, "built": LATER, "files": {}}).encode())
+        _, said = self.run_it()
+        self.assert_kept(said, "answer has no signature")
+        self.assertEqual(self.server.asked, [CURRENT, CURRENT])
+
+    def test_one_built_earlier_is_not_taken(self):
+        for built in (BUILT, "2026-12-22T16:00:00Z"):
+            self.serve(OTHER, connector(OTHER, built), built)
+            _, said = self.run_it()
+            self.assertNotIn(NOT_UPDATED, said)
+            self.assertEqual(self.program.read_bytes(), self.installed)
+        self.assertEqual(self.server.asked, [CURRENT, CURRENT])
 
     def test_a_later_program_that_knows_no_trial_is_not_taken(self):
         self.serve(OTHER, stand_in())
