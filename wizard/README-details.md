@@ -2441,6 +2441,37 @@ the real chooser put back, a save in a filament's section after Put back based o
 of the eight screens at 320 px); the look list `look_configuration_3W4.py`; the joined
 `together/tests/test_browser_history.py`.
 
+### The Claude screen
+
+Built. `src/config/claude/claude-section.js` draws it, `claude-model.js` holds what it shows,
+`src/sentences/claude-sentences.js` its words, `src/css/claude.css` its style. The provider of
+`createClaudeSections` is registered last in `config/wiring.js` by `registerEach` and gives its one section
+`claude`, `apart`, only while the store's `claude` is true (`GET /api/me`'s). Its requests name no
+configuration (`group: null`).
+
+- `GET /api/claude` at opening, and every `FOLLOW_MS` (2 s) while a connection code is good. The code goes
+  at a connection whose id was not in the list when the code was asked for, or at its `good_until`. `close()`
+  ends the asking.
+- `POST /api/claude/code` with the browser's time zone. Its `429` is shown at once and not retried
+  (`retry.js`, `isQuietRetry`), since the wait is up to an hour.
+- `DELETE /api/claude/connections/<id>`, asked first in the row.
+- Copy selects the address and uses `document.execCommand('copy')`, which needs no permission inside
+  Onshape's page.
+
+`src/with-claude.js` puts "with Claude" beside a name whose object has `via` `claude`; each place that names a
+user calls it. Proved by `tests/claude-screen.test.js` and `tests/with-claude.test.js`; pictures by
+`tests_browser/look_configuration_claude.py`.
+
+### The plate engine
+
+Built. `wizard/engine/main.js` is a Node program the front server starts. It speaks
+[the plate engine's messages](../contracts/plate-engine.md) over its standard input and output and makes the
+page's own objects for each call (`opening.js`) on seams of its own (`seams/`): a transport that hands each
+request to the front server, a clock, a storage that holds the call's plate. `seams/no-network.js` takes the
+network away. Geometry, drawing and the reading of files run on `geometry-pool.js`'s threads. Each tool is
+described where it is written, in `tools/*.js`, listed by `tools/index.js`. Its tests are `tests/engine/`, run by
+`make -C wizard test`.
+
 ## The printers list and which printer a plate is for
 
 ### The printers list
@@ -7858,6 +7889,11 @@ each list as that of the configuration it asked for.
     Believed: the help overlay and its new tab inside real Onshape's panel; the help lines show
     its first use there ([the plan's entry](../docs/plans/penguin-slicer-plan.md#the-help-overlay-inside-real-onshapes-panel)).
     Firefox untested, as for the rest of the wizard.
+
+### Claude prints
+
+Built Sat 2027-01-02 against the fake front servers, not yet shipped
+([The Claude screen](#the-claude-screen), [The plate engine](#the-plate-engine)).
 
 ## Where this guide departs from the mockup's decisions
 

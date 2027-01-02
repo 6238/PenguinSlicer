@@ -518,6 +518,14 @@ The printer messages each printer sends are counted against the day's ceiling fo
 printer, so one busy printer never silences the others
 ([Connector telemetry](#connector-telemetry)).
 
+### A send made through Claude
+
+A user who has connected Claude can have it send, follow and stop a print
+([the design](../docs/specs/2027-01-01-claude-prints-design.md)). To the relay it is that user's request, with
+every check the same. The relay keeps one word more, that it came through Claude, beside the sender, beside who
+stopped a print and beside who answered a printer's warning, and gives it back with them, so that everyone who
+sees the print sees it. A printer connector is told nothing of it.
+
 ## Which printers are supported
 
 Every single-nozzle Bambu Lab model PenguinSlicer slices for may be sent to, but only one has

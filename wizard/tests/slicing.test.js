@@ -772,8 +772,6 @@ test('the wizard\'s set of the service\'s codes is the contract\'s, every one of
     const cells = row.split('|').map((c) => c.trim());
     if (cells.length > 2 && cells[2].startsWith('The service\'s')) for (const [, code] of cells[1].matchAll(/`([a-z]+\.[a-z_]+)`/g)) service.add(code);
   }
-  // answered to Claude, never to the page
-  service.delete('claude.unexpected');
   // printer delivery's one failure of the service is named in prose, not in a table; and
   // slice.part_missing is the service's without its list of parts
   assert.match(section, /except `delivery\.request_too_large`, a failure\s+of\s+the service/);

@@ -18,6 +18,8 @@ def test_a_call_is_answered_and_a_stop_answers_what_waits_and_ends_the_engine(tm
     monkeypatch.setattr(app_module, "ENGINE_MAIN", Path(__file__).with_name("engine_standin.py"))
     # The slice waited for has not moved on, whatever the clock does.
     monkeypatch.setattr(claude_calls.Calls, "_slice_moved", lambda *_args: False)
+    # and a call is held for it without end, so that what ends the hold is what the test does
+    monkeypatch.setattr(claude_calls, "HOLD_S", 1e9)
     clock = FakeClock()
     with running_server(tmp_path, clock, monkeypatch, PENGUIN_CLAUDE_USERS="person-a",
                         PENGUIN_ENGINE=sys.executable) as (port, app, stop, lines):
@@ -35,15 +37,22 @@ def test_a_call_is_answered_and_a_stop_answers_what_waits_and_ends_the_engine(tm
             {"Content-Length": str(claude_files.MAX_BYTES + 1)}, None)
         assert status == 413 and b"claude.no_upload" in body
 
-        # Claude never reads the answer of a call, and the front server goes on
-        held, real = threading.Semaphore(0), claude_calls.Calls._hold
+        # Claude leaves while its call waits for a slice: the call is held no longer
+        held, left, real = threading.Semaphore(0), threading.Event(), claude_calls.Calls._hold
 
         def hold(self, call, done):
             held.release()
-            return real(self, call, done)
+            assert not call.gone()
+            try:
+                return real(self, call, done)
+            finally:
+                if call.gone():
+                    left.set()
 
         monkeypatch.setattr(claude_calls.Calls, "_hold", hold)
         claude.leave("tools/call", {"name": "wait", "arguments": {}}, held.acquire)
+        while not left.wait(0.01):
+            clock.advance(0.01)
 
         came = []
         waits = threading.Thread(target=lambda: came.append(claude.call("wait")))
