@@ -9,8 +9,9 @@ import urllib.request
 import pytest
 
 from fakes import FakeGitHub, built_at, connector_files, sized, zipped
-from penguin_deploy import github, web
-from penguin_deploy.github import GitHub, GitHubError, Gone, NotAccepted, accepted_files, refusal
+from penguin_deploy import config, github, web
+from penguin_deploy.github import (FILES, GitHub, GitHubError, Gone, NotAccepted, accepted_files,
+                                   refusal)
 
 COMMIT, OTHER, LATER = "a" * 40, "b" * 40, "c" * 40
 CODE, OTHER_CODE = "0123456789ab", "ba9876543210"
@@ -64,6 +65,9 @@ def test_a_commit_not_on_main_is_refused_whatever_its_run_says():
 def test_the_whole_connector_version_is_accepted():
     files = connector_files(CODE, COMMIT)
     assert accepted_files(zipped(files), CODE, built_at(COMMIT), COMMIT) == files
+    # Its files have the contract's names.
+    example = config.REPOSITORY / "contracts/examples/connector-relay/connector-version.json"
+    assert set(json.loads(example.read_bytes())["files"]) == set(FILES)
 
 
 def changed(name, data, *, report=True):

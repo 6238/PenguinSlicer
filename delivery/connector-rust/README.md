@@ -169,8 +169,10 @@ connector that was off meanwhile knows the old key alone; whoever runs it downlo
   says itself it was built later ([the update while it runs](#the-update-while-it-runs)), so no chain of updates comes back to where it was.
 - **These never change their form,** since programs already downloaded read them: what `version` and
   [the trial](../../contracts/connector-relay.md#a-connector-version) print; the answer of
-  `/connector/current`; and the download addresses. That answer names a system whose program could not be built this
-  time under `earlier`, with the code of its own that it is of, and the update takes it from there.
+  `/connector/current`; and the download addresses. Each file has one name there, in the statement and in the build
+  (`signed.rs`, `FILE`); the front server alone keeps the former one of `windows.exe`, for the programs that
+  [ask for it](../../contracts/wizard-front-server.md#the-former-name-of-windowsexe). That answer names a system
+  whose program could not be built this time under `earlier`, with the code of its own that it is of, and the update takes it from there.
 - **A file is never written over.** The old program is renamed aside, and removed at the start
   after.
 - **Every form of the settings a connector version wrote stays readable.** `tests/fixtures/settings/` holds each

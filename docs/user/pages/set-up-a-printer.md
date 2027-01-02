@@ -141,7 +141,7 @@ nothing else to install.
 2. Copy these two lines. The first downloads the printer connector, and the second starts it:
 
    ```
-   irm https://penguinslicer.popcornpenguins.com/connector/windows -OutFile penguinslicer-connector.exe
+   irm https://penguinslicer.popcornpenguins.com/connector/windows.exe -OutFile penguinslicer-connector.exe
    .\penguinslicer-connector.exe
    ```
 

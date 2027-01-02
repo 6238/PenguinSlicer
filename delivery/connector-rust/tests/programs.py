@@ -22,7 +22,7 @@ from pathlib import Path
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 EXE = ".exe" if WINDOWS else ""
-#: This system's name in the download addresses.
+#: This system's name in the header that says which program each system is served.
 SYSTEM = "windows" if WINDOWS else "mac" if MAC else "linux"
 NAME = "penguinslicer-connector" + EXE
 STAMP = b"penguinslicer-connector code "
@@ -30,8 +30,9 @@ OWN, OTHER, THIRD = "0123456789ab", "ba9876543210", "aaaabbbbcccc"
 BUILT = "2026-12-23T16:00:00Z"
 #: When every other code was built, unless a test says otherwise.
 LATER = "2026-12-24T16:00:00Z"
-#: This system's file in a signed statement.
+#: This system's file, in a signed statement and in its download address.
 FILE = "windows.exe" if WINDOWS else SYSTEM
+DOWNLOAD = "/connector/" + FILE
 #: No wait of a program for the network, a printer or another program has a limit here, but the short ones
 #: a test gives where it is the limit that must pass (src/limits.rs): a busy computer decides no test. Nor
 #: has a wait of a test's own: tests/run.py ends one that is stuck.
@@ -138,7 +139,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return self.answer(b"not found", 404)
         if self.path == "/connector/current":
             return self.answer(json.dumps(server.current()).encode())
-        if self.path == "/connector/" + SYSTEM:
+        if self.path == DOWNLOAD:
             return self.answer(server.program)
         return self.answer(b"not found", 404)
 
