@@ -187,7 +187,7 @@ chmod +x ~/sign-connector.sh
 `-E` is needed: without it minisign 2.0.1 makes a key of another kind, which the printer connector cannot check.
 The line `tail` prints, which begins `RW`, is the public key. It goes into
 `delivery/connector-rust/public-keys.txt`, and no connector version can be built for release before it is there.
-The key file and its password have no copy anywhere else: keep both where they will not be lost
+Keep a backup of the key file, and the password, where neither will be lost: nobody else has them
 ([changing the key](../delivery/connector-rust/README.md#the-signature-of-an-update)).
 
 Its test (`tests/test_sign_connector.py`) has stand-ins for minisign, `gh`, `curl` and macOS's `date`. On Sat
