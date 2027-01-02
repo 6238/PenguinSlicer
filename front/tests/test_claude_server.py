@@ -35,22 +35,15 @@ def test_a_call_is_answered_and_a_stop_answers_what_waits_and_ends_the_engine(tm
             {"Content-Length": str(claude_files.MAX_BYTES + 1)}, None)
         assert status == 413 and b"claude.no_upload" in body
 
-        # Claude gone while its call waits: the web server says so, and the call ends
-        gone = threading.Event()
-        real = claude_calls.Calls._hold
-        held = threading.Semaphore(0)
+        # Claude never reads the answer of a call, and the front server goes on
+        held, real = threading.Semaphore(0), claude_calls.Calls._hold
 
         def hold(self, call, done):
             held.release()
-            result = real(self, call, done)
-            if call.gone():
-                gone.set()
-            return result
+            return real(self, call, done)
 
         monkeypatch.setattr(claude_calls.Calls, "_hold", hold)
-        leave_while_it_waits(claude, port, held)
-        while not gone.wait(0.01):
-            clock.advance(0.01)
+        claude.leave("tools/call", {"name": "wait", "arguments": {}}, held.acquire)
 
         came = []
         waits = threading.Thread(target=lambda: came.append(claude.call("wait")))
@@ -63,21 +56,3 @@ def test_a_call_is_answered_and_a_stop_answers_what_waits_and_ends_the_engine(tm
     assert ("claude_engine", "started") in events
     assert "stop_background_cut" not in [event for event, _what in events]
 
-
-def leave_while_it_waits(claude, port, held):
-    """Make a call and close the connection while it is being answered."""
-    import socket
-
-    sent = []
-    claude.send = lambda method, url, headers, body: sent.append((headers, body)) or (500, {}, b"{}")
-    try:
-        claude.ask("tools/call", {"name": "wait", "arguments": {}})
-    except Exception:
-        pass
-    claude.send = over_http
-    [(headers, body)] = sent
-    with socket.create_connection(("127.0.0.1", port)) as connection:
-        head = "".join(f"{name}: {value}\r\n" for name, value in headers.items())
-        connection.sendall(f"POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\n{head}"
-                           f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
-        held.acquire()

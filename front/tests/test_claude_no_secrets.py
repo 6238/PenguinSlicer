@@ -12,7 +12,7 @@ from claude_helpers import (ANNA, BEN, answer_of, ask_tokens, browser, claude_fr
 from penguin_front import claude_signin, claude_tokens, sentry
 from penguin_front.buckets import FolderBucket
 from penguin_front.claude_users import add_connection
-from penguin_front.log import Log
+from penguin_front.log import Log, held_here
 from penguin_front.reduced_log import Record
 from sentry_helpers import kept_lines, routed
 
@@ -65,6 +65,14 @@ def test_nor_does_a_failure_that_quotes_what_was_sent(signing, sentry_sent, monk
     written = json.dumps([kept_lines(log), sentry_sent]) + log.stdout.getvalue()
     assert written.count("planted by the test") >= 3
     assert [one for one in (code, *sent.values()) if one in written] == []
+
+
+def test_what_a_request_held_is_let_go_when_it_ends(signing):
+    # With no relay as with one: the next request of the thread is another person's.
+    app, _log = signing
+    first = exchange(app, answer_of(type_code(app, new_code(browser(app, ANNA))))["code"])
+    renew(app, first.get_json()["refresh_token"])
+    assert context_of(app)["relay"] is None and held_here() == []
 
 
 def test_a_program_not_known_is_one_error_in_sentry(signing, sentry_sent):
