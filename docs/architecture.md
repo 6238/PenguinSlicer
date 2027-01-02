@@ -1052,7 +1052,7 @@ repository, a bucket, a log line, Sentry or a page.
 
 The key that signs the printer connector's updates is none of these: it is a file on the owner's own
 computer, protected by a password, and no service, agent or build holds it. A printer connector installs only
-what it signed, so nobody who holds the six secrets can change the program on a user's computer that way
+updates signed with it
 ([signing an update](specs/2026-12-22-rust-connector-design.md#signing-an-update)).
 
 Without the first or the fourth (or the Onshape app's client identifier), the hosted front
