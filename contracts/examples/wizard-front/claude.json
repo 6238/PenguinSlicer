@@ -1,0 +1,23 @@
+{
+  "address": "https://penguinslicer.popcornpenguins.com/mcp",
+  "code": null,
+  "connections": [
+    {
+      "id": "cc_4t9k2m7x1c5v8b3n",
+      "client": "claude_code",
+      "made_at": "2027-01-02T16:02:11Z",
+      "last_used_at": "2027-01-02T18:40:52Z",
+      "ended": null
+    },
+    {
+      "id": "cc_8n1q5w3e7r2t6y4u",
+      "client": "claude",
+      "made_at": "2026-12-30T20:15:30Z",
+      "last_used_at": "2027-01-01T05:10:04Z",
+      "ended": {
+        "at": "2027-01-01T06:31:00Z",
+        "why": "reused"
+      }
+    }
+  ]
+}
