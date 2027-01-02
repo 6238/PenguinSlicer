@@ -6,32 +6,32 @@ name: Connector
 run-name: Connector ${{ github.sha }}
 
 on:
-  # The Rust connector's folder, and every file outside it that its tests read or run.
+  # The printer connector's folder, and every file outside it that its tests read or run.
   push:
     branches: [main]
     paths:
       - "delivery/connector-rust/**"
       - ".github/workflows/connector.yml"
-      - "delivery/connector/**"
       - "delivery/relay/**"
       - "delivery/simulator/**"
       - "delivery/tests/**"
       - "delivery/together/**"
       - "delivery/pyproject.toml"
       - "delivery/uv.lock"
+      - "contracts/connector-relay.md"
       - "contracts/examples/connector-relay/**"
       - "test_support/**"
   pull_request:
     paths:
       - "delivery/connector-rust/**"
       - ".github/workflows/connector.yml"
-      - "delivery/connector/**"
       - "delivery/relay/**"
       - "delivery/simulator/**"
       - "delivery/tests/**"
       - "delivery/together/**"
       - "delivery/pyproject.toml"
       - "delivery/uv.lock"
+      - "contracts/connector-relay.md"
       - "contracts/examples/connector-relay/**"
       - "test_support/**"
   # It names no commit: a run builds the commit it runs at, by that commit's own workflow. GitHub's

@@ -1,5 +1,5 @@
-"""The log's report `connectors`: which printer connectors are the Rust one and which the Python
-one, by the `runtime` of each one's newest telemetry line."""
+"""The log's report `connectors`: each printer connector that sent telemetry, told by its newest
+line."""
 
 import io
 import json
@@ -38,18 +38,18 @@ def run(folder, *lines):
 
 def test_each_printer_connector_is_told_by_its_newest_line(tmp_path):
     assert run(tmp_path / "log",
-               line("16:00:00", "c1", "CPython 3.12.3"),
+               line("16:00:00", "c1", "Rust 1.91.0"),
                line("16:20:00", "c1", "Rust 1.92.0", code_of="ba9876543210"),
-               line("16:10:00", "c2", "CPython 3.13.1", os="Windows", os_version="",
+               line("16:10:00", "c2", "a runtime of before", os="Windows", os_version="",
                     code_of=None),
                # Anyone can send a report with no token.
                line("16:30:00", "c3", "Rust 1.92.0", verified=False),
                {"time": "2026-12-23T16:40:00Z", "component": "front", "event": "start"}) == [
-        "c1: Rust, last heard Wed 12-23 08:20:00.000 PT; Rust 1.92.0, code ba9876543210, "
+        "c1: last heard Wed 12-23 08:20:00.000 PT; Rust 1.92.0, code ba9876543210, "
         "on macOS 15.2 arm64; Onshape group g1",
-        "c2: Python, last heard Wed 12-23 08:10:00.000 PT; CPython 3.13.1, code not known, "
+        "c2: last heard Wed 12-23 08:10:00.000 PT; a runtime of before, code not known, "
         "on Windows arm64; Onshape group g1",
-        "2 printer connectors: 1 Rust, 1 Python"]
+        "2 printer connectors"]
 
 
 def test_no_printer_connector_is_said(tmp_path):

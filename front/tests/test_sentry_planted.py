@@ -134,8 +134,7 @@ def _sent_everywhere(tmp_path, clock, sent, lines, *, replacing=True, dropping=T
                  kind=PLANTED["the part name"], message=BACKGROUND_TEXT,
                  doing=BACKGROUND_TEXT,
                  **{**NEVER_AS_FIELDS, "where": PLANTED["the part name"]},
-                 trace=" > ".join(["PLANTED-PART-7f3a:run:12",
-                                   "penguin_delivery_connector.sync:Bracket7f3a:3"]))
+                 trace="PLANTED-PART-7f3a:12")
     return json.dumps([sent, lines])
 
 

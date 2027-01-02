@@ -498,7 +498,7 @@ class _Key:
     printer messages refused, not yet written in a line."""
 
     __slots__ = ('boot', 'taken', 'printed', 'used_at', 'unknown', 'unknown_line_at',
-                 'refused', 'refused_line_at', 'connector', 'runtime')
+                 'refused', 'refused_line_at', 'connector')
 
     def __init__(self, connector, boot, now):
         self.connector = connector
@@ -510,7 +510,6 @@ class _Key:
         self.unknown_line_at = None
         self.refused = 0
         self.refused_line_at = None
-        self.runtime = None
 
 
 class Intake:
@@ -633,12 +632,6 @@ class Intake:
             key = self._verified.get((group, connector))
             return key.boot if key is not None else None
 
-    def runtime_of(self, group, connector):
-        """The `platform.runtime` of the same request, or None."""
-        with self._lock:
-            key = self._verified.get((group, connector))
-            return key.runtime if key is not None else None
-
     # -- keys -------------------------------------------------------------------------------
 
     def _key(self, verified, connector, boot, address, now, group=None):
@@ -731,7 +724,6 @@ class Intake:
         self.roll(now)
         verified = group is not None
         key = self._key(verified, connector, boot, address, now, group)
-        key.runtime = head['runtime']
         through = self._take_reports(key, reports, head, group, address, verified)
         printed = None
         if printer_messages is not None:

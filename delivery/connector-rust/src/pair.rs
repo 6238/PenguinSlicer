@@ -1,4 +1,4 @@
-//! The command `pair`, from `__main__.py` (`cmd_pair`): a new pairing code, to type into PenguinSlicer. It
+//! The command `pair`: a new pairing code, to type into PenguinSlicer. It
 //! asks nothing and forgets no printer: the token goes, and `run` offers the code with the pairing of
 //! before, whose answer decides what stays.
 

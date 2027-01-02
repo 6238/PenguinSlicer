@@ -520,7 +520,7 @@ impl CheckPrinter for OnWire {
         result.unwrap_or_else(|| wrong(format!("no result of a check in {answer}")))
     }
 
-    /// The harness has no Prusa: its relay's tests are of the Python connector's printers.
+    /// The harness has no Prusa: its tests are of Bambu Lab's printers.
     fn check_prusa(&self, _: &Place, _: bool) -> PrusaCheck {
         wrong("the check of a Prusa is not on the wire")
     }

@@ -2,7 +2,7 @@
 
     .venv/bin/python tests/harness/recording.py        (in delivery/)
 
-records them again from the Python connector; the change of the wire, or of what a connector
+records them again from the connector `PENGUIN_TEST_CONNECTOR` names; the change of the wire, or of what a connector
 asks, that made this needed is then read in the diff. `play` plays one to a connector with no
 relay, no printer and no shop, and fails at the first line that differs. Each line of a file
 is one object:
@@ -30,7 +30,6 @@ if __name__ == '__main__':
     _tests = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     _delivery = os.path.dirname(_tests)
     sys.path[:0] = [_delivery, _tests, os.path.join(_delivery, 'relay', 'tests'),
-                    os.path.join(_delivery, 'connector', 'tests'),
                     os.path.join(os.path.dirname(_delivery), 'test_support')]
 
 from harness import wire
@@ -62,8 +61,6 @@ def _as_kept(message, home):
     def kept(value, key=None):
         if key in SAID_OF_ITSELF:
             return SAID_OF_ITSELF[key]
-        if key == 'X-PenguinSlicer-Abilities':
-            return value.replace('prusa_link,prusa_models,', '')     # the Rust connector's alone
         if isinstance(value, dict):
             return {name: kept(inner, name) for name, inner in value.items()}
         if isinstance(value, list):
@@ -165,7 +162,7 @@ def record(folder):
     def shop_in(name, **kwargs):
         home = folder / name
         home.mkdir()
-        shop = ProcessShop(home, start=wire.python_connector(), **kwargs)
+        shop = ProcessShop(home, **kwargs)
         shop.printer.print_seconds = 5
         return shop
 
@@ -212,13 +209,12 @@ def record(folder):
 
 def _settings_at_first(home):
     """The settings file as `ProcessShop` writes it for a connector never paired."""
-    from penguin_delivery_connector.config import ConnectorConfig, save_config
-
+    import settings_folder
     from link_faults import BASE
     from service_fakes import CONNECTOR
 
     path = str(home / 'first.toml')
-    save_config(ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR, path=path))
+    settings_folder.save(settings_folder.Settings(backend_url=BASE, connector_id=CONNECTOR), path)
     with open(path, encoding='utf-8') as fh:
         return fh.read()
 

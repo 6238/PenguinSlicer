@@ -290,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn chance_has_the_forms_of_the_python_connector() {
+    fn chance_has_its_forms() {
         let chance = SystemChance;
         for _ in 0..200 {
             assert!((0.0..1.0).contains(&chance.number()) && chance.below(3) < 3);

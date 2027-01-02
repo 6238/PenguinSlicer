@@ -12,25 +12,18 @@ ports the system chooses, with fresh folders.
   scenario the test names.
 - `SimulatedPrusa`: `python -m simulator.prusalink --scenario <name> --port 0 …`, a Prusa MK3S+ behind
   PrusaLink, held and read as `SimulatedPrinter` is. Its `address` is `127.0.0.1:<port>`.
-- `Connector`: `python -m penguin_delivery_connector pair --home <folder> --backend <front
-  server>`, which asks nothing, gives the pairing code it shows; then `run --home <folder>` is
+- `Connector`: the printer connector's executable, which `PENGUIN_TEST_PROGRAM` names (the
+  Makefile's `CONNECTOR`): a copy in a folder of its own. `pair --home <folder> --backend <front
+  server>` asks nothing and gives the pairing code it shows; then `run --home <folder>` is
   the connector itself, stopped by Ctrl-C (`SIGINT`) as a person stops it, and started again
   from the same folder. A printer is added to it from the page (`add_printer`), never by a
   command. Its screen is the process's output (`wait_for`, `screen`); every other line is in
   its log file.
-- `ProgramConnector`: the same with the Rust connector, whose executable `PENGUIN_TEST_PROGRAM`
-  names (`make -C together test CONNECTOR=<path>`): a copy in a folder of its own.
-  `connector_for` gives the one the run was asked for.
 - `DownloadedProgram`: the executable as a person gets it, downloaded from the running front
   server, which offers the version `connector_version` made of it.
-- `FetchedConnector`: the Python connector as a person gets it: `connector.py` downloaded from the
-  running front server and run with this machine's `uv`, which is told of no package index
-  and given the folder of wheels `make -C together install` filled, so that the connector's
-  code from the front server on loopback is the one thing it fetches over a network.
 
-Both run from printer delivery's environment (`make -C delivery install`), the fetched
-connector from the environment `uv` makes for it. Nothing here imports printer delivery's
-code.
+The simulated printers run from printer delivery's environment (`make -C delivery install`).
+Nothing here imports printer delivery's code.
 """
 
 import json
@@ -42,7 +35,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .paths import DELIVERY, ROOT, UNHURRIED
+from .paths import DELIVERY, ROOT
 from .processes import Running
 from .servers import _clean_environ, _each
 
@@ -59,17 +52,6 @@ STEP_S = 0.1
 #: typed. The relay's ten offers a minute from one address are raised for the run
 #: (joined.servers.FRONT_INTERVALS).
 OFFER_S = 0.2
-#: This machine's `uv`, which runs a downloaded `connector.py` (`$UV`, else `uv` on the path).
-UV = os.environ.get("UV") or "uv"
-#: The folder `make -C together install` fills with the wheels of the printer connector's
-#: pinned dependencies and of theirs (`connector-dependencies`). A test gives `uv` this folder
-#: as its only place to find packages, in place of the public package index
-#: (`UV_NO_INDEX`, `UV_FIND_LINKS`), so the one thing it fetches over a network is the
-#: connector's code, from the front server on loopback.
-CONNECTOR_WHEELS = ROOT / "together" / ".connector-wheels"
-#: The interpreter `uv` runs the file with: the joined suite's own, the one the wheels were
-#: made for, and never one `uv` would download.
-UV_PYTHON = ROOT / "together" / ".venv" / "bin" / "python"
 #: The connector's other rhythms, shortened for the run so that no test waits on real time
 #: (delivery/README-details.md, "Running the connector"): its look at the printer and at the
 #: relay's answers (`--tick-seconds`, 1 s by default); its sync while it takes a delivery job
@@ -204,8 +186,7 @@ class SimulatedPrinter:
 
 
 class SimulatedPrusa(SimulatedPrinter):
-    """The simulated PrusaLink of a model of Prusa (delivery/simulator/prusalink.py). Only the Rust
-    connector talks to it."""
+    """The simulated PrusaLink of a model of Prusa (delivery/simulator/prusalink.py)."""
 
     port = 0
 
@@ -235,9 +216,19 @@ class SimulatedPrusa(SimulatedPrinter):
         return self.address, self.username, self.password
 
 
+#: The printer connector's executable, built for this machine: the one of
+#: `make -C delivery/connector-rust for-joined`, which can be told to have no limit of real time. The
+#: file that users get cannot, so its limits would measure the machine.
+PROGRAM = os.environ.get("PENGUIN_TEST_PROGRAM")
+#: What takes the limits out of it (`delivery/connector-rust/src/limits.rs`).
+NO_LIMITS = {"PENGUIN_CONNECTOR_LIMITS": "off"}
+
+
 class Connector:
-    #: What its processes find in their environment beside this run's own.
-    ENVIRON = {}
+    """The printer connector's executable. It runs from a copy, since it may put a newer one in its
+    own place."""
+
+    ENVIRON = NO_LIMITS
 
     def __init__(self, folder, front_url, printer):
         self.home = Path(folder)
@@ -248,10 +239,20 @@ class Connector:
         self.previous = []
         self.starts = 0
         self.code = None
+        assert all(name.encode() in Path(PROGRAM).read_bytes() for name in NO_LIMITS), \
+            f"{PROGRAM} keeps its limits of time: build it with make -C delivery/connector-rust for-joined"
+        self.program = self._place()
+        self.program.parent.mkdir(exist_ok=True)
+        self.put()
+
+    def _place(self):
+        return self.home.parent / "program" / "penguinslicer-connector"
+
+    def put(self):
+        shutil.copy(PROGRAM, self.program)
 
     def _command(self, *args):
-        return [str(a) for a in (DELIVERY_PYTHON, UNHURRIED, "penguin_delivery_connector", *args,
-                                 "--home", self.home)]
+        return [str(a) for a in (self.program, *args, "--home", self.home)]
 
     def try_pair(self):
         """`pair`, which asks nothing: the finished process, its screen in `pair.log`."""
@@ -312,44 +313,6 @@ class Connector:
             running.close()
 
 
-#: The Rust connector's executable, built for this machine, when the run is to use it: the one of
-#: `make -C delivery/connector-rust for-joined`, which can be told to have no limit of real time. The
-#: file that users get cannot, so its limits would measure the machine.
-PROGRAM = os.environ.get("PENGUIN_TEST_PROGRAM")
-#: What takes the limits out of it (`delivery/connector-rust/src/limits.rs`), as unhurried.py does
-#: for the Python connector.
-NO_LIMITS = {"PENGUIN_CONNECTOR_LIMITS": "off"}
-
-
-class ProgramConnector(Connector):
-    """The Rust connector's executable. It runs from a copy, since it may put a newer one in its
-    own place."""
-
-    ENVIRON = NO_LIMITS
-
-    def __init__(self, folder, front_url, printer):
-        super().__init__(folder, front_url, printer)
-        assert all(name.encode() in Path(PROGRAM).read_bytes() for name in NO_LIMITS), \
-            f"{PROGRAM} keeps its limits of time: build it with make -C delivery/connector-rust for-joined"
-        self.program = self._place()
-        self.program.parent.mkdir(exist_ok=True)
-        self.put()
-
-    def _place(self):
-        return self.home.parent / "program" / "penguinslicer-connector"
-
-    def put(self):
-        shutil.copy(PROGRAM, self.program)
-
-    def _command(self, *args):
-        return [str(a) for a in (self.program, *args, "--home", self.home)]
-
-
-def connector_for(folder, front_url, printer):
-    """The connector the run was asked for."""
-    return (ProgramConnector if PROGRAM else Connector)(folder, front_url, printer)
-
-
 #: Before a program's code id (`delivery/connector-rust/src/version.rs`).
 STAMP = b"penguinslicer-connector code "
 
@@ -395,7 +358,7 @@ def signed(statement):
     return json.loads(done.stdout)
 
 
-class DownloadedProgram(ProgramConnector):
+class DownloadedProgram(Connector):
     """The executable downloaded from the front server, its settings folder beside it."""
 
     def __init__(self, folder, front, printer):
@@ -421,86 +384,3 @@ class DownloadedProgram(ProgramConnector):
 
     def _command(self, *args):
         return [str(a) for a in (self.program, *args)]
-
-
-class FetchedConnector(Connector):
-    """The printer connector as a person gets it: `connector.py` downloaded from the running
-    front server with no sign-in, into a folder of its own, and started with `uv run`, which
-    fetches its code from that front server at each start. Its settings folder is the one
-    beside the file, `printer-connector`; the address is the one the file names, so no
-    command gives either.
-
-    `uv` is this machine's, and reaches nothing but loopback: it is told of no package index
-    (`UV_NO_INDEX`), so the connector's pinned dependencies come from the folder of wheels
-    that `make -C together install` filled (`CONNECTOR_WHEELS`), its cache is a fresh folder
-    of the test's, and the interpreter is the joined suite's own, never one downloaded."""
-
-    #: The settings folder `connector.py` keeps beside itself.
-    SETTINGS = "printer-connector"
-
-    def __init__(self, folder, front, printer):
-        self.folder = Path(folder)
-        self.folder.mkdir(parents=True, exist_ok=True)
-        self.front = front
-        self.script = self.folder / "connector.py"
-        assert list(CONNECTOR_WHEELS.glob("*.whl")), (
-            f"{CONNECTOR_WHEELS} holds no wheel: run `make -C together install`, which fills "
-            "it with the printer connector's dependencies")
-        env = {k: v for k, v in _clean_environ({}).items()
-               if not k.startswith("UV_") and k != "VIRTUAL_ENV"}
-        env.update({"UV_NO_INDEX": "1", "UV_FIND_LINKS": str(CONNECTOR_WHEELS),
-                    "UV_CACHE_DIR": str(self.folder.parent / "uv-cache"),
-                    "UV_PYTHON": str(UV_PYTHON), "UV_PYTHON_DOWNLOADS": "never",
-                    "UV_NO_CONFIG": "1"})
-        self.env = env
-        super().__init__(self.folder / self.SETTINGS, front.url, printer)
-
-    def download(self):
-        """GET `/connector.py` with no cookie; the file written beside its settings folder."""
-        import httpx
-
-        with httpx.Client(trust_env=False, timeout=None) as client:
-            answer = client.get(f"{self.front.url}/connector.py")
-        assert answer.status_code == 200, (answer.status_code, answer.text)
-        # The file as served, but for its 10 s limit on `uv`'s fetch: past it a slow machine would run
-        # the copy on the computer, as it should for a front server that cannot be reached.
-        limit = b'"UV_HTTP_TIMEOUT": "10"'
-        assert answer.content.count(limit) == 1, "connector.py's limit on its fetch is written another way"
-        self.script.write_bytes(answer.content.replace(limit, b'"UV_HTTP_TIMEOUT": "1000000"'))
-        return answer
-
-    def _command(self, *args):
-        return [UV, "run", "--quiet", str(self.script), *(str(a) for a in args)]
-
-    def command(self, *args):
-        """One command of the file, as `uv run connector.py <args>`: the finished process."""
-        return subprocess.run(self._command(*args), capture_output=True, text=True,
-                              cwd=self.folder, env=self.env,
-                              stdin=subprocess.DEVNULL)
-
-    def try_pair(self):
-        done = subprocess.run(self._command("pair"), capture_output=True, text=True,
-                              cwd=self.folder, env=self.env,
-                              stdin=subprocess.DEVNULL)
-        (self.folder / "pair.log").write_text(done.stdout + done.stderr)
-        return done
-
-    def start(self, offer_s=OFFER_S):
-        """`uv run connector.py run`, with the run's shorter rhythms, as `Connector.start`."""
-        self.starts += 1
-        self.running = Running(f"connector-{self.starts}",
-                               self._command("run", "--pairing-offer-seconds", offer_s,
-                                             *CONNECTOR_INTERVALS),
-                               cwd=self.folder, env=self.env,
-                               log_path=self.folder / "screen.log")
-        return self
-
-    def stop(self):
-        """Ctrl-C, as a person stops it at a terminal: to `uv` and the connector it runs."""
-        try:
-            os.killpg(self.running.pid, signal.SIGINT)
-        except ProcessLookupError:
-            pass
-        code = self.running.wait_for_exit()
-        self.previous.append(self.running)
-        return code

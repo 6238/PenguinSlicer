@@ -104,8 +104,6 @@ class Settings:
     #: Whether the relay tells a connector to send the printer's messages and takes those it
     #: sends (PENGUIN_PRINTER_MESSAGES, `on` or `off`, unset meaning on).
     printer_messages: bool = True
-    #: The printer connector's folder, packed at start when a relay runs.
-    connector_dir: Path = CHECKOUT / "delivery" / "connector"
     #: The folder of the connector version served, which may hold none (connector_versions.py).
     connector_version_dir: Path = CHECKOUT / "front" / "connector-version"
     #: The public keys one of which signs a connector version (connector_signing.py), the ones built into
@@ -264,8 +262,6 @@ class Settings:
             relay_key=relay_key,
             relay_key_previous=relay_key_previous,
             printer_messages=_on_or_off(env, "PENGUIN_PRINTER_MESSAGES"),
-            connector_dir=_folder(env, "PENGUIN_CONNECTOR_DIR",
-                                  CHECKOUT / "delivery" / "connector"),
             connector_version_dir=_folder(env, "PENGUIN_CONNECTOR_VERSION_DIR",
                                           CHECKOUT / "front" / "connector-version"),
             connector_keys_file=_folder(env, "PENGUIN_CONNECTOR_KEYS_FILE",

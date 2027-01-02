@@ -5,8 +5,7 @@ printer connector removed. Each test ends on the table's stated end (`World.sett
 
 import pytest
 
-from penguin_delivery_connector import config as cfg
-
+import settings_folder
 from harness import CONNECTOR_REMOVED, NOT_RECOGNISED
 from link_faults import BASE
 from orderings import SERIALS, World
@@ -165,8 +164,8 @@ def test_paired_again_after_the_state_bucket_lost_its_record(world):
 def test_paired_again_with_its_settings_file_lost(world):
     printer = world.added()
     world.connector.end()
-    cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
-                    path=world.config_path)
+    settings_folder.save(settings_folder.Settings(backend_url=BASE, connector_id=CONNECTOR),
+                    world.config_path)
     world.start_connector()
     world.connector_tick()
     assert world.tab.call('pair_connector', world.code, 'Shop').status == 201

@@ -7,9 +7,9 @@ import hashlib
 
 import pytest
 
-from penguin_delivery_connector import config as cfg
 from penguin_delivery_relay import SecretKeys
 
+import settings_folder
 from harness import TOKEN_REFUSED
 from no_abilities_connector import NoAbilitiesSession
 from service_fakes import SAM, Bench
@@ -40,7 +40,7 @@ def test_a_planned_replacement_renews_the_connectors_token_and_interrupts_nothin
     old_token = shop.token
     deployed(shop, SecretKeys(current=NEW_KEY, previous=old_key))
     shop.tick(5)                                  # a sync with the old token, answered
-    new_token = cfg.load_config(shop.config_path).token
+    new_token = settings_folder.load(shop.config_path).token
     assert new_token and new_token != old_token
     assert shop.relay_bench.log.events('previous_key_used')
     shop.tick(5)                                  # the first sync with the new one
@@ -78,7 +78,7 @@ def test_a_connector_that_lists_no_abilities_keeps_its_token_until_it_restarts(s
     shop.loop.end()
     shop.loop = shop.start_connector()
     shop.tick(5)
-    new_token = cfg.load_config(shop.config_path).token
+    new_token = settings_folder.load(shop.config_path).token
     assert new_token and new_token != old_token
     shop.tick(5)
     assert shop.relay.previous_key_connectors() == []
@@ -117,7 +117,7 @@ def test_after_an_emergency_replacement_the_connector_says_it_must_be_paired_aga
     assert said == [TOKEN_REFUSED]
     new_code = shop.lines('Pairing code:')[-1]
     assert 'NEWC-0DE1' in new_code
-    settings = cfg.load_config(shop.config_path)
+    settings = settings_folder.load(shop.config_path)
     assert settings.token == '' and [p.printer for p in settings.printers] == [shop.printer_id]
     # What the connector's screen says to do: type the new code. Pairing the same printer
     # connector again keeps its printers (rule 9: its record is `paired`).
@@ -129,4 +129,4 @@ def test_after_an_emergency_replacement_the_connector_says_it_must_be_paired_aga
     assert shop.printer_object()['state'] == 'free'
     assert shop.relay_bench.connector_record()['token_key'] == \
         hashlib.sha256(NEW_KEY).hexdigest()[:16]
-    assert [p.printer for p in cfg.load_config(shop.config_path).printers] == [shop.printer_id]
+    assert [p.printer for p in settings_folder.load(shop.config_path).printers] == [shop.printer_id]

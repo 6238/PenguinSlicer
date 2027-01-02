@@ -174,7 +174,7 @@ _CASES = [
      "record = {'daemon_id': 'c1'}\n", True),
     ("a test named with the old name", "delivery/tests/test_x.py",
      "def test_the_daemon_syncs():\n    pass\n", True),
-    ("a file named with the old name", "delivery/connector/daemon.py", "x = 1\n", True),
+    ("a file named with the old name", "delivery/relay/daemon.py", "x = 1\n", True),
     ("the old name capitalised in a document", "README.md", "The Daemon runs.\n", True),
     ("the old name beside Python's flag on one line", "delivery/y.py",
      "threading.Thread(daemon=True)  # the daemon's thread\n", True),

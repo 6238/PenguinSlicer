@@ -34,7 +34,6 @@ const SHOP = LIST.connectors.find((c) => c.name === 'Shop');
 const HOUSE = LIST.connectors.find((c) => c.name === "Alex's house");
 const AT = Date.parse('2026-12-29T17:30:00Z');
 const RESTART = '/docs/run-the-printer-connector#restart-it';
-const RUN = '/docs/run-the-printer-connector#start-it';
 const BAMBU_WORDS = /LAN Only|Developer Mode|access code|Bambu|WLAN|8883/i;
 
 // The list with some fields of its printer connector Shop changed.
@@ -141,7 +140,6 @@ test('each word of adds but yes: its text and link in place of the fields', () =
     ['restart', 'Windows', 'Shop cannot add a Prusa printer yet. Restart it on its computer: it then brings itself up to date.', RESTART],
     ['not_out', 'macOS', 'Shop cannot add a Prusa printer yet. The printer connector for a Mac that can add one is not out yet, so a restart does not help. Look here again later.', null],
     ['not_out', 'Linux', 'Shop cannot add a Prusa printer yet. The printer connector for a Linux computer that can add one is not out yet, so a restart does not help. Look here again later.', null],
-    ['other_program', 'Windows', 'Shop cannot add a Prusa printer. Download the printer connector again and run it in place of this one.', RUN],
     ['not_known', null, 'Shop cannot add a Prusa printer yet. Restart it on its computer. If this line is still here after that, the printer connector that can add one is not out yet for that computer.', null],
     ['a word of later', 'Windows', 'Shop cannot add a Prusa printer yet. Restart it on its computer. If this line is still here after that, the printer connector that can add one is not out yet for that computer.', null],
   ];
@@ -390,7 +388,6 @@ test('a printer connector put back to a program that cannot use a Prusa: Not con
   for (const [word, os, text, href] of [
     ['restart', 'Windows', 'Shop cannot use a Prusa printer yet. Restart it on its computer: it then brings itself up to date.', RESTART],
     ['not_out', 'macOS', 'Shop cannot use a Prusa printer yet. The printer connector for a Mac that can use one is not out yet, so a restart does not help. Look here again later.', undefined],
-    ['other_program', 'Windows', 'Shop cannot use a Prusa printer. Download the printer connector again and run it in place of this one.', RUN],
     ['not_known', null, 'Shop cannot use a Prusa printer yet. Restart it on its computer. If this line is still here after that, the printer connector that can use one is not out yet for that computer.', undefined],
   ]) {
     const printer = out('connector_lacks_kind', { connector_os: os }, shopIs({ adds: { prusa: word } }).connectors);

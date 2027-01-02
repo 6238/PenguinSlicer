@@ -71,7 +71,7 @@ minisign = { version = "0.11", optional = true }
 minisign-verify = "0.3"
 regex-lite = "0.1"
 serde = { version = "1", default-features = false, features = ["std"] }
-# An object keeps the order of its keys, as in Python: a message is sent as an H2S was seen to take it.
+# An object keeps the order of its keys: a message is sent as an H2S was seen to take it.
 # A float is read exactly, so the printer's messages are passed on as they came.
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.11"

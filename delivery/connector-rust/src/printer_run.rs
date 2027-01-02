@@ -1,11 +1,11 @@
-//! One printer of the connector's, from `run_loop.py`'s `PrinterRun`: its link, its delivery jobs one
+//! One printer of the connector's: its link, its delivery jobs one
 //! at a time on a runner of its own, what holds it after a start command, what the main loop sees of a
 //! print on it, its print stops and warning answers, and the files to remove from it. How one job goes
 //! is in `job.rs`. The sync, the pairing and the acknowledgements are the connector's (`run_loop.rs`).
 //!
 //! **The locks.** `state` is held for a few lines at a time and never while the printer, PenguinSlicer
 //! or a runner is called: in the test build each of those may run a pass of the main loop inside. What
-//! the Python connector keeps apart by holding a lock for longer is kept apart here by a mark that is
+//! must stay apart for longer is kept apart by a mark that is
 //! set with the lock held: `running` for a job, `cancelling` for the acknowledgement of one that never
 //! ran, `removing` for a file's removal. The order is this lock, then `RunLoop`'s own.
 
@@ -870,8 +870,8 @@ impl PrinterRun {
         let picture = self.picture();
         {
             let mut state = self.state();
-            // Python holds its lock from here through the removal, since a job's upload would share the
-            // printer's file connection. The mark does the same: a job offered meanwhile waits for it.
+            // A job's upload would share the printer's file connection, so a job offered during the
+            // removal waits for the mark to go.
             if !is_fresh(&picture)
                 || !file_removal::is_free(picture.state)
                 || state.hold.is_some()

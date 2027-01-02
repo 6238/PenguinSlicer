@@ -347,18 +347,16 @@ class RelayStartFailed(Exception):
 
 def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
     """The start line, and everything that runs beside the web server, started."""
-    served = ctx["connector_files"]
-    # With a relay, the code id and build time of the printer connector's code it serves, so
-    # that a connector's `connector_started` line can be held against them.
-    connector = {} if served is None else {"connector_code_of": served.code_of,
-                                           "connector_build_time": served.build_time,
-                                           "connector_version": served.version
-                                           and served.version.code}
-    if served is not None and served.version is not None and served.version.earlier:
+    versions = ctx["connector_versions"]
+    version = None if versions is None else versions.offered
+    # With a relay, the code id of the connector version it offers, so that a printer
+    # connector's `connector_started` line can be held against it.
+    connector = {} if versions is None else {"connector_version": version and version.code}
+    if version is not None and version.earlier:
         connector["connector_earlier"] = {system: program.code for system, program
-                                          in served.version.earlier.items()}
-    if served is not None and served.versions.waiting is not None:
-        connector["connector_waiting"] = served.versions.waiting.code
+                                          in version.earlier.items()}
+    if versions is not None and versions.waiting is not None:
+        connector["connector_waiting"] = versions.waiting.code
     log.write("start", version=app.extensions[EXTENSION]["version"], host=args.host,
               port=int(server.effective_port), threads=settings.threads,
               dev_identity=settings.dev_identity, **connector)

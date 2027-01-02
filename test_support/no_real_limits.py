@@ -14,7 +14,6 @@ def install():
     _http()
     _sentry()
     _sockets()
-    _paho()
     _delivery()
     _hypothesis()
 
@@ -73,37 +72,19 @@ def _sockets():
     socket.socket.settimeout = lambda self, seconds: real(self, None if seconds and seconds >= 1 else seconds)
 
 
-def _paho():
-    """The MQTT client waits until a message is out, and never drops a connection for a quiet
-    minute."""
-    try:
-        from paho.mqtt import client
-    except ImportError:
-        return
-    published = client.MQTTMessageInfo.wait_for_publish
-    client.MQTTMessageInfo.wait_for_publish = lambda self, timeout=None: published(self)
-    client.Client._check_keepalive = lambda self: None
-
-
 def _delivery():
-    """Printer delivery's own: the relay's thread at its stop, git read for the build time, and
-    the tools of its suites."""
+    """Printer delivery's own: the relay's thread at its stop, and the tools of its suites."""
     try:
-        from penguin_delivery_relay import connector_files, service
+        from penguin_delivery_relay import service
     except ImportError:
         return
     service.Relay.STOP_CEILING_S = None
-    connector_files.GIT_BOUND_S = None
     try:
-        from penguin_delivery_connector import debug_mode
         from simulator import printer
-        from together import __main__ as together
         from together import caller
     except ImportError:
         return
-    debug_mode.EXIT_S = debug_mode.ENDING_S = None
     printer.SimulatedPrinter.STOP_CEILING_S = printer.SimulatedPrinter.WAIT_S = None
-    together.STOP_CEILING = None
     caller.HEARTBEAT_S = None
 
 

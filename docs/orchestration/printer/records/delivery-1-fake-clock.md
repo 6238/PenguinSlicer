@@ -8,7 +8,7 @@ that put network events in an exact order, and a check that fails any test that 
 the wall clock. The source of the six is
 [the audit](../../guides/sleep-audit.md). What was built is described in the details file
 under [No test waits on the wall clock](../../../../delivery/README-details.md#no-test-waits-on-the-wall-clock)
-and [The fakes for threads and the network](../../../../delivery/README-details.md#the-fakes-for-threads-and-the-network),
+and [The fakes for threads and the network](../../../../delivery/README-details.md#no-test-waits-on-the-wall-clock),
 and in [the guide](../../../../delivery/README.md#no-test-waits-on-the-wall-clock).
 
 ## Decisions made

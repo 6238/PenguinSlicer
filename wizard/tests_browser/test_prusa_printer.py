@@ -47,11 +47,10 @@ def test_a_prusa_is_added_once_its_printer_connector_can(page, server):
     page.locator("#cfg-body .cfg-add", has_text="Add a printer to Shop").click()
     assert "Model" not in labels(w)
     page.select_option("#cfg-body select[aria-label='Kind of printer']", label="Prusa")
-    # the four texts, each as the list brings it, none with a field
+    # the three texts, each as the list brings it, none with a field
     for word, system, text, link in [
         ("restart", "Windows", "Restart it on its computer: it then brings itself up to date.", "How to restart the printer connector"),
         ("not_out", "macOS", "The printer connector for a Mac that can add one is not out yet", None),
-        ("other_program", "Windows", "Download the printer connector again and run it in place of this one.", "How to run it"),
         ("not_known", None, "If this line is still here after that, the printer connector that can add one is not out yet", None),
     ]:
         adds(server, "Shop", adds={"prusa": word}, connector_os=system)

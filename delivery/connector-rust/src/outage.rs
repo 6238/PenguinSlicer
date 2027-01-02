@@ -1,4 +1,4 @@
-//! An outage and its case, from `outage.py` (README-details.md, "A printer that cannot be connected to";
+//! An outage and its case (README-details.md, "A printer that cannot be connected to";
 //! contracts/connector-relay.md, "The outage's keys").
 //!
 //! An **outage** begins when the connection to the printer ends, or at the first failed try when there
@@ -605,7 +605,7 @@ mod tests {
         assert_eq!(report["last_try_took_s"], 5);
     }
 
-    /// The Python connector would judge the new reason by what was seen before it.
+    /// Judged by the probe under way, the new reason would be judged by what was seen before it.
     #[test]
     fn a_reason_that_comes_during_a_probe_waits_for_the_next() {
         let (_, outage) = outage(|_| {});
@@ -699,7 +699,6 @@ mod tests {
         assert!(outage.probe_due());
     }
 
-    /// The comparison with the Python connector found this one.
     #[test]
     fn a_probe_wished_for_in_an_outage_that_ended_is_not_made_in_the_next() {
         let (_, outage) = outage(|_| {});

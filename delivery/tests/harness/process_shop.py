@@ -13,21 +13,18 @@ there."""
 
 import shutil
 
-from penguin_delivery_connector import start_record
-from penguin_delivery_connector.config import ConnectorConfig, save_config
-
-import connector_fakes
+import fake_clocks
+import settings_folder
 from harness import wire
 from harness.connector import Connector, Messages, SettingsFile
 from link_faults import BASE, JOB_SLEEP_LIMIT_SECONDS, Shop
 from service_fakes import CONNECTOR
 
 #: The start rules' figures (README-details.md, "How a start is decided"), as every connector
-#: has them unless `seconds` says otherwise. test_harness.py holds the Python connector to them.
+#: has them unless `seconds` says otherwise.
 START_SLOW_SECONDS = 60.0
 START_SETTLE_SECONDS = 300.0
-#: Other figures the tests count from, the Python connector's held to them the same way: how
-#: often it syncs, at first and while the printer prints; and the age a report may have for a
+#: Other figures of the connector the tests count from: how often it syncs, at first and while the printer prints; and the age a report may have for a
 #: start, and for a warning answer.
 SYNC_INTERVAL = 5.0
 SYNC_PRINTING_SECONDS = 10.0
@@ -39,8 +36,7 @@ PRINTER_POLL_SECONDS = 5.0
 
 class ProcessShop(Shop):
     """`seconds` are the settings of time of `open`, `rand` its numbers, `start` how a
-    connector's process is started (wire.py) or the class that is one instead
-    (in_process.py), `connector_clock_offset` how far both clocks of
+    connector's process is started (wire.py), `connector_clock_offset` how far both clocks of
     the connector's computer are off."""
 
     def __init__(self, tmp_path, *, rand=(0.5,), whole_after=0, seconds=None, start=None,
@@ -63,7 +59,7 @@ class ProcessShop(Shop):
         #: Every process this shop started, the running one last.
         self.processes = []
         path = str(tmp_path / 'config.toml')
-        save_config(ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR, path=path))
+        settings_folder.save(settings_folder.Settings(backend_url=BASE, connector_id=CONNECTOR), path)
         super().__init__(tmp_path, rand=list(rand), whole_after=whole_after,
                          connector_clock_offset=connector_clock_offset)
 
@@ -102,9 +98,9 @@ class ProcessShop(Shop):
         return second
 
     def _process(self, heard, home, points):
-        sleep = connector_fakes.SleepBound(self.job_sleep, 'the shop connector',
+        sleep = fake_clocks.SleepBound(self.job_sleep, 'the shop connector',
                                            seconds=JOB_SLEEP_LIMIT_SECONDS)
-        process = (self._start if isinstance(self._start, type) else Connector)(
+        process = Connector(
             home, self.link, now=self.mono, wall=lambda: self() + self._clock_offset,
             sleep=lambda seconds: sleep(seconds), printers=[heard], new_codes=self._new_codes,
             rand=self.rand, seconds=self.seconds, points=points, at_point=self._point,
@@ -118,11 +114,12 @@ class ProcessShop(Shop):
         """The note of a start of the shop's printer."""
         return str(self.tmp_path / f'start-{self.printer_id}.json')
 
-    def save_note(self, *, job_id, remote_name, phase=start_record.SENT):
+    def save_note(self, *, job_id, remote_name, phase=settings_folder.SENT):
         """Put a note of a start in the connector's settings folder, as an earlier process of
         it would have left one."""
-        start_record.save(self.start_record_path, job_id=job_id, remote_name=remote_name,
-                          printer=self.config.printer_serial, phase=phase, wall=self)
+        settings_folder.save_note(
+            self.start_record_path, job_id=job_id, remote_name=remote_name,
+            printer=self.config.printers[0].printer_serial, phase=phase)
 
     def at_point(self, point, action):
         """Run `action` once, at the next kill point `point`; when it returns `fail`, the

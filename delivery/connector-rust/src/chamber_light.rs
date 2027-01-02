@@ -8,8 +8,8 @@
 //! once it is older than `LIGHT_OWED_S` or was tried `LIGHT_TRIES` times: by then someone may have
 //! turned the light on for themselves.
 //!
-//! The note `light-<printer>.json` has the form of the Python connector's, so each pays the
-//! other's debt.
+//! The note `light-<printer>.json` is read by every connector version, so each pays the
+//! debt of the one before.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -71,7 +71,7 @@ impl Lit {
 /// What the report says of a light: `on`, `off`, another word, or nothing.
 fn reported(report: Option<&Map<String, Value>>, light: &str) -> Option<String> {
     let lights = report?.get("lights_report")?.as_array()?;
-    // The last of a name, as the Python connector reads them.
+    // The last of a name.
     let own = lights.iter().rev().find(|one| one["node"] == light)?;
     own["mode"].as_str().map(str::to_owned)
 }
@@ -360,7 +360,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_note_is_on_the_disk_before_the_first_command_in_the_python_connectors_form() {
+    fn the_note_is_on_the_disk_before_the_first_command_in_its_form() {
         let (clock, lamp, home) = bench();
         lamp.state.lock().unwrap().obeys = false;
         let file = home.0.join(format!("light-{PRINTER}.json"));

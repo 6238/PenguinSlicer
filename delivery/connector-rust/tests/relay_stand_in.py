@@ -17,6 +17,9 @@ ABILITIES = ("build_plate,camera_picture,connection_change,connection_value_acce
 #: Of an H2S, as the relay gives it.
 FAMILY = {"standing": "seen", "start_address": "store", "upload_folder": "",
           "whole_report_every_s": 3, "reports": "whole"}
+#: Of a P1, whose storage card is the root of its file port.
+P1_FAMILY = {"standing": "believed", "start_address": "sdcard", "upload_folder": "",
+             "whole_report_every_s": 300, "reports": "changes"}
 #: And of an MK3S+.
 PRUSA_FAMILY = {"standing": "believed", "start_address": None, "upload_folder": None,
                 "whole_report_every_s": None, "reports": "prusalink"}
@@ -35,8 +38,8 @@ class Relay(PenguinSlicer):
         self.changed = threading.Condition()
         self.heard, self.waiting, self.files = [], [], {}
         #: The pairing code someone typed, the start gate's jobs that got a yes, and the printers of
-        #: the connector as each answer names them.
-        self.typed, self.granted, self.printers = None, [], []
+        #: the connector as each answer names them, with the printed files to remove.
+        self.typed, self.granted, self.printers, self.remove = None, [], [], []
         #: Whether a sync is held now, and the syncs that came meanwhile.
         self.holding, self.beside = False, []
         super().__init__()
@@ -47,14 +50,14 @@ class Relay(PenguinSlicer):
             self.waiting.append(answer)
             self.changed.notify_all()
 
-    def job(self, name, printer, data, filename="bracket-20261223-1200.gcode.3mf"):
+    def job(self, name, printer, data, filename="bracket-20261223-1200.gcode.3mf", **more):
         """A delivery job for the next sync, its sliced file `data`."""
         path = f"/printer/download/{name}/a9c0e1d2b3f4a5c6d7e8f90a1b2c3d4e"
         self.files[path] = data
         self.say(jobs=[{"id": name, "printer": printer, "download_path": path, "filename": filename,
                         "created_at": 1766500000.0, "size": len(data),
                         "sha256": hashlib.sha256(data).hexdigest(), "cancel": False,
-                        "start_granted": False}])
+                        "start_granted": False, **more}])
 
     def note(self, route, body):
         with self.changed:
@@ -130,7 +133,7 @@ class _Relay(_Handler):
                     server.beside.append(body)
                     server.changed.notify_all()
                 said = server.waiting.pop(0) if server.waiting else {}
-            return self.tell({"jobs": [], "printers": server.printers, "holds": True,
+            return self.tell({"jobs": [], "printers": server.printers, "remove": server.remove, "holds": True,
                               "stopping": False, "printer_messages": True, "connector_name": "Shop",
                               "model_marks": {"093": "H2S"}, **said})
         if route in ("picture", "printer-values"):

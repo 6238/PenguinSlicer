@@ -1,8 +1,8 @@
 //! The run loop whole, on `fakes.rs`: a PenguinSlicer by routes, printers that report by themselves, and a
 //! clock that the waits move. Each wait of a job has a pass of the main loop inside it.
 //!
-//! What the tests moved to the harness show for this connector is not here again (delivery/tests/, the
-//! starts, link faults, print stops and warning answers): the port list says which.
+//! What the harness shows is not here again (delivery/tests/: the starts, link faults, print stops and
+//! warning answers).
 
 mod answers;
 mod evidence;

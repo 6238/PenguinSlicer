@@ -1,6 +1,5 @@
-//! The secrets this connector has seen, and every line, report and message cleaned of them. The Python
-//! connector cleans its reports of each secret as it is written. Here a secret is also found
-//! escaped (in JSON, in Rust's own form, in an address), with a dash, a quote or a line's end between
+//! The secrets this connector has seen, and every line, report and message cleaned of them. A
+//! secret is found as it is written, and also escaped (in JSON, in Rust's own form, in an address), with a dash, a quote or a line's end between
 //! two of its characters, and as a piece of at least half that is a word or stands at an end of the text:
 //! a line that a library cut or broke holds such a piece.
 //!

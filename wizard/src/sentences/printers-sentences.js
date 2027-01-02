@@ -199,14 +199,12 @@ export const COMPUTER_OF = { macOS: 'a Mac', Windows: 'a Windows computer', Linu
 export const CANNOT_ADD_PRUSA = {
   restart: (connector, what) => `${connector} cannot add a ${what} yet. Restart it on its computer: it then brings itself up to date.`,
   not_out: (connector, what, computer) => `${connector} cannot add a ${what} yet. The printer connector for ${computer} that can add one is not out yet, so a restart does not help. Look here again later.`,
-  other_program: (connector, what) => `${connector} cannot add a ${what}. Download the printer connector again and run it in place of this one.`,
   not_known: (connector, what) => `${connector} cannot add a ${what} yet. Restart it on its computer. If this line is still here after that, the printer connector that can add one is not out yet for that computer.`,
 };
 // The same of a printer connector whose Prusa was added before: "use" in place of "add".
 export const CANNOT_USE_PRUSA = {
   restart: (connector, what) => `${connector} cannot use a ${what} yet. Restart it on its computer: it then brings itself up to date.`,
   not_out: (connector, what, computer) => `${connector} cannot use a ${what} yet. The printer connector for ${computer} that can use one is not out yet, so a restart does not help. Look here again later.`,
-  other_program: (connector, what) => `${connector} cannot use a ${what}. Download the printer connector again and run it in place of this one.`,
   not_known: (connector, what) => `${connector} cannot use a ${what} yet. Restart it on its computer. If this line is still here after that, the printer connector that can use one is not out yet for that computer.`,
 };
 export const CAN_ADD_IT = (connector) => `${connector} can add it.`;

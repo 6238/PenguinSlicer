@@ -6,7 +6,7 @@ The files are one connector version, put into a folder (`PENGUIN_CONNECTOR_VERSI
 deploy command. They are read once, at start, held to the folder's own `version.json` and kept in
 memory, so nothing outside those five files is ever served and a change of the folder changes
 nothing until the next start. A folder with no connector version is right: each address then
-answers "not found", and a Rust connector goes on with the code it has. A folder with half of
+answers "not found", and a printer connector goes on with the code it has. A folder with half of
 one, or one whose bytes differ from its `version.json`, stops the start, and so does a signature
 (`version.json.minisig`) that is not valid. The folder's own `waiting/` holds the connector version that
 waits for a signature, when one does, and its `waited/` the one that did until this deploy
@@ -204,6 +204,30 @@ def load(folder, keys=()):
                    abilities=frozenset(abilities), statement=statement, signature=signature)
 
 
+def read(settings, *, bucket, log):
+    """The `connector_signing.Versions` of the folder, whose signature may be in the state bucket
+    `bucket`."""
+    keys = connector_signing.read_keys(settings.connector_keys_file)
+    folder = settings.connector_version_dir
+    versions = connector_signing.Versions(
+        load(folder, keys), *(_unsigned(folder / name, keys, log) for name in (WAITING, WAITED)),
+        keys=keys, bucket=bucket, log=log)
+    versions.look()
+    return versions
+
+
+def _unsigned(folder, keys, log):
+    """The connector version in `folder` that is not offered yet; None for none, or for one that cannot
+    be used: what is offered already is served whatever lies there."""
+    if not folder.is_dir():
+        return None
+    try:
+        return load(folder, keys)
+    except SettingError as exc:
+        log.write("connector_version_not_read", detail=str(exc))
+        return None
+
+
 def _earlier(given, code):
     """`version.json`'s `earlier` as `Program`s by system, or None."""
     try:
@@ -230,7 +254,7 @@ def _names(data):
 
 
 def register(app):
-    """Offer the addresses; called only with a relay (`connector_files.register`)."""
+    """Offer the addresses; called only with a relay."""
     app.add_url_rule("/connector/current", "connector_current", current, methods=["GET"])
     for download in DOWNLOADS:
         app.add_url_rule(f"/connector/{download.address}", "connector_" + download.address.replace(".", "_"),
@@ -239,7 +263,7 @@ def register(app):
 
 
 def _served():
-    version = context()["connector_files"].version
+    version = context()["connector_versions"].offered
     if version is None:
         raise FrontError("front.no_such_request",
                          f"{request.method} {target_path()}: no connector version is served")

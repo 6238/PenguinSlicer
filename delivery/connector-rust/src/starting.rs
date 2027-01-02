@@ -1,5 +1,4 @@
-//! What a run makes for each printer, and what it reports of itself, from `__main__.py`
-//! (`_start_printer`, `Both` and the notes of a start and a stop). The wire makes its connector with the
+//! What a run makes for each printer, and what it reports of itself. The wire makes its connector with the
 //! same, so that the tests of both halves run what `run` runs.
 
 use std::path::{Path, PathBuf};

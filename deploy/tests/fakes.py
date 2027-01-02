@@ -308,12 +308,12 @@ class FakeGit:
         self.commits = commits or {}                 # full id -> set of paths changed
         self.main = set(main)
         self.exported = []
-        #: full id -> (the code id, the commit that last changed the Rust connector's folder);
+        #: full id -> (the code id, the commit that last changed the printer connector's folder);
         #: a commit not named holds no such folder.
         self.connector = {}
         #: The checkout the commands run from: its commit, and why it cannot be moved forward.
         self.head = self.problem = None
-        #: (code id, full id) -> the files of the Rust connector's code that differ.
+        #: (code id, full id) -> the files of the printer connector's code that differ.
         self.code_changes = {}
 
     def resolve(self, commit):
@@ -381,7 +381,7 @@ class FakeGit:
         self.exported.remove(next(f for f in self.exported if tree.endswith(f[:7])))
 
 
-# The Rust connector's builds at GitHub, the connector bucket and the hosted download addresses.
+# The printer connector's builds at GitHub, the connector bucket and the hosted download addresses.
 
 def built_at(commit):
     """The made-up build time of a commit `1111…`, `2222…`: a later digit, a later day."""

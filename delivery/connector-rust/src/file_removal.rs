@@ -1,4 +1,4 @@
-//! Printed files removed from the printer, from `file_removal.py`: which name may be removed, and what
+//! Printed files removed from the printer: which name may be removed, and what
 //! became of each name PenguinSlicer gave.
 //!
 //! PenguinSlicer names the files, of jobs that have ended. That none is removed while it prints is the

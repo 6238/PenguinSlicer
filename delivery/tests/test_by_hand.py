@@ -1,14 +1,10 @@
 """Review 4, defect 5: the pieces of "Try it on one machine" that the suites can check
-without sockets: the relay on its own and the printer ports in the connector's
-configuration. (The ports of the simulated printer travel in an addition's address now, read
-by the connector's additions.read and checked by the relay's address rule, each in its own
-suite.)"""
+without sockets: the relay on its own. (The ports of the simulated printer travel in an
+addition's address, read by the connector and checked by the relay's address rule, each in
+its own suite.)"""
 
 import io
 import json
-import os
-
-from penguin_delivery_connector import config as cfg
 
 import joined_steps
 from service_fakes import AGENT, Clock, printers_body
@@ -81,22 +77,3 @@ def test_the_relay_on_its_own_listens_until_stopped_and_removes_its_scratch_stat
     assert 'relay listening at http://127.0.0.1:43210' in out.getvalue()
     assert out.getvalue().rstrip().endswith('stopped')
     assert made == ['closed'] and not (tmp_path / 'scratch').exists()
-
-
-def test_printer_ports_are_kept_in_the_configuration_only_when_set(tmp_path):
-    path = os.path.join(tmp_path, 'config.toml')
-    cfg.save_config(cfg.ConnectorConfig(printer_ip='127.0.0.1', path=path))
-    with open(path, encoding='utf-8') as fh:
-        assert 'port' not in fh.read()
-    assert cfg.load_config(path).printer_ports() is None
-    cfg.save_config(cfg.ConnectorConfig(printer_ip='127.0.0.1', printer_mqtt_port=18883,
-                                     printer_ftps_port=18990, path=path))
-    assert cfg.load_config(path).printer_ports() == {'mqtt': 18883, 'ftps': 18990}
-
-
-def test_a_hand_edited_port_that_is_not_a_port_is_the_printers_own(tmp_path):
-    path = os.path.join(tmp_path, 'config.toml')
-    with open(path, 'w', encoding='utf-8') as fh:
-        fh.write('printer_ip = "127.0.0.1"\nprinter_mqtt_port = "18883"\n'
-                 'printer_ftps_port = 99999\n')
-    assert cfg.load_config(path).printer_ports() is None

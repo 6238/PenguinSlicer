@@ -154,14 +154,14 @@ def test_with_an_earlier_mac_program_each_released_connector_goes_on_or_updates_
     assert then == (own if system == "mac" else CODE)
     assert asked == ["current"] + ([system] if then != own else [])
     # The front server knows the same of a restart, in its own process.
-    version = app.extensions["penguin_front"]["connector_files"].version
+    version = app.extensions["penguin_front"]["connector_versions"].offered
     brings = version.restart_brings(ON[system][0], own)
     assert (brings and brings.code) == (then if then != own else None)
 
 
 def test_which_code_each_systems_program_is_of_is_known_and_said(tmp_path, clock):
     app = app_with(tmp_path, clock, without_mac(tmp_path / "version"))
-    version = app.extensions["penguin_front"]["connector_files"].version
+    version = app.extensions["penguin_front"]["connector_versions"].offered
     assert {system: (each.code, each.built) for system, each in version.programs.items()} == {
         "mac": (EARLIER, EARLIER_BUILT), "windows": (CODE, BUILT), "linux": (CODE, BUILT)}
     assert version.restart_brings("Plan 9", OLDEST) is None
@@ -198,14 +198,13 @@ def test_with_every_program_of_one_code_a_restart_brings_a_mac_the_new_one(tmp_p
     assert version.restart_brings("macOS", CODE) is None
 
 
-def test_with_no_connector_version_each_address_is_not_found_and_the_wheel_is_served(
+def test_with_no_connector_version_each_address_is_not_found(
         tmp_path, clock):
     # The checkout's own folder, which never holds one.
     app = app_with(tmp_path, clock)
     for name in ("current", "mac", "mac.zip", "windows", "linux", "names.json"):
         answer = app.test_client().get(f"/connector/{name}")
         assert (answer.status_code, answer.json["code"]) == (404, "front.no_such_request")
-    assert app.test_client().get(f"/connector/{relay_fake.WHEEL_NAME}").status_code == 200
 
 
 def test_nothing_else_of_the_folder_is_served_and_a_change_waits_for_the_next_start(
@@ -217,14 +216,13 @@ def test_nothing_else_of_the_folder_is_served_and_a_change_waits_for_the_next_st
         assert client.get(f"/connector/{path}").status_code == 404, path
     (folder / "linux").write_bytes(b"changed")
     assert client.get("/connector/linux").get_data() == FILES["linux"]
-    assert client.get(f"/connector/{relay_fake.WHEEL_NAME}").status_code == 200
 
 
-def test_its_names_join_the_ones_kept_for_sentry(tmp_path, clock):
+def test_its_names_are_the_ones_kept_for_sentry(tmp_path, clock):
     app = app_with(tmp_path, clock, make_version(tmp_path / "version"))
-    served = app.extensions["penguin_front"]["connector_files"]
-    assert {"update:fetch_new", "main:main"} <= served.known_functions
-    assert "RunLock" in served.known_classes and len(served.known_functions) > 2
+    connector = app.extensions["penguin_front"]["sentry"].connector
+    assert connector.known_functions == {"update:fetch_new", "main:main"}
+    assert connector.known_classes == {"RunLock"}
 
 
 @pytest.mark.parametrize("spoil, named", [

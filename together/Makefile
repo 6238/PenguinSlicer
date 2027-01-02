@@ -1,4 +1,4 @@
-.PHONY: install connector-dependencies wizard-build check-tests test test-guard test-orca
+.PHONY: install connector wizard-build check-tests test test-guard test-orca
 
 UV ?= uv
 # The real-Orca lock every agent and person on this machine shares: one real Orca at a time
@@ -26,8 +26,8 @@ BROWSERS := $(shell d="$${PLAYWRIGHT_BROWSERS_PATH:-$$HOME/.cache/ms-playwright}
 export PLAYWRIGHT_BROWSERS_PATH := $(BROWSERS)
 
 # The suite's environment, the two servers' environments it starts them from, printer
-# delivery's (the connector and the simulated printer), and the wizard's build tools with
-# Playwright's Chromium. The real Orca (about 506 MB) is installed only by
+# delivery's (the simulated printer), the wizard's build tools with Playwright's Chromium, and
+# the libraries the printer connector is built from (which needs cargo). The real Orca (about 506 MB) is installed only by
 # test-orca.
 install:
 	$(UV) sync --project $(CURDIR)
@@ -35,19 +35,17 @@ install:
 	$(MAKE) -C $(CURDIR)/../front install
 	$(MAKE) -C $(CURDIR)/../delivery install
 	$(MAKE) -C $(CURDIR)/../wizard sync install-browser
-	$(MAKE) -C $(CURDIR) connector-dependencies
+	$(MAKE) -C $(CURDIR)/../delivery/connector-rust install
 
-# The wheels of the printer connector's pinned dependencies and of theirs, for the one joined
-# test that runs a downloaded `connector.py` with this machine's `uv`
-# (tests/test_connector_file.py): written into .connector-wheels/ for the suite's own
-# interpreter, from the pins in delivery/connector/pyproject.toml. This step reaches the
-# package index, as every install does; the test then gives `uv` this folder in place of the
-# index and reaches nothing but loopback. Run it again when a pin changes.
-CONNECTOR_WHEELS = $(CURDIR)/.connector-wheels
-connector-dependencies:
-	mkdir -p $(CONNECTOR_WHEELS)
-	$(PYTHON) -c "import sys, tomllib; print('\n'.join(tomllib.load(open(sys.argv[1], 'rb'))['project']['dependencies']))" $(CURDIR)/../delivery/connector/pyproject.toml > $(CONNECTOR_WHEELS)/pins.txt
-	$(UV) run --quiet --no-project --with pip --python $(PYTHON) python -m pip wheel --quiet --disable-pip-version-check -w $(CONNECTOR_WHEELS) -r $(CONNECTOR_WHEELS)/pins.txt
+# The printer connector the suite runs, built for this machine and for this suite: as the files
+# users get, but that it can be told to have no limit of real time, which the suite needs.
+# CONNECTOR names another one built so (`make -C delivery/connector-rust for-joined`), and then
+# nothing is built.
+CONNECTOR ?=
+CONNECTOR_BUILT = $(CURDIR)/../delivery/connector-rust/out/for-joined
+export PENGUIN_TEST_PROGRAM := $(abspath $(or $(CONNECTOR),$(CONNECTOR_BUILT)))
+connector:
+	$(if $(CONNECTOR),@:,$(MAKE) -C $(CURDIR)/../delivery/connector-rust for-joined)
 
 # The wizard's page files, wizard/dist/, which the browser tests' front server serves.
 wizard-build:
@@ -64,20 +62,12 @@ wizard-build:
 # hold `..`: an empty TESTS, or one that climbs out of tests/ (`tests/../tests_orca`), would let
 # pytest collect tests_orca/ and run the real Orca without its lock, and an absolute path would
 # be joined to together/ and name nothing; each is refused before the build.
-#
-# CONNECTOR names the Rust connector's executable, built for this machine and for this suite
-# (`make -C delivery/connector-rust for-joined` writes out/for-joined; the file users get keeps its
-# limits of time and is refused): every test that uses a printer
-# connector then uses that one, and tests/test_connector_executable.py runs too. Without it they
-# use the Python connector.
-CONNECTOR ?=
-export PENGUIN_TEST_PROGRAM := $(abspath $(CONNECTOR))
 TESTS ?= tests
 TESTS_REFUSED = $(strip $(if $(strip $(TESTS)),$(filter-out tests tests/%,$(TESTS)) $(foreach w,$(TESTS),$(if $(findstring ..,$(w)),$(w))),(empty)))
 check-tests:
 	$(if $(TESTS_REFUSED),$(error TESTS must name tests or paths under tests/, relative to together/; refused: $(TESTS_REFUSED)))
 	@:
-test: check-tests test-guard wizard-build
+test: check-tests test-guard wizard-build connector
 	$(PYTEST) --durations=10 $(addprefix $(CURDIR)/,$(TESTS))
 
 # The fast tests of the suite's own guards (tests_guard/), with no server and no build: this
@@ -89,7 +79,7 @@ test-guard:
 # The walks with the real Orca, under the real-Orca lock: one over HTTP, one in the browser to a
 # download, one in the browser from pairing to a finished print on the simulated printer.
 # Not part of `test`; it installs the pinned Orca first.
-test-orca: wizard-build
+test-orca: wizard-build connector
 	$(MAKE) -C $(CURDIR)/../slice install-orca
 	mkdir -p $(dir $(ORCA_LOCK))
 	flock $(ORCA_LOCK) $(ARENAS) $(PYTHON) $(PYTEST_ARGS) -v -p no:randomly $(CURDIR)/tests_orca

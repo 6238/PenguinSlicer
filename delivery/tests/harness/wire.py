@@ -7,20 +7,15 @@ call `do` (the stack rule: the inner command ends before the question is answere
 exception out of such a function, `link_faults.ConnectorDied` above all, passes through
 every open command: the question is never answered, and the process can only be ended.
 
-A process is started by `python_connector()`, a fork of one Python that has the connector
-imported already (python_build.py), or by `program(path)`, the Rust test build. Both take the
-names of the faults to plant in it."""
+A process is started by `program(path)`, the connector's test build, which takes the names of
+the faults to plant in it."""
 
-import atexit
 import collections
-import functools
 import json
 import os
 import select
 import signal
-import socket
 import subprocess
-import sys
 import tempfile
 
 #: The version of the wire this harness speaks.
@@ -32,8 +27,6 @@ MOST_OPEN = 4
 NO_COMMAND_INSIDE = frozenset({'stop', 'answer_warning', 'ask_report', 'open_port',
                                'read_certificate', 'run_tool', 'own_address', 'system_opens',
                                'login'})
-
-_BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'python_build.py')
 
 
 class WireFault(AssertionError):
@@ -50,57 +43,6 @@ class ProcessSilent(WireFault):
 
 # --- starting a process ----------------------------------------------------------------------
 
-class _Forks:
-    """The one Python that has everything imported, and forks a process for each connector."""
-
-    def __init__(self):
-        ours, its = socket.socketpair()
-        self._socket = ours
-        # A session of its own: a Ctrl-C at the terminal is pytest's, and its end closes the
-        # socket, which ends this process and with it every connector's standard input.
-        self._server = subprocess.Popen(
-            [sys.executable, _BUILD, '--serve', str(its.fileno())],
-            pass_fds=[its.fileno()], stdin=subprocess.DEVNULL, start_new_session=True)
-        its.close()
-        self._replies = ours.makefile('rb')
-
-    def _asked(self, request, fds=()):
-        socket.send_fds(self._socket, [json.dumps(request).encode() + b'\n'], fds)
-        reply = self._replies.readline()
-        if not reply:
-            raise WireFault('the Python that forks the connectors is gone')
-        return json.loads(reply)
-
-    def fork(self, faults, stdin, stdout, stderr):
-        return self._asked({'fork': faults}, (stdin, stdout, stderr))['pid']
-
-    def end(self, pid):
-        """Kill the process if it still runs; its exit status (minus the signal's number for
-        one ended by a signal)."""
-        return self._asked({'end': pid})['status']
-
-    def close(self):
-        self._replies.close()
-        self._socket.close()
-        self._server.wait()
-
-
-@functools.cache
-def _forks():
-    forks = _Forks()
-    atexit.register(forks.close)
-    return forks
-
-
-def python_connector(*faults):
-    """Starts the Python test build, with these faults planted (python_build.py, `FAULTS`)."""
-    def start(stdin, stdout, stderr):
-        forks = _forks()
-        pid = forks.fork(faults, stdin, stdout, stderr)
-        return lambda: forks.end(pid)
-    return start
-
-
 def program(*command):
     """Starts a program that speaks the wire."""
     def start(stdin, stdout, stderr):
@@ -113,17 +55,13 @@ def program(*command):
     return start
 
 
-def named_program():
-    """The path of the Rust test build in `PENGUIN_TEST_CONNECTOR`; None for the Python one."""
-    chosen = os.environ.get('PENGUIN_TEST_CONNECTOR') or 'python'
-    return None if chosen == 'python' else chosen
-
-
 def chosen_connector(*faults):
-    """The connector the tests run: `PENGUIN_TEST_CONNECTOR`, `python` (the default) or the
-    path of a Rust test build; with these faults planted in it."""
-    chosen = named_program()
-    return python_connector(*faults) if chosen is None else program(chosen, *faults)
+    """The connector the tests run: the test build whose path is in `PENGUIN_TEST_CONNECTOR`,
+    with these faults planted in it."""
+    path = os.environ.get('PENGUIN_TEST_CONNECTOR')
+    assert path, ('PENGUIN_TEST_CONNECTOR names no test build of the printer connector: '
+                  'make -C delivery test builds it and names it')
+    return program(path, *faults)
 
 
 # --- the exchange ----------------------------------------------------------------------------

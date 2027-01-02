@@ -31,7 +31,7 @@ from simulator import camera as simulated_camera  # noqa: E402
 from simulator import printer as simulated  # noqa: E402
 
 SERIAL, OTHER_SERIAL, CODE = "0930SIM00000001", "0930SIM00000002", "73915820"
-VALUES = json.loads((DELIVERY / "connector/tests/fixtures/printer-values.json").read_text(
+VALUES = json.loads((Path(__file__).with_name("fixtures") / "printer-values.json").read_text(
     encoding="utf-8"))
 #: Several blocks, and an end that fills none.
 CONTENT = bytes(range(256)) * 400 + b"end"
@@ -217,7 +217,7 @@ class ConnectionsCase(unittest.TestCase):
 
 
 class StatusPort(ConnectionsCase):
-    def test_each_message_reaches_the_printer_as_the_python_connector_sends_it(self):
+    def test_each_message_reaches_the_printer_as_it_was_written(self):
         for version in ("1.2", "1.3"):
             with self.subTest(version):
                 printer = self.printer(changes={"tls": version}, camera={})

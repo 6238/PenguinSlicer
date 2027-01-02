@@ -137,10 +137,10 @@ ROWS = [
      []),
     ("wizard", "drawing_report", {"view": "layout", **SIGNED}, []),
     # The printer connector's telemetry.
-    ("connector", "error", {"verified": True, "connector": "c1", "kind": "ValueError",
+    ("connector", "error", {"verified": True, "connector": "c1", "kind": "Panic",
                             "message": "m", "level": "error"},
-     [("error", ("connector", "error", "ValueError", "unknown:unknown"))]),
-    ("connector", "error", {"verified": False, "connector": "c1", "kind": "ValueError",
+     [("error", ("connector", "error", "other", "unknown:unknown"))]),
+    ("connector", "error", {"verified": False, "connector": "c1", "kind": "Panic",
                             "level": "error"}, []),
     ("connector", "printer_connect_failed", {"verified": True, "connector": "c1",
                                              "level": "warning"},

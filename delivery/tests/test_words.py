@@ -11,7 +11,7 @@ Held three ways: every error code's sentence and remedy and every stage's label;
 string written in printer delivery's code (each line the connector prints, its screen and its
 `pair` text, every error report and every log line is built from them; a docstring is not
 a sentence anyone is shown, and is left to review, but for a module's docstring that its
-`--help` prints); and every line a connector's run loop
+`--help` prints); and every line a connector
 writes to its screen in any test of the suite (tests/secret_guard.py, at each test's end).
 The sentences of the codes the page's example files carry are the example files'."""
 
@@ -36,8 +36,7 @@ OLD_WORDS = re.compile(r'student|mentor|team|\b(?:'
                        + '|'.join(NOT_THE_CONNECTORS_WORDS) + r')\b', re.IGNORECASE)
 #: The code a user or an administrator meets: the two halves, the together run and the
 #: simulated printer, which print to a person's screen by hand.
-CODE_FOLDERS = ('relay/penguin_delivery_relay', 'connector/penguin_delivery_connector',
-                'together', 'simulator', 'scripts')
+CODE_FOLDERS = ('relay/penguin_delivery_relay', 'together', 'simulator', 'scripts')
 
 
 @functools.lru_cache(maxsize=None)
@@ -101,14 +100,15 @@ def rust_strings_in(path):
 
 
 def rust_files():
-    """The Rust connector's, without its tests and the test build's own."""
+    """The connector's, without its tests and the test build's own."""
     for path in sorted(pathlib.Path(RUST_FOLDER).rglob('*.rs')):
         parts = path.relative_to(RUST_FOLDER).with_suffix('').parts
         if not {'tests', 'fakes', 'wire', 'recorder', 'connector-test-build'} & set(parts):
             yield str(path)
 
 
-def test_no_string_of_the_rust_connector_says_what_the_python_ones_may_not():
+def test_no_string_of_the_connector_says_an_old_word_program_or_relay():
+    """Each line it prints and each failure reason it sends is built from them."""
     refused = (OLD_WORDS, NOT_THE_CONNECTORS_SCREEN, RELAY_WORD)
     found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.90}'
              for path in rust_files() for line, text in rust_strings_in(path)
@@ -131,13 +131,6 @@ def test_the_scan_of_rust_reads_strings_and_leaves_comments_and_tests(tmp_path):
 #: program" or "the running program", and never a kind of network ("School networks").
 NOT_THE_CONNECTORS_SCREEN = re.compile(r'\bprogram\b|\b(?:school|shop) networks?\b',
                                        re.IGNORECASE)
-
-
-def test_no_string_of_the_connector_says_program_or_a_kind_of_network():
-    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
-             for path in code_files() if path.startswith(CONNECTOR_FOLDER + os.sep)
-             for line, text in strings_in(path) if NOT_THE_CONNECTORS_SCREEN.search(text)]
-    assert found == []
 
 
 def test_the_connectors_screen_check_refuses_program_and_a_kind_of_network():
@@ -180,16 +173,6 @@ def test_the_old_words_of_the_connector_are_refused_and_its_new_words_are_not(tm
 #: The relay, in a sentence an administrator reads: the connector's screen, its `--help` and its
 #: failure reasons name it as printer delivery's guide names it for a person, PenguinSlicer.
 RELAY_WORD = re.compile(r'\brelay\b', re.IGNORECASE)
-CONNECTOR_FOLDER = os.path.join(DELIVERY, 'connector', 'penguin_delivery_connector')
-
-
-def test_no_sentence_of_the_connector_names_the_relay():
-    """Every string of the connector's code but its docstrings: each line it prints and each
-    failure reason it sends is built from them (batch printer-closing-leftovers)."""
-    found = [f'{os.path.relpath(path, DELIVERY)}:{line}: {text!r:.80}'
-             for path in code_files() if path.startswith(CONNECTOR_FOLDER + os.sep)
-             for line, text in strings_in(path) if RELAY_WORD.search(text)]
-    assert found == []
 
 
 def test_the_scan_finds_a_planted_relay_but_not_a_field_name(tmp_path):

@@ -104,7 +104,7 @@ def test_the_front_server_answers_over_http_writes_its_start_line_and_stops(tmp_
     start = lines[0]
     assert start["event"] == "start" and start["version"] == VERSION
     assert start["port"] == port and start["threads"] == 4
-    assert "connector_code_of" not in start and "connector_build_time" not in start
+    assert "connector_version" not in start
     assert lines[-1]["event"] == "stop"
     written = sorted((tmp_path / "log").rglob("*.jsonl"))
     events = [json.loads(line)["event"] for path in written
@@ -112,21 +112,21 @@ def test_the_front_server_answers_over_http_writes_its_start_line_and_stops(tmp_
     assert events[0] == "start" and "error" in events and events[-1] == "stop"
 
 
-def test_with_a_relay_the_start_line_names_the_code_id_and_build_time_of_the_connector_served(
-        tmp_path, clock):
+@pytest.mark.parametrize("packed", [True, False])
+def test_with_a_relay_the_start_line_names_the_connector_version_served(tmp_path, clock, packed):
     import relay_fake
     from front_helpers import environ as relay_environ
-    from front_helpers import make_connector
+    from test_connector_versions import CODE, make_version
 
-    make_connector(tmp_path / "connector")
+    # The checkout's own folder holds none.
+    given = {"PENGUIN_CONNECTOR_VERSION_DIR": str(make_version(tmp_path / "version"))} \
+        if packed else {}
     lines, result, _port = run_served(
-        tmp_path, clock, relay_environ(tmp_path, PENGUIN_VERSION=VERSION), lambda port: None,
-        relay_package=relay_fake)
+        tmp_path, clock, relay_environ(tmp_path, PENGUIN_VERSION=VERSION, **given),
+        lambda port: None, relay_package=relay_fake)
     assert result == [0]
-    packed = relay_fake.pack_connector(tmp_path / "connector")
-    assert (lines[0]["connector_code_of"], lines[0]["connector_build_time"]) == (
-        packed.code_of, relay_fake.BUILD_TIME)
-    assert lines[0]["connector_version"] is None  # the checkout holds none
+    assert lines[0]["connector_version"] == (CODE if packed else None)
+    assert "connector_earlier" not in lines[0]
 
 
 @pytest.mark.parametrize("threads, followed, during", [(4, 2, 2), (2, 3, 1)])

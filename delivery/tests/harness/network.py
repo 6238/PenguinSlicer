@@ -1,6 +1,5 @@
 """`Network`: the network a connector's computer is on, as the connector asks about it over the
-wire. It answers as `FakeNetwork` of connector/tests/outage_fakes.py does, which the Python
-connector's own tests use in its place."""
+wire."""
 
 import base64
 

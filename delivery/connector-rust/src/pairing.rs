@@ -1,4 +1,4 @@
-//! Pairing, the connector's side, from `pairing.py`: its id, the pairing code's own file, and the
+//! Pairing, the connector's side: its id, the pairing code's own file, and the
 //! pairing a token names. `Chance` makes the codes; the lock of a run is `run_lock.rs`.
 //!
 //! The code is used once. It is in its own file until its token is collected, and never in the

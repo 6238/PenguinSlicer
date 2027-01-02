@@ -79,6 +79,10 @@ class Versions:
         self._keys, self._bucket, self._log = keys, bucket, log
         self._changing = threading.Lock()
         self.offered, self.waiting, self.waited = offered, waiting, waited
+        #: The names in their code, kept in what a connector's error sends to Sentry.
+        known = [version for version in (offered, waiting, waited) if version]
+        self.known_functions = frozenset().union(*(version.known_functions for version in known))
+        self.known_classes = frozenset().union(*(version.known_classes for version in known))
 
     def __bool__(self):
         return bool(self.offered or self.waiting)
@@ -128,7 +132,7 @@ def register(app):
     app.add_url_rule("/connector/waiting", "connector_waiting", waiting, methods=["GET"])
     app.add_url_rule("/connector/waiting", SIGNING, sign, methods=["POST"])
     ctx = app.extensions["penguin_front"]
-    ctx["loops"].append(Every(ctx["clock"], LOOK_S, ctx["connector_files"].versions.look,
+    ctx["loops"].append(Every(ctx["clock"], LOOK_S, ctx["connector_versions"].look,
                               ctx["log"], "connector_signature"))
 
 
@@ -141,14 +145,14 @@ def _said(status, words):
 
 
 def waiting():
-    version = context()["connector_files"].versions.waiting
+    version = context()["connector_versions"].waiting
     if version is None:
         return Response(status=204)
     return Response(version.statement, 200, content_type="application/json")
 
 
 def sign():
-    versions = context()["connector_files"].versions
+    versions = context()["connector_versions"]
     version = versions.waiting
     if version is None:
         return _said(409, "No connector version waits for a signature.")

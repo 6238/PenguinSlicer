@@ -1,4 +1,4 @@
-//! `PrinterLink` for tests/test_pictures_alike.py: it takes a step a line, `[<what>, <with>]`, and
+//! `PrinterLink` for tests/test_pictures.py: it takes a step a line, `[<what>, <with>]`, and
 //! says after each, in a line, all that the link then gives. Never released.
 
 use std::sync::Arc;

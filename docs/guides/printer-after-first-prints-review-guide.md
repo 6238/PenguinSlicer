@@ -64,12 +64,9 @@ and when a plate has been printed from a chosen slot of the AMS. The steps below
 walk; [the session at the H2S](session-at-the-h2s.md) is the full checklist, with the cases
 that turn what is believed into what is seen.
 
-1. **Set up.** On the computer that will run the printer connector, install the small tool
-   the page "How to pair a printer" names, then download the connector's file from
-   PenguinSlicer's address followed by "/connector.py" into any folder. Run its pair
-   command; it asks for the printer's address and access code and shows a pairing code. Run
-   its run command and leave it running. [How to pair a printer](how-to-pair-a-printer.md)
-   gives the exact lines for Windows, macOS and Linux.
+1. **Set up.** On the computer that will run the printer connector, download it into any folder, start it
+   and leave it running; it shows a pairing code.
+   [Set up a printer](../user/pages/set-up-a-printer.md) gives the exact steps for Windows, macOS and Linux.
 2. **Pair.** In PenguinSlicer, open the printer details from the printer-status icon and type
    the code. The icon should turn within a few seconds.
 3. **Send.** Slice a plate, go to the Send step. You should see "Print from" with the
@@ -96,7 +93,7 @@ that turn what is believed into what is seen.
 The first evening's log kept none of the printer's own messages, and the log folder of the
 copy the owner's connector talks to held none on Sat 2026-12-05 either. So most of what the
 build reads from the printer is **believed**, from the source code of Bambu's open-source
-slicer and of the printer library. Every such reading is written as a table in PenguinSlicer's
+slicer and of a community library for its printers. Every such reading is written as a table in PenguinSlicer's
 server, not in the connector, so a **calibration run** (the owner's prints at the H2S, read
 back from the log and compared with what the simulated printer plays) corrects data, never
 code. The right-hand column is what to do at the printer to turn each into seen.
@@ -114,7 +111,7 @@ code. The right-hand column is what to do at the printer to turn each into seen.
 | The printer's stage numbers, which mean heating, levelling, printing and the stages that wait for a person | Believed | Any ordinary print, start to end |
 | What tells this print's figures from the previous print's | Believed | A print stopped partway, then a new print |
 | A stop at the printer's screen sets a code the slicer's table words as a cancelling | Believed (the stop of Thu 2026-12-03 ended as a failure) | A stop at the screen, of a print going and of one waiting |
-| The printer stops a print on the printer library's plain stop message | Believed | Stop print from PenguinSlicer, while heating and while printing |
+| The printer stops a print on a plain stop message | Believed | Stop print from PenguinSlicer, while heating and while printing |
 | The printer lets a file be removed just after its print, and loses nothing by it | Believed, from nothing | Two prints in a row, then look at the printer's storage |
 | The printer reports its nozzle in two plain fields or in a nested list | Believed | Any connection: its first whole report holds the nozzle |
 | The nozzle's type names whether it is standard or high flow | Believed | The same report, with each nozzle fitted |

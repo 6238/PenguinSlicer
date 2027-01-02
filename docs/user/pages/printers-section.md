@@ -344,11 +344,6 @@ too old for the other models, the message comes once you choose one of those, wi
 - "Shop cannot add a Prusa printer yet. The printer connector for a Mac that can add one is not out
   yet, so a restart does not help. Look here again later." The same can be said of a Windows computer
   or a Linux computer. There is nothing to do but wait.
-- "Shop cannot add a Prusa printer. Download the printer connector again and run it in place of this
-  one." See
-  [Run the printer connector the first time](set-up-a-printer.md#run-the-printer-connector-the-first-time).
-  Stop the old one first with Ctrl-C in its window, and download the new one into the same folder. It
-  then keeps the pairing and the printers.
 - "Shop cannot add a Prusa printer yet. Restart it on its computer. If this line is still here after
   that, the printer connector that can add one is not out yet for that computer."
 

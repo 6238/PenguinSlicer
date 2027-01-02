@@ -1,4 +1,4 @@
-//! The file of a printer's last connection, from `last_connection.py`: when a message of the printer
+//! The file of a printer's last connection: when a message of the printer
 //! last came, by the computer's own clock, and what the computer saw of the network then. An outage
 //! is judged against it, also by a connector that started during the outage.
 //!

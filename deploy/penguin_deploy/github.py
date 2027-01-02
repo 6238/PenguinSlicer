@@ -1,4 +1,4 @@
-"""GitHub, for the deploy command and the release command: the Rust connector's builds, with the rule
+"""GitHub, for the deploy command and the release command: the printer connector's builds, with the rule
 of which build is accepted (docs/specs/2026-12-22-rust-connector-design.md, "Which build is
 accepted"), and a pull request, the checks of a commit, asking for a job again and the merge.
 
@@ -175,7 +175,7 @@ class GitHub:
                                  body={"sha": head, "merge_method": "merge"})
         return status
 
-    # The Rust connector's builds.
+    # The printer connector's builds.
 
     def runs(self, commit):
         """The workflow's runs that a push of `commit` started, and every one asked for by hand: not

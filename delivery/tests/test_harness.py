@@ -5,21 +5,16 @@ exchanges played to a connector."""
 import functools
 import json
 import os
-import re
 
 import pytest
 
-from penguin_delivery_connector import run_loop, start_record
-
-import harness
-import test_link_faults
 import test_print_stop_together as print_stop
 import test_start_decided
 import test_warning_answer_together as warning_answer
-from harness import (Connector, ProcessShop, in_process, program, python_connector, recording,
-                     wire)
+from harness import Connector, ProcessShop, program, recording, wire
 from link_faults import ConnectorDied
 from secret_guard import GUARD
+from settings_folder import SENDING, SENT, load_note
 from together.transport import InProcessSession
 
 HELLO = '{"tell": "hello", "wire": 1, "connector": "made up"}'
@@ -44,29 +39,6 @@ def test_one_print_from_pairing_to_its_end(tmp_path):
     assert shop.process.status == 0
     shop.restart_connector()
     shop.tick()
-
-
-@pytest.mark.parametrize('connector', ['python', 'rust'])
-def test_the_two_ends_of_the_wire_agree(tmp_path, connector):
-    """What only a real process of each kind shows. The Rust project's own test command does
-    the same with the test build it makes, so this suite needs no Rust."""
-    start = python_connector()
-    if connector == 'rust':
-        if wire.named_program() is None:
-            pytest.skip('PENGUIN_TEST_CONNECTOR names no Rust test build; '
-                        'make -C delivery/connector-rust test runs this with its own')
-        start = wire.chosen_connector()
-    assert wire.open_tick_and_close(start, tmp_path) == connector
-
-
-@pytest.mark.parametrize('name', ['START_SLOW_SECONDS', 'START_SETTLE_SECONDS',
-                                  'FRESH_REPORT_SECONDS', 'WARNING_REPORT_SECONDS',
-                                  'SYNC_INTERVAL', 'SYNC_PRINTING_SECONDS', 'PRINTER_POLL_SECONDS',
-                                  'CONNECTOR_REMOVED', 'NOT_RECOGNISED', 'PAIRED_AS',
-                                  'TOKEN_REFUSED'])
-def test_the_harness_has_the_run_loops_figures_and_sentences(name):
-    """The tests count from the harness's figures, for any connector."""
-    assert getattr(harness, name) == getattr(run_loop, name)
 
 
 # --- the stack rule ------------------------------------------------------------------------
@@ -226,8 +198,8 @@ def test_the_guard_sees_an_access_code_a_process_tells_or_sends(tmp_path, line):
 # --- kill points ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize('point, phase, commands', [
-    ('gate', None, 0), ('noted', start_record.SENDING, 0), ('sent', start_record.SENDING, 1),
-    ('marked', start_record.SENT, 1)])
+    ('gate', None, 0), ('noted', SENDING, 0), ('sent', SENDING, 1),
+    ('marked', SENT, 1)])
 def test_a_connector_killed_at_each_kill_point_leaves_the_note_of_that_moment(
         tmp_path, point, phase, commands):
     """What each kill point means: what the note on the disk says and whether the printer was
@@ -237,7 +209,7 @@ def test_a_connector_killed_at_each_kill_point_leaves_the_note_of_that_moment(
     found = {}
 
     def look_then_die():
-        note = start_record.load(shop.start_record_path)
+        note = load_note(shop.start_record_path)
         found.update(note=note and (note['job_id'], note['phase']),
                      commands=len(shop.printer.commanded), process=shop.process)
         raise ConnectorDied()
@@ -273,8 +245,8 @@ def _warned(test):
 #: Each planted fault, with the tests that must fail with it, by name.
 CAUGHT_BY = {
     'skip-the-note': {
-        'noted': _the_note_at('noted', start_record.SENDING, 0),
-        'sent': _the_note_at('sent', start_record.SENDING, 1),
+        'noted': _the_note_at('noted', SENDING, 0),
+        'sent': _the_note_at('sent', SENDING, 1),
         # test_fixed_sequences.py's N2: a second start command while the first is pending. (A
         # connector alone restarted at `noted` or `sent` starts no second print even so: the
         # relay tells it of the start it granted.)
@@ -329,12 +301,6 @@ CAUGHT_BY = {
 }
 
 
-def test_every_fault_of_the_python_test_build_has_its_tests():
-    text = open(os.path.join(os.path.dirname(wire.__file__), 'python_build.py')).read()
-    named = re.findall(r"^    '([a-z-]+)': ", text.split('\nFAULTS = {')[1].split('\n}')[0], re.M)
-    assert named == list(CAUGHT_BY)
-
-
 @pytest.mark.parametrize('fault, by', [(fault, by) for fault in CAUGHT_BY
                                        for by in CAUGHT_BY[fault]])
 def test_a_planted_fault_is_caught(tmp_path, monkeypatch, fault, by):
@@ -345,44 +311,6 @@ def test_a_planted_fault_is_caught(tmp_path, monkeypatch, fault, by):
     with pytest.raises(AssertionError) as caught:
         CAUGHT_BY[fault][by](tmp_path)
     assert not isinstance(caught.value, wire.WireFault), caught.value
-
-
-# --- the connector with no process ------------------------------------------------------------
-
-@pytest.mark.parametrize('case, sequence', [
-    (test_start_decided.starts_case, dict(
-        show_after=40, previous_end='idle_error', linger=True, whole_after=17, someone=(14, 23),
-        cancel_at=27, death='noted', start_fault='after', relay_restart_at=27)),
-    (test_start_decided.resend_case, dict(show_after=50, death='sent', relay_restart='both')),
-    (test_link_faults.faults_case, dict(
-        faults={'sync': ['truncated'], 'ack': ['reset_after', '429_hint', '503']},
-        outages=[(78, 13)], quiet=[(143, 58)], restart_connector_at=100, whole_after=38,
-        quiet_from_upload=(2, 1), start_fault='after'))],
-    ids=['starts', 'resend', 'faults'])
-def test_the_connector_with_no_process_does_what_a_process_does(tmp_path, monkeypatch, case,
-                                                                sequence):
-    """The tests of random sequences rest on this: at every moment the same requests, the same
-    looks at the printer and the same words of the relay, deaths included."""
-    shops = []
-    made = ProcessShop.__init__
-
-    def init(self, *args, **kwargs):
-        shops.append(self)
-        made(self, *args, **kwargs)
-    monkeypatch.setattr(ProcessShop, '__init__', init)
-    for name, form in (('process', python_connector()), ('none', in_process.InProcess)):
-        monkeypatch.setattr(wire, 'chosen_connector', lambda form=form: form)
-        (tmp_path / name).mkdir()
-        case(tmp_path / name, **sequence)
-    process, none = [
-        (shop.link.calls, [(at, read['state'], read['whole'], read['report_age_s'])
-                           for at, read in shop.printer.reads],
-         [(at, *said) for at, _job, *said in shop.observed], len(shop.printer.commanded),
-         len(shop.processes)) for shop in shops]
-    assert process[-1] > 1 or case is test_link_faults.faults_case
-    assert none == process
-    assert (run_loop.START_SETTLE_SECONDS, start_record.save.__module__) == (
-        harness.START_SETTLE_SECONDS, start_record.__name__), 'it left what it changed'
 
 
 # --- the recorded exchanges ----------------------------------------------------------------

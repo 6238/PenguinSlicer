@@ -1,4 +1,4 @@
-//! Whether something on this computer keeps it from the printer, from `system_check.py`, and the one
+//! Whether something on this computer keeps it from the printer, and the one
 //! place that starts a system's own tool.
 //!
 //! A system is blamed only on evidence, never because a connection merely failed. SEEN of a Mac: a

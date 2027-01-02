@@ -12,7 +12,7 @@ every request and answer. What the standing requirement "Deploys" asks of the re
 connector left running across a deploy keeps working with the abilities it has, and that is what
 a connector listing none tests."""
 
-from penguin_delivery_connector import abilities
+from penguin_delivery_relay import abilities
 
 
 class NoAbilitiesSession:

@@ -47,7 +47,7 @@ This file refers to the data contracts by file and does not restate them:
 - [The sliced file](#the-sliced-file)
 - [The page's reports about itself](#the-pages-reports-about-itself)
 - [The printer, from phase 5](#the-printer-from-phase-5)
-- [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)
+- [The printer connector as one executable](#the-printer-connector-as-one-executable)
 - [The front server's error reports](#the-front-servers-error-reports)
 - [Left open by the guides](#left-open-by-the-guides)
 - [A printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
@@ -115,8 +115,6 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `POST` | `/api/printer/print-stop` | Stop the print the printer is running, by any user of the group | 5 |
 | `POST` | `/api/printer/warning-answer` | Answer the warning a paused print waits on, by any user of the group | 5 |
 | `POST` | `/api/printer/connection-change` | Change the access code or the IP address the printer connector uses for the printer ([a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)) | 5 |
-| `GET` | `/connector.py` | The printer connector's one file, naming this front server's address; no sign-in | 5 |
-| `GET` | `/connector/<wheel>` | The printer connector's code, one wheel, which `connector.py` fetches; no sign-in | 5 |
 | `GET` | `/connector/current` | Which connector version is served, and each file's size and SHA-256 ([the printer connector as one executable](#the-printer-connector-as-one-executable)); no sign-in | connector version |
 | `GET` | `/connector/mac` | The connector version's program for a Mac; no sign-in | connector version |
 | `GET` | `/connector/mac.zip` | The same program in a zip, for a browser's download; no sign-in | connector version |
@@ -183,10 +181,10 @@ own clock, `now` among them, so a reader compares no two clocks; a moment not ye
 | `log_file_written_at` | When this process last wrote a file of the log |
 | `failing` | The front server's failure check: one `{"work", "reason", "since"}` for each background work late or failing, empty when all is well. `work` is `sweep`, `log_file`, `slice_log` or `relay`; `reason` is `late` (not finished within its limit) or `failing` (its last run failed); `since` is the moment it entered the list. Always empty on a front server not doing the background work. The report still answers `200`, and the deploy check reads the list into its own report. A reader of before ignores it |
 
-`/connector.py` and the addresses under `/connector/` begin `/connector`; the relay's routes for a connector's own requests begin
+The addresses under `/connector/` begin `/connector`; the relay's routes for a connector's own requests begin
 `/printer/connector/` ([the connector and the relay](connector-relay.md)), one segment apart,
 and are not the page's
-([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
+([The printer connector as one executable](#the-printer-connector-as-one-executable)).
 
 There is no request to cancel a slice job, and no request to read a user's groups again: the
 front server reads them again itself
@@ -2288,47 +2286,16 @@ page holds it until the limit lets it go. A front server of before refuses the `
 none again for that page load, and shows nothing. The line is no error: the log's report
 `errors` leaves it out.
 
-## The printer connector's file and its code
+## The printer connector as one executable
 
-Both requests are offered only when the front server runs a relay; without one each is `404`
-`front.no_such_request`, as any path not offered. Neither needs a sign-in, a group or the
-wizard's mark, and neither is limited (each answer is a file held in memory). Both carry
-`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and `HEAD` is answered as
-`GET` without the body.
-
-- **`GET /connector.py`** answers `200` with the printer connector's one file,
-  `Content-Type: text/x-python; charset=utf-8` and `Content-Disposition: attachment;
-  filename="connector.py"`. The address the file names depends on whether the front server
-  is hosted (`PENGUIN_BASE_URL` begins `https://`):
-  - **Hosted:** the setting `PENGUIN_BASE_URL` itself, never anything of the request,
-    whatever its `Host` says; a hosted front server never writes an `http` address.
-  - **Not hosted:** the address the request came to, its scheme and its `Host` header, with
-    no setting needed. The header is written only when it is a host of letters, digits,
-    dots and hyphens or a bracketed IPv6 address, with perhaps a port of at most 65535, and
-    nothing else. A `Host` that is missing or of any other form is answered `400` with
-    `Content-Type: text/plain; charset=utf-8` and one sentence: "This request did not name
-    the address it was sent to in a form that can be written into the printer connector, so
-    the file was not handed out. Download it again from this PenguinSlicer's address, a name
-    or numbers with perhaps a port, such as http://192.168.1.20:8600." It is a plain
-    sentence and not an error report because a person reads it in a browser's download or
-    in the file `uv` was asked to run.
-- **`GET /connector/<wheel>`** answers `200` with the printer connector's code, one wheel
-  packed at the front server's start, `Content-Type: application/octet-stream`. `<wheel>`
-  is the one name `penguin_delivery_connector-1.1.0-py3-none-any.whl`, which every
-  `connector.py` names; any other name under `/connector/` is `404` `front.no_such_request`,
-  but for those of [the printer connector as one executable](#the-printer-connector-as-one-executable).
-  The `1.1.0` in it is a placeholder that never changes and is never shown: what tells one
-  packing of the code from another is its code id and build time, inside the wheel
-  ([the connector's code, as served](connector-relay.md#the-connectors-code-as-served)),
-  which the front server's `start` line names.
-
-### The printer connector as one executable
-
-The front server also serves [one connector version](connector-relay.md#a-connector-version), the
+The front server serves [one connector version](connector-relay.md#a-connector-version), the
 printer connector as an executable for each system. A front server that holds none answers `404`
 `front.no_such_request` at each address below, which an executable already on somebody's
-computer takes as "go on with the code you have". The rules above hold here too: offered only with
-a relay, no sign-in, no limit, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+computer takes as "go on with the code you have". The addresses are offered only when the front
+server runs a relay; without one each is the same `404`, as any path not offered. None needs a
+sign-in, a group or the wizard's mark, and none is limited (each answer is a file held in memory).
+Each carries `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and `HEAD` is
+answered as `GET` without the body.
 
 **`GET /connector/current`** answers `200` with
 ([example](examples/connector-relay/connector-current.json)):
@@ -3530,7 +3497,7 @@ with Bambu Lab printers as it did.
 | Where | For a Prusa |
 |---|---|
 | A printer, an addition (`GET /api/printers`) and the printer object | `kind`: `"bambu"` or `"prusa"`. Missing (a front server of before): `"bambu"` |
-| A printer connector (`GET /api/printers`) | `adds`: `{"prusa": <word>, "prusa_models": <word>}`, whether a Prusa MK3S+, and whether any other Prusa, can be added through it ([printers-prusa.json](examples/wizard-front/printers-prusa.json)). Words: `yes`; `restart`, a restart gives it the ability; `not_out`, the program served for its system cannot do it; `other_program`, it is `connector.py`; `not_known`. The order they are decided in is [in the details](../docs/specs/2026-12-29-prusa-printers-design-details.md#what-a-restart-would-bring). `adds` missing: the page shows no kind of printer. `prusa_models` missing (a front server that knows the MK3S+ alone): `not_known`. A word the page does not know is `not_known` |
+| A printer connector (`GET /api/printers`) | `adds`: `{"prusa": <word>, "prusa_models": <word>}`, whether a Prusa MK3S+, and whether any other Prusa, can be added through it ([printers-prusa.json](examples/wizard-front/printers-prusa.json)). Words: `yes`; `restart`, a restart gives it the ability; `not_out`, the program served for its system cannot do it; `not_known`. The order they are decided in is [in the details](../docs/specs/2026-12-29-prusa-printers-design-details.md#what-a-restart-would-bring). `adds` missing: the page shows no kind of printer. `prusa_models` missing (a front server that knows the MK3S+ alone): `not_known`. A word the page does not know is `not_known` |
 | A printer of `GET /api/printers` | `model`: the one the person chose. `stated_model`: the one the printer says it is, in the same form, when it is another; `null` when it is the same, not told or none PenguinSlicer knows. A Bambu Lab printer has no such key. `nozzle.flow` is `null` for a Prusa MK4S, CORE One and CORE One L: PrusaLink does not tell it |
 | `POST /api/printer/printers` | `kind`, left out for `bambu`. `model` with `prusa`: `Prusa MK3S+`, `Prusa MK3.5`, `Prusa MK4`, `Prusa MK4S`, `Prusa MINI+`, `Prusa XL`, `Prusa CORE One` or `Prusa CORE One L`, any other `400 front.bad_request`; left out, a Prusa MK3S+, which is how the page sends one. With `prusa`, `values` holds exactly `address`, `username` and `password` ([printer-add-request-prusa.json](examples/wizard-front/printer-add-request-prusa.json)). Refusals, before any value is looked at: `409 delivery.connector_lacks_kind`; then `422 delivery.address_invalid`, `delivery.username_invalid`, `delivery.password_invalid` |
 | `POST /api/printer/connection-change` | For a Prusa `values` holds one or more of `address`, `username` and `password` ([printer-connection-change-request-prusa.json](examples/wizard-front/printer-connection-change-request-prusa.json)). A key of the other kind is `400 front.bad_request`. `connection_change.results` has the same keys |

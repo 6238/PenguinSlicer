@@ -417,8 +417,6 @@ def _lacks_kind():
                 ('restart', f'Restart it on its computer, then {again}.'),
                 ('not_out', 'The printer connector for [{computer}|that computer] that can is not '
                             'out yet. Choose another printer until it is.'),
-                ('other_program', 'Download the printer connector again and run it in place of '
-                                  'this one.'),
                 ('not_known', CODES['delivery.connector_lacks_kind'].remedy)):
             forms[f'{said}:{word}'] = (message, remedy)
     return forms

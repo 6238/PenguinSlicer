@@ -1,4 +1,4 @@
-"""Which build of the Rust connector is accepted (penguin_deploy/github.py): one refusal for each
+"""Which build of the printer connector is accepted (penguin_deploy/github.py): one refusal for each
 condition of the design's rule, on the stand-in for GitHub."""
 
 import io

@@ -178,7 +178,7 @@ def test_the_picture_check_passes_every_name_address_and_serial_of_the_scene():
     texts = sorted(scene.names()) + sorted(docs_scene.SERIALS) + sorted(docs_scene.ADDRESSES) + [
         "Sam Rivera · Quillmont Makers", "Onshape group", "Printed 3 instances of bracket and pulley on Shop H2S.",
         "Orca Slicer 2.4.2", "0.6 mm High Flow", "PETG · Structural", "Saved at 10:30",
-        "https://penguinslicer.popcornpenguins.com/connector.py", "Layer 13 of 13 · 12:05"]
+        "https://penguinslicer.popcornpenguins.com/connector/linux", "Layer 13 of 13 · 12:05"]
     assert docs_pictures.text_faults(texts, scene) == []
 
 

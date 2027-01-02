@@ -34,7 +34,7 @@ is a contract like any other, and a change to it follows the rules of
   begins `http://` sends its token and fetches sliced files unencrypted, which the owner
   accepts for whoever sets one up; the hosted service's address begins `https://`.
 - **Who.** The connector has no version number. What identifies the code it runs is its
-  **code id**, twelve lowercase hexadecimal digits of the hash of its packed code, and its
+  **code id**, twelve lowercase hexadecimal digits of the hash of its source, and its
   **build time**, the UTC moment of the last commit that changed that code
   ([the connector's code, as served](#the-connectors-code-as-served)). Every request carries
   `User-Agent: penguinslicer-connector/<code id> (built <build time>)`, the build time in the
@@ -58,7 +58,7 @@ is a contract like any other, and a change to it follows the rules of
   `several_printers`, `warning_answers`, `prusa_link` and `prusa_models` ([Prusa printers](#prusa-printers)) and the three of
   [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to)
   (`connection_change`, `connection_value_access_code`, `connection_value_address`), and each
-  side lists all fifteen, but that the Python connector lists neither `prusa_link` nor `prusa_models`. `several_printers` is the one ability the relay does not wait for: a
+  side lists all fifteen. `several_printers` is the one ability the relay does not wait for: a
   connector that does not list it is given no delivery job and no printer
   ([several printers](#several-printers-and-other-bambu-lab-models)). The relay keeps the
   list a paired connector sent in its last request heard, in memory, and calls the
@@ -355,7 +355,7 @@ written as unproven and only the events allowed before pairing are kept.
 | `connector` | The connector id |
 | `boot` | Eight lowercase hexadecimal digits the connector makes at each start of its process |
 | `version` | Retired on Sat 2026-12-05 ([old and new together](#old-and-new-together)): sent by a connector of before code ids, `"1.1.0"`; a connector of now leaves it out, and the relay reads it from no one. The code id and build time travel in the `User-Agent` |
-| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`CPython 3.12.7`; the printer connector as one executable says `Rust` and its compiler's version, which is how the two are told apart), each at most 64 characters |
+| `platform` | `os` (`Windows`, `macOS`, `Linux` or the system's own name), `os_version`, `machine` and `runtime` (`Rust` and its compiler's version: `Rust 1.100.1`), each at most 64 characters |
 | `reports` | 1 to 50 telemetry reports, in rising `n`; it may be empty when `printer_messages` is not |
 | `reports[].n` | The report's number in this `boot`, from 1, at most 10¹² |
 | `reports[].at` | When the connector noted it, by its own wall clock, UTC, RFC 3339 to the millisecond |
@@ -502,33 +502,6 @@ answer is `{"ok": true, "waiting": <true until this relay process has heard a sy
 gate's ask or an acknowledgement from the connector>, "online": <true while its last snapshot
 is fresh>}`.
 
-### `POST /printer/connector/debug`
-
-**Temporary**, with the next route: the debug mode of
-[the camera's calibration](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode),
-taken out when it ends. Only a printer connector started with `--debug-mode` calls it, about
-every 5 seconds, with its token. A front server given no cookie key answers it `404`.
-
-| Body | Answer |
-|---|---|
-| `{"session", "ends_in_s", "printers"}`, at most 4 kB: `session` is 32 hexadecimal digits, new at each start | `{"key", "run"}`: `key` is the public half of the signing key, 64 hexadecimal digits; `run`, only when a script waits for this connector and session, is `{"run", "printer", "name", "time_limit_s", "script", "signature"}` |
-| `{"session", "result"}`, at most 6.5 MB, read only while a script given to this connector has no result: `result` is `{"run", "outcome", "status", "output", "files", "left_out", "seconds", "lights_before", "lights_back"}`, each file `{"name", "data"}` in base64 | `{"taken"}`, false for a script that was not given to it or already has a result |
-
-The signature is Ed25519, in hexadecimal, over the bytes `penguinslicer debug script`, a line
-feed, and the JSON list (no spaces, ASCII only) of the connector id, the session, `run`,
-`printer`, `name`, `time_limit_s` and `script`. The connector runs nothing whose signature
-does not hold.
-
-### `POST /printer/debug`
-
-**Temporary.** The operator's request, from `make -C deploy connector-debug`; no page sends it
-and no cookie or token opens it. The header `X-PenguinSlicer-Debug-Signature` holds the
-Ed25519 signature over the bytes `penguinslicer debug request`, a line feed and the body as
-sent. The body holds `at` (seconds since the epoch, within 120 s of the relay's clock) and
-`nonce` (16 to 64 characters, taken once), and `do`: `list`, `send` (`connector`, `session`,
-`script`) or `result` (`run`, and `forget` to drop it). Anything not signed so is answered `404`.
-Scripts and results are in the relay's memory only, for 15 minutes at most.
-
 ### `GET /printer/download/<delivery>/<download>`
 
 The fetch of the sliced file, at the job's `download_path`. No token: the unguessable
@@ -543,45 +516,13 @@ address.
 
 ## The connector's code, as served
 
-The front server hands out the connector's file and its code, with no sign-in:
-`GET /connector.py` and `GET /connector/penguin_delivery_connector-1.1.0-py3-none-any.whl`
-([the page's contract](wizard-front-server.md#the-printer-connectors-file-and-its-code)).
-The file's first lines name `uv` 0.8.14 as the lowest version it runs with, and its one
-dependency, that wheel at the address written into the file (hosted, the front server's own
-address; on one machine, the address the file was downloaded from). At each start the file fetches the
-wheel again, then calls
-
-`penguin_delivery_connector.entry.run(address=, script=, home=, fetched=, fetch_error=, argv=)`
-
-([example](examples/connector-relay/connector-entry.json)). This call is frozen in every
-file ever downloaded, so every later connector accepts exactly these keyword arguments:
-`address` is the server the file came from, `script` the file's path as started, `home` the
-settings folder, `fetched` whether this start's fetch of the code succeeded, and
-`fetch_error` the last lines of `uv`'s error when it failed, else `None`; `argv` is the
-command and its options.
-
-The wheel's file name and metadata carry the version `1.1.0`, a placeholder that never
-changes and is never shown or compared: a wheel must carry a version, and every file ever
-downloaded names the wheel by this one. New code still reaches each connector at its next
-start, since the file fetches the wheel again and the wheel's bytes differ whenever the code
-does. The wheel holds two constants its packing writes, in
-`penguin_delivery_connector/_code_of.py`:
-
-- `CODE_OF`, the **code id**: the first twelve hexadecimal digits of the SHA-256 of the
-  package's files, each name and its bytes in sorted order. It is the same for the same code
-  on every machine.
-- `BUILD_TIME`, the **build time**: the commit time, in UTC (`2026-12-05T22:03:11Z`), of the
-  last commit that changed those files, read from the git history of the folder the front
-  server packs at its start; `None` when that history cannot be read (no git, no repository,
-  a shallow clone) or the files differ from that commit. It changes only when the code
-  does, and is the same on every machine that packs the same commit.
-
-The connector shows both on its start line and in `status` (the build time in its own
-computer's time zone, `code fd9f31483dc2, built Sat 2026-12-05 14:03 PST`), sends both in
-its `User-Agent`, and its `connector_started` telemetry report carries the code id again as
-`code_of`, with `fetched` and `fetch_error`, so a line of the log says whether a connector
-runs the code this deploy serves; the front server's `start` line names the code id and build
-time it serves.
+The front server hands out the connector, one executable for each system, with no sign-in
+([the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable)). The
+connector shows its code id and build time on its start line and in `status` (the build time in
+its own computer's time zone), and sends both in its `User-Agent`. Its `connector_started`
+telemetry report carries the code id again as `code_of`, with `fetched`, whether this start's
+look for a newer program worked, and `fetch_error`, why it did not. So a line of the log says whether a connector runs the code this deploy serves: the front server's `start`
+line names the code id it serves.
 
 ### A connector version
 
@@ -628,9 +569,8 @@ code. What the front server answers for either is in
 [the page's contract](wizard-front-server.md#the-printer-connector-as-one-executable).
 
 - **The code id** is the first twelve digits of git's hash of the folder at a commit,
-  `git rev-parse <commit>:delivery/connector-rust`. It is another number than the code id of the
-  connector's wheel, worked out another way; each says which code runs, and neither decides
-  anything at the relay.
+  `git rev-parse <commit>:delivery/connector-rust`. It says which code runs, and
+  decides nothing at the relay.
 - **The build time** is the time of the last commit on the first-parent line that changed the
   folder.
 - **Each program carries its mark,** the text `penguinslicer-connector code <code id>`, twice in the
@@ -648,8 +588,7 @@ executable asks which at each start and takes it when it is signed and newer tha
 
 ### The update of a connector that runs
 
-The executable also takes a newer program while it runs, once it is idle. The Python connector does
-not.
+The executable also takes a newer program while it runs, once it is idle.
 
 - **The header.** While the front server serves a connector version, it puts on every answer under
   `/printer/`, a refusal and the relay's own `500` included, the header `X-PenguinSlicer-Connector`:
@@ -723,29 +662,26 @@ need no ability either, since they decide nothing:
 ## Tests on each side
 
 Printer delivery's fast suite holds both halves to this file
-(`delivery/tests/test_connector_relay_contract.py`): the connector's real run loop and relay
-client, paired with the relay and printing one delivery job through it in the same process,
-send offers, syncs, a start gate's ask and an acknowledgement of the examples' shapes, and the
+(`delivery/tests/test_connector_relay_contract.py`): the connector itself,
+paired with the relay and printing one delivery job through it, sends offers, syncs, a start gate's ask and an acknowledgement of the examples' shapes, and the
 relay answers with the examples' shapes; the connector's telemetry sends a request of the
 example's shape and the relay takes the example as it stands, as it does the connection
 check's report from a connector with no token; and the routes headed in this
 file are the routes the relay serves, and no other. The printer messages' examples are read
 by each half's own tests (`delivery/relay/tests/test_relay_telemetry.py`,
-`delivery/connector/tests/test_connector_printer_messages.py`), and the two halves are run
+`delivery/connector-rust/src/printer_messages.rs`), and the two halves are run
 together on them by `delivery/tests/test_telemetry_together.py`, which also runs the real
 relay's filter through the real connector to the count on the log line. Abilities are held across the two halves
 by `delivery/tests/test_abilities_together.py` (a connector of now, whose code id and build
 time reach the printer object, and one that lists none, which pairs, is given no printer and
 no job, and is out of date), by the keys tests with a client that lists none,
 and through the front server by `front/tests/test_connector_routes.py`. The printer
-connector as released before several printers, run against the relay of now across a deploy
-and then restarted with the current code on the same home, is
-`delivery/tests/test_previous_connector.py`. The relay's reading of
+connectors as released, run against the relay of now, are in
+`delivery/tests/test_released_rust_connector.py`. The relay's reading of
 the `User-Agent`, hostile values and a connector of before code ids among them, is
-`delivery/relay/tests/test_relay_code_id.py`; the connector's, `test_connector_code_id.py`
-beside its other tests. The places a start
+`delivery/relay/tests/test_relay_code_id.py`. The places a start
 can name are read by `delivery/relay/tests/test_relay_printer_reading.py` and
-`delivery/connector/tests/test_connector_filament_source.py`.
+`delivery/connector-rust/src/printer_values.rs`.
 
 ## A printer that cannot be connected to
 
@@ -1007,7 +943,7 @@ Fixed by [the design of Prusa printers](../docs/specs/2026-12-29-prusa-printers-
 [its details](../docs/specs/2026-12-29-prusa-printers-design-details.md), which hold the table of old and new
 together and what PrusaLink answers, and by
 [the design of more Prusa models](../docs/specs/2026-12-29-prusa-filaments-and-models-models.md), for those with
-PrusaLink in their own firmware. Only the Rust connector serves a Prusa. Everything not named here is as for a
+PrusaLink in their own firmware. Everything not named here is as for a
 Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/sync-body-prusa.json),
 [sync-answer-prusa.json](examples/connector-relay/sync-answer-prusa.json),
 [printer-values-answer-prusa.json](examples/connector-relay/printer-values-answer-prusa.json),
@@ -1016,7 +952,7 @@ Bambu Lab printer. Examples: [sync-body-prusa.json](examples/connector-relay/syn
 
 | Shape | For a Prusa |
 |---|---|
-| The ability `prusa_link` | The thirteenth name, listed by the relay and by the Rust connector, never by the Python one. Each side uses everything in this section only with a side that lists it. The relay does not count it when it says whether a connector is out of date |
+| The ability `prusa_link` | The thirteenth name, listed by both sides. Each side uses everything in this section only with a side that lists it. The relay does not count it when it says whether a connector is out of date |
 | The ability `prusa_models` | The fourteenth name: every Prusa with its own PrusaLink, beside the MK3S+. A connector that lists only `prusa_link` is given an MK3S+ as before and nothing of another, as a connector without `prusa_link` is given nothing of any. The relay does not count it when it says whether a connector is out of date |
 | `model` on an addition | The model the person chose, in the short form (`MK4S`), only to a connector that lists `prusa_models`. With it any PrusaLink is taken, whichever model was chosen, and what it says of itself goes back in `version`. Left out (a relay of before): an MK3S+, whose PrusaLink must say type `I3MK3S` |
 | `kind` | `"prusa"` on a printer's entry in the sync body, on an entry of the answer's `printers` and on an addition. Left out: a Bambu Lab printer. A kind the reader does not know: the entry is left alone, with one line `printer_kind_unknown` in the log |

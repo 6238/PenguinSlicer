@@ -1,7 +1,7 @@
 //! PenguinSlicer's printer connector as one executable (README.md).
 //!
 //! `commands` reads what was typed, brings the program up to date and starts `joined`, which puts the
-//! parts together. The modules keep the Python connector's names where they port one.
+//! parts together.
 
 // The program and its way to a user.
 pub mod commands;

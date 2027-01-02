@@ -95,10 +95,11 @@ def test_the_page_and_the_printer_connector_name_no_sentry_library():
     page's code, the Onshape integration's and the printer connector's."""
     pattern = re.compile(r"sentry", re.IGNORECASE)
     found = []
-    for folder in ("wizard/src", "onshape/src", "delivery/connector"):
+    for folder in ("wizard/src", "onshape/src", "delivery/connector-rust/src"):
         for path in sorted((ROOT / folder).rglob("*")):
-            if path.is_file() and path.suffix in (".js", ".mjs", ".py", ".html", ".toml",
+            if path.is_file() and path.suffix in (".js", ".mjs", ".py", ".rs", ".html",
                                                   ".json", ".css"):
                 if pattern.search(path.read_text(errors="replace")):
                     found.append(str(path.relative_to(ROOT)))
     assert found == []
+    assert not pattern.search((ROOT / "delivery/connector-rust/Cargo.lock").read_text())

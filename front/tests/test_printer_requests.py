@@ -63,15 +63,13 @@ def ask(client, call, headers=None, **kwargs):
 # Offered only with a relay.
 
 def test_with_a_relay_every_phase_2_and_phase_5_request_of_the_contract_is_offered(app):
-    # The page's twelve printer requests, the warning answer and the connection change the last,
-    # and the printer connector's file and its code.
+    # The page's twelve printer requests, the warning answer and the connection change the last.
     phase_5 = {request for request, phase in contract_requests().items() if phase == "5"}
     assert len({(m, p) for m, p in phase_5 if p.startswith("/api/printer")}) == 12
     assert ("POST", "/api/printer/print-stop") in phase_5
     assert ("POST", "/api/printer/warning-answer") in phase_5
     assert ("POST", "/api/printer/connection-change") in phase_5
-    assert phase_5 - {(m, p) for m, p in phase_5 if p.startswith("/api/printer")} == {
-        ("GET", "/connector.py"), ("GET", "/connector/<wheel>")}
+    assert all(path.startswith("/api/printer") for _method, path in phase_5)
     # Beside the routes of several printers (test_printer_routes.py holds the whole list).
     assert BUILT | phase_5 <= offered(app)
 

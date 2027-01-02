@@ -121,7 +121,7 @@ CONTRACTION_RE = re.compile(
 # every Python and JavaScript file under these folders.
 SENTENCE_SOURCES = [
     "wizard/src", "onshape/src", "front/src", "slice/src",
-    "delivery/relay/penguin_delivery_relay", "delivery/connector/penguin_delivery_connector",
+    "delivery/relay/penguin_delivery_relay", "delivery/connector-rust/src",
 ]
 
 # "Onshape group", never "group" alone, in every sentence a user reads (error-report.md,
@@ -149,6 +149,8 @@ _OPERATOR = "a command's output for whoever runs PenguinSlicer, not a user"
 _HEADER = "the name of the HTTP header that carries the Onshape group's id"
 _GROUP_NAME = "the name of a made-up Onshape group, shown as a group's own name is"
 GROUP_ALLOWED = [
+    ("delivery/connector-rust/src/settings_writer.rs", r"^group = \{\}$",
+     "a key of the printer connector's settings file"),
     ("wizard/src/api.js", r"^X-PenguinSlicer-Group$", _HEADER),
     ("wizard/src/configuration.js", r"^groups is not a list of at least one group$",
      "why GET /api/me's answer cannot be read: the detail of wizard.bad_answer"),
@@ -447,7 +449,7 @@ def retired_in_sources(files):
     """Each retired phrase in the code that writes a user's sentences."""
     faults = []
     for folder in SENTENCE_SOURCES:
-        for name, path in files.under(folder, (".py", ".js")):
+        for name, path in files.under(folder, (".py", ".js", ".rs")):
             for line, phrase in _retired_hits(files.text(path)):
                 faults.append(f"{name}:{line}: holds the retired phrase "
                               f"{phrase!r}")
@@ -467,7 +469,7 @@ def group_in_sources(files):
     but a name (NAME_RE) and the exceptions of GROUP_ALLOWED."""
     faults = []
     for folder in SENTENCE_SOURCES:
-        for where, path in files.under(folder, (".py", ".js")):
+        for where, path in files.under(folder, (".py", ".js", ".rs")):
             for line, literal in _literals(path.suffix, files.text(path)):
                 if NAME_RE.fullmatch(literal) or not GROUP_RE.search(literal):
                     continue
@@ -484,7 +486,7 @@ def _literals(suffix, text):
     """The string literals of a source file's text, read once a process for each suffix and
     text: the self-test checks one copy of the tree for each planted fault, and every file but
     the planted one is the same each time."""
-    return tuple(_py_literals(text) if suffix == ".py" else _js_literals(text))
+    return tuple({".py": _py_literals, ".rs": _rust_literals}.get(suffix, _js_literals)(text))
 
 
 _JS_WORD_RE = re.compile(r"[A-Za-z_$][\w$]*")
@@ -534,6 +536,18 @@ def _py_literals(text):
 
     visit(tree)
     return found
+
+
+_RUST_RE = re.compile(r"""//[^\n]*|'(?:\\.|[^'\\\n])'|"((?:\\.|[^"\\])*)\"""", re.DOTALL)
+
+
+def _rust_literals(text):
+    """(line, text) of each string literal of a Rust module but its tests': each `{...}` as "{}",
+    a line ended by a backslash joined to the next. Comments are passed over."""
+    code = text.split("#[cfg(test)]\nmod tests")[0]
+    return [(code.count("\n", 0, hit.start()) + 1,
+             re.sub(r"\{[^{}]*\}", "{}", re.sub(r"\\\n\s*", "", hit.group(1))).replace('\\"', '"'))
+            for hit in _RUST_RE.finditer(code) if hit.group(1) is not None]
 
 
 def _js_literals(text):
@@ -650,7 +664,7 @@ _WIZARD_TABLE = "wizard/src/slicing.js"
 #: folders of SENTENCE_SOURCES.
 _FRONT = "front/src/penguin_front/planted.py"
 _RELAY = "delivery/relay/penguin_delivery_relay/planted.py"
-_CONNECTOR = "delivery/connector/penguin_delivery_connector/planted.py"
+_CONNECTOR = "delivery/connector-rust/src/planted.rs"
 _WIZARD_PLANTED = "wizard/src/planted.js"
 #: A sentence that passes every rule, for a case that plants its fault elsewhere.
 _FINE = ("Cannot reach the printer.", "Look at the printer's screen.")
@@ -727,7 +741,12 @@ _CASES = [
     ("a retired phrase in the relay's code", *_FINE,
      (_RELAY, "REMEDY = 'Ask an administrator.'\n"), None, True),
     ("a retired phrase in the connector's code", *_FINE,
-     (_CONNECTOR, "REMEDY = 'Ask your administrator.'\n"), None, True),
+     (_CONNECTOR, 'const REMEDY: &str = "Ask your administrator.";\n'), None, True),
+    ("a \"group\" alone in the connector's code", *_FINE,
+     (_CONNECTOR, 'fn f() {\n    say("It is of {n} groups \\\n        here.");\n}\n'), None, True),
+    ("a \"group\" alone in the connector's comments and tests alone", *_FINE,
+     (_CONNECTOR, '// "a group"\n#[cfg(test)]\nmod tests {\n    const G: &str = "a group";\n}\n'),
+     None, False),
     ("a retired phrase in a printer fault's hint", *_FINE, None,
      "Ask an administrator to clear the fault.", True),
     ("the computer beside the printer", "The printer connector stopped.",

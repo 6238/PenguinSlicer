@@ -19,7 +19,7 @@ from penguin_deploy.deploy import DeployFailed, deploy
 from penguin_deploy.github import GitHub
 from test_deploy import ENV, FRONT, SETTINGS, SLICE, Clock, ready
 
-#: The history: BEFORE has no Rust connector; OLD brought it; NEW, a merge, changed it alone;
+#: The history: BEFORE has no printer connector; OLD brought it; NEW, a merge, changed it alone;
 #: AFTER changed the front server after NEW; SLICED the slice service after OLD.
 BEFORE, OLD, NEW, AFTER, SLICED, BRANCH = (digit * 40 for digit in "123456")
 FIRST, SECOND, THIRD = "a" * 12, "b" * 12, "c" * 12

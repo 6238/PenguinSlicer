@@ -368,26 +368,18 @@ def lines(bench):
     return [(line['on'], line['why']) for line in bench.log.events('connector_lacks_kind')]
 
 
-@pytest.mark.parametrize('settings, runtime, system, word', [
-    ({}, None, 'Windows', 'not_known'),
-    ({'program_abilities': lambda system: frozenset(RELAYS)}, None, None, 'not_known'),
+@pytest.mark.parametrize('settings, system, word', [
+    ({}, 'Windows', 'not_known'),
+    ({'program_abilities': lambda system: frozenset(RELAYS)}, None, 'not_known'),
     ({'program_abilities': lambda system: frozenset() if system == 'macOS' else frozenset(RELAYS)},
-     None, 'macOS', 'not_out'),
-    ({'program_abilities': lambda system: LACKING}, 'CPython 3.12.3', 'Windows', 'not_out'),
-    ({'program_abilities': lambda system: frozenset(RELAYS)}, 'CPython 3.12.3', 'Windows',
-     'other_program'),
-    ({'program_abilities': lambda system: frozenset(RELAYS)}, 'Rust 1.92.0', 'Windows',
-     'restart')])
-def test_the_word_of_adds_and_the_refusal_it_gives(settings, runtime, system, word):
+     'macOS', 'not_out'),
+    ({'program_abilities': lambda system: LACKING}, 'Windows', 'not_out'),
+    ({'program_abilities': lambda system: frozenset(RELAYS)}, 'Windows', 'restart')])
+def test_the_word_of_adds_and_the_refusal_it_gives(settings, system, word):
     bench = Bench(settings=RelaySettings(end_settle_s=0.0, **settings)).connector_paired()
     lists(bench, LACKING)
     bench.sync_body({'boot': 'b71c0e2a', 'os': system, 'hold': False, 'connection_changes': [],
                      'checking': [], 'printers': []})
-    if runtime is not None:
-        assert bench.client.post('/printer/connector/telemetry', headers=bench.headers(), json={
-            'connector': CONNECTOR, 'boot': 'b71c0e2a',
-            'platform': {'os': system, 'runtime': runtime}, 'reports': [{
-                'n': 1, 'at': '2026-12-29T17:31:04.118Z', 'event': 'note'}]}).status_code == 200
     one = connector(bench)
     assert one['adds'] == {'prusa': word, 'prusa_models': word}
     assert one['connector']['outdated'] is False          # it does without what no printer needs

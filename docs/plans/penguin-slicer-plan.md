@@ -153,7 +153,7 @@ code.
 | **Onshape integration** | The component that makes PenguinSlicer work inside Onshape: the Onshape app and its panel, the exchange with Onshape's page about the document, the element and what is selected, and the export of the selected parts with the document's units, handed to the wizard as a part set. |
 | **error report** | The one shape in which every component reports a failure. |
 | **progress report** | The one shape in which every component reports how far a long job has got. |
-| **upstream** | Open-source code written by others that a component rests on: Orca for the slice service, a library for Bambu Lab printers for the connector. |
+| **upstream** | Open-source code written by others that a component rests on: Orca for the slice service. |
 | **upstream check** | A component's suite of tests that pins every behaviour of its upstream code the component relies on. |
 | **fast suite** | A component's everyday tests, those that need no real Orca and no real printer. |
 | **phase** | One of the five steps of work in [The phases](#the-phases). |
@@ -352,7 +352,7 @@ preferred, because every patch is paid for again at each new upstream version. A
 patch is reasonable when it is needed to reach a goal, whether for an error, for progress
 or for a minor feature. Each patch is a file against a named version with a note, applied
 by the upgrade command. Patching Orca means building it from source, so each such patch is
-the owner's decision. As built there is no patch, to Orca or to the printer library.
+the owner's decision. As built there is no patch to Orca.
 
 An implementer may read Orca's source to understand its algorithms and methods, and never
 copies its code: Orca is licensed under the AGPL and PenguinSlicer under the MIT licence,
@@ -636,16 +636,15 @@ documentation to Mon 2026-12-21:
   ([its implementation plan](2026-12-04-printer-after-first-prints-plan.md#only-the-owner-at-the-h2s)).
   It is joined against the simulated printer; no real printer's messages have been kept
   yet. The fourth to the seventh are built, as one pull request: the printer connector is
-  one file, `connector.py`, downloaded from the front server with no sign-in and run with
-  `uv`, which fetches the connector's code from that front server at each start and runs
-  its copy when it cannot; any address is taken, plain or secure, and no redirect is
+  one file, downloaded from the front server with no sign-in, which asks that front server for a
+  newer program at each start and runs as it is when it cannot; any address is taken, plain or secure, and no redirect is
   followed; a pairing is collected within six seconds and the page that paired asks every
   second; the connection check finds the first thing between the connector and the printer
   and says that one thing, its steps reported to the server; the connector's screen holds a
   few dated lines for the person and everything else goes to its log file and the server's
   log; and a stretch of the printer's messages in the log folder is cut into a scenario of
   the simulated printer, which plays whole messages. All of it is joined against the
-  simulated printer, the file run with the real `uv` on one machine; none of it has met
+  simulated printer, the file run on one machine; none of it has met
   Windows or the H2S. The eighth to the eleventh are built, as one pull request: the
   printer's own words for its faults, from tables taken from Orca's repository; the
   connector reading only the printer's main state and passing on the rest of its report,
@@ -758,7 +757,7 @@ documentation to Mon 2026-12-21:
   printer (the connector's story in the log folder with no secret, the browser walk from
   pairing to a finished print, a restart of the front server during a print, a printer whose
   access code changed shown on the page and the new code typed there reaching the connector,
-  and `connector.py` downloaded from the front server and run with the machine's `uv` as far
+  and the printer connector's file downloaded from the front server and run as far
   as a paired connector). Every
   other behaviour it once ran is held by a fast suite. The three walks run with the real Orca
   too, outside the run
@@ -1117,12 +1116,11 @@ read after [the phase 2 guide](../phase-2-review-guide.md).
   misconfigured network, what the connector's computer can and cannot do, the user interface,
   the connector's computer going to sleep or being overloaded, and the connector timing out
   because its computer runs slowly. It lets an administrator's broken setup be diagnosed
-  from the server, helps development now, and is designed to be ported when the connector
-  moves to Rust or Go. It is new behaviour on both halves, designed in
+  from the server, and helps development now. It is new behaviour on both halves, designed in
   [printer delivery's guide](../../delivery/README.md#connector-telemetry): short reports of
   named facts, sent in a request of their own beside the sync, proven by the connector's token,
   limited in size and in number for each connector, and written into the log as the connector's.
-  It is built on both halves, tested against fakes of the printer library and of the
+  It is built on both halves, tested against fakes of the printer and of the
   front server, and in the joined suite the real connector, on one machine with the
   simulated printer, sends its reports through the real front server into the log folder;
   no connector beside a real printer, and none on another computer, has sent a report yet.
@@ -1189,7 +1187,6 @@ Not part of the phases, and in no order.
 | **The calibration run against the real Sentry** | Built Wed 2026-12-16 and run that day as far as step 3, which sent and read back every sender's test error and line and corrected the deploy command's stand-in ([the record](../orchestration/sentry/records/2026-12-16-calibration.md)); step 4 (the work folder's survival) ran that day at 06:35 PT and showed the slice service's work folder outlives a killed process at Railway; resolving the test issues is still to run. The run is a set of commands outside every suite, run by an agent after the first deploy that carries Sentry ([the plan of the build](2026-12-16-sentry-plan.md#the-calibration-run)): it compares the deploy command's stand-in for Sentry, and what the two services believe of it, with the real one. It settles, among others, that the organisation takes a third project, that a log line as the services build it is kept, that Sentry mails again for an error on a resolved issue, that the organisation token names the organisation and the host, that a service at Railway sends after a request is answered, and whether the slice service's work folder survives Railway restarting its container. It records shapes and counts only, read by a second agent before they are committed; no command reads the alert's history ([the entry below](#reading-the-alerts-fire-history)); the owner's mailbox showed that a reopened issue mails again. |
 | <a id="reading-the-alerts-fire-history"></a>**Reading the alert's fire history** | Found missing at the calibration run of Wed 2026-12-16: an error on a resolved issue reopened it (seen), and the owner's mailbox showed afterwards that such a reopened issue (Sentry's "regressed") mails again, and that an issue resolved within a couple of minutes of its error, as a test error's issue was, can get no mail at all ([the hosting guide's "Sentry"](../guides/hosting.md#sentry)). An agent still cannot read either, since no command reads when the mail rule `penguinslicer: mail on a new issue` fired or for which issue. Sentry's public interface documentation (read Wed 2026-12-16) offers no fire history for a workflow or an issue alert: its "Fetch an Alert" (`GET organizations/<org>/workflows/<id>/`) gives a field `lastTriggered`, which it does not define, and "List an Organization's Open Periods" gives an issue's or a detector's open periods, not the mails. The rule's group history (`workflows/<id>/group-history/`), which `sentry-calibration` asks for its shape only, is not documented. Not known: whether `lastTriggered` moves when the rule mails for a reopened issue, and whether the group history answers for this organisation. What it needs: a calibration run that reads `lastTriggered` (and the group history's shape) before and after an issue is resolved and reopened, compared with what the owner's mailbox received, with each test issue resolved only after its mail arrived (an issue resolved within minutes of its error may never mail); then, if one of them follows the mails, a read-only command that prints it. Until then the owner's mailbox is the only record of a mail. |
 | <a id="plate-in-the-users-words"></a>**"Plate" refused for the user's work** | Asked by the owner on Wed 2026-12-16. The page does not use the word "plate" for the user's work ([Rules](../../contracts/error-report.md#rules) of the error report's contract), but a few built sentences still say it, such as the count under the Parts step's list ("8 parts, 16 instances on one plate.") and "This plate is too large to slice." The work: reword every built sentence that says it for the user's work, in the words the rule gives (parts, what can be printed together), then make the contracts' word check refuse "plate" in a sentence a user reads, with the planted cases in its self-test and the components' word tests. It waits because it changes built screens: the mockup's wording, the screens' pictures and the tests that quote those sentences change with it. |
-| **Removing the Python connector** | The printer connector everyone installs is [the Rust program](../../delivery/connector-rust/README.md) since Mon 2026-12-28. `connector.py` is still served, as the way back, and the relay's tests, the deploy check and the Rust connector's comparison tests still use it. Its debug mode has no counterpart in the Rust program. |
 | **Returning to PenguinCAM** | A possible direction, not decided, which the design keeps open ([The repository](#the-repository)). |
 | **Permissions inside a group** | Every user of a group may edit its configuration, pair its printer and send a print from anywhere. Limits are added if a group needs them. |
 | **A group's own label for a filament source** | Asked for on Sun 2026-12-06 after the first use with an AMS: spools without a tag show whatever a person set on the printer's screen, which was wrong for every slot (three black spools and a white one shown as red, white, yellow and grey), and the printer's list has no entry for some filaments (Polymaker G-Flex PETG). A user would type what is really in a slot in the printer details; it is shown beside the printer's own label and kept for the group until the slot's spool changes. It needs design: how PenguinSlicer knows a slot's spool changed, and whether the label takes part in the plate's check of its filament. |
@@ -1221,7 +1218,7 @@ Not part of the phases, and in no order.
 | **An asynchronous server for the held wait** | The front server spends one thread on each idle connector, which limits how many connectors it serves; one route moves to a small asynchronous server when the number of connectors calls for it ([the front server's guide](../../front/README.md#how-many-users-at-once-and-what-happens-when-the-threads-run-out)). |
 | **A pool of slice service processes, sized by how busy slicing is** | Asked by the owner on Sun 2026-12-06. The figures exist since Mon 2026-12-07: the log's report of slicing says how many slice jobs ran, how many waited behind another, the longest wait and the longest slice, and [the regular look for errors](../error-looks.md) reads it. If slice jobs wait often, more than one slice service process, and possibly a pool that grows when slice jobs wait and shrinks when none do, sized for the least cost that keeps the wait short. It needs design: a slice job lives in the memory of the slice service process that accepted it, so the front server must keep sending a slice job's requests to its own process; what starts and stops a process at the host and how fast; and what a user is told while a process starts. The entry below is the same change seen from the design. |
 | **More than one slice container** | The design has one. |
-| **The documentation page on keeping the printer connector running, tried on each system** | Asked by the owner on Mon 2026-12-07: the documentation page [Keep the printer connector running](../user/pages/run-the-printer-connector.md), which the printer details' steps link to instead of giving a command. It is written around the start of the day (`uv` and `connector.py`) and is brought up to date when the start is redesigned. What waits: every command on Windows, the starts at sign-in (Task Scheduler, a login item) and whether a new Local Network permission on a Mac needs Terminal quit and opened again are untried; what happens when two copies of the printer connector run at once is not known, and nothing stops a second copy. Each is tried at a real computer and the page corrected. |
+| **The documentation page on keeping the printer connector running, tried on each system** | Asked by the owner on Mon 2026-12-07: the documentation page [Keep the printer connector running](../user/pages/run-the-printer-connector.md), which the printer details' steps link to instead of giving a command. What waits: every command on Windows, the starts at sign-in (Task Scheduler, a login item) and whether a new Local Network permission on a Mac needs Terminal quit and opened again are untried; what happens when two copies of the printer connector run at once is not known, and nothing stops a second copy. Each is tried at a real computer and the page corrected. |
 | <a id="browsers-other-than-chrome"></a>**Safari, Firefox and Brave, first real use** | Opened to these browsers on Wed 2026-12-23 from their documentation alone. The log shows each first use: `panel_page` names the browser, and `panel_storage_access` says whether it gave the panel its sign-in. Open: whether Brave's panel should be able to sign in, which would need a change to the cookie ([the choice](../research/2026-12-23-other-browsers.md#open-choice-signing-in-inside-onshape-in-brave)). |
 | <a id="the-help-overlay-inside-real-onshapes-panel"></a>**The help overlay inside real Onshape's panel** | Done: first used in real Onshape on Tue 2026-12-22 by the owner. The log shows `screen_help_opened` on the Parts step, the Settings step and advanced settings in a panel about 600 px wide, `screen_help_link_followed` twice, and `docs_page` with `from` `help` for `parts-step` (08:49 PT) and `advanced-settings` (08:50 PT), so the overlay opens in Onshape's frame and its link opens the documentation page in a new tab. The owner's feedback from that use (navigation on the site, the overlay wider in a wide panel, one type scale, table layout, one quoted style for messages) was built the same day. |
 | <a id="the-documentation-open-to-search-engines"></a>**The site open to the crawlers that train AI models** | The landing page and the documentation are open to search engines and to AI agents that read a page for somebody (Fri 2026-12-25). Crawlers that collect text to train AI models (GPTBot, ClaudeBot, CCBot and others) are answered `403` by Cloudflare, by a setting of the whole `popcornpenguins.com` zone, which also serves the Popcorn Penguins' website and is not PenguinSlicer's to change. It needs the owner's word and a change in Cloudflare's dashboard ([the overview](../documentation-overview.md#search-engines)). |

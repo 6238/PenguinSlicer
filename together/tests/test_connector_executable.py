@@ -1,9 +1,6 @@
 """The printer connector as one executable, joined (delivery/connector-rust/README.md): the real
 front server takes the signature of a connector version made by the build workflow's own script and
-offers it, and the file,
-downloaded with no sign-in, brings itself up to date, pairs and prints. It is the twin of
-test_connector_file.py, and runs when the run is given an executable
-(`make -C together test CONNECTOR=<path>`).
+offers it, and the file, downloaded with no sign-in, brings itself up to date, pairs and prints.
 
 What no faster test shows: that the version `pack.py` writes, the real front server's loading, its
 check of a signature and its answers, and the executable's own check, download and change of place agree,
@@ -14,12 +11,10 @@ import httpx
 import pytest
 
 from joined.page import Page
-from joined.printer import (NO_LIMITS, PROGRAM, DownloadedProgram, connector_version, signed,
-                            stamped)
+from joined.printer import DownloadedProgram, connector_version, signed, stamped
 from joined.servers import FrontServer
 from tests.test_printer import paired, sliced, told
 
-pytestmark = pytest.mark.skipif(not PROGRAM, reason="the run was given no executable (CONNECTOR)")
 #: The code id and the build time of the one signed, and of the one a person has.
 SERVED = ("0123456789ab", "2026-12-24T16:00:00Z")
 BEFORE = ("ba9876543210", "2026-12-23T16:00:00Z")
@@ -49,7 +44,7 @@ def front(tmp_path, slice_service):
 @pytest.fixture
 def downloaded(tmp_path, front, simulated_printer):
     connector = DownloadedProgram(tmp_path / "downloads", front, simulated_printer)
-    connector.ENVIRON = {**NO_LIMITS, "PENGUIN_CONNECTOR_PUBLIC_KEYS": front.key}
+    connector.ENVIRON = {**connector.ENVIRON, "PENGUIN_CONNECTOR_PUBLIC_KEYS": front.key}
     try:
         yield connector
     finally:

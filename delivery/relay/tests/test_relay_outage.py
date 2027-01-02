@@ -112,7 +112,7 @@ def telemetry(bench, boot):
     """A telemetry request of the paired connector naming its run `boot`."""
     body = {'connector': CONNECTOR, 'boot': boot,
             'platform': {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
-                         'runtime': 'CPython 3.12.7'},
+                         'runtime': 'Rust 1.100.1'},
             'reports': [{'n': 1, 'at': '2026-12-06T22:10:00.000Z', 'event': 'computer_slept',
                          'level': 'info', 'fields': {'slept_s': 1}}]}
     answer = bench.client.post('/printer/connector/telemetry', json=body,

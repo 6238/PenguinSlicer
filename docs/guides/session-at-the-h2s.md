@@ -33,16 +33,16 @@ what each run found.
 - [ ] The printer's state shows in PenguinSlicer within about seven seconds of typing the
       right code.
 
-**Did a restart pick up new code?** The printer connector fetches its code from
-PenguinSlicer each time it starts. It has no version number; the first line it prints at
+**Did a restart pick up new code?** The printer connector asks PenguinSlicer for
+a newer version of itself each time it starts. It has no version number; the first line it prints at
 each start names its code instead, for example "The printer connector (code fd9f31483dc2,
 built Sat 2026-12-05 14:03 PST) is running for PenguinSlicer at …". The code id, the twelve
 letters and digits after "code", changes whenever the code does, and the build time with
 it, shown in the time zone of the connector's computer. After PenguinSlicer is updated,
 stop the printer connector (Ctrl-C) and start it again: a different code id means it runs
-the new code. The same code id means the code it fetched is unchanged, or that the fetch
-failed, in which case a dated line above it says it is running the copy on this computer.
-To compare with what PenguinSlicer hands out, an agent reads `connector_code_of` on the
+the new code. The same code id means there was no newer one, or that the update failed, in
+which case a dated line above it says why.
+To compare with what PenguinSlicer hands out, an agent reads `connector_version` on the
 front server's first log line after its start. "Build time not known" means the
 PenguinSlicer it came from could not tell when its code was committed; the code id alone
 still tells one code from another.
@@ -181,7 +181,7 @@ What this settles: whether the H2S compares the `err` of an `ignore` with the wa
 late answer can never pass a later warning.
 
 **Only if the owner allows it, for this session.** PenguinSlicer cannot send such a message: the printer
-connector takes the code from the warning shown, and the debug mode can switch only the lights. So an agent
+connector takes the code from the warning shown. So an agent
 writes a small script for the session, kept out of the repository, and the owner runs it once on the
 printer connector's computer. The script:
 

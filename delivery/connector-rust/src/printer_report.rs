@@ -325,18 +325,16 @@ mod tests {
         assert_eq!(size(&object(json!({"a": "é"}))), r#"{"a": "\u00e9"}"#.len());
     }
 
-    /// The names are those of the Python connector, read from its own file.
     #[test]
-    fn the_keys_kept_are_the_python_connectors() {
-        const PYTHON: &str =
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../connector/penguin_delivery_connector/printer_report.py");
-        let text = std::fs::read_to_string(PYTHON).unwrap();
-        let list = text.split("\nKEEP = (").nth(1).unwrap().split(')').next().unwrap();
-        assert_eq!(list.split('\'').skip(1).step_by(2).collect::<Vec<_>>(), KEEP);
+    fn the_keys_kept_are_the_contracts() {
+        const CONTRACT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/connector-relay.md");
+        let text = std::fs::read_to_string(CONTRACT).unwrap();
+        let list = text.split("**The keep list**").nth(1).unwrap().split("can be answered)").next().unwrap();
+        assert_eq!(list.split('`').skip(1).step_by(2).collect::<Vec<_>>(), KEEP);
     }
 
-    /// Any split of a report into a whole one and changes merges back to it (`make
-    /// test-properties` of the Python connector). A small generator of its own makes the reports.
+    /// Any split of a report into a whole one and changes merges back to it. A small generator
+    /// makes the reports.
     #[test]
     fn any_split_into_a_whole_report_and_changes_merges_back() {
         for seed in 1..=300 {

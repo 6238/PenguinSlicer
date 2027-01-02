@@ -1,4 +1,4 @@
-//! Printers being added, from `additions.py`: a person typed a printer's serial number, address and
+//! Printers being added: a person typed a printer's serial number, address and
 //! access code on the page, or a Prusa's address, username and password, and PenguinSlicer hands them to
 //! this connector in a sync's answer. The check at the printer is `connection_check::PrinterCheck`.
 //!
