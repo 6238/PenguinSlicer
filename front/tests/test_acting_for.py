@@ -94,6 +94,28 @@ def test_hosted_it_needs_no_mark_of_the_page_which_the_network_still_does(tmp_pa
     assert refused.status_code == 403
 
 
+def test_only_a_person_can_pass_over_a_printers_warning(app):
+    relay = app.extensions["penguin_front"]["relay"]
+
+    def answering(answer):
+        body = json.dumps({"print": "w0000000000000001", "warning": "p1", "answer": answer})
+        return ask(app, FOR_ANNA, "POST", "/api/printer/warning-answer",
+                   {"X-PenguinSlicer-Group": "group-1"}, body.encode())
+
+    def asked():
+        return [arguments["answer"] for name, arguments in relay.calls if name == "answer_warning"]
+
+    refused = answering("ignore")
+    assert (refused[0], body_of(refused)["code"]) == (404, "front.no_such_request")
+    assert asked() == []
+    answering("try_again")
+    assert asked() == ["try_again"]
+    browser(app, ANNA).post("/api/printer/warning-answer", headers={
+        "X-PenguinSlicer-Group": "group-1"}, json={
+            "print": "w0000000000000001", "warning": "p1", "answer": "ignore"})
+    assert asked() == ["try_again", "ignore"]
+
+
 def test_asked_while_another_persons_request_is_answered_neither_sees_the_other(app):
     seen = []
 
