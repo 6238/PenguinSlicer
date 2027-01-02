@@ -40,6 +40,7 @@ from pathlib import Path
 from flask import request
 
 from . import configuration_history
+from .acting import counted_as, via_now
 from .answers import json_body
 from .buckets import BucketUnavailable, ConditionFailed, NotFound
 from .configuration_formats import (FLOWS, ID, MAX_CONFIGURATION_BYTES, NOT_AN_OBJECT,
@@ -362,7 +363,7 @@ def write_configuration():
     from_file = _from_file(body["from_file"]) if "from_file" in body else None
     ctx = context()
     saves = ctx.setdefault("configuration_saves", RateLimit(ctx["clock"], SAVES_PER_MINUTE))
-    wait = saves.take(identity.user_id)
+    wait = saves.take(counted_as(identity))
     if wait is not None:
         raise FrontError("front.too_many_requests",
                          f"more than {SAVES_PER_MINUTE} saves of the configuration in a "
@@ -419,7 +420,7 @@ class Save:
         self.record(revision, document, lines, stored.unusable)
         self.ctx["log"].write(
             "configuration_edited", group=self.group, user_key=self.identity.user_id,
-            user_name=self.identity.user_name, revision=revision, save=self.save,
+            user_name=self.identity.user_name, **via_now(), revision=revision, save=self.save,
             put_back=self.put_back,
             lines=[{k: v for k, v in line.items() if k != "file_name"} for line in lines],
             **({"from_file_group": self.from_file["group"],
@@ -429,7 +430,8 @@ class Save:
     def record(self, revision, document, lines, unusable):
         configuration_history.record_save(
             self.bucket, self.ctx["log"], group=self.group, entry=self.save,
-            user={"id": self.identity.user_id, "name": self.identity.user_name},
+            user={"id": self.identity.user_id, "name": self.identity.user_name,
+                  **via_now()},
             revision=revision, based_on=self.based_on,
             default_version=DEFAULT_2["default_version"], put_back=self.put_back,
             from_file=None if self.from_file is None
