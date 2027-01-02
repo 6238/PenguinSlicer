@@ -6,7 +6,7 @@ TESTS = Path(sys.argv[1]).resolve()
 MINUTES, SHARD = float(sys.argv[2]), int(sys.argv[3])
 ONLY = sys.argv[4] if len(sys.argv) > 4 else ""
 FIRST = int(os.environ.get("FIRST", "0"))  # only so many tests of each order, then end
-STALL_S = 90
+STALL_S = float(os.environ.get('STALL_S', '90'))
 OUT = Path("dumps").resolve(); OUT.mkdir(exist_ok=True)
 sys.path.insert(0, str(TESTS))
 current = ["", time.monotonic()]
@@ -36,12 +36,11 @@ def ps(script):
 def dump():
     note("==== STALL in", current[0], "after", time.monotonic() - current[1])
     faulthandler.dump_traceback(file=sys.__stderr__)
-    note(ps("Get-CimInstance Win32_Process | Where-Object {$_.Name -match 'python|penguin|stand-in|connector|hears|looks|sends|conhost|openssl|bash|ping|arp|route|codesign'} | "
+    note(ps("Get-CimInstance Win32_Process | Where-Object {$_.Name -match 'python|penguin|stand-in|connect|hears|looks|sends|conhost|openssl|bash|ping|arp|route|codesign'} | "
             "Select-Object ProcessId,ParentProcessId,CreationDate,ThreadCount,KernelModeTime,UserModeTime,CommandLine | Format-List | Out-String -Width 400"))
     note(ps("Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object {$_.LocalAddress -eq '127.0.0.1'} | Select-Object LocalPort,RemotePort,State,OwningProcess | Format-Table | Out-String -Width 200"))
     cdbs = glob.glob(r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe")
-    pids = ps("Get-CimInstance Win32_Process | Where-Object {$_.ExecutablePath -match 'connector|stand-in|hears-a|looks-at|sends-its|openssl'} | ForEach-Object {$_.ProcessId}").split()
-    pids.append(str(os.getpid()))
+    pids = ps("Get-CimInstance Win32_Process | Where-Object {$_.ExecutablePath -match 'connect|stand-in|hears-a|looks-at|sends-its|openssl'} | ForEach-Object {$_.ProcessId}").split()
     for pid in pids:
         note("---- process", pid)
         if cdbs:

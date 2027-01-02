@@ -44,7 +44,9 @@ jobs:
           export PENGUIN_TEST_PROGRAMS="$(cygpath -w "$PWD/programs")" FIRST=20
           which -a openssl; openssl version
           end=$(( SECONDS + 1300 ))
-          while [ $SECONDS -lt $end ]; do python -u diagnosis/hunt.py delivery/connector-rust/tests 25 0; done
+          if [ ${{ matrix.shard }} -gt 5 ]; then export STALL_S=300; python diagnosis/load.py >/dev/null 2>&1 & fi
+          while [ $SECONDS -lt $end ]; do python -u diagnosis/hunt.py delivery/connector-rust/tests 25 0 || exit 1; done
+          taskkill //F //IM python.exe || true
   exact:
     strategy:
       fail-fast: false
@@ -66,7 +68,7 @@ jobs:
           cargo test -q --locked --offline --features test-build --lib
           export PENGUIN_TEST_PROGRAMS="$PWD/target/debug"
           python=$(command -v python3 || command -v python)
-          for i in 1 2 3 4 5 6; do FIRST=40 "$python" -u ../../diagnosis/hunt.py tests 25 0; done
+          for i in 1 2 3 4 5 6; do FIRST=40 "$python" -u ../../diagnosis/hunt.py tests 25 0 || exit 1; done
   openssl:
     runs-on: windows-2022
     timeout-minutes: 30
