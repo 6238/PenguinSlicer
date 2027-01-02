@@ -17,6 +17,7 @@ from typing import Optional
 
 from . import faults
 from . import records as rec
+from .contract import via_of
 
 DELIVERY_JOB, SEEN_AT_PRINTER, PRINTER_WORD = 'delivery_job', 'seen_at_printer', 'printer_word'
 RULES = frozenset({DELIVERY_JOB, SEEN_AT_PRINTER, PRINTER_WORD})
@@ -57,11 +58,13 @@ def _fault(found):
 
 
 def _user(found):
-    """`{"user_key", "name"}` of a record's sender or stopper, or None."""
+    """`{"user_key", "name"}` of a record's sender or stopper, with their `via` when it has
+    one, or None."""
     if not isinstance(found, dict) or not isinstance(found.get('user_key'), str):
         return None
     return {'user_key': found['user_key'],
-            'name': found.get('name') if isinstance(found.get('name'), str) else None}
+            'name': found.get('name') if isinstance(found.get('name'), str) else None,
+            **via_of(found)}
 
 
 def _stopped_by(found):
@@ -199,7 +202,7 @@ def for_page(ending, user_key, now):
     stopped_by = ending['stopped_by'] if isinstance(ending['stopped_by'], dict) else None
     if stopped_by is not None and stopped_by.get('kind') == 'user':
         stopped_by = {'kind': 'user', 'name': stopped_by.get('name'),
-                      'you': stopped_by.get('user_key') == user_key}
+                      'you': stopped_by.get('user_key') == user_key, **via_of(stopped_by)}
     elif stopped_by is not None:
         stopped_by = {'kind': 'printer'}
     fault = _fault(ending['printer_fault'])
@@ -213,7 +216,8 @@ def for_page(ending, user_key, now):
         'ended': ending['ended'],
         'from_penguinslicer': ending['from_penguinslicer']
         if isinstance(ending['from_penguinslicer'], bool) else None,
-        'sender': {'name': sender.get('name'), 'you': sender.get('user_key') == user_key}
+        'sender': {'name': sender.get('name'), 'you': sender.get('user_key') == user_key,
+                   **via_of(sender)}
         if sender is not None else None,
         'description': ending['description'] if isinstance(ending['description'], str)
         else None,
