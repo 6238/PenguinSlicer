@@ -125,11 +125,11 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # folder that cannot be packed stops the start (a `SettingError`). The documentation site's
     # folder is read once per process, by `docs.register` (`docs.load`).
     ctx["connector_files"] = None if relay_package is None else \
-        connector_files.pack(relay_package, settings)
+        connector_files.pack(relay_package, settings, bucket=state_bucket, log=log)
     # The relay, made here and started by the running server before it serves.
     ctx["relay"], ctx["relay_key_made"] = (None, False) if relay_package is None else \
         make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
-                   log=log, version=ctx["connector_files"].version)
+                   log=log, versions=ctx["connector_files"].versions)
     ctx["relay_package"] = relay_package
     # TEMPORARY: the printer connector's debug mode, for the camera's calibration.
     connector_debug.arm(ctx["relay"], settings.cookie_key)

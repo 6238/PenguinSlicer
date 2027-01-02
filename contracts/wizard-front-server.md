@@ -123,6 +123,8 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/connector/windows` | Its program for Windows; no sign-in | connector version |
 | `GET` | `/connector/linux` | Its program for Linux; no sign-in | connector version |
 | `GET` | `/connector/names.json` | The function and type names of its source; no sign-in | connector version |
+| `GET` | `/connector/waiting` | The statement of the connector version that waits for a signature ([the signature of a connector version](#the-signature-of-a-connector-version)); no sign-in | connector version |
+| `POST` | `/connector/waiting` | Its signature, from the owner's script; no sign-in | connector version |
 | `GET` | `/health` | Whether the front server serves, and its version, for the host's health check and the deploy check; no sign-in | 3 |
 | `GET` | `/health/joints` | The report of the front server's joints, for the deploy check; no sign-in | 3 |
 | `GET` | `/guides/<guide>` | An address of before the documentation site: a permanent redirect to its documentation page; no sign-in | 3 |
@@ -2336,6 +2338,7 @@ a relay, no sign-in, no limit, `Cache-Control: no-store`, `X-Content-Type-Option
 | `built` | Its build time, RFC 3339 UTC to the second |
 | `files` | For each of the five addresses below, by the last part of its path: `size` in bytes and `sha256` in lowercase hexadecimal. A system named in `earlier` has no address here |
 | `abilities` | What the programs of `code` can do, the [abilities](connector-relay.md#every-request) they list, in alphabetical order. Left out when `version.json` names none. The connector does not read it |
+| `signed` | `statement`, the `version.json` of the connector version as a text, byte for byte, and `signature`, the owner's signature of it as minisign writes it. Left out while there is no signature. The printer connector reads this field and no other, and takes only what the signed statement names |
 | `earlier` | Only while the program of a system is of an earlier code than `code` (GitHub had no Mac free to build it): by system, `mac`, `windows` or `linux`, its `code` and `built`, and `files` as above for that system's addresses |
 
 ```json
@@ -2347,7 +2350,10 @@ a relay, no sign-in, no limit, `Cache-Control: no-store`, `X-Content-Type-Option
                                "mac.zip": {"size": 1650213, "sha256": "594e…"}}}}}
 ```
 
-**Why a system in `earlier` is left out of `files`.** Every executable released so far compares the
+`earlier` is never given with `signed`: only whole connector versions are signed, and the deploy command
+makes no other.
+
+**Why a system in `earlier` is left out of `files`.** Every executable of before `signed` compares the
 one `code` with its own, says nothing of its system in the request, and takes its system's file from
 `files`. With its file there it would download a program that is not of `code`, refuse it, and do so at
 every start. With none there it goes on with the code it has after one request, whichever that is, and
@@ -2370,9 +2376,26 @@ of an earlier code, behaved as above, both when it was of that earlier code and 
 | `/connector/linux` | `penguinslicer-connector` | `application/octet-stream` |
 | `/connector/names.json` | (not named) | `application/json` |
 
+### The signature of a connector version
+
+A printer connector takes only a connector version whose
+[statement](connector-relay.md#a-connector-version) is signed with one of its built-in public keys. The front
+server offers one connector version, in `/connector/current` and at the addresses above, and may hold a
+newer one that waits for its signature, which nothing else tells of.
+
+- **`GET /connector/waiting`** answers `200` with the statement of the one that waits, byte for byte,
+  `application/json`; `204` with no body when none waits.
+- **`POST /connector/waiting`** takes the signature of that statement as its body, the file minisign writes,
+  at most 2,048 bytes. No sign-in and no mark of the page: only the holder of the secret key can have made one.
+  The front server checks it with the same public keys, keeps it in the state bucket, and offers that
+  connector version from then on, after a restart too. Each answer is one plain sentence, since the
+  signing script shows it to a person: `200` it is offered now; `400` the signature is not a valid one
+  for it; `409` none waits; `413` too long, or sent without its length; `503` the signature could not be kept, and
+  nothing changed.
+
 Every executable ever downloaded asks `/connector/current` at each start and then downloads its own
 system's file (one of since Fri 2027-01-01 also
-[while it runs](connector-relay.md#the-update-of-a-connector-that-runs)), so these addresses, the three fields and their meaning are never removed or
+[while it runs](connector-relay.md#the-update-of-a-connector-that-runs)), so these addresses, the fields `code`, `built`, `files` and `signed` and their meaning are never removed or
 changed; a new field may be added. None of these answers is ever a redirect, which the
 executable does not follow.
 

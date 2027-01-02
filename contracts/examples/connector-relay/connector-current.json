@@ -26,5 +26,9 @@
       "size": 6120,
       "sha256": "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9"
     }
+  },
+  "signed": {
+    "statement": "{\n \"format\": 1,\n \"code\": \"3f9a1c2b7e04\",\n \"built\": \"2026-12-29T16:20:11Z\",\n \"commit\": \"5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f\",\n \"abilities\": [\n  \"build_plate\",\n  \"camera_picture\",\n  \"connection_change\",\n  \"connection_value_access_code\",\n  \"connection_value_address\",\n  \"fault_codes\",\n  \"filament_sources\",\n  \"print_stop\",\n  \"printer_messages\",\n  \"printer_values\",\n  \"prusa_link\",\n  \"prusa_models\",\n  \"remove_files\",\n  \"several_printers\",\n  \"warning_answers\"\n ],\n \"files\": {\n  \"mac\": {\n   \"size\": 3604480,\n   \"sha256\": \"62c66a7a5dd70c3146618063c344e531e6d4b59e379808443ce962b3abd63c5a\"\n  },\n  \"mac.zip\": {\n   \"size\": 1650213,\n   \"sha256\": \"594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06\"\n  },\n  \"windows.exe\": {\n   \"size\": 1929216,\n   \"sha256\": \"50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326\"\n  },\n  \"linux\": {\n   \"size\": 2097152,\n   \"sha256\": \"acac86c0e609ca906f632b0e2dacccb2b77d22b0621f20ebece1a4835b93f6f0\"\n  },\n  \"names.json\": {\n   \"size\": 6120,\n   \"sha256\": \"1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9\"\n  }\n }\n}\n",
+    "signature": "untrusted comment: signature from minisign secret key\nthe signature\ntrusted comment: timestamp:1798561211\tfile:version.json\thashed\nthe signature of the trusted comment\n"
   }
 }

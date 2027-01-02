@@ -87,7 +87,8 @@ PENGUIN_SENTRY_REQUIRED = "1"
 [services.penguinslicer-front]
 order = 2
 dockerfile = "front/Dockerfile"
-folders = ["front/", "delivery/relay/", "delivery/connector/", "wizard/build.py", "wizard/src/",
+folders = ["front/", "delivery/relay/", "delivery/connector/",
+           "delivery/connector-rust/public-keys.txt", "wizard/build.py", "wizard/src/",
            "wizard/vendor/", "onshape/src/"]
 public = true
 health_path = "/health"

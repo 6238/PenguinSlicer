@@ -391,10 +391,10 @@ def history_writer(bucket, log):
     return history
 
 
-def make_relay(relay_package, *, settings, bucket, clock, log, version=None):
+def make_relay(relay_package, *, settings, bucket, clock, log, versions=None):
     """(the relay, whether its current key was made at start). The relay is given the history
     writer (`history_writer`) as its `history`, and what a restart would give a printer connector
-    from `version`, the connector version served (None: none is)."""
+    from `versions`, the one of the connector version offered (None: none is known)."""
     keys, made = secret_keys(relay_package, settings)
     relay = relay_package.Relay(
         store=RelayStore(bucket, relay_package),
@@ -405,7 +405,7 @@ def make_relay(relay_package, *, settings, bucket, clock, log, version=None):
         secret_keys=keys,
         settings=relay_package.RelaySettings(
             printer_messages=settings.printer_messages,
-            **({} if version is None else {"program_abilities": version.abilities_on}),
+            **({"program_abilities": versions.abilities_on} if versions else {}),
             **relay_intervals(settings), **relay_rate_limits(relay_package, settings)),
     )
     return relay, made

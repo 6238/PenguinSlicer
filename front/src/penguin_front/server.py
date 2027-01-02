@@ -357,6 +357,8 @@ def _begin(args, settings, app, log, ctx, server, on_listening, stderr):
     if served is not None and served.version is not None and served.version.earlier:
         connector["connector_earlier"] = {system: program.code for system, program
                                           in served.version.earlier.items()}
+    if served is not None and served.versions.waiting is not None:
+        connector["connector_waiting"] = served.versions.waiting.code
     log.write("start", version=app.extensions[EXTENSION]["version"], host=args.host,
               port=int(server.effective_port), threads=settings.threads,
               dev_identity=settings.dev_identity, **connector)

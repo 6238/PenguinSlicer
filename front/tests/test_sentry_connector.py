@@ -32,7 +32,7 @@ def _packed(tmp_path):
     folder = make_connector(tmp_path / "connector")
     (folder / "penguin_delivery_connector" / "sync.py").write_text(SYNC)
     settings = Settings.from_environ(environ(tmp_path, PENGUIN_CONNECTOR_DIR=str(folder)))
-    return connector_files.pack(penguin_delivery_relay, settings)
+    return connector_files.pack(penguin_delivery_relay, settings, bucket=None, log=None)
 
 
 def test_the_packing_reads_the_connectors_functions_and_classes(tmp_path):
