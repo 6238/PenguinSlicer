@@ -92,6 +92,7 @@ and it means nothing beyond the plate configuration.
 | `name` | string | yes | As built: the part's name, not empty, at most 200 characters (`MAX_PART_NAME_CHARS`). It names the part's instances and the sliced file. |
 | `sha256` | string | yes | The SHA-256 hash of the part's bytes, as 64 lowercase hexadecimal characters: the hash the slice service answered when the part was uploaded. |
 | `units` | string | yes | The part's units label: `"mm"` for millimetres, `"in"` for inches. With `sha256` it names one entry of the part store: the same bytes under the other units are another part. |
+| `overrides` | object | no | **The part's settings**: for every instance of this part, values that stand over the plate configuration's `overrides`, which stand over the process profile's ([The settings of one part](#the-settings-of-one-part)). Left out or empty: none. |
 
 A part is found in the part store under the user key of the request, its `sha256` and
 its `units` together, and nowhere else: a part another user uploaded is never found, and
@@ -249,6 +250,10 @@ Both placement checks know two things of it:
   for the first layer, the layer height, the raft's gap and the supports'). An instance may be as
   tall as the printer's printable height less the raft lift.
 
+With settings of one part, both questions, and each value the raft lift is worked out from, are asked for each
+part: of its own `overrides`, else of the plate's, else of the process profile
+([The settings of one part](#the-settings-of-one-part)).
+
 Other settings that make an instance need more room (a wide brim, a raft widened by
 `raft_first_layer_expansion` or `raft_expansion`, printing one object at a time) are not known
 to the placement check.
@@ -261,6 +266,34 @@ nozzle and profile ([Bed adhesion](../wizard/README-details.md#bed-adhesion)).
 [examples/raft-after-a-change-of-nozzle.json](examples/raft-after-a-change-of-nozzle.json) gives
 what Raft writes over Structural on the H2S's 0.6 mm nozzle, and once the nozzle is changed to the
 0.8 mm one; the wizard's suite holds the wizard to it and the slice service's real-Orca suite slices it.
+
+### The settings of one part
+
+A part of `parts` may carry `overrides` of its own, in the form of the plate configuration's:
+
+```json
+"bracket": {"name": "Bracket", "sha256": "…", "units": "mm", "overrides": {"wall_loops": "5", "enable_support": "1"}}
+```
+
+- **What they do.** Every instance of the part is sliced with them. They stand over the plate configuration's
+  `overrides`, which stand over the process profile's values; the other parts do not change.
+- **What they may hold.** Each name and value is checked as one of the plate's is, and its entry in the
+  [table of settings](settings-table.md) must have `for_one_part` `true`. Orca slices a plate that gives an
+  object one of the others, and ignores the value without a word, so such a setting is refused.
+- **A refusal** is `slice.bad_overrides`, whose sentence names the part and the setting, with the part's name
+  in `where.part`. A value that is not an object is refused the same way.
+- **The placement** asks each part whether it has supports and how far its raft lifts it. Between two
+  instances the larger of the two spacings holds, and only an instance on a raft loses the raft lift from
+  its height. Whether a part fits the printer at all (`slice.part_too_large`) is asked with its own raft lift.
+- **The estimates** use the supports factor when any instance has supports.
+- **The sliced file's summary** stays the plate's: Orca gives time and filament for the whole plate only, and
+  the settings kept in the sliced file are the plate's.
+
+A plate configuration in which no part carries `overrides` gives Orca the same files, to the byte, as one
+of before the field. A slice service of before it refuses the field as unknown
+(`slice.bad_plate_configuration`), so the slice service is deployed before a caller sends it.
+[examples/plate-configuration-part-settings.json](examples/plate-configuration-part-settings.json) is such a
+plate configuration.
 
 ### From a profile to a plate configuration
 
@@ -328,7 +361,7 @@ are not repeated. Step 1 also refuses a plate configuration without `plate_id`,
 instance with both or neither of `orientation` and `rotation`, or with a `rotation` that is
 not a unit quaternion ([An instance in phase 2](#an-instance-in-phase-2))
 (`slice.bad_plate_configuration`); step 5 places each instance by its orientation or its
-rotation; step 3 checks the settings as above
+rotation; step 3 checks the settings as above, the plate's and then each part's
 (`slice.bad_overrides`). A repeat of a remembered submission is answered before step 1.
 
 ### Old and new versions together
@@ -446,7 +479,8 @@ its first layer 20 by 30 mm (20 triangles).
 ```
 
 `plate_configuration` is a whole phase 2 plate configuration over the default set of
-profiles (a Bambu Lab H2S, x from 0 to 340 mm, y from 0 to 320 mm, 340 mm tall), so that
+profiles (a Bambu Lab H2S, x from 0 to 340 mm, y from 0 to 320 mm, 340 mm tall), or over the
+profiles it names, so that
 the slice service can take it as it is once its parts are uploaded. `expected` is either
 `{"accepted": true}` or the error report's `code` with the `instance` and, for a rule about
 two instances, the `other_instance` its `where` names (for the first problem, in the order of
@@ -458,11 +492,14 @@ rule's figure:
 | Rule | Passes | Fails |
 |---|---|---|
 | The 3 mm margin | A bracket whose footprint is 3.01 mm inside the printable area's edge | The same at 2.99 mm |
+| The area a printer keeps clear | On a Bambu Lab P1S, a spacer 3.01 mm from the corner it keeps clear, diagonally out from that corner's own corner | The same at 2.99 mm |
 | The printable height | `post-340.stl` standing up | `post-341.stl` standing up; the same post laid down passes, which a third plate shows |
 | The printable height on a raft | `post-338.stl` standing on a raft that lifts it 1.50 mm, to exactly 340 mm | The same on a raft that lifts it 1.51 mm |
 | 5 mm apart, supports off | Two brackets 5.01 mm apart | 4.99 mm apart |
 | 8 mm apart, supports off and a raft | Two brackets 8.01 mm apart, `raft_layers` `"3"` | 7.99 mm apart |
 | 12 mm apart, supports on | Two brackets 12.01 mm apart, `enable_support` `"1"` | 11.99 mm apart |
+| Supports on one part | A bracket with no supports and a spacer with them by its own settings, 12.01 mm apart | 11.99 mm apart |
+| A raft on one part | A post of 340 mm with no raft 8.01 mm from a spacer with one by its own settings, which takes no height from the post | 7.99 mm apart |
 | A turned instance | A bracket at `angle` 37, 5.01 mm from another at the closest point of their outlines | The same at 4.99 mm |
 | A rotation | The bracket laid on its hull face by `rotation` and at `angle` 15, 5.01 mm from a spacer | The same at 4.99 mm |
 | Nested parts, supports off | Two corners, the second moved diagonally into the first's hollow, their footprints overlapping and their shadows 5.01 mm apart | 4.99 mm apart |
@@ -474,8 +511,9 @@ The verdicts follow [The spacing rule: shadows](#the-spacing-rule-shadows): each
 of nested parts or of the ring would fail if the footprints were measured, since they overlap;
 the failing overhang plate would pass if the first layers were.
 
-**The files.** Twenty-five plates, run by both components. Seventeen are of parts standing
-apart: `margin-pass.json`, `margin-fail.json`,
+**The files.** Thirty-one plates, run by both components. Twenty-three are of parts standing
+apart: `margin-pass.json`, `margin-fail.json`, `keep-clear-pass.json`, `keep-clear-fail.json`,
+`part-supports-pass.json`, `part-supports-fail.json`, `part-raft-pass.json`, `part-raft-fail.json`,
 `height-pass.json`, `height-fail.json`, `height-laid-down-pass.json` (`post-341.stl` with
 `orientation` `+x` at `angle` 30), `height-raft-pass.json`, `height-raft-fail.json`,
 `spacing-pass.json`, `spacing-fail.json`, `spacing-raft-pass.json`, `spacing-raft-fail.json`,
@@ -487,7 +525,10 @@ which pass only when the spacing is measured on shadows: `nested-pass.json`,
 `ring-pass.json`, `ring-fail.json`, `overhang-pass.json` and `overhang-fail.json`, whose
 instances are `Corner #1` and `Corner #2`, `Ring #1` and `Spacer #1`, and `Ledge #1` and
 `Ledge #2`, all at `orientation` `+z`. Each names no `printer`,
-`filament` or `process`, so it is over the default set, and its `overrides` holds only
+`filament` or `process`, so it is over the default set, but for the two `keep-clear` plates,
+which name a P1S (x and y from 0 to 256 mm, its `keep_clear` the corner from 0 to 18 mm in x
+and 0 to 28 mm in y) with profiles that fit it; only the spacer of the four `part-` plates carries
+`overrides` of its own; and its `overrides` holds only
 `enable_support`, `"0"` or `"1"`, so that whether supports are on never depends on the process
 profile; the raft plates add `raft_layers` `"3"`, and the height ones of them every other value
 the raft lift is worked out from, so that it depends on the profile in nothing but the 0.6 mm
@@ -502,7 +543,7 @@ not its own inverse on the bracket's footprint, so a check that turns by the tra
 matrix, or applies the `angle` before the rotation, gets another answer on one of the two
 plates. The slice service's
 [details](../slice/README-details.md#shared-plates-for-the-placement-checks) say how its
-seventeen plates are written and tested.
+twenty-three plates are written and tested.
 
 **Agreement.** On every plate of the set both checks give exactly the expected answer. The
 slice service decides each rule with a tolerance of 1e-6 mm, and a spacing within the
@@ -511,14 +552,15 @@ distance 0.01 mm from its figure, so a check that computes in single precision, 
 drawing may, still agrees. Closer to a figure than that the two checks may differ, and the
 slice service's answer is the one that holds.
 
-**Who writes it.** The seventeen plates of parts standing apart and the posts are written by
+**Who writes it.** The twenty-three plates of parts standing apart and the posts are written by
 the slice service's `slice/scripts/make_placement_parts.py`
 ([the slice service's details](../slice/README-details.md#shared-plates-for-the-placement-checks)).
 The eight plates of nested parts and their three parts are written by
 `contracts/scripts/make_nesting_plates.py`, which needs only Python 3 and computes every
 distance from this contract's definitions with geometry of its own, never a component's code.
 Run with `--check`, it compares its files with its output byte for byte and measures every
-plate of the folder, the seventeen included, on shadows: each must give its `expected`, its
+plate of the folder accepted or refused for the spacing on shadows, the slice service's
+included: each must give its `expected`, its
 deciding spacing 0.01 mm from the figure. Each component's suite runs every plate of the
 folder.
 
@@ -693,7 +735,8 @@ with `MEMORY_BASE_MB` = 170, `MEMORY_PER_INSTANCE_MB` = 3, `MEMORY_PER_CM3_MB` =
 `MEMORY_SUPPORTS_FACTOR` = 1.4, a part's volume being its mesh's when the mesh is
 watertight, else its bounding box's, summed over the instances; supports are on when the
 `overrides` set `enable_support` to `"1"`, or do not set it and the process profile's own
-`enable_support` is `"1"` ([Settings in phase 2](#settings-in-phase-2)). The
+`enable_support` is `"1"` ([Settings in phase 2](#settings-in-phase-2)), or when a part on the plate has
+them by its own settings. The
 estimate is rough (wrong both ways by up to four times on plates outside those it was
 fitted to), so it only goes into the slice service's log; it refuses nothing.
 
@@ -719,7 +762,10 @@ is shown:
    every direction (`slice.part_too_small`), a surface that encloses something
    (`slice.part_no_volume`), and able to stand on the chosen printer's plate in some
    orientation (`slice.part_too_large`);
-5. the placement: every footprint inside the margin (`slice.placement_off_plate`), no
+5. the placement: every footprint inside the margin, and, on a printer that keeps an area of
+   its plate clear, at least the margin from that area (`keep_clear` in
+   [the table of settings](settings-table.md), from the printer profile's `bed_exclude_area`:
+   Orca refuses a plate with a part on it) (`slice.placement_off_plate`), no
    instance too tall, on its raft when the plate has one (`slice.placement_too_tall`), no two
    instances' shadows closer than `SPACING_MM`, `SPACING_RAFT_MM` with a raft or
    `SPACING_SUPPORTS_MM` when supports are on (`slice.placement_too_close`, whose report names both instances; [The spacing rule: shadows](#the-spacing-rule-shadows)).

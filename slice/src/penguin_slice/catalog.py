@@ -32,6 +32,7 @@ import threading
 from pathlib import Path
 
 from .build_plates import BUILD_PLATES, TEXTURED_PEI, temperatures
+from .printable_area import keep_clear_area
 from .scratch import PROFILES_PREFIX, STALE_PROFILES_RE, clean_stale_scratch, make_scratch
 
 PKG = Path(__file__).resolve().parent
@@ -460,11 +461,13 @@ def table_printers(catalog):
     printers = []
     for name in sorted(catalog.printer_names()):
         entry = catalog.printer(name)
+        keep_clear = keep_clear_area(catalog.printer_profile(name, catalog.default_flow(name)))
         for flow in FLOWS:
             if flow in entry["nozzle_flows"]:
                 printers.append({"name": name, "nozzle_flow": flow, "model": entry["model"],
                                  "nozzle_diameter_mm": entry["nozzle_diameter_mm"],
                                  "usable_area": entry["usable_area"], "usable_height": entry["usable_height"],
+                                 **({"keep_clear": keep_clear} if keep_clear else {}),
                                  "default_process": entry["default_process"],
                                  "offered": (name, flow) not in catalog.not_offered_pairs,
                                  **({"build_plates": entry["build_plates"]} if "build_plates" in entry else {})})

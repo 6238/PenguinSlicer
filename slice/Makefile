@@ -15,7 +15,7 @@ sync:
 install-orca:
 	$(CURDIR)/scripts/install-orca.sh
 
-# The pinned Orca's source (the three files the table of settings is read from), fetched and
+# The pinned Orca's source (the files the table of settings is read from), fetched and
 # verified against SHA_SOURCE in scripts/install-orca.sh into slice/tools/orca-source.
 orca-source:
 	$(UV) run --project $(CURDIR) python $(CURDIR)/scripts/fetch_orca_source.py

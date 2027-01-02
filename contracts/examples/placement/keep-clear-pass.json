@@ -1,0 +1,33 @@
+{
+  "description": "A spacer 3.01 mm from the front left corner a Bambu Lab P1S keeps clear, supports off",
+  "plate_configuration": {
+    "plate_id": "17e39744-c84d-5240-83bb-119d4aaee26e",
+    "submission_id": "059501e1-60ce-5425-adb0-3cb0c1572c17",
+    "parts": {
+      "spacer": {
+        "name": "Spacer",
+        "sha256": "fb78e3c785af625f95c6c8d63c60354f5bcea552bc5bdf670a0f006ab8608f0d",
+        "units": "mm"
+      }
+    },
+    "instances": [
+      {
+        "ref": "spacer",
+        "orientation": "+z",
+        "angle": 0,
+        "x": 40.128391,
+        "y": 45.128391
+      }
+    ],
+    "overrides": {
+      "enable_support": "0"
+    },
+    "printer": "Bambu Lab P1S 0.4 nozzle",
+    "nozzle_flow": "standard",
+    "filament": "Generic PETG",
+    "process": "0.20mm Standard @BBL X1C"
+  },
+  "expected": {
+    "accepted": true
+  }
+}

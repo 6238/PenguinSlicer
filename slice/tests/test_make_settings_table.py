@@ -118,7 +118,8 @@ class TestTheTable:
         assert entry("layer_height") == {
             "name": "layer_height", "kind": "number", "label": "Layer height", "section": "Quality",
             "group": "Layer height", "explanation": "How tall each layer is. Smaller is finer.", "unit": "mm",
-            "per_variant": False, "number_form": "decimal", "min": 0, "follows_nozzle": True, "default": "0.2"}
+            "per_variant": False, "for_one_part": True, "number_form": "decimal", "min": 0,
+            "follows_nozzle": True, "default": "0.2"}
 
     def test_an_integer_a_percent_and_either(self):
         assert entry("wall_loops")["number_form"] == "integer" and "unit" not in entry("wall_loops")
@@ -153,6 +154,20 @@ class TestTheTable:
         assert entry("variant_speed")["per_variant"] is True
         assert entry("variant_speed")["number_form"] == "decimal"
         assert entry("outer_speed")["per_variant"] is False
+
+    def test_a_part_may_have_a_value_of_what_orca_holds_for_an_object_or_a_region(self):
+        # outer_speed is in the object's class only as a comment; variant_speed is the whole plate's.
+        assert {e["name"] for e in table()["settings"] if e["for_one_part"]} == {
+            "layer_height", "support_on", "wall_loops", "infill_density", "infill_pattern"}
+        assert not any("for_one_part" in e for e in table()["filament_settings"])
+
+    def test_a_class_of_settings_that_is_not_found_is_refused(self, tmp_path):
+        source = tmp_path / "source"
+        shutil.copytree(SOURCE, source)
+        header = source / "src/libslic3r/PrintConfig.hpp"
+        header.write_text(header.read_text().replace("PrintRegionConfig", "PrintAreaConfig"))
+        with pytest.raises(TableError, match="the settings of PrintRegionConfig are not in PrintConfig.hpp"):
+            table(source=source)
 
     def test_no_programmatic_and_no_unoffered_setting(self):
         names = {e["name"] for e in table()["settings"]}

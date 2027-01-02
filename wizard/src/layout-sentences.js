@@ -101,6 +101,18 @@ export const OFF_PLATE = (name, edges) => ({
   what: `${name} is not fully on the plate: it crosses the ${joinWords(edges)} edge${edges.length === 1 ? '' : 's'}.`,
   todo: 'Drag it inward, or press Arrange.',
 });
+// A printer that keeps the front left corner of its plate clear: an instance too close to it,
+// and one that no place on the plate keeps off it as it is turned (`turns`: some turn does).
+export const NEAR_CORNER = (name) => ({
+  what: `${name} is too close to the plate's front left corner, which must stay empty on this printer.`,
+  todo: 'Drag it away, or press Arrange.',
+});
+export const OVER_CORNER = (name, turns) => ({
+  what: `${name} does not fit as it is turned: the plate's front left corner must stay empty on this printer.`,
+  todo: turns ? TURN_TODO : LAY_TODO,
+});
+const TURN_TODO = 'Press Turn it to fit to turn it and arrange the plate again.';
+const LAY_TODO = 'Lay it down another way.';
 // An instance longer or wider than the plate takes as it is turned. `onPlate`: it still
 // stands on the plate. `turns`: some turn makes it fit.
 export function TOO_LONG(name, way, length, units, takes, onPlate, turns) {
@@ -108,7 +120,7 @@ export function TOO_LONG(name, way, length, units, takes, onPlate, turns) {
   const first = onPlate
     ? `${name} is not fully on the plate: it is ${against(length, units)} ${across} as it is turned; the plate takes ${mm(takes)}.`
     : `${name} is ${against(length, units)} ${across} as it is turned; the plate takes ${mm(takes)}.`;
-  return { what: first, todo: turns ? 'Press Turn it to fit to turn it and arrange the plate again.' : 'Lay it down another way.' };
+  return { what: first, todo: turns ? TURN_TODO : LAY_TODO };
 }
 // (a raft's height comes off the printer's, so the limit is then no whole number: cut, not
 // rounded, to a tenth, so that a part of the height said fits)

@@ -11,6 +11,7 @@
    "explanation": "Slicing height for each layer. Smaller layer height means more accurate and more printing time.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "follows_nozzle": true
@@ -24,6 +25,7 @@
    "explanation": "Height of the first layer. Making the first layer height thicker can improve build plate adhesion.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "default": "0.2"
@@ -37,6 +39,7 @@
    "explanation": "Default line width if other line widths are set to 0. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -52,6 +55,7 @@
    "explanation": "Line width of the first layer. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -67,6 +71,7 @@
    "explanation": "Line width of outer wall. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -82,6 +87,7 @@
    "explanation": "Line width of inner wall. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -97,6 +103,7 @@
    "explanation": "Line width for top surfaces. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -112,6 +119,7 @@
    "explanation": "Line width of internal sparse infill. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -127,6 +135,7 @@
    "explanation": "Line width of internal solid infill. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -142,6 +151,7 @@
    "explanation": "Line width of support. If expressed as a %, it will be computed over the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -157,6 +167,7 @@
    "explanation": "Line width of the Bridge. If expressed as a %, it will be computed over the nozzle diameter.\nRecommended to use with a higher Bridge density or Bridge flow ratio.\n\nThe maximum value is 100% or the nozzle diameter.\nIf set to 0, the line width will match the Internal solid infill width.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 100,
@@ -171,6 +182,7 @@
    "group": "Seam",
    "explanation": "The start position to print each part of outer wall.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "nearest",
@@ -203,6 +215,7 @@
    "group": "Seam",
    "explanation": "This option causes the inner seams to be shifted backwards based on their depth, forming a zigzag pattern.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -224,6 +237,7 @@
    "explanation": "In order to reduce the visibility of the seam in a closed loop extrusion, the loop is interrupted and shortened by a specified amount.\nThis amount can be specified in millimeters or as a percentage of the current extruder diameter. The default value for this parameter is 10%.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "10%"
@@ -236,6 +250,7 @@
    "group": "Seam",
    "explanation": "Use scarf joint to minimize seam visibility and increase seam strength.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "none",
@@ -260,6 +275,7 @@
    "group": "Seam",
    "explanation": "Apply scarf joints only to smooth perimeters where traditional seams do not conceal the seams at sharp corners effectively.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -281,6 +297,7 @@
    "explanation": "This option sets the threshold angle for applying a conditional scarf joint seam.\nIf the maximum angle within the perimeter loop exceeds this value (indicating the absence of sharp corners), a scarf joint seam will be used. The default value is 155°.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "max": 180,
@@ -295,6 +312,7 @@
    "explanation": "This option determines the overhang threshold for the application of scarf joint seams. If the unsupported portion of the perimeter is less than this threshold, scarf joint seams will be applied. The default threshold is set at 40% of the external wall's width. Due to performance considerations, the degree of overhang is estimated.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "default": "40%"
@@ -308,6 +326,7 @@
    "explanation": "This option sets the printing speed for scarf joints. It is recommended to print scarf joints at a slow speed (less than 100 mm/s). It's also advisable to enable 'Extrusion rate smoothing' if the set speed varies significantly from the speed of the outer or inner walls. If the speed specified here is higher than the speed of the outer or inner walls, the printer will default to the slower of the two speeds. When specified as a percentage (e.g., 80%), the speed is calculated based on the respective outer or inner wall speed. The default value is set to 100%.",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 1,
    "default": "100%"
@@ -321,6 +340,7 @@
    "explanation": "Start height of the scarf.\nThis amount can be specified in millimeters or as a percentage of the current layer height. The default value for this parameter is 0.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "0"
@@ -333,6 +353,7 @@
    "group": "Seam",
    "explanation": "The scarf extends to the entire length of the wall.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -354,6 +375,7 @@
    "explanation": "Length of the scarf. Setting this parameter to zero effectively disables the scarf.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "20"
@@ -366,6 +388,7 @@
    "group": "Seam",
    "explanation": "Minimum number of segments of each scarf.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "default": "10"
@@ -378,6 +401,7 @@
    "group": "Seam",
    "explanation": "This factor affects the amount of material for scarf joints.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -391,6 +415,7 @@
    "group": "Seam",
    "explanation": "Use scarf joint for inner walls as well.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -411,6 +436,7 @@
    "group": "Seam",
    "explanation": "The wipe speed is determined by the speed of the current extrusion role. e.g. if a wipe action is executed immediately following an outer wall extrusion, the speed of the outer wall extrusion will be utilized for the wipe action.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -432,6 +458,7 @@
    "explanation": "The wipe speed is determined by the speed setting specified in this configuration. If the value is expressed as a percentage (e.g. 80%), it will be calculated based on the travel speed setting above. The default value for this parameter is 80%.",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "80%"
@@ -444,6 +471,7 @@
    "group": "Seam",
    "explanation": "To minimize the visibility of the seam in a closed loop extrusion, a small inward movement is executed before the extruder leaves the loop.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -464,6 +492,7 @@
    "group": "Seam",
    "explanation": "To minimize visibility of potential overextrusion at the start of an external perimeter when printing with Outer/Inner or Inner/Outer/Inner wall print order, the de-retraction is performed slightly on the inside from the start of the external perimeter. That way any potential over extrusion is hidden from the outside surface.\n\nThis is useful when printing with Outer/Inner or Inner/Outer/Inner wall print order as in these modes it is more likely an external perimeter is printed immediately after a de-retraction move.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -485,6 +514,7 @@
    "explanation": "Cracks smaller than 2x gap closing radius are being filled during the triangle mesh slicing. The gap closing operation may reduce the final print resolution, therefore it is advisable to keep the value reasonably low.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0.049"
@@ -498,6 +528,7 @@
    "explanation": "The G-code path is generated after simplifying the contour of models to avoid too many points and G-code lines. Smaller value means higher resolution and more time to slice.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "default": "0.01"
@@ -510,6 +541,7 @@
    "group": "Precision",
    "explanation": "Enable this to get a G-code file which has G2 and G3 moves. The fitting tolerance is same as the resolution.\n\nNote: For Klipper machines, this option is recommended to be disabled. Klipper does not benefit from arc commands as these are split again into line segments by the firmware. This results in a reduction in surface quality as line segments are converted to arcs by the slicer and then back to line segments by the firmware.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -531,6 +563,7 @@
    "explanation": "Holes in objects will expand or contract in the XY plane by the configured value. Positive values make holes bigger, negative values make holes smaller. This function is used to adjust sizes slightly when the objects have assembling issues.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "default": "0"
   },
@@ -543,6 +576,7 @@
    "explanation": "Contours of objects will expand or contract in the XY plane by the configured value. Positive values make contours bigger, negative values make contours smaller. This function is used to adjust sizes slightly when the objects have assembling issues.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "default": "0"
   },
@@ -555,6 +589,7 @@
    "explanation": "Shrinks the first layer on build plate to compensate for elephant foot effect.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -568,6 +603,7 @@
    "explanation": "Density of internal solid infill for Elephant foot layers compensation.\nThe initial value for the second layer is set.\nSubsequent layers become linearly denser by the height specified in elefant_foot_compensation_layers.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 50,
    "max": 100,
@@ -582,6 +618,7 @@
    "explanation": "The number of layers on which the elephant foot compensation will be active. The first layer will be shrunk by the elephant foot compensation value, then the next layers will be linearly shrunk less, up to the layer indicated by this value.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "default": "1"
@@ -594,6 +631,7 @@
    "group": "Precision",
    "explanation": "Improve shell precision by adjusting outer wall spacing. This also improves layer consistency. NOTE: This option will be ignored for outer-inner or inner-outer-inner wall sequences.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -614,6 +652,7 @@
    "group": "Precision",
    "explanation": "Enable this to get precise Z height of object after slicing. It will get the precise object height by fine-tuning the layer heights of the last few layers. Note that this is an experimental parameter.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -634,6 +673,7 @@
    "group": "Precision",
    "explanation": "Search for almost-circular holes that span more than one layer and convert the geometry to polyholes. Use the nozzle size and the (biggest) diameter to compute the polyhole.\nSee http://hydraraptor.blogspot.com/2011/02/polyholes.html",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -655,6 +695,7 @@
    "explanation": "Maximum defection of a point to the estimated radius of the circle.\nAs cylinders are often exported as triangles of varying size, points may not be on the circle circumference. This setting allows you some leeway to broaden the detection.\nIn mm or in % of the radius.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "default": "0.01"
   },
@@ -666,6 +707,7 @@
    "group": "Precision",
    "explanation": "Rotate the polyhole every layer.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -686,6 +728,7 @@
    "group": "Ironing",
    "explanation": "Ironing is using small flow to print on same height of surface again to make flat surface more smooth. This setting controls which layer being ironed.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "no ironing",
@@ -714,6 +757,7 @@
    "group": "Ironing",
    "explanation": "The pattern that will be used when ironing.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "rectilinear",
@@ -735,6 +779,7 @@
    "explanation": "The amount of material to extrude during ironing. Relative to flow of normal layer height. Too high value results in overextrusion on the surface.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "max": 100,
@@ -749,6 +794,7 @@
    "explanation": "The distance between the lines of ironing.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 1,
@@ -763,6 +809,7 @@
    "explanation": "The distance to keep from the edges. A value of 0 sets this to half of the nozzle diameter.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 100,
@@ -777,6 +824,7 @@
    "explanation": "The angle of ironing lines offset from the top surface.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 359,
@@ -790,6 +838,7 @@
    "group": "Ironing",
    "explanation": "Use a fixed absolute angle for ironing.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -810,6 +859,7 @@
    "group": "Z contouring",
    "explanation": "Enable Z-layer contouring (aka Z-layer anti-aliasing).",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -831,6 +881,7 @@
    "explanation": "Reduce the height of top-surface perimeters to match the model edge height.\nAffects perimeters with a slope less than this angle (degrees).\nA reasonable value is 35. Set to 0 to disable.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 90,
@@ -845,6 +896,7 @@
    "explanation": "Minimum Z-layer height.\nAlso controls the slicing plane.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 100,
@@ -858,6 +910,7 @@
    "group": "Z contouring",
    "explanation": "Disable alternating fill direction when using Z contouring.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -878,6 +931,7 @@
    "group": "Wall generator",
    "explanation": "Classic wall generator produces walls with constant extrusion width and for very thin areas is used gap-fill. Arachne engine produces walls with variable extrusion width.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "classic",
@@ -899,6 +953,7 @@
    "explanation": "When to create transitions between even and odd numbers of walls. A wedge shape with an angle greater than this setting will not have transitions and no walls will be printed in the center to fill the remaining space. Reducing this setting reduces the number and length of these center walls, but may leave gaps or overextrude.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "max": 59,
@@ -913,6 +968,7 @@
    "explanation": "Prevent transitioning back and forth between one extra wall and one less. This margin extends the range of extrusion widths which follow to [Minimum wall width - margin, 2 * Minimum wall width + margin]. Increasing this margin reduces the number of transitions, which reduces the number of extrusion starts/stops and travel time. However, large extrusion width variation can lead to under- or overextrusion problems. It's expressed as a percentage over nozzle diameter.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "default": "25%"
@@ -926,6 +982,7 @@
    "explanation": "When transitioning between different numbers of walls as the part becomes thinner, a certain amount of space is allotted to split or join the wall segments. It's expressed as a percentage over nozzle diameter.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "default": "100%"
@@ -938,6 +995,7 @@
    "group": "Wall generator",
    "explanation": "The number of walls, counted from the center, over which the variation needs to be spread. Lower values mean that the outer walls don't change in width.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "default": "1"
@@ -951,6 +1009,7 @@
    "explanation": "The minimum wall width that should be used for the first layer is recommended to be set to the same size as the nozzle. This adjustment is expected to enhance adhesion.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "default": "85%"
@@ -964,6 +1023,7 @@
    "explanation": "Width of the wall that will replace thin features (according to the Minimum feature size) of the model. If the Minimum wall width is thinner than the thickness of the feature, the wall will become as thick as the feature itself. It's expressed as a percentage over nozzle diameter.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "default": "85%"
@@ -977,6 +1037,7 @@
    "explanation": "Minimum thickness of thin features. Model features that are thinner than this value will not be printed, while features thicker than than this value will be widened to the minimum wall width. It's expressed as a percentage over nozzle diameter.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "default": "25%"
@@ -990,6 +1051,7 @@
    "explanation": "Adjust this value to prevent short, unclosed walls from being printed, which could increase print time. Higher values remove more and longer walls.\n\nNOTE: Bottom and top surfaces will not be affected by this value to prevent visual gaps on the outside of the model. Adjust 'One wall threshold' in the Advanced settings below to adjust the sensitivity of what is considered a top-surface. 'One wall threshold' is only visible if this setting is set above the default value of 0.5, or if single-wall top surfaces is enabled.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 25,
@@ -1004,6 +1066,7 @@
    "explanation": "This value determines the smallest wall line segment length in mm. The smaller you set this value, the more accurate and precise the walls will be.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.005,
    "max": 0.5,
@@ -1018,6 +1081,7 @@
    "explanation": "The maximum deviation allowed when reducing the resolution for the 'Maximum wall resolution' setting. If you increase this, the print will be less accurate, but the G-Code will be smaller. 'Maximum wall deviation' limits 'Maximum wall resolution', so if the two conflict, 'Maximum wall deviation' takes precedence.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.005,
    "max": 0.05,
@@ -1031,6 +1095,7 @@
    "group": "Walls and surfaces",
    "explanation": "Print sequence of the internal (inner) and external (outer) walls.\n\nUse Inner/Outer for best overhangs. This is because the overhanging walls can adhere to a neighbouring perimeter while printing. However, this option results in slightly reduced surface quality as the external perimeter is deformed by being squashed to the internal perimeter.\n\nUse Inner/Outer/Inner for the best external surface finish and dimensional accuracy as the external wall is printed undisturbed from an internal perimeter. However, overhang performance will reduce as there is no internal perimeter to print the external wall against. This option requires a minimum of 3 walls to be effective as it prints the internal walls from the 3rd perimeter onwards first, then the external perimeter and, finally, the first internal perimeter. This option is recommended against the Outer/Inner option in most cases.\n\nUse Outer/Inner for the same external wall quality and dimensional accuracy benefits of Inner/Outer/Inner option. However, the Z seams will appear less consistent as the first extrusion of a new layer starts on a visible surface.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "inner wall/outer wall",
@@ -1055,6 +1120,7 @@
    "group": "Walls and surfaces",
    "explanation": "Order of wall/infill. When the tickbox is unchecked the walls are printed first, which works best in most cases.\n\nPrinting infill first may help with extreme overhangs as the walls have the neighbouring infill to adhere to. However, the infill will slightly push out the printed walls where it is attached to them, resulting in a worse external surface finish. It can also cause the infill to shine through the external surfaces of the part.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1075,6 +1141,7 @@
    "group": "Walls and surfaces",
    "explanation": "The direction which the contour wall loops are extruded when looking down from the top.\nHoles are printed in the opposite direction to the contour to maintain alignment with layers whose contour polygons are incomplete and change direction, also partially forming the contour of a hole.\n\nThis option will be disabled if spiral vase mode is enabled.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "ccw",
@@ -1095,6 +1162,7 @@
    "group": "Walls and surfaces",
    "explanation": "The material may have volumetric change after switching between molten and crystalline states. This setting changes all extrusion flow of this filament in G-code proportionally. The recommended value range is between 0.95 and 1.05. You may be able to tune this value to get a nice flat surface if there is slight overflow or underflow.\n\nThe final object flow ratio is this value multiplied by the filament flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.01,
    "max": 2,
@@ -1108,6 +1176,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for top solid infill. You can decrease it slightly to have smooth surface finish.\n\nThe actual top surface flow used is calculated by multiplying this value with the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1121,6 +1190,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for bottom solid infill.\n\nThe actual bottom solid infill flow used is calculated by multiplying this value with the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1134,6 +1204,7 @@
    "group": "Walls and surfaces",
    "explanation": "Change flow ratios for other extrusion path types.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1154,6 +1225,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material on the first layer for the extrusion path roles listed in this section.\n\nFor the first layer, the actual flow ratio for each path role (does not affect brims and skirts) will be multiplied by this value.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1167,6 +1239,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for outer walls.\n\nThe actual outer wall flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1180,6 +1253,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for inner walls.\n\nThe actual inner wall flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1193,6 +1267,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for overhangs.\n\nThe actual overhang flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1206,6 +1281,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for sparse infill.\n\nThe actual sparse infill flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1219,6 +1295,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for internal solid infill.\n\nThe actual internal solid infill flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1232,6 +1309,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for filling the gaps.\n\nThe actual gap filling flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1245,6 +1323,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for support.\n\nThe actual support flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1258,6 +1337,7 @@
    "group": "Walls and surfaces",
    "explanation": "This factor affects the amount of material for the support interface.\n\nThe actual support interface flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1271,6 +1351,7 @@
    "group": "Walls and surfaces",
    "explanation": "Use only one wall on first layer, to give more space to the bottom infill pattern.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1291,6 +1372,7 @@
    "group": "Walls and surfaces",
    "explanation": "Use only one wall on flat top surfaces, to give more space to the top infill pattern.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1312,6 +1394,7 @@
    "explanation": "If a top surface has to be printed and it's partially covered by another layer, it won't be considered at a top layer where its width is below this value. This can be useful to not let the 'one perimeter on top' trigger on surface that should be covered only by perimeters. This value can be a mm or a % of the perimeter extrusion width.\nWarning: If enabled, artifacts can be created if you have some thin features on the next layer, like letters. Set this setting to 0 to remove these artifacts.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "300%"
@@ -1324,6 +1407,7 @@
    "group": "Walls and surfaces",
    "explanation": "Detour to avoid traveling across walls, which may cause blobs on the surface.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -1344,6 +1428,7 @@
    "explanation": "Maximum detour distance for avoiding crossing wall. Don't detour if the detour distance is larger than this value. Detour length could be specified either as an absolute value or as percentage (for example 50%) of a direct travel path. Zero to disable.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "0"
@@ -1356,6 +1441,7 @@
    "group": "Walls and surfaces",
    "explanation": "Enable flow compensation for small infill areas.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1376,6 +1462,7 @@
    "group": "Bridging",
    "explanation": "This value governs the thickness of the external (visible) bridge layer.\nValues above 1.0: Increase the amount of material while maintaining line spacing. This can improve line contact and strength.\nValues below 1.0: Reduce the amount of material while adjusting line spacing to maintain contact. This can improve sagging.\n\nThe actual bridge flow used is calculated by multiplying this value with the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1389,6 +1476,7 @@
    "group": "Bridging",
    "explanation": "This value governs the thickness of the internal bridge layer. This is the first layer over sparse infill so increasing it may increase strength and upper layer quality.\nValues above 1.0: Increase the amount of material while maintaining line spacing. This can improve line contact and strength.\nValues below 1.0: Reduce the amount of material while adjusting line spacing to maintain contact. This can improve sagging.\n\nThe actual bridge flow used is calculated by multiplying this value with the filament flow ratio, and if set, the object's flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -1403,6 +1491,7 @@
    "explanation": "Controls the density (spacing) of external bridge lines.\nTheoretically, 100% means a solid bridge, but due to the tendency of bridge extrusions to sag, 100% may not be sufficient.\n\n- Higher than 100% density (Recommended Max 125%):\n  - Pros: Produces smoother bridge surfaces, as overlapping lines provide additional support during printing.\n  - Cons: Can cause overextrusion, which may reduce lower and upper surface quality and increase the risk of warping.\n\n- Lower than 100% density (Min 10%):\n  - Pros: Can create a string-like first layer. Faster and with better cooling because there is more space for air to circulate around the extruded bridge.\n  - Cons: May lead to sagging and poorer surface finish.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 10,
    "max": 125,
@@ -1417,6 +1506,7 @@
    "explanation": "Controls the density (spacing) of internal bridge lines.\nInternal bridges act as intermediate support between sparse infill and top solid infill and can strongly affect top surface quality.\n\n- Higher than 100% density (Recommended Max 125%):\n  - Pros: Improves internal bridge strength and support under top layers, reducing sagging and improving top-surface finish.\n  - Cons: Increases material use and print time; excessive density may cause overextrusion and internal stresses.\n\n- Lower than 100% density (Min 10%):\n  - Pros: Can reduce pillowing and improve cooling (more airflow through the bridge), and may speed up printing.\n  - Cons: May reduce internal support, increasing the risk of sagging and top surface defects.\n\nThis option works particularly well when combined with the second internal bridge over infill option to improve bridging further before solid infill is extruded.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 10,
    "max": 125,
@@ -1430,6 +1520,7 @@
    "group": "Bridging",
    "explanation": "If enabled, bridge extrusion uses a line height equal to the nozzle diameter.\nThis increases bridge strength and reliability, allowing longer spans, but may worsen appearance.\nIf disabled, bridges may look better but are generally reliable only for shorter spans.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1450,6 +1541,7 @@
    "group": "Bridging",
    "explanation": "If enabled, internal bridge extrusion uses a line height equal to the nozzle diameter.\nThis increases internal bridge strength and reliability when printed over sparse infill, but may worsen appearance.\nIf disabled, internal bridges may look better but can be less reliable over sparse infill.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1470,6 +1562,7 @@
    "group": "Bridging",
    "explanation": "This option enables the generation of an extra bridge layer over internal and/or external bridges.\n\nExtra bridge layers help improve bridge appearance and reliability, as the solid infill is better supported. This is especially useful in fast printers, where the bridge and solid infill speeds vary greatly. The extra bridge layer results in reduced pillowing on top surfaces, as well as reduced separation of the external bridge layer from its surrounding perimeters.\n\nIt is generally recommended to set this to at least 'External bridge only', unless specific issues with the sliced model are found.\n\nOptions:\n1. Disabled - does not generate second bridge layers. This is the default and is set for compatibility purposes\n2. External bridge only - generates second bridge layers for external-facing bridges only. Please note that small bridges that are shorter or narrower than the set number of perimeters will be skipped as they would not benefit from a second bridge layer. If generated, the second bridge layer will be extruded parallel to the first bridge layer to reinforce the bridge strength\n3. Internal bridge only - generates second bridge layers for internal bridges over sparse infill only. Please note that the internal bridges count towards the top shell layer count of your model. The second internal bridge layer will be extruded as close to perpendicular to the first as possible. If multiple regions in the same island, with varying bridge angles are present, the last region of that island will be selected as the angle reference\n4. Apply to all - generates second bridge layers for both internal and external-facing bridges\n",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "disabled",
@@ -1498,6 +1591,7 @@
    "group": "Bridging",
    "explanation": "This option can help reduce pillowing on top surfaces in heavily slanted or curved models.\nBy default, small internal bridges are filtered out and the internal solid infill is printed directly over the sparse infill. This works well in most cases, speeding up printing without too much compromise on top surface quality.\nHowever, in heavily slanted or curved models, especially where too low a sparse infill density is used, this may result in curling of the unsupported solid infill, causing pillowing.\nEnabling limited filtering or no filtering will print internal bridge layer over slightly unsupported internal solid infill. The options below control the sensitivity of the filtering, i.e. they control where internal bridges are created:\n1. Filter - enables this option. This is the default behavior and works well in most cases\n2. Limited filtering - creates internal bridges on heavily slanted surfaces while avoiding unnecessary bridges. This works well for most difficult models\n3. No filtering - creates internal bridges on every potential internal overhang. This option is useful for heavily slanted top surface models; however, in most cases, it creates too many unnecessary bridges.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "disabled",
@@ -1522,6 +1616,7 @@
    "group": "Bridging",
    "explanation": "This option creates bridges for counterbore holes, allowing them to be printed without support. Available modes include:\n1. None: No bridge is created\n2. Partially Bridged: Only a part of the unsupported area will be bridged\n3. Sacrificial Layer: A full sacrificial bridge layer is created",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "none",
@@ -1546,6 +1641,7 @@
    "group": "Overhangs",
    "explanation": "Detect the overhang percentage relative to line width and use different speed to print. For 100%% overhang, bridge speed is used.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1566,6 +1662,7 @@
    "group": "Overhangs",
    "explanation": "Modify the geometry to print overhangs without support material.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1587,6 +1684,7 @@
    "explanation": "Maximum angle of overhangs to allow after making more steep overhangs printable.90° will not change the model at all and allow any overhang, while 0 will replace all overhangs with conical material.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 90,
@@ -1601,6 +1699,7 @@
    "explanation": "Maximum area of a hole in the base of the model before it's filled by conical material. A value of 0 will fill all the holes in the model base.",
    "unit": "mm²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -1613,6 +1712,7 @@
    "group": "Overhangs",
    "explanation": "Create additional perimeter paths over steep overhangs and areas where bridges cannot be anchored.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1633,6 +1733,7 @@
    "group": "Overhangs",
    "explanation": "Extrude perimeters that have a part over an overhang in the reverse direction on even layers. This alternating pattern can drastically improve steep overhangs.\n\nThis setting can also help reduce part warping due to the reduction of stresses in the part walls.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1653,6 +1754,7 @@
    "group": "Overhangs",
    "explanation": "Apply the reverse perimeters logic only on internal perimeters.\n\nThis setting greatly reduces part stresses as they are now distributed in alternating directions. This should reduce part warping while also maintaining external wall quality. This feature can be very useful for warp prone material, like ABS/ASA, and also for elastic filaments, like TPU and Silk PLA. It can also help reduce warping on floating regions over supports.\n\nFor this setting to be the most effective, it is recommended to set the Reverse Threshold to 0 so that all internal walls print in alternating directions on even layers irrespective of their overhang degree.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1674,6 +1776,7 @@
    "explanation": "Number of mm the overhang need to be for the reversal to be considered useful. Can be a % of the perimeter width.\nValue 0 enables reversal on every even layers regardless.\nWhen Detect overhang wall is not enabled, this option is ignored and reversal happens on every even layers regardless.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "50%"
@@ -1686,6 +1789,7 @@
    "group": "Walls",
    "explanation": "Number of walls of every layer.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "max": 1000,
@@ -1699,6 +1803,7 @@
    "group": "Walls",
    "explanation": "This setting adds an extra wall to every other layer. This way the infill gets wedged vertically between the walls, resulting in stronger prints.\n\nWhen this option is enabled, the ensure vertical shell thickness option needs to be disabled.\n\nUsing lightning infill together with this option is not recommended as there is limited infill to anchor the extra perimeters to.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1719,6 +1824,7 @@
    "group": "Walls",
    "explanation": "Detect thin walls which can't contain two line widths, and use single line to print. Maybe not printed very well, because it's not a closed loop.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -1740,6 +1846,7 @@
    "explanation": "This is the number of solid layers of top shell, including the top surface layer. When the thickness calculated by this value is thinner than top shell thickness, the top shell layers will be increased.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "4"
@@ -1753,6 +1860,7 @@
    "explanation": "The number of top solid layers is increased when slicing if the thickness calculated by top shell layers is thinner than this value. This can avoid having too thin shell when layer height is small. 0 means that this setting is disabled and thickness of top shell is absolutely determined by top shell layers.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0.6"
@@ -1766,6 +1874,7 @@
    "explanation": "Density of top surface layer. A value of 100% creates a fully solid, smooth top layer. Reducing this value results in a textured top surface, according to the chosen top surface pattern. A value of 0% will result in only the walls on the top layer being created. Intended for aesthetic or functional purposes, not to fix issues such as over-extrusion.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "max": 100,
@@ -1779,6 +1888,7 @@
    "group": "Top/bottom shells",
    "explanation": "Line pattern of top surface infill.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "monotonic",
@@ -1824,6 +1934,7 @@
    "explanation": "This is the number of solid layers of bottom shell, including the bottom surface layer. When the thickness calculated by this value is thinner than bottom shell thickness, the bottom shell layers will be increased.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "3"
@@ -1837,6 +1948,7 @@
    "explanation": "The number of bottom solid layers is increased when slicing if the thickness calculated by bottom shell layers is thinner than this value. This can avoid having too thin shell when layer height is small. 0 means that this setting is disabled and thickness of bottom shell is absolutely determined by bottom shell layers.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -1850,6 +1962,7 @@
    "explanation": "Density of the bottom surface layer. Intended for aesthetic or functional purposes, not to fix issues such as over-extrusion.\nWARNING: Lowering this value may negatively affect bed adhesion.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 10,
    "max": 100,
@@ -1863,6 +1976,7 @@
    "group": "Top/bottom shells",
    "explanation": "Line pattern of bottom surface infill, not bridge infill.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "monotonic",
@@ -1908,6 +2022,7 @@
    "explanation": "Top solid infill area is enlarged slightly to overlap with wall for better bonding and to minimize the appearance of pinholes where the top infill meets the walls. A value of 25-30% is a good starting point, minimizing the appearance of pinholes. The percentage value is relative to line width of sparse infill.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "default": "25%"
   },
@@ -1920,6 +2035,7 @@
    "explanation": "Density of internal sparse infill, 100% turns all sparse infill into solid infill and internal solid infill pattern will be used.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "max": 100,
@@ -1933,6 +2049,7 @@
    "group": "Infill",
    "explanation": "Using multiple lines for the infill pattern, if supported by infill pattern.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "max": 10,
@@ -1946,6 +2063,7 @@
    "group": "Infill",
    "explanation": "Line pattern for internal sparse infill.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "rectilinear",
@@ -2062,6 +2180,7 @@
    "group": "Infill",
    "explanation": "Tightens the gyroid wave along the Z (vertical) axis at low infill density to shorten the effective vertical column length and improve Z-axis compression buckling resistance. Filament use is preserved. No effect at ~30% sparse infill density and above. Only applies when Sparse infill pattern is set to Gyroid.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2083,6 +2202,7 @@
    "explanation": "Angle for sparse infill pattern, which controls the start or main direction of line.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 360,
@@ -2097,6 +2217,7 @@
    "explanation": "The portion of the model's outer surface within a certain depth range is called the skin. This parameter is used to adjust the density of this section. When two regions have the same sparse infill settings but different skin densities, this area will not be split into two separate regions. Default is as same as infill density.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "max": 100,
@@ -2111,6 +2232,7 @@
    "explanation": "The remaining part of the model contour after removing a certain depth from the surface is called the skeleton. This parameter is used to adjust the density of this section. When two regions have the same sparse infill settings but different skeleton densities, their skeleton areas will develop overlapping sections. Default is as same as infill density.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "max": 100,
@@ -2125,6 +2247,7 @@
    "explanation": "The parameter sets the overlapping depth between the interior and skin.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 100,
@@ -2139,6 +2262,7 @@
    "explanation": "The parameter sets the depth of skin.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 100,
@@ -2153,6 +2277,7 @@
    "explanation": "Adjust the line width of the selected skin paths.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "100%",
@@ -2167,6 +2292,7 @@
    "explanation": "Adjust the line width of the selected skeleton paths.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "100%",
@@ -2180,6 +2306,7 @@
    "group": "Infill",
    "explanation": "If the model has two parts that are symmetric about the Y axis, and you want these parts to have symmetric textures, please click this option on one of the parts.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2201,6 +2328,7 @@
    "explanation": "This parameter adds a slight displacement to each layer of infill to create a cross texture.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 10,
@@ -2215,6 +2343,7 @@
    "explanation": "The angle of the first set of Lateral lattice elements in the Z direction. Zero is vertical.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": -75,
    "max": 75,
@@ -2229,6 +2358,7 @@
    "explanation": "The angle of the second set of Lateral lattice elements in the Z direction. Zero is vertical.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": -75,
    "max": 75,
@@ -2243,6 +2373,7 @@
    "explanation": "The angle of the infill angled lines. 60° will result in a pure honeycomb.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 15,
    "max": 75,
@@ -2257,6 +2388,7 @@
    "explanation": "Maximum overhang angle for Lightning infill support propagation.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 5,
    "max": 85,
@@ -2271,6 +2403,7 @@
    "explanation": "Controls how aggressively short or unsupported Lightning branches are pruned.\nThis angle is converted internally to a per-layer distance.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 5,
    "max": 85,
@@ -2285,6 +2418,7 @@
    "explanation": "Maximum straightening angle used to simplify Lightning branches.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 5,
    "max": 85,
@@ -2299,6 +2433,7 @@
    "explanation": "Connect an infill line to an internal perimeter with a short segment of an additional perimeter. If expressed as percentage (example: 15%) it is calculated over infill extrusion width. Orca Slicer tries to connect two close infill lines to a short perimeter segment. If no such perimeter segment shorter than this parameter is found, the infill line is connected to a perimeter segment at just one side and the length of the perimeter segment taken is limited to infill_anchor, but no longer than this parameter.\nIf set to 0, the old algorithm for infill connection will be used, it should create the same result as with 1000 & 0.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "default": "20"
   },
@@ -2311,6 +2446,7 @@
    "explanation": "Connect an infill line to an internal perimeter with a short segment of an additional perimeter. If expressed as percentage (example: 15%) it is calculated over infill extrusion width. Orca Slicer tries to connect two close infill lines to a short perimeter segment. If no such perimeter segment shorter than infill_anchor_max is found, the infill line is connected to a perimeter segment at just one side and the length of the perimeter segment taken is limited to this parameter, but no longer than anchor_length_max.\nSet this parameter to zero to disable anchoring perimeters connected to a single infill line.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "default": "400%"
   },
@@ -2322,6 +2458,7 @@
    "group": "Infill",
    "explanation": "Line pattern of internal solid infill. if the detect narrow internal solid infill be enabled, the concentric pattern will be used for the small area.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "monotonic",
@@ -2367,6 +2504,7 @@
    "explanation": "Angle for solid infill pattern, which controls the start or main direction of line.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 360,
@@ -2380,6 +2518,7 @@
    "group": "Infill",
    "explanation": "Enables gap fill for the selected solid surfaces. The minimum gap length that will be filled can be controlled from the filter out tiny gaps option below.\n\nOptions:\n1. Everywhere: Applies gap fill to top, bottom and internal solid surfaces for maximum strength\n2. Top and Bottom surfaces: Applies gap fill to top and bottom surfaces only, balancing print speed, reducing potential over extrusion in the solid infill and making sure the top and bottom surfaces have no pinhole gaps\n3. Nowhere: Disables gap fill for all solid infill areas\n\nNote that if using the classic perimeter generator, gap fill may also be generated between perimeters, if a full width line cannot fit between them. That perimeter gap fill is not controlled by this setting.\n\nIf you would like all gap fill, including the classic perimeter generated one, removed, set the filter out tiny gaps value to a large number, like 999999.\n\nHowever this is not advised, as gap fill between perimeters is contributing to the model's strength. For models where excessive gap fill is generated between perimeters, a better option would be to switch to the arachne wall generator and use this option to control whether the cosmetic top and bottom surface gap fill is generated.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "everywhere",
@@ -2405,6 +2544,7 @@
    "explanation": "Don't print gap fill with a length is smaller than the threshold specified (in mm). This setting applies to top, bottom and solid infill and, if using the classic perimeter generator, to wall gap fill.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "default": "0"
   },
@@ -2417,6 +2557,7 @@
    "explanation": "Infill area is enlarged slightly to overlap with wall for better bonding. The percentage value is relative to line width of sparse infill. Set this value to ~10-15% to minimize potential over extrusion and accumulation of material resulting in rough top surfaces.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "default": "15%"
   },
@@ -2428,6 +2569,7 @@
    "group": "Advanced",
    "explanation": "Aligns infill, bridge, ironing and surface fill directions to follow the model's orientation on the build plate.\nWhen enabled, directions rotate with the model to maintain optimal strength characteristics.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2449,6 +2591,7 @@
    "explanation": "External Bridging angle override.\nIf left to zero, the bridging angle will be calculated automatically for each specific bridge.\nOtherwise the provided angle will be used according to:\n - The absolute coordinates\n - The absolute coordinates + Model rotation: If Align infill direction to model is enabled\n - The optimal automatic angle + this value: If 'Relative Bridge Angle' is enabled\n\nUse 180° for zero absolute angle.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 180,
@@ -2463,6 +2606,7 @@
    "explanation": "Internal Bridging angle override.\nIf left to zero, the bridging angle will be calculated automatically for each specific bridge.\nOtherwise the provided angle will be used according to:\n - The absolute coordinates\n - The absolute coordinates + Model rotation: If Align infill direction to model is enabled\n - The optimal automatic angle + this value: If 'Relative Bridge Angle' is enabled\n\nUse 180° for zero absolute angle.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 180,
@@ -2476,6 +2620,7 @@
    "group": "Advanced",
    "explanation": "When enabled, the bridge angle values are added to the automatically calculated bridge direction instead of overriding it.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2497,6 +2642,7 @@
    "explanation": "Sparse infill areas smaller than this threshold value are replaced by internal solid infill.",
    "unit": "mm²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "15"
@@ -2509,6 +2655,7 @@
    "group": "Advanced",
    "explanation": "Automatically Combine sparse infill of several layers to print together to reduce time. Wall is still printed with original layer height.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2530,6 +2677,7 @@
    "explanation": "Maximum layer height for the combined sparse infill.\n\nSet it to 0 or 100% to use the nozzle diameter (for maximum reduction in print time) or a value of ~80% to maximize sparse infill strength.\n\nThe number of layers over which infill is combined is derived by dividing this value with the layer height and rounded down to the nearest decimal.\n\nUse either absolute mm values (eg. 0.32mm for a 0.4mm nozzle) or % values (eg 80%). This value must not be larger than the nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "100%",
@@ -2543,6 +2691,7 @@
    "group": "Advanced",
    "explanation": "This option will auto-detect narrow internal solid infill areas. If enabled, the concentric pattern will be used for the area to speed up printing. Otherwise, the rectilinear pattern will be used by default.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2563,6 +2712,7 @@
    "group": "Advanced",
    "explanation": "Add solid infill near sloping surfaces to guarantee the vertical shell thickness (top+bottom solid layers)\nNone: No solid infill will be added anywhere. Caution: Use this option carefully if your model has sloped surfaces\nCritical Only: Avoid adding solid infill for walls\nModerate: Add solid infill for heavily sloping surfaces only\nAll: Add solid infill for all suitable sloping surfaces\nDefault value is All.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "none",
@@ -2592,6 +2742,7 @@
    "explanation": "Speed of the first layer except the solid infill part.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 1,
    "default": "30"
@@ -2605,6 +2756,7 @@
    "explanation": "Speed of solid infill part of the first layer.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 1,
    "default": "60"
@@ -2618,6 +2770,7 @@
    "explanation": "Travel speed of the first layer.",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal_or_percent",
    "min": 1,
    "default": "100%"
@@ -2631,6 +2784,7 @@
    "explanation": "The first few layers are printed slower than normal. The speed is gradually increased in a linear fashion over the specified number of layers.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -2644,6 +2798,7 @@
    "explanation": "Speed of outer wall which is outermost and visible. It's used to be slower than inner wall speed to get better quality.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "60"
@@ -2657,6 +2812,7 @@
    "explanation": "Speed of inner wall.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "60"
@@ -2670,6 +2826,7 @@
    "explanation": "This separate setting will affect the speed of perimeters having radius <= small_perimeter_threshold (usually holes). If expressed as percentage (for example: 80%) it will be calculated on the outer wall speed setting above. Set to zero for auto.",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 1,
    "default": "50%"
@@ -2683,6 +2840,7 @@
    "explanation": "This sets the threshold for small perimeter length. Default threshold is 0mm.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -2696,6 +2854,7 @@
    "explanation": "Speed of internal sparse infill.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "100"
@@ -2709,6 +2868,7 @@
    "explanation": "Speed of internal solid infill, not the top and bottom surface.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "100"
@@ -2722,6 +2882,7 @@
    "explanation": "Speed of top surface infill which is solid.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "100"
@@ -2735,6 +2896,7 @@
    "explanation": "Speed of gap infill. Gap usually has irregular line width and should be printed more slowly.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "30"
@@ -2748,6 +2910,7 @@
    "explanation": "Print speed of ironing lines.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "20"
@@ -2761,6 +2924,7 @@
    "explanation": "Speed of support.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "80"
@@ -2774,6 +2938,7 @@
    "explanation": "Speed of support interface.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "80"
@@ -2786,6 +2951,7 @@
    "group": "Overhang speed",
    "explanation": "Enable this option to slow printing down for different overhang degree.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2806,6 +2972,7 @@
    "group": "Overhang speed",
    "explanation": "Enable this option to slow down printing in areas where perimeters may have curled upwards.\nFor example, additional slowdown will be applied when printing overhangs on sharp corners like the front of the Benchy hull, reducing curling which compounds over multiple layers.\n\nIt is generally recommended to have this option switched on unless your printer cooling is powerful enough or the print speed is slow enough that perimeter curling does not happen. \nIf printing with a high external perimeter speed, this parameter may introduce wall artifacts when slowing down, due to the potentially large variance in print speeds causing the extruder to be unable to keep up with the requested flow change.\nRoot cause of these artifacts is most likely PA tuning being slightly off, especially when combined with a high PA smooth time.\n\nRecommendations when enabling this option:\n1. Reduce Pressure Advance smooth time to 0.015 - 0.02 so the extruder reacts quickly to the speed changes.\n2. Increase the minimum print speeds to limit the magnitude of the slowdown and reduce the variance between fast and slow segments.\n3. If artifacts still appear, enable Extrusion Rate Smoothing (ERS) to further smooth the flow transitions.\n\nNote: When this option is enabled, overhang perimeters are treated like overhangs, meaning the overhang speed is applied even if the overhanging perimeter is part of a bridge.\nFor example, when the perimeters are 100% overhanging, with no wall supporting them from underneath, the 100% overhang speed will be applied.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -2827,6 +2994,7 @@
    "explanation": "",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "0"
@@ -2840,6 +3008,7 @@
    "explanation": "",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "0"
@@ -2853,6 +3022,7 @@
    "explanation": "",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "0"
@@ -2866,6 +3036,7 @@
    "explanation": "",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "0"
@@ -2879,6 +3050,7 @@
    "explanation": "Speed of the externally visible bridge extrusions.\n\nIn addition, if Slow down for curled perimeters is disabled or Classic overhang mode is enabled, it will be the print speed of overhang walls that are supported by less than 13%, whether they are part of a bridge or an overhang.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "default": "25"
@@ -2892,6 +3064,7 @@
    "explanation": "Speed of internal bridges. If the value is expressed as a percentage, it will be calculated based on the bridge_speed. Default value is 150%.",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 1,
    "default": "150%"
@@ -2905,6 +3078,7 @@
    "explanation": "Speed of travel which is faster and without extrusion.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 1,
    "default": "120"
@@ -2918,6 +3092,7 @@
    "explanation": "The default acceleration of both normal printing and travel except initial layer.",
    "unit": "mm/s²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "500"
@@ -2931,6 +3106,7 @@
    "explanation": "Acceleration of outer wall. Using a lower value can improve quality.",
    "unit": "mm/s²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "500"
@@ -2944,6 +3120,7 @@
    "explanation": "Acceleration of inner walls.",
    "unit": "mm/s²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "10000"
@@ -2957,6 +3134,7 @@
    "explanation": "Acceleration of bridges. If the value is expressed as a percentage (e.g. 50%), it will be calculated based on the outer wall acceleration.",
    "unit": "mm/s² or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "50%"
@@ -2970,6 +3148,7 @@
    "explanation": "Acceleration of sparse infill. If the value is expressed as a percentage (e.g. 100%), it will be calculated based on the default acceleration.",
    "unit": "mm/s² or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "100%"
@@ -2983,6 +3162,7 @@
    "explanation": "Acceleration of internal solid infill. If the value is expressed as a percentage (e.g. 100%), it will be calculated based on the default acceleration.",
    "unit": "mm/s² or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "100%"
@@ -2996,6 +3176,7 @@
    "explanation": "Acceleration of the first layer. Using a lower value can improve build plate adhesion.",
    "unit": "mm/s²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "300"
@@ -3009,6 +3190,7 @@
    "explanation": "Travel acceleration of first layer.\nThe percentage value is relative to Travel Acceleration.",
    "unit": "mm/s² or %",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "100%"
@@ -3022,6 +3204,7 @@
    "explanation": "Acceleration of top surface infill. Using a lower value may improve top surface quality.",
    "unit": "mm/s²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "500"
@@ -3035,6 +3218,7 @@
    "explanation": "Acceleration of travel moves.",
    "unit": "mm/s²",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "10000"
@@ -3047,6 +3231,7 @@
    "group": "Acceleration",
    "explanation": "Klipper's max_accel_to_decel will be adjusted automatically.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -3068,6 +3253,7 @@
    "explanation": "Klipper's max_accel_to_decel will be adjusted to this %% of acceleration.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "percent",
    "min": 1,
    "max": 100,
@@ -3082,6 +3268,7 @@
    "explanation": "Marlin Firmware Junction Deviation (replaces the traditional XY Jerk setting).",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 0.3,
@@ -3096,6 +3283,7 @@
    "explanation": "Default jerk.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -3109,6 +3297,7 @@
    "explanation": "Jerk of outer walls.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "9"
@@ -3122,6 +3311,7 @@
    "explanation": "Jerk of inner walls.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "9"
@@ -3135,6 +3325,7 @@
    "explanation": "Jerk for infill.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "9"
@@ -3148,6 +3339,7 @@
    "explanation": "Jerk for top surface.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "9"
@@ -3161,6 +3353,7 @@
    "explanation": "Jerk for the first layer.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "9"
@@ -3174,6 +3367,7 @@
    "explanation": "Travel jerk of first layer.\nThe percentage value is relative to Travel Jerk.",
    "unit": "mm/s or %",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal_or_percent",
    "min": 0,
    "default": "100%"
@@ -3187,6 +3381,7 @@
    "explanation": "Jerk for travel.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "12"
@@ -3200,6 +3395,7 @@
    "explanation": "This parameter smooths out sudden extrusion rate changes that happen when the printer transitions from printing a high flow (high speed/larger width) extrusion to a lower flow (lower speed/smaller width) extrusion and vice versa.\n\nIt defines the maximum rate by which the extruded volumetric flow in mm³/s can change over time. Higher values mean higher extrusion rate changes are allowed, resulting in faster speed transitions.\n\nA value of 0 disables the feature.\n\nFor a high speed, high flow direct drive printer (like the Bambu lab or Voron) this value is usually not needed. However it can provide some marginal benefit in certain cases where feature speeds vary greatly. For example, when there are aggressive slowdowns due to overhangs. In these cases a high value of around 300-350 mm³/s² is recommended as this allows for just enough smoothing to assist pressure advance achieve a smoother flow transition.\n\nFor slower printers without pressure advance, the value should be set much lower. A value of 10-15 mm³/s² is a good starting point for direct drive extruders and 5-10 mm³/s² for Bowden style.\n\nThis feature is known as Pressure Equalizer in Prusa slicer.\n\nNote: this parameter disables arc fitting.",
    "unit": "mm³/s²",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -3213,6 +3409,7 @@
    "explanation": "A lower value results in smoother extrusion rate transitions. However, this results in a significantly larger G-code file and more instructions for the printer to process.\n\nDefault value of 3 works well for most cases. If your printer is stuttering, increase this value to reduce the number of adjustments made.\n\nAllowed values: 0.5-5",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0.5,
    "max": 5,
@@ -3226,6 +3423,7 @@
    "group": "Advanced",
    "explanation": "Applies extrusion rate smoothing only on external perimeters and overhangs. This can help reduce artefacts due to sharp speed transitions on externally visible overhangs without impacting the print speed of features that will not be visible to the user.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -3246,6 +3444,7 @@
    "group": "Support",
    "explanation": "Enable support generation.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -3266,6 +3465,7 @@
    "group": "Support",
    "explanation": "Normal (auto) and Tree (auto) are used to generate support automatically. If Normal (manual) or Tree (manual) is selected, only support enforcers are generated.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "normal(auto)",
@@ -3294,6 +3494,7 @@
    "group": "Support",
    "explanation": "Style and shape of the support. For normal support, projecting the supports into a regular grid will create more stable supports (default), while snug support towers will save material and reduce object scarring.\nFor tree support, slim and organic style will merge branches more aggressively and save a lot of material (default organic), while hybrid style will create similar structure to normal support under large flat overhangs.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "default",
@@ -3335,6 +3536,7 @@
    "explanation": "Support will be generated for overhangs whose slope angle is below the threshold. The smaller this value is, the steeper the overhang that can be printed without support.\nNote: If set to 0, normal supports use the Threshold overlap instead, while tree supports fall back to a default value of 30.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "max": 90,
@@ -3349,6 +3551,7 @@
    "explanation": "If threshold angle is zero, support will be generated for overhangs whose overlap is below the threshold. The smaller this value is, the steeper the overhang that can be printed without support.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 100,
@@ -3363,6 +3566,7 @@
    "explanation": "Density of the first raft or support layer.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 10,
    "max": 100,
@@ -3377,6 +3581,7 @@
    "explanation": "Expand the first raft or support layer to improve bed plate adhesion.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "2"
@@ -3389,6 +3594,7 @@
    "group": "Support",
    "explanation": "Don't create support on model surface, only on build plate.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -3409,6 +3615,7 @@
    "group": "Support",
    "explanation": "Only create support for critical regions including sharp tail, cantilever, etc.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -3429,6 +3636,7 @@
    "group": "Support",
    "explanation": "Ignore small overhangs that possibly don't require support.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -3450,6 +3658,7 @@
    "explanation": "Object will be raised by this number of support layers. Use this function to avoid warping when printing ABS.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "max": 100
@@ -3463,6 +3672,7 @@
    "explanation": "Z gap between raft and object. If Support Top Z Distance is 0, this value is ignored and the object is printed in direct contact with the raft (no gap).",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0.1"
@@ -3475,6 +3685,7 @@
    "group": "Support filament",
    "explanation": "Filament to print support base and raft.\n\"Default\" means no specific filament for support and current filament is used.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -3487,6 +3698,7 @@
    "group": "Support filament",
    "explanation": "Filament to print support interface.\n\"Default\" means no specific filament for support interface and current filament is used.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -3499,6 +3711,7 @@
    "group": "Support filament",
    "explanation": "Avoid using support interface filament to print support base if possible.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -3519,6 +3732,7 @@
    "group": "Support ironing",
    "explanation": "Ironing is using small flow to print on same height of support interface again to make it more smooth. This setting controls whether support interface being ironed. When enabled, support interface will be extruded as solid too.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -3539,6 +3753,7 @@
    "group": "Support ironing",
    "explanation": "The pattern that will be used when ironing.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "rectilinear",
@@ -3560,6 +3775,7 @@
    "explanation": "The amount of material to extrude during ironing. Relative to flow of normal support interface layer height. Too high value results in overextrusion on the surface.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "max": 100,
@@ -3574,6 +3790,7 @@
    "explanation": "The distance between the lines of ironing.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 1,
@@ -3588,6 +3805,7 @@
    "explanation": "Z gap between the support's top and object.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0.2"
@@ -3601,6 +3819,7 @@
    "explanation": "Z gap between the object and the support bottom. If Support Top Z Distance is 0 and the bottom has interface layers, this value is ignored and the support is printed in direct contact with the object (no gap).",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0.2"
@@ -3613,6 +3832,7 @@
    "group": "Advanced",
    "explanation": "This setting specifies the count of support walls in the range of [0,2]. 0 means auto.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "max": 2,
@@ -3626,6 +3846,7 @@
    "group": "Advanced",
    "explanation": "Line pattern of support.\n\nThe Default option for Tree supports is Hollow, which means no base pattern. For other support types, the Default option is the Rectilinear pattern.\n\nNOTE: For Organic supports, the two walls are supported only with the Hollow/Default base pattern. The Lightning base pattern is supported only by Tree Slim/Strong/Hybrid supports. For the other support types, the Rectilinear will be used instead of Lightning.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "default",
@@ -3663,6 +3884,7 @@
    "explanation": "Spacing between support lines.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "2.5"
@@ -3676,6 +3898,7 @@
    "explanation": "Use this setting to rotate the support pattern on the horizontal plane.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 359,
@@ -3690,6 +3913,7 @@
    "explanation": "Number of top interface layers.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "3"
@@ -3703,6 +3927,7 @@
    "explanation": "Number of bottom interface layers.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": -1,
    "default": "0"
@@ -3715,6 +3940,7 @@
    "group": "Advanced",
    "explanation": "Line pattern of support interface. Default pattern for non-soluble support interface is Rectilinear, while default pattern for soluble support interface is Concentric.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "auto",
@@ -3748,6 +3974,7 @@
    "explanation": "Spacing of interface lines. Zero means solid interface.\nForce using solid interface when support ironing is enabled.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0.5"
@@ -3761,6 +3988,7 @@
    "explanation": "Spacing of bottom interface lines. Zero means solid interface.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0.5"
@@ -3774,6 +4002,7 @@
    "explanation": "Expand (+) or shrink (-) the horizontal span of normal support.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "default": "0"
   },
@@ -3786,6 +4015,7 @@
    "explanation": "XY separation between an object and its support.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 10,
@@ -3800,6 +4030,7 @@
    "explanation": "XY separation between an object and its support at the first layer.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 10,
@@ -3813,6 +4044,7 @@
    "group": "Advanced",
    "explanation": "Don't support the whole bridge area which make support very large. Bridges can usually be printed directly without support if not very long.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -3834,6 +4066,7 @@
    "explanation": "Max length of bridges that don't need support. Set it to 0 if you want all bridges to be supported, and set it to a very large value if you don't want any bridges to be supported.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "10"
@@ -3846,6 +4079,7 @@
    "group": "Advanced",
    "explanation": "Support layer uses layer height independent with object layer. This is to support customizing Z-gap and save print time. This option will be invalid when the prime tower is enabled.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -3867,6 +4101,7 @@
    "explanation": "Branch tip diameter for organic supports.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.1,
    "max": 100,
@@ -3881,6 +4116,7 @@
    "explanation": "This setting determines the distance between neighboring tree support nodes.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "max": 10,
@@ -3895,6 +4131,7 @@
    "explanation": "This setting determines the distance between neighboring tree support nodes.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "max": 10,
@@ -3909,6 +4146,7 @@
    "explanation": "Adjusts the density of the support structure used to generate the tips of the branches. A higher value results in better overhangs but the supports are harder to remove, thus it is recommended to enable top support interfaces instead of a high branch density value if dense interfaces are needed.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 5,
    "default": "30%"
@@ -3922,6 +4160,7 @@
    "explanation": "This setting determines the initial diameter of support nodes.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "max": 10,
@@ -3936,6 +4175,7 @@
    "explanation": "This setting determines the initial diameter of support nodes.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 1,
    "max": 10,
@@ -3950,6 +4190,7 @@
    "explanation": "The angle of the branches' diameter as they gradually become thicker towards the bottom. An angle of 0 will cause the branches to have uniform thickness over their length. A bit of an angle can increase stability of the organic support.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 15,
@@ -3964,6 +4205,7 @@
    "explanation": "This setting determines the maximum overhang angle that the branches of tree support are allowed to make. If the angle is increased, the branches can be printed more horizontally, allowing them to reach farther.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 60,
@@ -3978,6 +4220,7 @@
    "explanation": "This setting determines the maximum overhang angle that the branches of tree support are allowed to make. If the angle is increased, the branches can be printed more horizontally, allowing them to reach farther.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 60,
@@ -3992,6 +4235,7 @@
    "explanation": "The preferred angle of the branches, when they do not have to avoid the model. Use a lower angle to make them more vertical and more stable. Use a higher angle for branches to merge faster.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 10,
    "max": 85,
@@ -4005,6 +4249,7 @@
    "group": "Tree supports",
    "explanation": "Enabling this option means the width of the brim for tree support will be automatically calculated.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -4025,6 +4270,7 @@
    "group": "Tree supports",
    "explanation": "Distance from tree branch to the outermost brim line.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "3"
@@ -4037,6 +4283,7 @@
    "group": "Prime tower",
    "explanation": "The wiping tower can be used to clean up the residue on the nozzle and stabilize the chamber pressure inside the nozzle, in order to avoid appearance defects when printing objects.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4057,6 +4304,7 @@
    "group": "Prime tower",
    "explanation": "The wall of prime tower will skip the start points of wipe path.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4077,6 +4325,7 @@
    "group": "Prime tower",
    "explanation": "Enable optimized prime tower interface behavior when different materials meet.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4097,6 +4346,7 @@
    "group": "Prime tower",
    "explanation": "When interface-layer temperature boost is active, set the nozzle back to print temperature at the start of the prime tower so it cools down during the tower.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4117,6 +4367,7 @@
    "group": "Prime tower",
    "explanation": "Enable internal ribs to increase the stability of the prime tower.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4138,6 +4389,7 @@
    "explanation": "Width of the prime tower.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 2,
    "default": "60"
@@ -4151,6 +4403,7 @@
    "explanation": "The volume of material to prime extruder on tower.",
    "unit": "mm³",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 1,
    "default": "45"
@@ -4164,6 +4417,7 @@
    "explanation": "Brim width of prime tower, negative number means auto calculated width based on the height of prime tower.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": -1,
    "default": "3"
@@ -4177,6 +4431,7 @@
    "explanation": "Infill gap.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "percent",
    "min": 100,
    "default": "150%"
@@ -4190,6 +4445,7 @@
    "explanation": "Wipe tower rotation angle with respect to X axis.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "default": "0"
   },
@@ -4202,6 +4458,7 @@
    "explanation": "Maximal distance between supports on sparse infill sections.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "default": "10"
   },
@@ -4214,6 +4471,7 @@
    "explanation": "Spacing of purge lines on the wipe tower.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "percent",
    "min": 100,
    "max": 300,
@@ -4228,6 +4486,7 @@
    "explanation": "Extra flow used for the purging lines on the wipe tower. This makes the purging lines thicker or narrower than they normally would be. The spacing is adjusted automatically.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "percent",
    "min": 100,
    "max": 300,
@@ -4242,6 +4501,7 @@
    "explanation": "The maximum print speed when purging in the wipe tower and printing the wipe tower sparse layers. When purging, if the sparse infill speed or calculated speed from the filament max volumetric speed is lower, the lowest will be used instead.\n\nWhen printing the sparse layers, if the internal perimeter speed or calculated speed from the filament max volumetric speed is lower, the lowest will be used instead.\n\nIncreasing this speed may affect the tower's stability as well as increase the force with which the nozzle collides with any blobs that may have formed on the wipe tower.\n\nBefore increasing this parameter beyond the default of 90 mm/s, make sure your printer can reliably bridge at the increased speeds and that ooze when tool changing is well controlled.\n\nFor the wipe tower external perimeters the internal perimeter speed is used regardless of this setting.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 10,
    "default": "90"
@@ -4254,6 +4514,7 @@
    "group": "Prime tower",
    "explanation": "Wipe tower outer wall type.\n1. Rectangle: The default wall type, a rectangle with fixed width and height.\n2. Cone: A cone with a fillet at the bottom to help stabilize the wipe tower.\n3. Rib: Adds four ribs to the tower wall for enhanced stability.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "rectangle",
@@ -4279,6 +4540,7 @@
    "explanation": "Angle at the apex of the cone that is used to stabilize the wipe tower. Larger angle means wider base.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "max": 90,
@@ -4293,6 +4555,7 @@
    "explanation": "Positive values can increase the size of the rib wall, while negative values can reduce the size. However, the size of the rib wall can not be smaller than that determined by the cleaning volume.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "max": 300,
    "default": "0"
@@ -4306,6 +4569,7 @@
    "explanation": "Rib width is always less than half the prime tower side length.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "max": 300,
@@ -4319,6 +4583,7 @@
    "group": "Prime tower",
    "explanation": "The wall of prime tower will fillet.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4339,6 +4604,7 @@
    "group": "Prime tower",
    "explanation": "If enabled, the wipe tower will not be printed on layers with no tool changes. On layers with a tool change, extruder will travel downward to print the wipe tower. User is responsible for ensuring there is no collision with the print.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4359,6 +4625,7 @@
    "group": "Prime tower",
    "explanation": "If enabled, all printing extruders will be primed at the front edge of the print bed at the start of the print.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4379,6 +4646,7 @@
    "group": "Filament for Features",
    "explanation": "Filament to print outer walls.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -4391,6 +4659,7 @@
    "group": "Filament for Features",
    "explanation": "Filament to print inner walls.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -4403,6 +4672,7 @@
    "group": "Filament for Features",
    "explanation": "Filament to print internal sparse infill.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -4415,6 +4685,7 @@
    "group": "Filament for Features",
    "explanation": "Filament to print internal solid infill.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -4427,6 +4698,7 @@
    "group": "Filament for Features",
    "explanation": "Filament to print top surface.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -4439,6 +4711,7 @@
    "group": "Filament for Features",
    "explanation": "Filament to print bottom surface.\n\"Default\" uses the active object/part filament.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -4451,6 +4724,7 @@
    "group": "Filament for Features",
    "explanation": "The extruder to use when printing perimeter of the wipe tower. Set to 0 to use the one that is available (non-soluble would be preferred).",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "integer",
    "min": 0,
    "default": "0"
@@ -4463,6 +4737,7 @@
    "group": "Ooze prevention",
    "explanation": "This option will drop the temperature of the inactive extruders to prevent oozing.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4484,6 +4759,7 @@
    "explanation": "Temperature difference to be applied when an extruder is not active. The value is not used when 'idle_temperature' in filament settings is set to non-zero value.",
    "unit": "∆℃",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "integer",
    "min": -1500,
    "max": 1500,
@@ -4498,6 +4774,7 @@
    "explanation": "To reduce the waiting time after tool change, Orca can preheat the next tool while the current tool is still in use. This setting specifies the time in seconds to preheat the next tool. Orca will insert a M104 command to preheat the tool in advance.",
    "unit": "s",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "max": 120,
@@ -4511,6 +4788,7 @@
    "group": "Ooze prevention",
    "explanation": "Insert multiple preheat commands (e.g. M104.1). Only useful for Prusa XL. For other printers, please set it to 1.",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "integer",
    "min": 1,
    "max": 10,
@@ -4524,6 +4802,7 @@
    "group": "Flush options",
    "explanation": "Purging after filament change will be done inside objects' infills. This may lower the amount of waste and decrease the print time. If the walls are printed with transparent filament, the mixed color infill will be seen outside. It will not take effect, unless the prime tower is enabled.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -4544,6 +4823,7 @@
    "group": "Flush options",
    "explanation": "This object will be used to purge the nozzle after a filament change to save filament and decrease the print time. Colors of the objects will be mixed as a result. It will not take effect unless the prime tower is enabled.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -4564,6 +4844,7 @@
    "group": "Flush options",
    "explanation": "Purging after filament change will be done inside objects' support. This may lower the amount of waste and decrease the print time. It will not take effect, unless the prime tower is enabled.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -4584,6 +4865,7 @@
    "group": "Advanced",
    "explanation": "Generate interlocking beam structure at the locations where different filaments touch. This improves the adhesion between filaments, especially models printed in different materials.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -4604,6 +4886,7 @@
    "group": "Advanced",
    "explanation": "Force the generation of solid shells between adjacent materials/volumes. Useful for multi-extruder prints with translucent materials or manual soluble support material.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -4625,6 +4908,7 @@
    "explanation": "Maximum width of a segmented region. Zero disables this feature.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -4638,6 +4922,7 @@
    "explanation": "Interlocking depth of a segmented region. It will be ignored if \"mmu_segmented_region_max_width\" is zero or if \"mmu_segmented_region_interlocking_depth\" is bigger than \"mmu_segmented_region_max_width\". Zero disables this feature.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -4651,6 +4936,7 @@
    "explanation": "The width of the interlocking structure beams.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.01,
    "default": "0.8"
@@ -4664,6 +4950,7 @@
    "explanation": "Orientation of interlock beams.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 360,
@@ -4677,6 +4964,7 @@
    "group": "Advanced",
    "explanation": "The height of the beams of the interlocking structure, measured in number of layers. Less layers is stronger, but more prone to defects.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "default": "2"
@@ -4689,6 +4977,7 @@
    "group": "Advanced",
    "explanation": "The distance from the boundary between filaments to generate interlocking structure, measured in cells. Too few cells will result in poor adhesion.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "default": "2"
@@ -4701,6 +4990,7 @@
    "group": "Advanced",
    "explanation": "The distance from the outside of a model where interlocking structures will not be generated, measured in cells.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 0,
    "default": "2"
@@ -4713,6 +5003,7 @@
    "group": "Skirt",
    "explanation": "Number of loops for the skirt. Zero means disabling skirt.",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "integer",
    "min": 0,
    "max": 10,
@@ -4726,6 +5017,7 @@
    "group": "Skirt",
    "explanation": "Combined - single skirt for all objects, Per object - individual object skirt.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "combined",
@@ -4747,6 +5039,7 @@
    "explanation": "Minimum filament extrusion length in mm when printing the skirt. Zero means this feature is disabled.\n\nUsing a non-zero value is useful if the printer is set up to print without a prime line.\nFinal number of loops is not taking into account while arranging or validating objects distance. Increase loop number in such case.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "default": "0"
@@ -4760,6 +5053,7 @@
    "explanation": "The distance from the skirt to the brim or the object.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "max": 60,
@@ -4774,6 +5068,7 @@
    "explanation": "Angle from the object center to skirt start point. Zero is the most right position, counter clockwise is positive angle.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": -180,
    "max": 180,
@@ -4788,6 +5083,7 @@
    "explanation": "Speed of skirt, in mm/s. Zero means use default layer extrusion speed.",
    "unit": "mm/s",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "default": "50"
@@ -4801,6 +5097,7 @@
    "explanation": "How many layers of skirt. Usually only one layer.",
    "unit": "layers",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "integer",
    "max": 10000,
    "default": "1"
@@ -4813,6 +5110,7 @@
    "group": "Skirt",
    "explanation": "A draft shield is useful to protect an ABS or ASA print from warping and detaching from print bed due to wind draft. It is usually needed only with open frame printers, i.e. without an enclosure.\n\nEnabled = skirt is as tall as the highest printed object. Otherwise 'Skirt height' is used.\nNote: With the draft shield active, the skirt will be printed at skirt distance from the object. Therefore, if brims are active it may intersect with them. To avoid this, increase the skirt distance value.\n",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "disabled",
@@ -4833,6 +5131,7 @@
    "group": "Skirt",
    "explanation": "Limits the skirt/draft shield loops to one wall after the first layer. This is useful, on occasion, to conserve filament but may cause the draft shield/skirt to warp / crack.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4853,6 +5152,7 @@
    "group": "Brim",
    "explanation": "This controls the generation of the brim at outer and/or inner side of models. Auto means the brim width is analyzed and calculated automatically.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "auto_brim",
@@ -4894,6 +5194,7 @@
    "explanation": "Distance from model to the outermost brim line.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 100,
@@ -4908,6 +5209,7 @@
    "explanation": "A gap between innermost brim line and object can make brim be removed more easily.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -4921,6 +5223,7 @@
    "group": "Brim",
    "explanation": "This factor affects the amount of material for brims.\n\nThe actual brim flow used is calculated by multiplying this value by the filament flow ratio, and if set, the object's flow ratio.\n\nNote: The resulting value will not be affected by the first-layer flow ratio.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -4934,6 +5237,7 @@
    "group": "Brim",
    "explanation": "When enabled, the brim is aligned with the first-layer perimeter geometry after Elephant Foot Compensation is applied.\nThis option is intended for cases where Elephant Foot Compensation significantly alters the first-layer footprint.\n\nIf your current setup already works well, enabling it may be unnecessary and can cause the brim to fuse with upper layers.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -4954,6 +5258,7 @@
    "group": "Brim",
    "explanation": "Combine multiple brims into one when they are close to each other. This can improve brim adhesion.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -4975,6 +5280,7 @@
    "explanation": "Maximum angle to let a brim ear appear.\nIf set to 0, no brim will be created.\nIf set to ~180, brim will be created on everything but straight sections.",
    "unit": "°",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 180,
@@ -4989,6 +5295,7 @@
    "explanation": "The geometry will be decimated before detecting sharp angles. This parameter indicates the minimum length of the deviation for the decimation.\n0 to deactivate.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "default": "1"
@@ -5001,6 +5308,7 @@
    "group": "Special mode",
    "explanation": "Use \"Even-odd\" for 3DLabPrint airplane models. Use \"Close holes\" to close all holes in the model.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "regular",
@@ -5025,6 +5333,7 @@
    "group": "Special mode",
    "explanation": "Print sequence, layer by layer or object by object.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "by layer",
@@ -5045,6 +5354,7 @@
    "group": "Special mode",
    "explanation": "Print order within a single layer.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "default",
@@ -5065,6 +5375,7 @@
    "group": "Special mode",
    "explanation": "Spiralize smooths out the Z moves of the outer contour. And turns a solid model into a single walled print with solid bottom layers. The final generated model has no seam.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5085,6 +5396,7 @@
    "group": "Special mode",
    "explanation": "Smooth Spiral smooths out X and Y moves as well, resulting in no visible seam at all, even in the XY directions on walls that are not vertical.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5106,6 +5418,7 @@
    "explanation": "Maximum distance to move points in XY to try to achieve a smooth spiral. If expressed as a %, it will be computed over nozzle diameter.",
    "unit": "mm or %",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal_or_percent",
    "min": 0,
    "max": 1000,
@@ -5119,6 +5432,7 @@
    "group": "Special mode",
    "explanation": "Sets the starting flow ratio while transitioning from the last bottom layer to the spiral. Normally the spiral transition scales the flow ratio from 0% to 100% during the first loop which can in some cases lead to under extrusion at the start of the spiral.",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "max": 1,
@@ -5132,6 +5446,7 @@
    "group": "Special mode",
    "explanation": "Sets the finishing flow ratio while ending the spiral. Normally the spiral transition scales the flow ratio from 100% to 0% during the last loop which can in some cases lead to under extrusion at the end of the spiral.",
    "per_variant": false,
+   "for_one_part": false,
    "number_form": "decimal",
    "min": 0,
    "max": 1,
@@ -5145,6 +5460,7 @@
    "group": "Special mode",
    "explanation": "If smooth or traditional mode is selected, a timelapse video will be generated for each print. After each layer is printed, a snapshot is taken with the chamber camera. All of these snapshots are composed into a timelapse video when printing completes. If smooth mode is selected, the toolhead will move to the excess chute after each layer is printed and then take a snapshot. Since the melt filament may leak from the nozzle during the process of taking a snapshot, a prime tower is required for smooth mode to wipe nozzle.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5165,6 +5481,7 @@
    "group": "Special mode",
    "explanation": "Enable clumping detection",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5185,6 +5502,7 @@
    "group": "Fuzzy Skin",
    "explanation": "Randomly jitter while printing the wall, so that the surface has a rough look. This setting controls the fuzzy position.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "none",
@@ -5221,6 +5539,7 @@
    "group": "Fuzzy Skin",
    "explanation": "Fuzzy skin generation mode. Works only with Arachne!\nDisplacement: Сlassic mode when the pattern is formed by shifting the nozzle sideways from the original path.\nExtrusion: The mode when the pattern formed by the amount of extruded plastic. This is the fast and straight algorithm without unnecessary nozzle shake that gives a smooth pattern. But it is more useful for forming loose walls in the entire they array.\nCombined: Joint mode [Displacement] + [Extrusion]. The appearance of the walls is similar to [Displacement] Mode, but it leaves no pores between the perimeters.\n\nAttention! The [Extrusion] and [Combined] modes works only the fuzzy_skin_thickness parameter not more than the thickness of printed loop. At the same time, the width of the extrusion for a particular layer should also not be below a certain level. It is usually equal 15-25%% of a layer height. Therefore, the maximum fuzzy skin thickness with a perimeter width of 0.4 mm and a layer height of 0.2 mm will be 0.4-(0.2*0.25)=±0.35mm! If you enter a higher parameter than this, the error Flow::spacing() will displayed, and the model will not be sliced. You can choose this number until this error is repeated.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "displacement",
@@ -5245,6 +5564,7 @@
    "group": "Fuzzy Skin",
    "explanation": "Noise type to use for fuzzy skin generation:\nClassic: Classic uniform random noise.\nPerlin: Perlin noise, which gives a more consistent texture.\nBillow: Similar to perlin noise, but clumpier.\nRidged Multifractal: Ridged noise with sharp, jagged features. Creates marble-like textures.\nVoronoi: Divides the surface into voronoi cells, and displaces each one by a random amount. Creates a patchwork texture.\nRipple: Uniform ripple pattern that ripples left and right of the original path. Repeating pattern, woven appearance.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "classic",
@@ -5282,6 +5602,7 @@
    "explanation": "The average distance between the random points introduced on each line segment.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.01,
    "max": 5,
@@ -5296,6 +5617,7 @@
    "explanation": "The width within which to jitter. It's advised to be below outer wall line width.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0,
    "max": 2,
@@ -5310,6 +5632,7 @@
    "explanation": "The base size of the coherent noise features, in mm. Higher values will result in larger features.",
    "unit": "mm",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.1,
    "max": 500,
@@ -5323,6 +5646,7 @@
    "group": "Fuzzy Skin",
    "explanation": "The number of octaves of coherent noise to use. Higher values increase the detail of the noise, but also increase computation time.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "max": 10,
@@ -5336,6 +5660,7 @@
    "group": "Fuzzy Skin",
    "explanation": "The decay rate for higher octaves of the coherent noise. Lower values will result in smoother noise.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "decimal",
    "min": 0.01,
    "max": 1,
@@ -5349,6 +5674,7 @@
    "group": "Fuzzy Skin",
    "explanation": "Controls how many full cycles of ripples will be added per layer.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "default": "15"
@@ -5362,6 +5688,7 @@
    "explanation": "Shifts the ripple phase forward along the print path by the specified percentage of a wavelength each layer period.\n- 0% keeps every layer identical.\n- 50% shifts the pattern by half a wavelength, effectively inverting the phase.\n- 100% shifts the pattern by a full wavelength, returning to the original phase.\n\nThe shift is applied once every number of layers set by Layers between ripple offset, so layers within the same group are printed identically.",
    "unit": "%",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "percent",
    "min": 0,
    "max": 100,
@@ -5375,6 +5702,7 @@
    "group": "Fuzzy Skin",
    "explanation": "Specifies how many consecutive layers share the same ripple phase before the offset is applied.\nFor example:\n- 1 = Layer 1 is printed with the base ripple pattern, then layer 2 is shifted by the configured offset, then layer 3 returns to the base pattern, and so on.\n- 3 = Layers 1 to 3 are printed with the base ripple pattern, then layers 4 to 6 are shifted by the configured offset, then layers 7 to 9 return to the base pattern, etc.",
    "per_variant": false,
+   "for_one_part": true,
    "number_form": "integer",
    "min": 1,
    "default": "1"
@@ -5387,6 +5715,7 @@
    "group": "Fuzzy Skin",
    "explanation": "Whether to apply fuzzy skin on the first layer.",
    "per_variant": false,
+   "for_one_part": true,
    "choices": [
     {
      "value": "0",
@@ -5407,6 +5736,7 @@
    "group": "G-code output",
    "explanation": "Don't retract when the travel is entirely within an infill area. That means the oozing can't been seen. This can reduce times of retraction for complex model and save printing time, but make slicing and G-code generating slower. Note that z-hop is also not performed in areas where retraction is skipped.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5427,6 +5757,7 @@
    "group": "G-code output",
    "explanation": "Enable this to add line number(Nx) at the beginning of each G-code line.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5447,6 +5778,7 @@
    "group": "G-code output",
    "explanation": "Enable this to get a commented G-code file, with each line explained by a descriptive text. If you print from SD card, the additional weight of the file could make your firmware slow down.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5467,6 +5799,7 @@
    "group": "G-code output",
    "explanation": "Enable this to add comments into the G-code labeling print moves with what object they belong to, which is useful for the Octoprint CancelObject plug-in. This setting is NOT compatible with Single Extruder Multi Material setup and Wipe into Object / Wipe into Infill.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",
@@ -5487,6 +5820,7 @@
    "group": "G-code output",
    "explanation": "Enable this option to add EXCLUDE OBJECT command in G-code.",
    "per_variant": false,
+   "for_one_part": false,
    "choices": [
     {
      "value": "0",

@@ -15,7 +15,9 @@ profile or a plate may replace (`filament_settings`). It is made, never written 
   and setting groups Orca shows them on, in Orca's order (src/slic3r/GUI/Tab.cpp,
   `TabPrint::build` and `TabFilament::build` with `add_filament_overrides_page`), and which
   settings Orca keeps for each extruder variant (`print_options_with_variant`,
-  `filament_options_with_variant`);
+  `filament_options_with_variant`), and which process settings Orca holds for an object or a
+  region of it (src/libslic3r/PrintConfig.hpp, `PrintObjectConfig` and `PrintRegionConfig`),
+  the ones a part of a plate may have a value of its own for (`for_one_part`);
 - the classification (src/penguin_slice/settings/classification.json): every process setting
   and, under `filament`, every filament setting of the pinned Orca as a parameter, as
   programmatic or as not offered, each of the last two with its reason; only parameters
@@ -52,13 +54,16 @@ TABLE = PACKAGE / "settings" / "table.json"
 
 # The stored table's own format (contracts/settings-table.md, "How it is stored").
 STORED_FORMAT = 2
-# The three files of Orca's source the table is read from, relative to the source's root.
+# The files of Orca's source the table is read from, relative to the source's root.
 SOURCE_FILES = {
     "options": "src/libslic3r/Preset.cpp",
     "definitions": "src/libslic3r/PrintConfig.cpp",
+    "classes": "src/libslic3r/PrintConfig.hpp",
     "pages": "src/slic3r/GUI/Tab.cpp",
 }
 CLASSES = ("parameters", "programmatic", "not_offered")
+# Orca's classes of the settings an object and a region of it may have values of their own for.
+PART_CLASSES = ("PrintObjectConfig", "PrintRegionConfig")
 
 # Orca's option type -> (kind, number_form); a type ending in "s" is a list of the same.
 KINDS = {
@@ -274,6 +279,19 @@ def read_enum_keys(text):
         pairs = re.findall(r'\{\s*"([^"]*)"\s*,\s*(?:int\s*\(\s*)?(?:\w+::)*(\w+)\s*\)?\s*\}', match.group(2))
         maps[match.group(1)] = {constant: key for key, constant in pairs}
     return maps
+
+
+def read_part_options(text):
+    """The names of the settings Orca holds for an object or for a region of one: the
+    members of the classes PART_CLASSES, each written `((ConfigOption..., name))`."""
+    text, names = strip_comments(text), set()
+    for name in PART_CLASSES:
+        found = re.search(r'PRINT_CONFIG_CLASS_DEFINE\(\s*' + name + r'\s*,(.*?)^\)', text, re.S | re.M)
+        members = re.findall(r'\(\(\s*[\w:<>]+\s*,\s*(\w+)\s*\)\)', found.group(1)) if found else []
+        if not members:
+            raise TableError(f"the settings of {name} are not in PrintConfig.hpp")
+        names.update(members)
+    return names
 
 
 def read_process_options(text):
@@ -517,6 +535,8 @@ def _entry(definition, page, group, per_variant, filament=False):
     if definition.sidetext:
         entry["unit"] = definition.sidetext
     entry["per_variant"] = per_variant
+    if not filament:
+        entry["for_one_part"] = False        # build_table says which
     if filament and definition.nullable and page == OVERRIDES_PAGE:
         if group not in NIL_LABELS:
             raise TableError(f"{name}: nil on the group {group} of {OVERRIDES_PAGE} leaves nobody's value known to "
@@ -633,9 +653,11 @@ def build_table(source_dir=SOURCE_DIR, classification=CLASSIFICATION):
     settings = _parameters(options, classes, definitions, pages, variants, enum_keys, "process")
     follows = data.get("follows_nozzle", {})
     _reasons(follows, {e["name"] for e in settings}, "follows_nozzle", classification)
+    for_one_part = read_part_options(texts["classes"])
     for entry in settings:
         if entry["name"] in follows:
             entry["follows_nozzle"] = True
+        entry["for_one_part"] = entry["name"] in for_one_part
     overrides = _override_definitions(definitions, [k for k in read_override_keys(texts["definitions"])
                                                     if k not in definitions])
     filament_settings = _parameters(filament_options, filament_classes, {**definitions, **overrides},
