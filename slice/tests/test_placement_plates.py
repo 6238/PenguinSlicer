@@ -1,7 +1,7 @@
 """The shared set of plates for the two placement checks (contracts/plate-configuration.md,
 "Shared plates for the placement checks"): the slice service's placement check gives every
 plate's expected answer, and the set is exactly what scripts/make_placement_parts.py (the
-seventeen first plates and the posts) and contracts/scripts/make_nesting_plates.py (the eight
+twenty-three plates of parts standing apart and the posts) and contracts/scripts/make_nesting_plates.py (the eight
 plates of nested parts and their three parts) write.
 
 Each plate goes through the slice service's front door, as any plate does: its parts are
@@ -42,6 +42,8 @@ _NESTING.loader.exec_module(nesting)
 EXPECTED = {
     "margin-pass.json": {"accepted": True},
     "margin-fail.json": {"code": "slice.placement_off_plate", "instance": "Bracket #1"},
+    "keep-clear-pass.json": {"accepted": True},
+    "keep-clear-fail.json": {"code": "slice.placement_off_plate", "instance": "Spacer #1"},
     "height-pass.json": {"accepted": True},
     "height-fail.json": {"code": "slice.placement_too_tall", "instance": "Post-341 #1"},
     "height-laid-down-pass.json": {"accepted": True},
@@ -62,6 +64,12 @@ EXPECTED = {
     "rotation-pass.json": {"accepted": True},
     "rotation-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
                            "other_instance": "Spacer #1"},
+    "part-supports-pass.json": {"accepted": True},
+    "part-supports-fail.json": {"code": "slice.placement_too_close", "instance": "Bracket #1",
+                                "other_instance": "Spacer #1"},
+    "part-raft-pass.json": {"accepted": True},
+    "part-raft-fail.json": {"code": "slice.placement_too_close", "instance": "Post-340 #1",
+                            "other_instance": "Spacer #1"},
     # The plates of nested parts (contracts/scripts/make_nesting_plates.py): each passing one
     # fails if footprints are measured, the failing overhang passes if first layers are.
     "nested-pass.json": {"accepted": True},
@@ -78,11 +86,15 @@ PLATES = sorted(EXPECTED)
 NESTED = sorted(name for name in PLATES if name.split("-")[0] in ("nested", "ring", "overhang"))
 
 # What each plate tries: the distance that decides it and the rule's figure, in mm.
-FIGURES = {"margin": plate.MARGIN_MM, "spacing": plate.SPACING_MM, "spacing-supports": plate.SPACING_SUPPORTS_MM,
+FIGURES = {"margin": plate.MARGIN_MM, "keep-clear": plate.MARGIN_MM,
+           "spacing": plate.SPACING_MM, "spacing-supports": plate.SPACING_SUPPORTS_MM,
            "spacing-raft": plate.SPACING_RAFT_MM, "angle": plate.SPACING_MM, "rotation": plate.SPACING_MM,
+           "part-supports": plate.SPACING_SUPPORTS_MM, "part-raft": plate.SPACING_RAFT_MM,
            "nested": plate.SPACING_MM,
            "nested-supports": plate.SPACING_SUPPORTS_MM, "ring": plate.SPACING_MM, "overhang": plate.SPACING_MM}
 PRINTABLE = {"min": (0.0, 0.0), "max": (340.0, 320.0), "height": 340.0}     # the default set's H2S
+# The corner the P1S of the keep-clear plates keeps clear.
+KEEP_CLEAR = Polygon([(0, 0), (18, 0), (18, 28), (0, 28)])
 
 
 def load(name):
@@ -190,8 +202,9 @@ class TestTheSet:
             assert (PARTS / name).read_bytes() == data, name
 
     def test_the_contracts_own_check_measures_every_plate_on_shadows(self):
-        """contracts/scripts/make_nesting_plates.py --check measures all 25 plates on shadows
-        with geometry of its own: each gives its `expected`, 0.01 mm from its figure."""
+        """contracts/scripts/make_nesting_plates.py --check measures every plate accepted or
+        refused for the spacing on shadows, with geometry of its own: each gives its `expected`,
+        0.01 mm from its figure."""
         assert nesting.check_every_plate() == []
 
     @pytest.mark.parametrize("name", PLATES)
@@ -206,16 +219,20 @@ class TestTheSet:
         configuration = data["plate_configuration"]
         assert set(configuration) <= set(contract_fields("### Fields in phase 2"))
         assert {"plate_id", "submission_id", "parts", "instances"} <= set(configuration)
-        assert not {"printer", "filament", "process"} & set(configuration)        # the default set
-        raft = {"raft_layers"} if "-raft-" in name else set()
+        # over the default set, but for the plates that need a printer that keeps a corner clear
+        assert {"printer", "nozzle_flow", "filament", "process"} & set(configuration) == (
+            {"printer", "nozzle_flow", "filament", "process"} if name.startswith("keep-clear") else set())
+        raft = {"raft_layers"} if "-raft-" in name and not name.startswith("part-") else set()
         height = {"raft_contact_distance", "initial_layer_print_height", "layer_height", "support_top_z_distance"}
         assert set(configuration["overrides"]) == {"enable_support"} | raft | (
             height if name.startswith("height-raft") else set())
         for value in (configuration["plate_id"], configuration["submission_id"]):
             assert re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value)
         files = file_of_hash()
-        for part in configuration["parts"].values():
-            assert list(part) == contract_fields("### A part in phase 2")
+        for ref, part in configuration["parts"].items():
+            own = name.startswith("part-") and ref == "spacer"
+            assert list(part) == [field for field in contract_fields("### A part in phase 2")
+                                  if field != "overrides" or own]
             assert part["units"] == "mm" and part["sha256"] in files
         for part in configuration["parts"].values():
             assert isinstance(part["name"], str) and part["name"]
@@ -264,6 +281,12 @@ class TestThePlacementCheck:
         data = load(name)
         assert answer(data["plate_configuration"], tmp_path) == data["expected"]
 
+    def test_the_report_of_an_instance_near_the_corner_names_the_corner(self, tmp_path):
+        report = submit(front_door(tmp_path), load("keep-clear-fail.json")["plate_configuration"]).get_json()
+        assert report["message"] == ("Spacer #1 is too close to the plate's front left corner, which must stay empty "
+                                     "on this printer.")
+        assert (report["remedy"], report["action"]) == (plate.KEEP_CLEAR_REMEDY, "arrange")
+
     def test_three_corners_nested_by_hand_pass_5_5_mm_apart_and_the_third_at_4_mm_names_that_pair(
             self, tmp_path):
         """The plate the wizard's Layout step makes from three dragged corners (the owner's
@@ -294,6 +317,9 @@ class TestThePlacementCheck:
             (hull,) = placed(configuration, tmp_path)
             measured = min(min(p[0] - PRINTABLE["min"][0], PRINTABLE["max"][0] - p[0],
                                p[1] - PRINTABLE["min"][1], PRINTABLE["max"][1] - p[1]) for p in hull)
+        elif rule == "keep-clear":
+            (hull,) = placed(configuration, tmp_path)
+            measured = Polygon(hull).distance(KEEP_CLEAR)
         else:
             measured = shadow_distance(configuration, tmp_path)
         step = 0.01 if name.endswith("-pass.json") else -0.01
@@ -367,8 +393,8 @@ class TestThePlacementCheck:
     def test_the_pairs_differ_only_in_the_figure(self):
         """Each failing plate is its passing plate with one instance moved, and the supports
         plates differ from the plain ones only in enable_support and the distance."""
-        for rule in ("margin", "spacing", "spacing-supports", "angle", "rotation", "height", "nested",
-                     "nested-supports", "ring", "overhang"):
+        for rule in ("margin", "keep-clear", "spacing", "spacing-supports", "angle", "rotation", "height", "nested",
+                     "nested-supports", "ring", "overhang", "part-supports", "part-raft"):
             passing = load(f"{rule}-pass.json")["plate_configuration"]
             failing = load(f"{rule}-fail.json")["plate_configuration"]
             for key in ("overrides",):

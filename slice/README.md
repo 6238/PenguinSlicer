@@ -316,6 +316,7 @@ The placement rules, with what each protects:
 | Rule | Figure | What it protects |
 |---|---|---|
 | Every instance's footprint stays inside the printable area, less a margin | 3 mm margin | A print that starts at the very edge of the plate |
+| On a printer that keeps a corner of its plate clear, every footprint stays away from that corner | 3 mm from the corner, which is 18 mm wide and 28 mm deep, at the front left, on the Bambu Lab P1P, P1S, X1, X1 Carbon and X1E. No other printer in the catalog has one | Orca's refusal of a plate with a part there |
 | No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog as built, less what a raft lifts the instance (1.34 mm with the built-in default's Structural) | A print that cannot finish. Orca refuses such a plate without a reason the slice service can read |
 | Two instances' shadows keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart side by side, and every nested plate tried sliced down to 1 mm between real parts, so 5 mm keeps 4 mm to spare |
 | The same with supports off and a raft | 8 mm | Rafts that meet, which Orca refuses: a raft reaches 3.5 mm past its instance on every side. With each printer type and nozzle tried, 7 mm sliced; 5 mm and, on a 0.2 mm nozzle, 6 mm were refused |
@@ -406,12 +407,14 @@ some just failing it, kept with the contracts and run by both components' tests.
 to a rule or a figure in either component then fails the other's tests until both agree
 ([the wizard's guide](../wizard/README.md#the-placement-rules-and-what-each-problem-says)).
 
-The set has twenty-five plates. For the margin and the three spacings, and for an instance turned
+The set has thirty-one plates. For the margin, the corner a printer keeps clear and the three spacings, and for an instance turned
 at an angle and one laid on a slanted face, one plate is a hundredth of a millimetre inside
 the rule and one a hundredth outside it. For the height, a post exactly as tall as the
 printer prints passes, a post one millimetre taller fails, and the same taller post laid on
 its side passes; a shorter post that a raft lifts to exactly that height passes, and one lifted a
-hundredth of a millimetre more fails. Eight plates try shadows, again one a hundredth inside and one a hundredth
+hundredth of a millimetre more fails. Four plates try one part's own settings: a part with supports
+beside one without, and a part on a raft beside a post without one, as tall as the printer prints,
+which the other part's raft does not make too tall. Eight plates try shadows, again one a hundredth inside and one a hundredth
 outside each figure: two L-shaped corners nested one in the other's corner, with supports
 off and on; a small block in a ring's hole; and two blocks whose shelves overhang towards
 each other. The nested and ring plates that pass would be refused if footprints were
@@ -730,6 +733,18 @@ infill at the standard nozzle's lower speeds (eight of the P2S's), and the catal
 every set that does. The values the page is given are the ones Orca really slices with, so
 what a user sees as the profile's value is what is printed.
 
+**One part may have settings of its own.** A part of a plate may replace settings for itself alone: every
+instance of it is sliced with them, and the other parts keep the plate's. They are checked like the
+plate's, and one rule more: 266 of the 334 settings can be one part's own, since Orca keeps those for
+each thing it prints. The rest Orca keeps once for everything it prints together (how fast the nozzle travels, the first layer's height),
+and would ignore without a word on one part, so such a setting is refused with a sentence naming
+the part. The placement check asks each part for its own supports and raft: between two
+instances the larger of the two distances holds, and only an instance on a raft loses what the raft
+lifts it from its height. The time, the filament and the settings the sliced file tells of stay
+the plate's, since Orca gives them for the plate only. A plate with no such settings is given to
+Orca exactly as it was before they existed. *Seen in what the real Orca slices: infill, supports
+and a raft on one of two parts. Never printed.*
+
 **The checks know supports and a raft, and no other setting.** The placement check's
 spacing asks whether supports are on and whether the plate has a raft, its height asks what a
 raft lifts the instances, and the two estimates ask about supports alone. Other accepted settings
@@ -749,8 +764,8 @@ every setting of the pinned Orca's print settings and filament settings, its nam
 kind (a choice, a number, a text), its permitted values, Orca's own default, and Orca's own
 label, group and explanation for it. The table is taken from Orca's source for the pinned
 version each time an Orca version is integrated, and is never written by hand: a program
-reads three of Orca's source files as data (the lists of settings, their definitions, and
-the pages Orca shows them on), and nothing of Orca's code is copied. It reads nothing of
+reads four of Orca's source files as data (the lists of settings, their definitions, the
+pages Orca shows them on, and which of them Orca keeps for each thing it prints), and nothing of Orca's code is copied. It reads nothing of
 the profile catalog: each set of Orca print settings' own values are worked out from the
 catalog when the slice service starts. The source is GitHub's archive of the version's
 release tag, checked against a checksum kept beside the version, so taking a new Orca

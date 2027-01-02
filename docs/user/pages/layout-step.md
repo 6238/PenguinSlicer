@@ -223,6 +223,8 @@ third line of the [summary](glossary.md#summary) under the header names it.
 Every instance must:
 
 - sit at least 3 mm inside the plate's edge;
+- on a Bambu Lab P1P, P1S, X1, X1 Carbon or X1E, stay at least 3 mm away from the plate's front left
+  corner, an area 18 mm wide and 28 mm deep that these printers keep empty;
 - stand no taller than the printer prints, counting the raft when there is one;
 - keep its distance from every other instance: 12 mm with supports on, 5 mm with supports off, or
   8 mm with supports off and a raft.
@@ -250,6 +252,8 @@ it names. The messages about distance name what asks for it: supports, or a raft
 | Many instances too close | One message for all: "23 instances are closer than 12 mm with supports on." then "Press Arrange, or drag them apart." Each stays marked in the view. | **Arrange** |
 | An instance across the plate's edge | "Bracket #3 is not fully on the plate: it crosses the left and front edges." (it names each edge crossed) then "Drag it inward, or press Arrange." | **Arrange** |
 | An instance longer or wider than the plate takes, as it is turned | "Pulley #1 is 352.7 mm (13.885 in) from left to right as it is turned; the plate takes 334 mm." then "Press Turn it to fit to turn it and arrange the plate again." When it still stands on the plate, the message starts by saying that it is not fully on the plate. | **Turn it to fit**, which turns it as a new part is turned and arranges again. Arrange never turns, so it cannot help. |
+| An instance too close to the corner the printer keeps empty | "Bracket #1 is too close to the plate's front left corner, which must stay empty on this printer." then "Drag it away, or press Arrange." | **Arrange** |
+| An instance so large that, as it is turned, it reaches that corner wherever it lies | "Bracket #1 does not fit as it is turned: the plate's front left corner must stay empty on this printer." then "Press Turn it to fit to turn it and arrange the plate again." | **Turn it to fit** |
 | A part that fits the plate at no turn | The same first sentence, then "Lay it down another way." | None |
 | An instance too tall | "Pulley #1 stands 352 mm tall; the printer prints up to 340 mm." then "Lay it down another way, or press Auto-orient." | **Auto-orient** |
 | An instance waiting beside the plate that no other message counts | "Pulley #3 waits beside the plate: no spot on the plate is free for it." then "Press Arrange to make room, or lower some quantities and print the rest later." | **Arrange** |

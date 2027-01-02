@@ -74,6 +74,31 @@ def test_plate_from_default_printer():
     assert result == CASES['plate']
 
 
+@pytest.mark.parametrize('area, expected', [
+    (['0x0', '18x0', '18x28', '0x28'], [[0, 0], [18, 0], [18, 28], [0, 28]]), ([], None), (['0x0'], None)])
+def test_the_area_a_printer_keeps_clear(area, expected):
+    """A profile with no such area leaves it empty or names one point (a Prusa's)."""
+    printer = {**default_printer_profile(), 'bed_exclude_area': area}
+    assert plate.keep_clear_area(printer) == expected
+    assert plate.plate_from_printer(printer).get('keep_clear') == expected
+
+
+@pytest.mark.parametrize('x, y, message', [
+    (31.0, 13.0, None),                 # exactly 3 mm to the right of the corner
+    (30.99, 13.0, 'corner'), (13.0, 40.99, 'corner'), (13.0, 41.0, None),
+    (13.0, 13.0, 'corner'),             # on it
+    (12.0, 13.0, 'edge')])              # across the plate's edge as well: one problem, the edge's
+def test_an_instance_near_the_area_kept_clear_is_off_plate(x, y, message):
+    square = {'hull': [[-10, -10], [10, -10], [10, 10], [-10, 10]], 'height': 5, 'offset': [0, 0, 0]}
+    parts = {'sq': {'name': 'Square', 'footprints': {'+z': square}}}
+    plate_ = {**CASES['plate'], 'keep_clear': [[0, 0], [18, 0], [18, 28], [0, 28]]}
+    problems = plate.check_placement([{'ref': 'sq', 'orientation': '+z', 'angle': 0, 'x': x, 'y': y}], parts, plate_)
+    corner = {'rule': 'off_plate', 'instances': [0], 'remedy': plate.KEEP_CLEAR_REMEDY, 'message':
+              "Square #1 is too close to the plate's front left corner, which must stay empty on this printer."}
+    edge = {'rule': 'off_plate', 'instances': [0], 'message': 'Square #1 is not fully on the plate.'}
+    assert problems == {None: [], 'corner': [corner], 'edge': [edge]}[message]
+
+
 def test_with_supports_the_plate_asks_for_the_larger_spacing():
     result = plate.plate_from_printer(default_printer_profile(), supports=True)
     assert (result['spacing'], result['supports']) == (plate.SPACING_SUPPORTS_MM, True)
