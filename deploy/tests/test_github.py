@@ -8,7 +8,7 @@ import urllib.request
 
 import pytest
 
-from fakes import FakeGitHub, connector_files, sized, zipped
+from fakes import FakeGitHub, built_at, connector_files, sized, zipped
 from penguin_deploy import github, web
 from penguin_deploy.github import GitHub, GitHubError, Gone, NotAccepted, accepted_files, refusal
 
@@ -59,7 +59,7 @@ def test_a_commit_not_on_main_is_refused_whatever_its_run_says():
 
 def test_the_whole_connector_version_is_accepted():
     files = connector_files(CODE, COMMIT)
-    assert accepted_files(zipped(files), CODE, COMMIT) == files
+    assert accepted_files(zipped(files), CODE, built_at(COMMIT), COMMIT) == files
 
 
 def changed(name, data, *, report=True):
@@ -80,6 +80,7 @@ OTHER_MARK = f"penguinslicer-connector code {OTHER_CODE}".encode()
 @pytest.mark.parametrize("files, why", [
     (connector_files(CODE, OTHER), "names another commit"),
     (connector_files(OTHER_CODE, COMMIT), "names another code id"),
+    (connector_files(CODE, COMMIT, built="2026-12-01T16:00:00Z"), "names another build time"),
     (changed("linux", OTHER_MARK), "linux does not carry the code id"),
     (changed("linux", MARKED + OTHER_MARK), "linux does not carry the code id"),
     (changed("windows.exe", b"no mark"), "windows.exe does not carry the code id"),
@@ -96,13 +97,13 @@ OTHER_MARK = f"penguinslicer-connector code {OTHER_CODE}".encode()
      "exactly the files expected")])
 def test_results_that_are_not_the_connector_version_asked_for_are_refused(files, why):
     with pytest.raises(NotAccepted, match=why):
-        accepted_files(zipped(files), CODE, COMMIT)
+        accepted_files(zipped(files), CODE, built_at(COMMIT), COMMIT)
 
 
 def test_a_file_that_unpacks_past_the_limit_is_refused(monkeypatch):
     monkeypatch.setattr(github, "MAX_FILE", 1000)
     with pytest.raises(NotAccepted, match="linux is larger than 1000 bytes"):
-        accepted_files(zipped(changed("linux", b"\0" * 1001)), CODE, COMMIT)
+        accepted_files(zipped(changed("linux", b"\0" * 1001)), CODE, built_at(COMMIT), COMMIT)
 
 
 def test_results_are_taken_from_the_run_alone_and_held_to_githubs_digest():

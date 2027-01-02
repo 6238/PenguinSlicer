@@ -1540,7 +1540,8 @@ phase 3.
   before other Onshape groups `POST /api/printer/connectors`, `PATCH` and `DELETE
   /api/printer/connectors/<id>`, `POST /api/printer/printers`, `PATCH` and `DELETE
   /api/printer/printers/<id>`, and the retired `POST` and `DELETE /api/printer/pairing`, which
-  answer `404` after the checks. A request that fails either test is answered `403`
+  answer `404` after the checks. `POST /connector/waiting` alone needs neither: a script sends it, no
+  cookie is read, and only [the owner's signature](#the-signature-of-a-connector-version) is taken. A request that fails either test is answered `403`
   `front.not_from_wizard` and logged. No `GET` changes anything.
 - **No reads from other sites.** No answer carries `Access-Control-Allow-Origin` or any
   other header that lets another site read it, the answer to a preflight included.
@@ -5870,7 +5871,7 @@ code, so a deploy serves the connector's code of the same commit; phase 3 builds
 ### The connector version and its download addresses
 
 Built Wed 2026-12-23 against made-up files ([the plan](../docs/plans/2026-12-23-rust-connector-plan.md),
-B3 and B4); no page links to these addresses, and no real connector version has been served yet. With a
+B3 and B4). With a
 relay, the front server serves the printer connector as one executable, with no sign-in and no
 limit (`penguin_front.connector_versions`,
 [the contract](../contracts/wizard-front-server.md#the-printer-connector-as-one-executable)):
@@ -5884,9 +5885,10 @@ into the files it sends to Railway. `connector_versions.load` reads it once, at 
 memory, so a change of the folder changes nothing until the next start and no name in a request
 ever reaches the disk. A folder holding only its `README.md` holds none: each address answers
 `404 front.no_such_request` and the front server runs. A folder with half of a connector version, or
-one whose sizes, SHA-256 or `names.json` are not what `version.json` says, stops the start with a
-`SettingError` naming the file. The `start` line names the code id served, `connector_version`
-(`null` for none), and in `connector_earlier` the code of each system whose program is of an earlier
+one whose sizes, SHA-256 or `names.json` are not what `version.json` says, or whose signature is not valid,
+stops the start with a `SettingError` naming the file. The `start` line names the code id offered,
+`connector_version` (`null` for none), the one that waits for a signature, `connector_waiting`, and in
+`connector_earlier` the code of each system whose program is of an earlier
 one. The functions and classes in `names.json` join those kept in a connector's frames for Sentry.
 
 **Which code each system is served, inside the process.** `context()["connector_files"].version` is the
@@ -5901,17 +5903,46 @@ runs a code older still, because no released connector takes a program then. It 
 executable alone: `connector.py` takes the wheel at each start, whose code id is
 `connector_files.code_of`.
 
-**The connector bucket.** `python -m penguin_front connector-bucket list`, `get <code id> <folder>`,
-`put <code id> <folder>` and `delete <code id>` (`penguin_front.connector_bucket`) are the deploy
-command's: the running front server never reads that bucket. They take `PENGUIN_R2_ENDPOINT`,
+**The connector bucket.** `python -m penguin_front connector-bucket list`, `get <version> <folder>`,
+`put <version> <folder>`, `delete <version>` and `check <version> <folder>`, which asks the bucket nothing
+(`penguin_front.connector_bucket`), are the deploy
+command's: the running front server never reads that bucket. `<version>` is the code id and the build time,
+`0123456789ab-20261223T160000Z`, since the same code merged again is another connector version. They take `PENGUIN_R2_ENDPOINT`,
 `PENGUIN_R2_ACCESS_KEY_ID`, `PENGUIN_R2_SECRET_ACCESS_KEY` and `PENGUIN_CONNECTOR_BUCKET` from the
 environment and refuse any bucket but `penguinslicer-connector`. A connector version lies under
-`versions/<code id>/`; `put` writes `version.json` last and `delete` removes it first, so one
-without it counts as absent, and `put` leaves a stored one as it is. Both `get` and `put` hold the
-files to `connector_versions.load`. Status 0 done, 1 R2 or the files failed, 2 refused, 3 `get`
+`versions/<version>/`; `put` writes `version.json` last and `delete` removes it first, so one
+without it counts as absent, and `put` leaves a stored one as it is, but adds the signature it was given. `get`,
+`put` and `check` hold the files to `connector_versions.load`, a signature to the checkout's public keys. Status 0 done, 1 R2 or the files failed, 2 refused, 3 `get`
 found none. Each request waits at most 10 s (*proposed*).
 
 Tests: `tests/test_connector_versions.py` and `tests/test_connector_bucket.py`.
+
+### The signature of a connector version
+
+`penguin_front.connector_signing`
+([the contract](../contracts/wizard-front-server.md#the-signature-of-a-connector-version)). The printer
+connector takes only a connector version whose `version.json` the owner has signed with minisign, so the front
+server is given two: the one to offer, in the folder above with its `version.json.minisig`, and in the
+folder's `waiting/` the newest when it has no signature yet.
+
+- **The public keys** are `delivery/connector-rust/public-keys.txt`, the file built into the printer connector,
+  which the image holds too (`PENGUIN_CONNECTOR_KEYS_FILE` names another). `checked(statement, signature, keys)`
+  is the one place a signature is checked, with the library `py-minisign`: any one key suffices, and only
+  minisign's prehashed form, as in the printer connector. With no key in the file every signature is refused.
+- **`Versions`**, `context()["connector_files"].versions`, holds `offered` and `waiting`; `connector_files.version`
+  is the one offered now, which the download addresses, the header `X-PenguinSlicer-Connector` and
+  `abilities_on` read at each request.
+- **`POST /connector/waiting`** takes a signature of the one that waits, of at most `MAX_SIGNATURE` (2,048)
+  bytes: it is written to the state bucket as `connector-signatures/<version>.minisig` first, and then that
+  connector version is offered, with the line `connector_version_offered`. Everything else is refused in one sentence.
+- **A restart and a second front server.** `Versions.look` reads that file at each start and every `LOOK_S`
+  (60 s) at the front server at work, and offers the connector version once its signature is there. A bucket that
+  does not answer is the line `connector_signature_not_read` and another look, and never stops the start. The
+  deploy command stores the signature beside the connector version in the connector bucket at its next run.
+- An unsigned connector version is offered as before, without `signed`: on one machine, and hosted until the
+  first signature. A printer connector that checks signatures does not take it.
+
+Tests: `tests/test_connector_signing.py`.
 
 ### Tests
 

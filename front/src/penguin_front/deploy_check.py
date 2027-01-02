@@ -260,7 +260,7 @@ class Check:
         answer = self.ask("connector", "GET", "/connector/current")
         if answer is None:
             return
-        if expected == "none":
+        if expected == "none" and not (waiting and answer.status_code == 200):
             self.say("connector", answer.status_code == 404 and self._versioned(answer),
                      f"GET /connector/current answered {answer.status_code}, expected 404: this "
                      "release holds no connector version")
@@ -271,7 +271,7 @@ class Check:
         except (ValueError, AttributeError):
             code, files = None, None
         if waiting is not None and code == waiting:
-            expected = waiting
+            expected, mac = waiting, None
         if code != expected or not isinstance(files, dict) or not self._versioned(answer):
             self.say("connector", False, f"GET /connector/current answered {answer.status_code} "
                                          f"naming {code!r:.40}, expected {expected}")

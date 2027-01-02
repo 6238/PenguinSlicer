@@ -1,4 +1,4 @@
-"""The connector version a deploy ships (penguin_deploy/connector_version.py): the deploy
+"""The connector versions a deploy ships (penguin_deploy/connector_version.py): the deploy
 command against the stand-ins for GitHub, the connector bucket and the download addresses."""
 
 import io
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from fakes import (FakeCloudflare, FakeConnectorBucket, FakeGit, FakeGitHub, FakeHosted,
-                   connector_files)
+                   connector_files, version_name)
 from penguin_deploy import connector_version, web
 from penguin_deploy.__main__ import main
 from penguin_deploy.cloudflare import CloudflareError
@@ -28,6 +28,8 @@ CHANGES = {BEFORE: set(), OLD: set(), NEW: {"delivery/connector-rust/src/main.rs
            BRANCH: {"delivery/connector-rust/src/main.rs"}}
 CONNECTOR = {OLD: (FIRST, OLD), SLICED: (FIRST, OLD), NEW: (SECOND, NEW), AFTER: (SECOND, NEW),
              BRANCH: (THIRD, BRANCH)}
+#: The names of their connector versions in the bucket.
+ONE, TWO = version_name(FIRST, OLD), version_name(SECOND, NEW)
 #: Not of the made-up form, so that a line holding any of them is found.
 SECRETS = {"POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "made-up-cloudflare-token",
            "GH_TOKEN": "made-up-github-token", "RAILWAY_API_TOKEN": "made-up-railway-token"}
@@ -35,11 +37,13 @@ ENVIRON = {**SECRETS, "POPCORNPENGUINS_CLOUDFLARE_ACCOUNT_ID": "made-up-account"
 
 
 class Git(FakeGit):
-    """Exports into a real folder, and remembers what was in it when the deploy was done."""
+    """Exports into a real folder, and remembers what was in it when the deploy was done:
+    `sent` the connector version to offer, `put_up` the one that waits for a signature."""
 
     def __init__(self, tmp_path):
         super().__init__(CHANGES, main=[BEFORE, OLD, NEW, AFTER, SLICED])
-        self.connector, self.tmp_path, self.sent = CONNECTOR, tmp_path, []
+        self.connector, self.tmp_path = CONNECTOR, tmp_path
+        self.sent, self.put_up = [], []
         self.trees = 0
 
     def export(self, full):
@@ -49,19 +53,22 @@ class Git(FakeGit):
         return tree
 
     def discard(self, tree):
-        self.sent.append({file.name: file.read_bytes()
-                          for file in (tree / "front" / "connector-version").glob("*")})
+        folder = tree / "front" / "connector-version"
+        for where, found in ((folder, self.sent), (folder / "waiting", self.put_up)):
+            found.append({file.name: file.read_bytes() for file in where.glob("*")
+                          if file.is_file()})
 
 
 class World:
-    """Everything a deploy meets, OLD running with its connector version served and stored."""
+    """Everything a deploy meets, OLD running with its connector version signed, offered and
+    stored."""
 
     def __init__(self, tmp_path, running=OLD):
-        self.old, self.new = connector_files(FIRST, OLD), connector_files(SECOND, NEW)
+        self.old, self.new = connector_files(FIRST, OLD, signed=True), connector_files(SECOND, NEW)
         self.railway, self.git = ready(running), Git(tmp_path)
         self.github, self.bucket = FakeGitHub(), FakeConnectorBucket()
         self.hosted, self.cloudflare = FakeHosted(self.old), FakeCloudflare()
-        self.bucket.hold(FIRST, self.old)
+        self.bucket.hold(ONE, self.old)
         self.clock, self.said = Clock(), []
         self.railway.calls.clear()
 
@@ -99,31 +106,97 @@ def world(tmp_path):
     return World(tmp_path)
 
 
-# The design's table, a row at a time, without the option and with it.
+# The commit's own connector version is put up for a signature, and the signed one stays offered.
 
-def test_one_in_the_bucket_is_shipped_with_github_never_asked(world):
-    world.bucket.hold(SECOND, world.new)
-    for require in (False, True):
-        shipping = world.go(NEW, require=require)
-        assert (shipping.code, shipping.short) == (SECOND, None)
-        assert world.git.sent[-1] == world.new and world.checked == [SECOND]
-        assert world.github.requests == []
-        world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
+def test_a_new_one_waits_for_its_signature_while_the_signed_one_stays_offered(world):
+    world.bucket.hold(TWO, world.new)
+    shipping = world.go(NEW, require=True)
+    assert (shipping.code, shipping.waiting, shipping.short) == (FIRST, SECOND, None)
+    # A change to the connector alone deploys the front server, and it alone.
+    assert world.deployed() == [FRONT] and world.checked == [FIRST]
+    assert (world.git.sent, world.git.put_up) == ([world.old], [world.new])
+    assert world.github.requests == []
 
 
 @pytest.mark.parametrize("require", [False, True])
-def test_one_built_and_accepted_is_stored_then_shipped(world, require):
+def test_one_built_and_accepted_is_stored_then_put_up(world, require):
     world.github.add_run(NEW, files=world.new)
-    assert world.go(NEW, require=require).code == SECOND
-    # A change to the connector alone deploys the front server, and it alone.
-    assert world.deployed() == [FRONT] and world.git.sent == [world.new]
-    assert world.bucket.versions[SECOND] == world.new
+    assert world.go(NEW, require=require).waiting == SECOND
+    assert world.git.put_up == [world.new] and world.bucket.versions[TWO] == world.new
+
+
+def test_while_it_waits_no_deploy_is_made_for_it_and_one_made_for_another_reason_keeps_it(world):
+    world.bucket.hold(TWO, world.new)
+    world.hosted.waiting = world.new
+    shipping = world.go(NEW)
+    assert (shipping.code, shipping.waiting, world.deployed()) == (FIRST, SECOND, [])
+    assert world.bucket.commands == [] and world.github.requests == []
+    assert world.go(AFTER).waiting == SECOND and world.git.put_up == [world.new]
+
+
+def test_once_signed_at_the_front_server_it_is_offered_and_its_signature_stored(world):
+    world.bucket.hold(TWO, world.new)
+    signed = connector_files(SECOND, NEW, signed=True)
+    world.hosted.files = signed
+    shipping = world.go(AFTER)
+    assert (shipping.code, shipping.waiting, world.checked) == (SECOND, None, [SECOND])
+    assert world.git.sent == [signed] and world.git.put_up == [{}]
+    assert world.bucket.versions[TWO] == signed
+
+
+def test_before_the_first_signature_the_one_served_goes_on_being_offered(world):
+    # As the bucket of before held it, under its code id alone: it comes from the addresses.
+    world.old = world.hosted.files = connector_files(FIRST, OLD)
+    world.bucket.versions.clear()
+    world.bucket.hold(FIRST, world.old)
+    world.bucket.hold(TWO, world.new)
+    shipping = world.go(NEW, require=True)
+    assert (shipping.code, shipping.waiting) == (FIRST, SECOND)
+    [sent] = world.git.sent
+    assert {k: v for k, v in sent.items() if k != "version.json"} == \
+        {k: v for k, v in world.old.items() if k != "version.json"}
+
+
+def test_an_unsigned_one_gives_way_to_a_signed_one_of_the_bucket(world):
+    world.hosted.files = connector_files(THIRD, OLD)
+    assert world.go(SLICED, every_service=True).code == FIRST and world.git.sent[-1] == world.old
+
+
+def test_undoing_a_connector_version_puts_the_earlier_code_up_again_as_a_later_one(tmp_path):
+    # NEW's SECOND was signed; AFTER undoes it, which brings back the code of FIRST.
+    world = World(tmp_path, running=NEW)
+    world.hosted.files = connector_files(SECOND, NEW, signed=True)
+    world.bucket.hold(TWO, world.hosted.files)
+    world.git.connector = {**CONNECTOR, AFTER: (FIRST, AFTER)}
+    undone = connector_files(FIRST, AFTER)
+    world.github.add_run(AFTER, files=undone)
+    shipping = world.go(AFTER, require=True)
+    assert (shipping.code, shipping.waiting) == (SECOND, FIRST)
+    assert world.git.put_up == [undone]
+    assert world.bucket.versions[version_name(FIRST, AFTER)] == undone
+    assert world.bucket.versions[ONE] == world.old
+
+
+def test_undoing_one_that_still_waits_takes_it_away(tmp_path):
+    world = World(tmp_path, running=NEW)
+    world.hosted.waiting = world.new
+    world.git.connector = {**CONNECTOR, AFTER: (FIRST, AFTER)}
+    shipping = world.go(AFTER)
+    assert (shipping.code, shipping.waiting) == (FIRST, None)
+    assert world.deployed() == [FRONT] and world.git.put_up == [{}]
+
+
+def test_one_that_differs_in_no_file_of_its_code_is_not_put_up(world):
+    world.git.code_changes = {(FIRST, NEW): []}
+    shipping = world.go(NEW, require=True)
+    assert (shipping.code, shipping.waiting, shipping.short) == (FIRST, None, None)
+    assert world.deployed() == []
 
 
 def shipped_without(world, commit=AFTER, environ=ENVIRON):
-    """The deploy went on with the connector version served now, and said so."""
+    """The deploy went on with the connector version offered now alone, and said so."""
     shipping = world.go(commit, environ=environ)
-    assert (shipping.code, world.checked) == (FIRST, [FIRST])
+    assert (shipping.code, shipping.waiting, world.checked) == (FIRST, None, [FIRST])
     assert shipping.short and any(shipping.short in line for line in world.said)
     assert world.deployed() == [FRONT] and world.git.sent == [world.old]
     return shipping.short
@@ -154,8 +227,8 @@ def test_one_still_building_is_waited_for_with_the_option(world):
         world.github.down = world.clock.now == 60          # One silence stops no wait.
 
     world.clock.sleep = sleep
-    assert world.go(NEW, require=True).code == SECOND
-    assert world.github.asked == [] and world.git.sent == [world.new]
+    assert world.go(NEW, require=True).waiting == SECOND
+    assert world.github.asked == [] and world.git.put_up == [world.new]
     assert sum("waiting for GitHub's build" in line for line in world.said) == 1
 
 
@@ -189,8 +262,8 @@ def test_results_github_no_longer_keeps_are_built_again_with_the_option(world):
     again = connector_files(SECOND, NEW, inside=b" built again")
     world.github.on_ask = lambda commit: world.github.add_run(
         commit, event="workflow_dispatch", head_sha=AFTER, files=again)
-    assert world.go(AFTER, require=True).code == SECOND
-    assert world.github.asked == [NEW] and world.git.sent[-1] == again
+    assert world.go(AFTER, require=True).waiting == SECOND
+    assert world.github.asked == [NEW] and world.git.put_up[-1] == again
 
 
 def test_a_build_asked_for_that_fails_stops_the_deploy_and_none_is_asked_for_twice(world):
@@ -235,12 +308,8 @@ def test_a_silent_github_and_a_silent_r2(world):
     world.github.down, world.bucket.down = False, "timed out"
     world.github.add_run(NEW, files=world.new)
     assert "the connector bucket cannot be used: connector-bucket: timed out" in stopped(world)
-    # The one served now then comes from the download addresses, with a report of its own.
-    assert world.go(AFTER).code == FIRST
-    [sent] = world.git.sent
-    assert {k: v for k, v in sent.items() if k != "version.json"} == \
-        {k: v for k, v in world.old.items() if k != "version.json"}
-    assert b"commit" not in sent["version.json"]
+    # The signed one then comes whole from the download addresses.
+    assert world.go(AFTER).code == FIRST and world.git.sent == [world.old]
 
 
 @pytest.mark.parametrize("missing", ["GH_TOKEN", "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN",
@@ -278,96 +347,32 @@ def test_a_build_that_cannot_be_stored_is_not_shipped(world):
     assert shipping.code == FIRST and "could not be stored" in shipping.short
 
 
-# A build for which GitHub had no Mac, by the deploy command alone. The release command's tests
-# hold the waiting and the asking again.
-
-def reported(files):
-    report = json.loads(files["version.json"])
-    return report["code"], report.get("earlier", {}).get("mac", {}).get("code")
-
-
-def test_a_build_without_its_mac_ships_with_the_mac_program_served_now(world):
-    world.github.add_run_without_mac(NEW, world.new)
-    shipping = world.go(NEW)
-    assert (shipping.code, shipping.mac, shipping.short) == (SECOND, FIRST, None)
-    [sent] = world.git.sent
-    assert reported(sent) == (SECOND, FIRST) and SECOND not in world.bucket.versions
-    assert sent["windows.exe"] == world.new["windows.exe"] and sent["mac"] == world.old["mac"]
-    # A later deploy of the front server for another reason keeps both, with GitHub silent too.
-    world.hosted.files = sent
-    world.github.down = True
-    assert world.go(AFTER, every_service=True).mac == FIRST
-    assert reported(world.git.sent[-1]) == (SECOND, FIRST)
-    # Both say what the programs can do, by which the relay tells what a restart would bring.
-    assert [json.loads(files["version.json"])["abilities"] for files in (sent, world.git.sent[-1])] == [
-        ["print_stop", "prusa_link"]] * 2
-    # With nothing changed the front server is not touched for it.
-    world.railway.ups.clear()
-    assert world.go(AFTER).mac == FIRST and world.deployed() == []
+def test_a_build_without_its_mac_is_never_put_up_half_and_the_one_that_waits_goes_on_waiting(world):
+    world.hosted.waiting = connector_files(THIRD, NEW)
+    world.bucket.hold(version_name(THIRD, NEW), world.hosted.waiting)
+    world.git.connector = {**CONNECTOR, AFTER: (SECOND, AFTER)}
+    world.github.add_run_without_mac(AFTER, connector_files(SECOND, AFTER))
+    shipping = world.go(AFTER)
+    assert (shipping.code, shipping.waiting) == (FIRST, THIRD)
+    assert "no computer free for build (mac, macos-15)" in shipping.short
+    assert world.git.put_up == [world.hosted.waiting]
+    # Lost from the bucket, it waits no longer, and the log says so.
+    world.bucket.versions.pop(version_name(THIRD, NEW))
+    assert world.go(AFTER, every_service=True).waiting is None
+    assert any(f"{THIRD}, which waits for a signature, cannot be had" in line for line in world.said)
 
 
-def test_a_newer_build_without_its_mac_takes_the_mac_program_of_the_one_before(tmp_path):
-    world = World(tmp_path, running=NEW)
-    world.github.add_run_without_mac(NEW, world.new)
-    world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
-    world.go(NEW)
-    world.hosted.files = world.git.sent[-1]
-    world.git.connector = {**CONNECTOR, AFTER: (THIRD, AFTER)}
-    world.github.add_run_without_mac(AFTER, connector_files(THIRD, AFTER))
-    assert world.go(AFTER).mac == FIRST and reported(world.git.sent[-1]) == (THIRD, FIRST)
-
-
-def test_with_the_one_served_unknown_the_mac_program_is_the_newest_of_the_bucket(world):
-    world.github.add_run_without_mac(NEW, world.new)
-    world.hosted.down = True
-    assert world.go(NEW).mac == FIRST
-    # And of none at all, nothing is made up.
-    world.bucket.versions.clear()
-    world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
-    assert "holds none" in stopped_again(world)
-
-
-def test_the_one_served_that_cannot_be_had_gives_way_to_the_newest_of_the_bucket(world):
-    world.github.add_run_without_mac(NEW, world.new)
-    world.bucket.hold(THIRD, connector_files(THIRD, OLD))
-    del world.bucket.versions[FIRST]
-    world.hosted = FakeHosted({**world.old, "linux": b"changed"})
-    assert world.go(NEW).mac == THIRD
-
-
-def stopped_again(world):
-    with pytest.raises(DeployFailed) as why:
-        world.go(NEW, require=True)
-    return str(why.value)
-
-
-def test_programs_github_no_longer_keeps_are_built_whole_again_not_half(world):
+def test_a_build_without_its_mac_past_githubs_day_is_built_whole_again_not_half(world):
     run = world.github.add_run_without_mac(NEW, world.new)
     for kept in world.github.artifacts[run["id"]]:
         kept["expired"] = True
-    assert "no longer keeps the programs for Windows and Linux" in shipped_without(world)
-    world.railway.set_variable(FRONT, ENV, DEPLOYED_VARIABLE, OLD)
     world.github.on_ask = lambda commit: world.github.add_run(
         commit, event="workflow_dispatch", head_sha=AFTER, files=world.new)
-    shipping = world.go(NEW, require=True)
-    assert (shipping.code, shipping.mac) == (SECOND, None)
+    assert world.go(NEW, require=True).waiting == SECOND
     assert world.github.asked == [NEW] and world.github.again == []
 
 
-def test_programs_of_another_code_are_never_put_beside_a_mac_program(world):
-    world.github.add_run_without_mac(NEW, connector_files(THIRD, NEW))
-    assert "do not carry the code id" in shipped_without(world)
-
-
-def test_a_mixed_one_nobody_can_read_whole_is_not_shipped_half(world):
-    world.github.add_run_without_mac(NEW, world.new)
-    world.go(NEW)
-    world.hosted = FakeHosted({**world.git.sent[-1], "linux": b"changed"})
-    world.github.down = True
-    assert world.go(AFTER, every_service=True).code == FIRST       # The newest of the bucket.
-
-
-# What is served already.
+# What is offered already.
 
 def test_a_slice_only_deploy_asks_github_and_r2_nothing(world):
     world.silent()
@@ -381,13 +386,24 @@ def test_the_one_served_is_shipped_again_by_a_deploy_of_the_front_server(world):
     assert world.git.sent == [{}, world.old] and world.github.requests == []
 
 
-def test_the_one_served_lost_from_the_bucket_and_the_addresses_is_taken_from_its_build(world):
-    del world.bucket.versions[FIRST]
-    world.github.add_run(OLD, files=world.old)
-    hosted = FakeHosted({**world.old, "linux": b"changed"})
-    world.hosted = hosted
-    assert world.go(SLICED, every_service=True).short is None
-    assert world.git.sent[-1] == world.old and world.bucket.versions[FIRST] == world.old
+@pytest.mark.parametrize("name, data", [
+    ("linux", b"changed"), ("version.json.minisig", b"another signature")])
+def test_what_does_not_match_its_signature_is_never_offered(world, name, data):
+    # The bucket lost it, and the addresses do not give what was signed; an older signed one is there.
+    del world.bucket.versions[ONE]
+    older = connector_files(THIRD, "1" * 40, signed=True)
+    world.bucket.hold(version_name(THIRD, "1" * 40), older)
+    world.hosted = FakeHosted({**world.old, name: data})
+    assert world.go(AFTER).code == THIRD and world.git.sent == [older]
+
+
+@pytest.mark.parametrize("signed", [True, False])
+def test_with_the_option_nothing_to_offer_stops_the_deploy(world, signed):
+    world.bucket.versions = {TWO: world.new}
+    world.hosted = FakeHosted({**connector_files(FIRST, OLD, signed=signed), "linux": b"changed"})
+    with pytest.raises(DeployFailed, match="no connector version can be had to offer"):
+        world.go(NEW, require=True)
+    assert world.untouched()
 
 
 def test_a_front_server_that_does_not_answer_is_taken_to_serve_its_commits_own(world):
@@ -415,77 +431,44 @@ def lost(world, times):
     world.hosted = hosted
 
 
-def serving_an_older_one(tmp_path):
-    """The front server runs NEW, whose own connector version could not be had, and serves
-    FIRST: what a deploy with status 4 leaves."""
-    world = World(tmp_path, running=NEW)
-    world.bucket.hold("d" * 12, connector_files("d" * 12, OLD), at=-1.0)
-    world.bucket.hold("e" * 12, {"mac": b"half"}, at=5.0)
-    return world
-
-
-def test_one_lost_answer_is_asked_for_again_and_the_one_served_stays(tmp_path):
-    world = serving_an_older_one(tmp_path)
-    del world.bucket.versions[FIRST]                       # So that only the answer names it.
+def test_one_lost_answer_is_asked_for_again_and_the_one_offered_stays(world):
+    del world.bucket.versions[ONE]                         # So that only the answer names it.
     lost(world, 1)
     shipping = world.go(AFTER)
-    assert (shipping.code, world.checked) == (FIRST, [FIRST])
-    assert world.git.sent[0]["linux"] == world.old["linux"]
+    assert (shipping.code, world.checked) == (FIRST, [FIRST]) and world.git.sent == [world.old]
     assert world.clock.slept.count(connector_version.AGAIN_S[0]) == 1
 
 
-def test_no_answer_at_all_ships_the_newest_whole_one_of_the_bucket(tmp_path):
-    world = serving_an_older_one(tmp_path)
+def test_no_answer_at_all_ships_the_signed_one_of_the_bucket_built_last(world):
+    world.bucket.hold(version_name(THIRD, "1" * 40), connector_files(THIRD, "1" * 40, signed=True),
+                      at=5.0)
+    world.bucket.hold(TWO, world.new, at=6.0)              # Not signed.
     lost(world, 99)
     shipping = world.go(AFTER)
-    assert (shipping.code, world.checked) == (FIRST, [FIRST]) and shipping.short
+    assert (shipping.code, shipping.waiting, world.checked) == (FIRST, SECOND, [FIRST])
     assert world.git.sent == [world.old]
     assert any("could not be read" in line for line in world.said)
-    assert any(f"ships with {FIRST}, the newest of" in line for line in world.said)
-
-
-def test_one_served_that_nobody_has_any_more_gives_way_to_the_newest_of_the_bucket(world):
-    del world.bucket.versions[FIRST]
-    world.bucket.hold(THIRD, connector_files(THIRD, OLD))
-    world.hosted = FakeHosted({**world.old, "linux": b"changed"})
-    assert world.go(AFTER).code == THIRD
-
-
-def test_a_bucket_holding_none_and_no_answer_is_said_plainly(world):
-    world.hosted.down = True
-    world.bucket.versions.clear()
-    assert world.go(AFTER).code is None
-    assert any(
-        line.startswith("WARNING") and "holds none" in line for line in world.said)
 
 
 def test_one_gone_from_the_bucket_between_two_questions_is_not_shipped(world):
     world.hosted.down = True
-    world.bucket.hold(THIRD, connector_files(THIRD, OLD), at=1.0)
-    ask = world.bucket.__call__
-
-    def run(argv, **kwargs):
-        if argv[4] == "get":
-            world.bucket.versions.clear()
-        return ask(argv, **kwargs)
-
     versions = world.versions()
-    versions._bucket._run = run
     listed = versions._bucket.list()
     versions._bucket.list = lambda: listed
+    world.bucket.versions.clear()
     assert versions.decide(AFTER, OLD, True).code is None
     versions.close()
-    assert f"{THIRD} is no longer in the connector bucket" in world.said[-1]
+    assert any(f"{ONE} is no longer in the connector bucket" in line for line in world.said)
 
 
-def test_not_found_from_anything_but_the_front_server_is_no_answer(tmp_path):
-    world = serving_an_older_one(tmp_path)
+def test_not_found_from_anything_but_the_front_server_is_no_answer(world):
     world.hosted = lambda method, url, *, limit: (404, {}, b"<!doctype html>Not Found")
     assert world.go(AFTER).code == FIRST and world.git.sent == [world.old]
 
 
 def test_no_connector_version_served_yet_and_none_to_be_had_ships_none(world):
     world.hosted.files = None
+    world.bucket.versions.clear()
     assert world.go(NEW).code is None and world.deployed() == []
     shipping = world.go(AFTER)
     assert shipping.short and world.checked == ["none"] and world.git.sent == [{}]
@@ -514,12 +497,14 @@ def _at(path):
 
 # Putting an earlier release back.
 
-def test_a_rollback_takes_the_stored_connector_version(tmp_path):
+def test_putting_an_earlier_release_back_leaves_the_signed_connector_version_offered(tmp_path):
+    # No printer connector would take the earlier one.
     world = World(tmp_path, running=NEW)
-    world.hosted.files = world.new
-    world.github.down = True
-    assert world.go(OLD).code == FIRST
-    assert world.git.sent == [world.old] and world.github.requests == []
+    world.hosted.files = connector_files(SECOND, NEW, signed=True)
+    world.bucket.hold(TWO, world.hosted.files)
+    shipping = world.go(OLD, every_service=True)
+    assert (shipping.code, shipping.waiting, shipping.short) == (SECOND, None, None)
+    assert world.git.sent[-1] == world.hosted.files and world.github.requests == []
 
 
 def test_a_commit_from_before_the_rust_connector_ships_none(world):
@@ -535,22 +520,22 @@ def test_a_commit_from_before_the_rust_connector_ships_none(world):
 # The bucket.
 
 def test_half_a_connector_version_counts_as_absent_and_is_completed(world):
-    world.bucket.hold(SECOND, {k: v for k, v in world.new.items() if k != "version.json"})
+    world.bucket.hold(TWO, {k: v for k, v in world.new.items() if k != "version.json"})
     world.github.add_run(NEW, files=world.new)
-    assert world.go(NEW).code == SECOND and world.bucket.versions[SECOND] == world.new
+    assert world.go(NEW).waiting == SECOND and world.bucket.versions[TWO] == world.new
 
 
-def test_clearing_up_keeps_the_newest_50_and_the_one_served_however_old(world):
+def test_clearing_up_keeps_the_newest_50_and_those_shipped_however_old(world):
     for number in range(55):
         world.bucket.hold(f"{number:012x}", {"version.json": b"{}"}, at=100.0 + number)
-    world.bucket.hold(SECOND, world.new, at=-5.0)
+    world.bucket.hold(TWO, world.new, at=-5.0)
     world.go(NEW)
     kept = {f"{number:012x}" for number in range(5, 55)}
-    assert set(world.bucket.versions) == kept | {SECOND}
+    assert set(world.bucket.versions) == kept | {ONE, TWO}
 
 
 def test_a_failure_to_clear_up_is_said_and_stops_nothing(world):
-    world.bucket.hold(SECOND, world.new)
+    world.bucket.hold(TWO, world.new)
     versions = world.versions()
     versions.decide(NEW, OLD, False)
     world.bucket.down = subprocess.TimeoutExpired("connector-bucket", 1)
@@ -595,7 +580,7 @@ def test_a_bucket_step_that_breaks_blocks_no_deploy(world, error, said):
     world.github.add_run(NEW, files=world.new)
     world.bucket.down = error
     status, text = command(world)
-    assert status == 4 and said in text and f"it serves {FIRST}" in text
+    assert status == 4 and said in text and f"it offers {FIRST}" in text
     assert "secret-words" not in text and "Traceback" not in text
 
 
@@ -619,7 +604,7 @@ def test_an_unexpected_error_outside_the_bucket_blocks_no_deploy_either(world, m
 
 
 def test_a_list_of_no_known_form_stops_no_clearing_up_deploy(world):
-    world.bucket.hold(SECOND, world.new)
+    world.bucket.hold(TWO, world.new)
     versions = world.versions()
     versions.decide(NEW, OLD, False)
     versions._bucket.list = lambda: [{}]
@@ -660,7 +645,7 @@ def test_a_failed_walk_a_busy_slicer_and_the_option_keep_their_own_statuses(worl
 def test_the_command_makes_its_own_and_asks_the_check_for_what_it_ships(world, monkeypatch):
     given = []
     monkeypatch.setattr("penguin_deploy.deploy.run_check",
-                        lambda *args, **kwargs: given.append(kwargs["connector"]) or 0)
+                        lambda *args, **kwargs: given.append(kwargs["connector"] + " " + kwargs["waiting"]) or 0)
     monkeypatch.setitem(ConnectorVersions.__init__.__kwdefaults__, "fetch", world.hosted)
     monkeypatch.setitem(Bucket.__init__.__kwdefaults__, "run", world.bucket)
     monkeypatch.setitem(GitHub.__init__.__kwdefaults__, "fetch", world.github)
@@ -670,5 +655,5 @@ def test_the_command_makes_its_own_and_asks_the_check_for_what_it_ships(world, m
                 clients=(world.railway, world.cloudflare), git=world.git,
                 walk=lambda railway: 0, found=lambda tool: True, clock=world.clock,
                 sleep=world.clock.sleep, settings=SETTINGS) == 0
-    assert given == [SECOND]
+    assert given == [f"{FIRST} {SECOND}"]
     assert not any(secret in out.getvalue() for secret in SECRETS.values())

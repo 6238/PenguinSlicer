@@ -4,6 +4,7 @@ what they send, and how they read a refusal. Nothing here reaches outside the co
 import io
 import json
 import subprocess
+import time
 import urllib.error
 
 import pytest
@@ -466,6 +467,9 @@ def test_the_connector_versions_commit_is_the_merge_with_real_git(tmp_path):
     after = commit(tmp_path / "README.md", "after")
     asked = Git(tmp_path)
     assert asked.connector_commit(after) == asked.connector_commit(merge) == merge != own
+    # And the same build time, the merge's, as the build's own script gives it.
+    at = int(git("show", "-s", "--format=%ct", merge))
+    assert asked.connector_built(after) == time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))
     code = git("rev-parse", f"{after}:delivery/connector-rust")[:12]
     assert asked.connector_code(after) == asked.connector_code(own) == code
     for unknown in (before, "f" * 40, "main", None):

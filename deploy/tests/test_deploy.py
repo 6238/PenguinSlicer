@@ -310,7 +310,8 @@ def test_the_deploy_command_makes_the_check_fail_a_reduced_front_server_once_it_
 
     seen = []
     monkeypatch.setattr(deploy_module, "run_check",
-                        lambda settings, commits, environ, *, whole=False, connector=None, mac=None:
+                        lambda settings, commits, environ, *, whole=False, connector=None, mac=None,
+                        waiting=None:
                         seen.append(whole) or 0)
     out = io.StringIO()
     clock = Clock()

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from fakes import (FakeCloudflare, FakeConnectorBucket, FakeGit, FakeGitHub, FakeHosted,
-                   FakeSentry, connector_files, settings_text, sized)
+                   FakeSentry, connector_files, settings_text, version_name)
 from penguin_deploy import checks, config
 from penguin_deploy.__main__ import main
 from penguin_deploy.connector_version import MAC_AGAIN, MAC_WAIT_S
@@ -25,13 +25,13 @@ from test_deploy import ENV, EVERYTHING, FRONT, SETTINGS, SLICE, ready
 
 OLD, HEAD, NEW, PUSHED = "1" * 40, "a" * 40, "2" * 40, "b" * 40
 FIRST, SECOND = "c" * 12, "d" * 12
+ONE, TWO = version_name(FIRST, OLD), version_name(SECOND, NEW)
 ENVIRON = {**EVERYTHING, "GH_TOKEN": "made-up-github-token",
            "RAILWAY_API_TOKEN": "made-up-railway-token",
            "POPCORNPENGUINS_CLOUDFLARE_API_TOKEN": "made-up-cloudflare-token"}
 PAGE = "front/src/penguin_front/app.py"
 RUST = "delivery/connector-rust/src/main.rs"
 README = "delivery/connector-rust/README.md"
-PACK = "delivery/connector-rust/scripts/pack.py"
 GUARDIAN = "GitGuardian Security Checks"
 JOBS = [name for _, name in checks.CONNECTOR]
 
@@ -42,13 +42,20 @@ def iso(seconds):
 
 
 class Git(FakeGit):
-    """Exports into a real folder, which the connector's programs are put in."""
+    """Exports into a real folder, which the connector's programs are put in; the front server then
+    offers and holds what was."""
 
     def export(self, full):
         self.folder = tempfile.TemporaryDirectory(prefix="penguin-release-test-")
         return self.folder.name
 
     def discard(self, tree):
+        folder = Path(tree, "front", "connector-version")
+        if folder.is_dir():
+            self.hosted.files, waiting = (
+                {file.name: file.read_bytes() for file in each.glob("*") if file.is_file()}
+                for each in (folder, folder / "waiting"))
+            self.hosted.waiting = waiting or None
         self.folder.cleanup()
 
 
@@ -72,9 +79,9 @@ class World:
             for name in JOBS:
                 self.github.add_check(HEAD, name)
         self.github.on_merge = self.merged
-        self.old, self.new = connector_files(FIRST, OLD), connector_files(SECOND, NEW)
-        self.bucket.hold(FIRST, self.old)
-        self.hosted = FakeHosted(self.old)
+        self.old, self.new = connector_files(FIRST, OLD, signed=True), connector_files(SECOND, NEW)
+        self.bucket.hold(ONE, self.old)
+        self.hosted = self.git.hosted = FakeHosted(self.old)
         self.ran, self.slept, self.starts = [], [], 0
         self.check_status, self.install_status, self.log_status, self.walked = 0, 0, 0, 0
         self.running = self.waiting = 0
@@ -281,7 +288,7 @@ def no_mac(world):
 
 def test_jobs_no_computer_took_are_asked_for_again_and_pass_once_they_ran():
     world = World(RUST)
-    world.bucket.hold(SECOND, world.new)
+    world.bucket.hold(TWO, world.new)
     no_mac(world)
 
     def ran(run):
@@ -320,16 +327,17 @@ def test_a_job_asked_for_again_that_never_comes_is_not_asked_for_twice():
 def test_programs_with_no_change_of_code_are_not_waited_for_and_it_says_so():
     world = World(README)
     world.git.code_changes = {(FIRST, NEW): []}
-    world.github.add_run(NEW, status="queued", conclusion=None)
-    last = ok(world)
-    assert f"connector programs {FIRST} and not {SECOND}, gone on without: no file of their code " \
-           "changed; GitHub's build 100 of 222222222222 has not finished" in last
-    assert "not waited for" in world.text
+    assert f"connector programs {FIRST} and not {SECOND}: {SECOND} differs from {FIRST}, which is " \
+           "offered, in no file of its code" in ok(world)
+    assert "not waited for" in world.text and world.deployed() == []
 
 
 # The connector's programs when their code changed.
 
-def test_programs_whose_code_changed_are_waited_for_their_build_asked_for_again_and_shipped():
+WAITS = f"connector programs {FIRST}; the connector version {SECOND} WAITS FOR A SIGNATURE"
+
+
+def test_programs_whose_code_changed_are_waited_for_their_build_asked_for_again_and_put_up():
     world = World(RUST)
     run = world.github.add_run_without_mac(NEW, world.new)
 
@@ -338,8 +346,17 @@ def test_programs_whose_code_changed_are_waited_for_their_build_asked_for_again_
         world.github.keep(run, world.new)
 
     world.github.on_again = built
-    assert f"connector programs {SECOND};" in ok(world)
+    assert WAITS in ok(world)
     assert world.github.again == [run["id"]] and world.deployed() == [FRONT]
+    assert (world.hosted.files, world.hosted.waiting) == (world.old, world.new)
+    [checked] = [argv for argv in world.ran if "check-deploy" in argv]
+    assert checked[-4:] == ["--connector-version", FIRST, "--connector-waiting", SECOND]
+    # Run again, it changes nothing and still says so; once the owner has signed, it does not.
+    assert WAITS in ok(world) and world.deployed() == [FRONT]
+    world.hosted.files, world.hosted.waiting = connector_files(SECOND, NEW, signed=True), None
+    last = ok(world)
+    assert f"connector programs {SECOND};" in last and "WAITS" not in last
+    assert world.deployed() == [FRONT]
 
 
 def test_a_build_no_computer_takes_stops_the_release_merged_and_not_deployed():
@@ -392,65 +409,36 @@ def lacking(world):
             world.run_of_main["run_attempt"] += 1
 
     world.github.on_again = again
-    # What is deployed is what the front server then serves.
-    discard = world.git.discard
-
-    def sent(tree):
-        folder = Path(tree, "front", "connector-version")
-        if folder.is_dir():
-            world.hosted.files = {file.name: file.read_bytes() for file in folder.iterdir()}
-        discard(tree)
-
-    world.git.discard = sent
     return world
 
 
-def served(world):
-    """The code of the program each system is served."""
-    report = json.loads(world.hosted.files["version.json"])
-    assert all(report["files"][name] == sized(world.hosted.files[name])
-               for name in report["files"])
-    return report["code"], report.get("earlier", {}).get("mac", report)["code"]
-
-
-def test_no_mac_at_the_pull_request_nor_at_main_releases_windows_and_linux():
-    world = lacking(World(RUST))
+def test_no_mac_at_the_pull_request_nor_at_main_releases_without_the_new_programs():
+    world = lacking(World(RUST, PAGE))
     last = ok(world)
     main_run = world.run_of_main["id"]
     assert world.github.again == [1] * checks.MAC_AGAIN + [main_run] * MAC_AGAIN
-    assert world.is_merged() and world.deployed() == [FRONT] and served(world) == (SECOND, FIRST)
-    assert world.hosted.files["linux"] == world.new["linux"]
-    assert world.hosted.files["mac.zip"] == world.old["mac.zip"]
+    assert world.is_merged() and world.deployed() == [FRONT]
+    assert (world.hosted.files, world.hosted.waiting) == (world.old, None)
     assert "GitHub had no Mac free for build (mac, macos-15), harness (macos-15): gone on" \
         in world.text
-    assert f"connector programs {SECOND} for Windows and Linux only, the Mac's being of the " \
-           f"earlier code {FIRST}" in last and "run the same command again" in last
-    # The deploy check holds what is served to both codes, and only a whole one is ever stored.
-    [checked] = [argv for argv in world.ran if "check-deploy" in argv]
-    assert checked[-4:] == ["--connector-version", SECOND, "--connector-mac", FIRST]
-    assert SECOND not in world.bucket.versions
+    assert f"connector programs {FIRST} and not {SECOND}: GitHub had no Mac free to build it (run " \
+           "the same command again later" in last
+    assert TWO not in world.bucket.versions
 
 
 def test_a_mac_there_later_is_brought_out_by_the_same_command():
     world = lacking(World(RUST))
     ok(world)
-    world.sleep(3600)
-    # Still none: the front server is not restarted for it.
-    assert f"earlier code {FIRST}" in ok(world) and world.deployed() == [FRONT]
-    assert "GitHub would be asked for the new one" in (
-        ok(world, "--pr", "7", "--dry-run") and world.text)
+    assert world.deployed() == []
 
     def built(number):
         world.run_of_main.update(conclusion="success", run_attempt=9)
         world.github.keep(world.run_of_main, world.new)
 
     world.github.on_again = built
-    last = ok(world)
-    assert f"connector programs {SECOND};" in last and "Mac" not in last
-    assert world.deployed() == [FRONT, FRONT] and served(world) == (SECOND, SECOND)
-    assert world.hosted.files == world.new == world.bucket.versions[SECOND]
-    ok(world)
-    assert world.deployed() == [FRONT, FRONT]
+    assert WAITS in ok(world)
+    assert world.deployed() == [FRONT] and world.hosted.waiting == world.new == \
+        world.bucket.versions[TWO]
 
 
 def test_a_mac_job_that_ran_and_failed_stops_the_release_at_the_pull_request_and_at_main():
@@ -470,7 +458,7 @@ def test_a_mac_job_that_ran_and_failed_stops_the_release_at_the_pull_request_and
 
     world.github.on_again = failed
     stopped(world, "connector programs", "did not succeed (failure)", "merged, not deployed")
-    assert world.deployed() == [] and served(world) == (FIRST, FIRST)
+    assert world.deployed() == []
 
 
 def test_no_mac_and_another_check_not_passed_is_no_release():
@@ -483,7 +471,7 @@ def test_a_mac_job_asked_for_again_that_never_comes_holds_nothing_up_for_ever():
     world = lacking(World(RUST))
     world.github.on_again = lambda number: None
     ok(world)
-    assert world.github.again == [1, world.run_of_main["id"]] and served(world) == (SECOND, FIRST)
+    assert world.github.again == [1, world.run_of_main["id"]] and world.hosted.waiting is None
     assert sum(world.slept) < checks.WAIT_S + MAC_WAIT_S + 1800
 
 
@@ -501,9 +489,9 @@ def test_the_end_of_the_wait_for_the_programs_is_a_stop():
 def test_programs_are_waited_for_when_what_is_served_cannot_be_compared():
     world = World(RUST)
     world.git.code_changes = {(FIRST, NEW): None}
-    world.bucket.hold(SECOND, world.new)
+    world.bucket.hold(TWO, world.new)
     ok(world)
-    assert "what is served is not known here" in world.text
+    assert "what is offered is not known here" in world.text
 
 
 # The checks.
@@ -578,10 +566,12 @@ def test_the_checks_expected_are_those_of_the_workflow():
     [harness] = re.findall(r"runner: \[(.+)\]", jobs)
     assert [name for _, name in checks.CONNECTOR] == [
         *(f"build ({system}, {runner})" for system, runner in build),
-        *(f"harness ({runner})" for runner in harness.split(", ")), "pack"]
-    assert re.findall(r"^  (\w+):$", jobs, re.M) == ["build", "harness", "pack"]
-    # None is skipped by design while no job has a condition.
-    assert not re.search(r"^    if:", jobs, re.M) and not checks.SKIPPED_BY_DESIGN
+        *(f"harness ({runner})" for runner in harness.split(", ")), "pack", "attest"]
+    assert re.findall(r"^  (\w+):$", jobs, re.M) == ["build", "harness", "pack", "attest"]
+    # The one job with a condition is the one skipped by design.
+    assert re.findall(r"^    if: (.+)$", jobs.partition("\n  attest:\n")[2], re.M) == [
+        "github.ref == 'refs/heads/main'"] == re.findall(r"^    if: (.+)$", jobs, re.M)
+    assert checks.SKIPPED_BY_DESIGN == {("github-actions", "attest")}
 
 
 @pytest.mark.parametrize("path, wanted", [
@@ -1105,8 +1095,7 @@ def clone(tmp_path):
 
     def commit(where, **files):
         for name, text in files.items():
-            path = where / {"code": RUST, "readme": README, "pack": PACK, "identity":
-                            "delivery/connector-rust/scripts/identity.py", "tests":
+            path = where / {"code": RUST, "readme": README, "tests":
                             "delivery/connector-rust/tests/run.py"}.get(name, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
@@ -1114,9 +1103,7 @@ def clone(tmp_path):
         git(where, "commit", "-q", "-m", "a change")
         return git(where, "rev-parse", "HEAD")
 
-    first = commit(origin, code='#[test]\nfn one() { x(kind: "Lost") }', readme="1", pack=(
-        config.REPOSITORY / PACK).read_text(), identity=(
-        config.REPOSITORY / PACK).with_name("identity.py").read_text())
+    first = commit(origin, code="1", readme="1")
     subprocess.run(["git", "clone", "-q", str(origin), str(here)], check=True)
     return origin, here, first, commit, git
 
@@ -1171,18 +1158,3 @@ def test_what_of_the_connectors_folder_is_code(clone):
     assert checkout.connector_code_changes(served, code) == ["src/main.rs"]
     assert checkout.connector_code_changes("0" * 12, code) is None
     assert checkout.file(first, README) == "1" and checkout.file(first, "none") is None
-
-
-def test_the_names_and_abilities_of_the_connectors_source_are_those_its_own_pack_gives(clone):
-    origin, here, first, commit, git = clone
-    assert json.loads(RealGit(here).connector_names(first)) == {
-        "functions": ["main:one"], "classes": ["Lost"]}
-    told = commit(origin, **{"delivery/connector-rust/src/abilities.rs":
-                             'pub const OURS: [&str; 2] = ["prusa_link", "print_stop"];'})
-    before = commit(origin, pack="")
-    broken = commit(origin, pack="raise SystemExit(1)")
-    RealGit(here).main_tip()
-    assert RealGit(here).connector_abilities(told) == ["print_stop", "prusa_link"]
-    assert RealGit(here).connector_abilities(before) is None
-    with pytest.raises(config.Refused, match="names of the connector's source"):
-        RealGit(here).connector_names(broken)

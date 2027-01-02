@@ -19,7 +19,7 @@ ALWAYS = (("gitguardian", "GitGuardian Security Checks"),)
 #: that changes one of `CONNECTOR_PATHS`. The suite holds both to .github/workflows/connector.yml.
 CONNECTOR = tuple(("github-actions", name) for name in (
     "build (mac, macos-15)", "build (windows, windows-2022)", "build (linux, ubuntu-24.04)",
-    "harness (macos-15)", "harness (ubuntu-24.04)", "pack"))
+    "harness (macos-15)", "harness (ubuntu-24.04)", "pack", "attest"))
 #: Those of them that need a Mac, and the one that is skipped when any other did not succeed.
 MAC_JOBS = frozenset(name for _, name in CONNECTOR if "macos" in name)
 PACK = "pack"
@@ -28,9 +28,9 @@ CONNECTOR_PATHS = (
     "delivery/relay/**", "delivery/simulator/**", "delivery/tests/**", "delivery/together/**",
     "delivery/pyproject.toml", "delivery/uv.lock", "contracts/examples/connector-relay/**",
     "test_support/**")
-#: The one place for jobs that are skipped by design, as (application, name): none today. `pack`
-#: is skipped only when a job it needs did not succeed, which is no pass.
-SKIPPED_BY_DESIGN = frozenset()
+#: The one place for jobs that are skipped by design, as (application, name): `attest` runs for builds
+#: of main alone. `pack` is skipped only when a job it needs did not succeed, which is no pass.
+SKIPPED_BY_DESIGN = frozenset({("github-actions", "attest")})
 #: How often GitHub is asked again for jobs no computer took. It gives a job up after 15 minutes
 #: (SEEN Tue 2026-12-29).
 AGAIN = 3

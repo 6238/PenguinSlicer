@@ -255,7 +255,8 @@ cookie lists into their line.
 
 ### The wizard's mark and the origin
 
-Every request that changes something (every `POST`, `PUT` and `DELETE` below) carries the
+Every request of the page that changes something (every `POST`, `PUT` and `DELETE` below but the
+[signature of a connector version](#the-signature-of-a-connector-version), which no page sends) carries the
 header `X-PenguinSlicer-Wizard: 1`, **the wizard's mark**. A browser lets no other site's page
 add a custom header to a request to this address, since the front server allows no
 cross-origin request. The front server also checks where the request came from: its `Origin`
