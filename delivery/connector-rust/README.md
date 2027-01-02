@@ -149,8 +149,7 @@ file is held to them before it is started for its trial.
 program is built with them, and the front server and the deploy command read the same file. A key is the second
 line of minisign's `.pub` file, made with `minisign -G -E`, and begins `RW`. `scripts/shipped.py` refuses a
 released file while there is no key in `public-keys.txt`, or when the file does not hold each of them, or when it
-knows the setting by which the tests give a made-up key. So the build of a release fails until the owner's
-key is there.
+knows the setting by which the tests give a made-up key. So no release can be built without a key.
 
 **To change the key,** add the new public key beside the old one and release. Sign that connector
 version with the old key. Take the old key out only once a connector version signed with the new one is offered:

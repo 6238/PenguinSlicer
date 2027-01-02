@@ -191,8 +191,8 @@ chmod +x ~/sign-connector.sh
 ```
 
 `-E` is needed: without it minisign 2.0.1 makes a key of another kind, which the printer connector cannot check.
-The line `tail` prints, which begins `RW`, is the public key. It goes into
-`delivery/connector-rust/public-keys.txt`, and no connector version can be built for release before it is there.
+The line `tail` prints, which begins `RW`, is the public key. It is a line of
+`delivery/connector-rust/public-keys.txt`, without which no connector version can be built for release.
 Keep a backup of the key file, and the password, where neither will be lost: nobody else has them
 ([changing the key](../delivery/connector-rust/README.md#the-signature-of-an-update)).
 
