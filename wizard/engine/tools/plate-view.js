@@ -37,8 +37,8 @@ const LINE_KINDS = { error: 'problem', warn: 'caution', ok: 'ok', info: 'note' }
 const SAME_FACE = 1 - 1e-6;
 const SHORT = 8;
 
-export const up = (mm) => Math.ceil(mm * 10 - 1e-6) / 10;
-const down = (mm) => Math.floor(mm * 10 + 1e-6) / 10;
+export const up = (mm) => Math.ceil(mm * 10 - 1e-3) / 10;
+const down = (mm) => Math.floor(mm * 10 + 1e-3) / 10;
 const near = (mm) => Math.round(mm * 100) / 100;
 export const wholeAngle = (deg) => ((Math.round(deg) % 360) + 360) % 360;
 const numberIn = (text) => {

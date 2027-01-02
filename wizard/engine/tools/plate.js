@@ -315,7 +315,7 @@ const FILE = {
 export const tools = [
   {
     name: 'make_plate', title: 'Begin a new plate', readOnly: false, destructive: false, idempotent: false, needsPlate: 'new',
-    description: 'Begins an empty plate, the set of parts that are printed together, and gives its id, which the other plate tools take. It is laid out for the printer used last, with the first filament and profile of its configuration; choose_settings changes those. Gives the plate and the printers, filaments with their profiles, and build plates there are to choose from. A plate is kept until 7 days after it was last used, and a person's 20 last used plates are kept. It is not shown in PenguinSlicer itself.',
+    description: 'Begins an empty plate, the set of parts that are printed together, and gives its id, which the other plate tools take. It is laid out for the printer used last, with the first filament and profile of its configuration; choose_settings changes those. Gives the plate and the printers, filaments with their profiles, and build plates there are to choose from. A plate is kept until 7 days after it was last used, and each user keeps the 20 used last. It is not shown in PenguinSlicer itself.',
     inputSchema: inputOf({}), run: makePlate,
     outputSchema: outputOf({
       ...PLATE_VIEW,

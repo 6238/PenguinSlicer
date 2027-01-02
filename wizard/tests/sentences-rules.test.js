@@ -17,7 +17,7 @@ const SRC = join(HERE, '..', 'src');
 // each unit), each of which the text table re-exports but those of CLAUDE_FILES
 const ALL_FILES = readdirSync(join(SRC, 'sentences')).filter((f) => f.endsWith('-sentences.js')).sort();
 // What only Claude is told (wizard/engine/): no screen shows it, so it is no part of the text table.
-const CLAUDE_FILES = ALL_FILES.filter((file) => ['design-sentences.js', 'tool-sentences.js'].includes(file));
+const CLAUDE_FILES = ALL_FILES.filter((file) => file === 'design-sentences.js' || file.endsWith('tool-sentences.js'));
 const UNIT_FILES = ALL_FILES.filter((file) => !CLAUDE_FILES.includes(file));
 const NAME = 'Shop H2S';
 

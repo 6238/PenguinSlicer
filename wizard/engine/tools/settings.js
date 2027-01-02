@@ -9,7 +9,7 @@ import { choiceEntries, entryKey } from '../../src/printer-rows.js';
 import { nozzlesOf, printerTypeAndNozzle } from '../../src/printer-type.js';
 import { chooseNozzle, chooseTarget, filamentField, nozzleField, printerField } from '../../src/settings-choice.js';
 import {
-  CHANGES_CLEARED, NOTHING_ASKED, NOT_A_PRINT_SETTING, NO_ONE_PART, NO_PART_SETTINGS, NO_SUCH_SETTING, PART_SETTINGS_CLEARED,
+  CHANGES_CLEARED, NOTHING_ASKED, NOT_A_FILAMENT_SETTING, NOT_IN_USE_YET, NOZZLES_ARE, NOT_A_PRINT_SETTING, NO_ONE_PART, NO_PART_SETTINGS, NO_SUCH_SETTING, PART_SETTINGS_CLEARED,
 } from '../../src/sentences/plate-tool-sentences.js';
 import { BUILD_PLATE_NAMES } from '../../src/sentences/profile-words-sentences.js';
 import { BUILD_PLATE_NOT_FOR_FILAMENT, BUILD_PLATE_NOT_ON_PRINTER, CANNOT_BE_PRINTED_ON, CAN_NO_LONGER_BE_SLICED } from '../../src/sentences/settings-sentences.js';
@@ -173,17 +173,19 @@ function createChoosing(call) {
     let key;
     if (input.printer !== undefined) {
       const found = findPrinter(input.printer, contextOf(state).printers, { configurations: call.user.configurations });
-      const { id, name } = named('printer', input.printer, found);
+      if (!found.item) return notNamed('printer', input.printer, found);
+      const { id, name } = found.item;
       out.matched.printer = found.matched;
       if (state.plate.target?.printer === id) return true;
       key = `p:${id}`;
-      if (!entries.some((e) => entryKey(e) === key)) return refusedAs('printer', input.printer, `${name} cannot be used from PenguinSlicer yet.`);
+      if (!entries.some((e) => entryKey(e) === key)) return refusedAs('printer', input.printer, NOT_IN_USE_YET(name));
     } else {
       const field = printerField(state);
       const types = field.kind === 'types' ? field.rows.map((r) => ({ name: r.label, model: r.label, key: r.key }))
         : entries.filter((e) => e.type).map((e) => ({ name: e.model, model: e.model, key: entryKey(e) }));
       const found = findPrinter(input.printer_type, types, {});
-      ({ key } = named('printer', input.printer_type, found));
+      if (!found.item) return notNamed('printer', input.printer_type, found);
+      ({ key } = found.item);
       out.matched.printer_type = found.matched;
     }
     const { group, plate } = chooseTarget(state, key);
@@ -196,7 +198,7 @@ function createChoosing(call) {
     const keys = rows.map((r) => { const [size, flow] = r.key.split('|'); return { diameter_mm: Number(size), flow, key: r.key }; });
     const fitting = wantedNozzle(keys, input.nozzle);
     const one = fitting.find((n) => n.key === chosen) ?? fitting[0];
-    if (!one) return refusedAs('nozzle', input.nozzle, `The nozzles to choose from are ${rows.map((r) => r.label).join(', ')}.`);
+    if (!one) return refusedAs('nozzle', input.nozzle, NOZZLES_ARE(rows.map((r) => r.label).join(', ')));
     await keepingTrack(async () => store.set(chooseNozzle(store.get(), one.key)));
     return true;
   }
@@ -245,7 +247,7 @@ function createChoosing(call) {
     const entry = settings.entry(name);
     if (!entry) return refusedAs(name, value, NO_SUCH_SETTING(name), more);
     const ofFilament = settings.kindOf(name) === 'filament';
-    if (ofFilament !== filamentsToo) return refusedAs(name, value, ofFilament ? NOT_A_PRINT_SETTING(labelOf(wizard, name)) : `${labelOf(wizard, name)} is not a filament setting.`, more);
+    if (ofFilament !== filamentsToo) return refusedAs(name, value, ofFilament ? NOT_A_PRINT_SETTING(labelOf(wizard, name)) : NOT_A_FILAMENT_SETTING(labelOf(wizard, name)), more);
     if (part && !settings.setPartChange) return refusedAs(name, value, NO_PART_SETTINGS, more);
     if (part && !mayBeAParts(table(), entry)) return refusedAs(name, value, NO_ONE_PART(labelOf(wizard, name)), more);
     const text = written(entry, value);
@@ -281,16 +283,17 @@ function createChoosing(call) {
     for (const name of names) { if (settings.entry(name)) settings.reset(name); else refusedAs(name, null, NO_SUCH_SETTING(name)); }
   }
 
+  const resetOf = (reset) => (reset === 'all' || Array.isArray(reset) ? reset : [reset]);
   const given = ['infill', 'walls', 'supports', 'adhesion'];
   async function changes() {
-    if (input.reset !== undefined) await keepingTrack(async () => resetPlate(input.reset));
+    if (input.reset !== undefined) await keepingTrack(async () => resetPlate(resetOf(input.reset)));
     if (input.filament_settings || input.as_designed !== undefined) await readFilamentValues(wizard);
     quick(null, input);
     for (const [name, value] of Object.entries(input.settings ?? {})) set(null, name, value);
     for (const [name, value] of Object.entries(input.filament_settings ?? {})) set(null, name, value, { filamentsToo: true });
     asDesigned();
     for (const { key, one } of (input.for_parts ?? []).map((p) => ({ key: partNamed(wizard, p.part), one: p }))) {
-      if (one.reset !== undefined && settings.resetPart) await keepingTrack(async () => settings.resetPart(key, one.reset));
+      if (one.reset !== undefined && settings.resetPart) await keepingTrack(async () => settings.resetPart(key, resetOf(one.reset)));
       quick(key, one);
       for (const [name, value] of Object.entries(one.settings ?? {})) set(key, name, value);
     }
@@ -308,7 +311,7 @@ function createChoosing(call) {
         for (const s of a.filament_settings) set(null, s.name, s.value, { filamentsToo: true });
       }
     }
-    const keys = wanted === 'all' ? [...new Set(asks.flatMap((a) => a.parts.map((p) => p.part)))] : wanted.map((p) => partNamed(wizard, p));
+    const keys = wanted === 'all' ? [...new Set(asks.flatMap((a) => a.parts.map((p) => p.part)))]   : [wanted].flat().map((p) => partNamed(wizard, p));
     for (const key of keys) {
       const asked = asks.flatMap((a) => a.parts).filter((p) => p.part === key).flatMap((p) => p.settings);
       if (!asked.length && wanted !== 'all') refusedAs('as_designed', null, NOTHING_ASKED(parts.rows().find((r) => r.key === key).name), { part: key });
@@ -323,7 +326,7 @@ function createChoosing(call) {
 
   async function run() {
     // names of parts are matched first: one that fits none refuses the whole call and changes nothing
-    for (const p of [...(input.for_parts ?? []).map((f) => f.part), ...(Array.isArray(input.as_designed) ? input.as_designed : [])]) partNamed(wizard, p);
+    for (const p of [...(input.for_parts ?? []).map((f) => f.part), ...(input.as_designed === undefined || input.as_designed === 'all' ? [] : [input.as_designed].flat())]) partNamed(wizard, p);
     await settled();
     if ((input.printer !== undefined || input.printer_type !== undefined) && !await printer()) {
       notTried(['nozzle', 'filament', 'profile', 'build_plate', ...CHANGES]);
