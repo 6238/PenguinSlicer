@@ -1631,6 +1631,53 @@ test('another printer type keeps every instance where it was measured from the p
   assert.equal(page.layout.model().figures, '256 × 256 mm, up to 250 mm tall, 5 mm apart');
 });
 
+// The same printer as the table gives it, with the corner of its plate it keeps clear.
+const CORNER = { ...SMALL, keep_clear: [[0, 0], [18, 0], [18, 28], [0, 28]] };
+
+test('an instance near the corner the printer keeps clear is named with Arrange as its button, which takes it off', async () => {
+  const page = await openPage();
+  page.store.set({ printer: CORNER });
+  await addParts(page, [['Spacer.stl', contractPart('spacer.stl')]]);
+  await enterLayout(page);
+  await moveTo(page, inst(page, 0).id, 30, 25);
+  const [problem] = page.layout.model().problems;
+  assert.equal(problem.what, 'Spacer #1 is too close to the plate\'s front left corner, which must stay empty on this printer.');
+  assert.equal(problem.todo, 'Drag it away, or press Arrange.');
+  assert.equal(problem.action.label, 'Arrange');
+  await problem.action.run();
+  await settleAll(page);
+  assert.deepEqual(page.layout.model().problems, []);
+});
+
+test('a part that reaches the corner wherever it lies is turned on arrival; turned back, Turn it to fit turns it', async () => {
+  const page = await openPage();
+  page.store.set({ printer: CORNER });
+  await addParts(page, [['Lid.stl', boxPart('lid', [240, 225, 5])]]);
+  await enterLayout(page);
+  assert.equal(inst(page, 0).angle, 90);
+  assert.deepEqual(page.layout.model().problems, []);
+  page.layout.place([{ id: inst(page, 0).id, x: 128, y: 128, angle: 0 }]);
+  await page.layout.endDrag();
+  await settleAll(page);
+  const [problem] = page.layout.model().problems;
+  assert.equal(problem.what, 'Lid #1 does not fit as it is turned: the plate\'s front left corner must stay empty on this printer.');
+  assert.equal(problem.todo, 'Press Turn it to fit to turn it and arrange the plate again.');
+  assert.equal(problem.action.label, 'Turn it to fit');
+  await problem.action.run();
+  await settleAll(page);
+  assert.equal(inst(page, 0).angle, 90);
+  assert.deepEqual(page.layout.model().problems, []);
+});
+
+test('a part no turn keeps off the corner says to lay it another way, with no button, and Arrange does not count it', async () => {
+  const page = await openPage();
+  page.store.set({ printer: CORNER });
+  await addParts(page, [['Lid.stl', boxPart('lid', [245, 245, 5])]]);
+  await enterLayout(page);
+  const { problems } = page.layout.model();
+  assert.deepEqual(problems.map(({ todo, action }) => [todo, action]), [['Lay it down another way.', null]]);
+});
+
 // What a listener of the layout last read, as the Layout step draws: only when it is told.
 function lastTold(page) {
   const told = { figures: null };

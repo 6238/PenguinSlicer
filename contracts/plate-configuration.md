@@ -446,7 +446,8 @@ its first layer 20 by 30 mm (20 triangles).
 ```
 
 `plate_configuration` is a whole phase 2 plate configuration over the default set of
-profiles (a Bambu Lab H2S, x from 0 to 340 mm, y from 0 to 320 mm, 340 mm tall), so that
+profiles (a Bambu Lab H2S, x from 0 to 340 mm, y from 0 to 320 mm, 340 mm tall), or over the
+profiles it names, so that
 the slice service can take it as it is once its parts are uploaded. `expected` is either
 `{"accepted": true}` or the error report's `code` with the `instance` and, for a rule about
 two instances, the `other_instance` its `where` names (for the first problem, in the order of
@@ -458,6 +459,7 @@ rule's figure:
 | Rule | Passes | Fails |
 |---|---|---|
 | The 3 mm margin | A bracket whose footprint is 3.01 mm inside the printable area's edge | The same at 2.99 mm |
+| The area a printer keeps clear | On a Bambu Lab P1S, a spacer 3.01 mm from the corner it keeps clear, diagonally out from that corner's own corner | The same at 2.99 mm |
 | The printable height | `post-340.stl` standing up | `post-341.stl` standing up; the same post laid down passes, which a third plate shows |
 | The printable height on a raft | `post-338.stl` standing on a raft that lifts it 1.50 mm, to exactly 340 mm | The same on a raft that lifts it 1.51 mm |
 | 5 mm apart, supports off | Two brackets 5.01 mm apart | 4.99 mm apart |
@@ -474,8 +476,8 @@ The verdicts follow [The spacing rule: shadows](#the-spacing-rule-shadows): each
 of nested parts or of the ring would fail if the footprints were measured, since they overlap;
 the failing overhang plate would pass if the first layers were.
 
-**The files.** Twenty-five plates, run by both components. Seventeen are of parts standing
-apart: `margin-pass.json`, `margin-fail.json`,
+**The files.** Twenty-seven plates, run by both components. Nineteen are of parts standing
+apart: `margin-pass.json`, `margin-fail.json`, `keep-clear-pass.json`, `keep-clear-fail.json`,
 `height-pass.json`, `height-fail.json`, `height-laid-down-pass.json` (`post-341.stl` with
 `orientation` `+x` at `angle` 30), `height-raft-pass.json`, `height-raft-fail.json`,
 `spacing-pass.json`, `spacing-fail.json`, `spacing-raft-pass.json`, `spacing-raft-fail.json`,
@@ -487,7 +489,9 @@ which pass only when the spacing is measured on shadows: `nested-pass.json`,
 `ring-pass.json`, `ring-fail.json`, `overhang-pass.json` and `overhang-fail.json`, whose
 instances are `Corner #1` and `Corner #2`, `Ring #1` and `Spacer #1`, and `Ledge #1` and
 `Ledge #2`, all at `orientation` `+z`. Each names no `printer`,
-`filament` or `process`, so it is over the default set, and its `overrides` holds only
+`filament` or `process`, so it is over the default set, but for the two `keep-clear` plates,
+which name a P1S (x and y from 0 to 256 mm, its `keep_clear` the corner from 0 to 18 mm in x
+and 0 to 28 mm in y) with profiles that fit it; and its `overrides` holds only
 `enable_support`, `"0"` or `"1"`, so that whether supports are on never depends on the process
 profile; the raft plates add `raft_layers` `"3"`, and the height ones of them every other value
 the raft lift is worked out from, so that it depends on the profile in nothing but the 0.6 mm
@@ -502,7 +506,7 @@ not its own inverse on the bracket's footprint, so a check that turns by the tra
 matrix, or applies the `angle` before the rotation, gets another answer on one of the two
 plates. The slice service's
 [details](../slice/README-details.md#shared-plates-for-the-placement-checks) say how its
-seventeen plates are written and tested.
+nineteen plates are written and tested.
 
 **Agreement.** On every plate of the set both checks give exactly the expected answer. The
 slice service decides each rule with a tolerance of 1e-6 mm, and a spacing within the
@@ -511,14 +515,15 @@ distance 0.01 mm from its figure, so a check that computes in single precision, 
 drawing may, still agrees. Closer to a figure than that the two checks may differ, and the
 slice service's answer is the one that holds.
 
-**Who writes it.** The seventeen plates of parts standing apart and the posts are written by
+**Who writes it.** The nineteen plates of parts standing apart and the posts are written by
 the slice service's `slice/scripts/make_placement_parts.py`
 ([the slice service's details](../slice/README-details.md#shared-plates-for-the-placement-checks)).
 The eight plates of nested parts and their three parts are written by
 `contracts/scripts/make_nesting_plates.py`, which needs only Python 3 and computes every
 distance from this contract's definitions with geometry of its own, never a component's code.
 Run with `--check`, it compares its files with its output byte for byte and measures every
-plate of the folder, the seventeen included, on shadows: each must give its `expected`, its
+plate of the folder accepted or refused for the spacing on shadows, the slice service's
+included: each must give its `expected`, its
 deciding spacing 0.01 mm from the figure. Each component's suite runs every plate of the
 folder.
 
@@ -719,7 +724,10 @@ is shown:
    every direction (`slice.part_too_small`), a surface that encloses something
    (`slice.part_no_volume`), and able to stand on the chosen printer's plate in some
    orientation (`slice.part_too_large`);
-5. the placement: every footprint inside the margin (`slice.placement_off_plate`), no
+5. the placement: every footprint inside the margin, and, on a printer that keeps an area of
+   its plate clear, at least the margin from that area (`keep_clear` in
+   [the table of settings](settings-table.md), from the printer profile's `bed_exclude_area`:
+   Orca refuses a plate with a part on it) (`slice.placement_off_plate`), no
    instance too tall, on its raft when the plate has one (`slice.placement_too_tall`), no two
    instances' shadows closer than `SPACING_MM`, `SPACING_RAFT_MM` with a raft or
    `SPACING_SUPPORTS_MM` when supports are on (`slice.placement_too_close`, whose report names both instances; [The spacing rule: shadows](#the-spacing-rule-shadows)).

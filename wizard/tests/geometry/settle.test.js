@@ -69,6 +69,27 @@ test('a part too long at every turn does not fit', () => {
   assert.deepEqual(turnToFit(long, points, plain()), { fits: false, angle: 0 });
 });
 
+// A printer that keeps the front left corner of its plate clear, and parts nearly as large as it.
+const P1S = plateOf({ min: [0, 0], max: [256, 256], height: 250, keep_clear: [[0, 0], [18, 0], [18, 28], [0, 28]] }, false);
+const large = (x, y) => ({ big: geometryOf(box(x, y, 5)) });
+const big = { ref: 'big', orientation: '+z', angle: 0, x: 128, y: 128 };
+
+test('the corner a printer keeps clear counts in whether an instance fits, and at which turn', () => {
+  // 240 mm by 225 mm reaches the corner wherever it lies; a quarter turn, 225 mm wide, does not
+  assert.deepEqual(turnToFit(big, pointsOf(large(240, 225)), P1S), { fits: true, angle: 90 });
+  assert.deepEqual(turnToFit(big, pointsOf(large(240, 222)), P1S), { fits: true, angle: 0 });
+  assert.deepEqual(turnToFit(big, pointsOf(large(240, 240)), P1S), { fits: false, angle: 0 });
+});
+
+test('the nearest free spot is off the corner a printer keeps clear, and an instance on it is settled there', () => {
+  const pc = plate([block(23, 23)]);
+  const outcome = settleInstance(pc, parts, P1S, 0);
+  assert.equal(outcome.how, 'moved');
+  assert.deepEqual(checkPlate(plate([outcome.instance]), parts, P1S), []);
+  // out to the right, 18 mm, or back, 28 mm, or across the corner's own corner: the shortest way
+  assert.ok(Math.hypot(outcome.instance.x - 23, outcome.instance.y - 23) < 19.5);
+});
+
 test('settling an instance that still fits where it stood changes nothing', () => {
   const pc = plate([block(100, 100), block(200, 200)]);
   const outcome = settleInstance(pc, parts, plain(), 1);

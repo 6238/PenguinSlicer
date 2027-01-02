@@ -23,7 +23,8 @@
 //   forget   {key}
 // `geometry` maps each part key of the plate configuration to the key it was read under;
 // `printer` is the printable area ({min, max, height}, the height less what a raft lifts the
-// instances), `supports` whether supports are on and `raft` whether the plate has a raft.
+// instances, and keep_clear, the corners of the area the printer keeps clear, where it has one),
+// `supports` whether supports are on and `raft` whether the plate has a raft.
 import { arrangePlate, settleInstance, turnToFit } from './arrange.js';
 import { coarseCopy } from './coarse.js';
 import { GeometryError, LAYOUT_FAILED, errorReport } from './errors.js';

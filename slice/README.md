@@ -316,6 +316,7 @@ The placement rules, with what each protects:
 | Rule | Figure | What it protects |
 |---|---|---|
 | Every instance's footprint stays inside the printable area, less a margin | 3 mm margin | A print that starts at the very edge of the plate |
+| On a printer that keeps a corner of its plate clear, every footprint stays away from that corner | 3 mm from the corner, which is 18 mm wide and 28 mm deep, at the front left, on the Bambu Lab P1P, P1S, X1, X1 Carbon and X1E. No other printer in the catalog has one | Orca's refusal of a plate with a part there |
 | No instance is taller than the printer prints | The printer profile's height, 340 mm on every printer in the catalog as built, less what a raft lifts the instance (1.34 mm with the built-in default's Structural) | A print that cannot finish. Orca refuses such a plate without a reason the slice service can read |
 | Two instances' shadows keep apart, with supports off | 5 mm | Orca's refusal of instances whose paths meet. Every pair of real parts tried sliced 1 mm apart side by side, and every nested plate tried sliced down to 1 mm between real parts, so 5 mm keeps 4 mm to spare |
 | The same with supports off and a raft | 8 mm | Rafts that meet, which Orca refuses: a raft reaches 3.5 mm past its instance on every side. With each printer type and nozzle tried, 7 mm sliced; 5 mm and, on a 0.2 mm nozzle, 6 mm were refused |
@@ -406,7 +407,7 @@ some just failing it, kept with the contracts and run by both components' tests.
 to a rule or a figure in either component then fails the other's tests until both agree
 ([the wizard's guide](../wizard/README.md#the-placement-rules-and-what-each-problem-says)).
 
-The set has twenty-five plates. For the margin and the three spacings, and for an instance turned
+The set has twenty-seven plates. For the margin, the corner a printer keeps clear and the three spacings, and for an instance turned
 at an angle and one laid on a slanted face, one plate is a hundredth of a millimetre inside
 the rule and one a hundredth outside it. For the height, a post exactly as tall as the
 printer prints passes, a post one millimetre taller fails, and the same taller post laid on
