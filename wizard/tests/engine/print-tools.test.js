@@ -5,12 +5,13 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { inputFault } from '../../engine/inputs.js';
 import { placeFacts } from '../../engine/printer-facts.js';
 import { tools as printing } from '../../engine/tools/printing.js';
 import { tools as printersTools } from '../../engine/tools/printers.js';
 import { catalogPrinter } from '../../src/configuration.js';
 import { checkPlate, plateOf } from '../../src/geometry/placement.js';
-import { choosingExample, example, printersExample, settingsTable2, steps } from '../fakes/front_server.js';
+import { builtInDefaultAnswer, choosingExample, example, printersExample, settingsTable2, steps } from '../fakes/front_server.js';
 import { ALEX, addBox, createBench, tool } from './bench.js';
 
 const [ONLY_ME, POPCORN] = ALEX.configurations;
@@ -64,6 +65,8 @@ function setUp() {
   const ask = async (name, input, how = {}) => {
     const done = await bench.call(name, { input, ...how });
     assert.notEqual(done.error?.code, 'claude.unexpected', done.error?.detail);
+    const schema = [...printersTools, ...printing].find((t) => t.name === name)?.outputSchema;
+    if (schema && done.structured) assert.equal(inputFault(schema, done.structured), null, name);
     return done.error ?? done.structured;
   };
   return {
@@ -117,6 +120,20 @@ test('a printer that cannot be reached comes with the wizard\'s steps and the ti
   assert.equal(Date.parse(answer.printers[0].heard_at), Math.floor(bench.clock.now() / 1000) * 1000 - 720_000);
   assert.ok(answer.lines.length > 1);
   assert.equal(answer.lines[0].kind, 'problem');
+});
+
+test('an answer that would be too long is cut, and says where the rest is', async () => {
+  const { ask, front } = setUp();
+  const own = builtInDefaultAnswer(POPCORN.name);
+  const [petg] = own.configuration.filaments.filter((f) => f.name === 'PETG');
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ ...petg, id: `many${i}`, name: `PETG ${i}` }));
+  for (const [n, named] of [[60, { printer: SHOP }], [600, {}]]) {
+    front.configurationBodies[POPCORN.id] = { ...own, configuration: { ...own.configuration, filaments: many(n) } };
+    const answer = await ask('see_printers', named);
+    assert.ok(JSON.stringify(answer).length < 30_000);
+    assert.equal(answer.more.tool, 'see_filaments');
+    assert.equal(answer.printers.length, n === 60 ? 1 : 3);
+  }
 });
 
 // A box of the size given, its middle at (x, y).

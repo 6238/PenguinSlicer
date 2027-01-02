@@ -20,7 +20,7 @@ import { changeOutcome } from '../../src/send-choice.js';
 import { sendLinesOf } from '../../src/send-lines.js';
 import { createSending } from '../../src/sending.js';
 import {
-  CANNOT_TAKE_A_PRINT, CHOOSE_A_PRINTER, NOT_FOR_A_PRINTER, PRINTING_ALREADY, PRINT_ENDED_ALREADY, SEND_CANCELLED, SEND_CANCEL_ASKED, STOP_ASKED,
+  CANNOT_TAKE_A_PRINT, CHANGE_THEN_SLICE, CHOOSE_A_PRINTER, NOT_FOR_A_PRINTER, PRINTING_ALREADY, PRINT_ENDED_ALREADY, SEND_CANCELLED, SEND_CANCEL_ASKED, STOP_ASKED,
   cannotPrintNow, notSliced, printNotFollowed, printNotThere, slicedAgain,
 } from '../../src/sentences/print-tool-sentences.js';
 import { EXTERNAL_SPOOL } from '../../src/printer-sentences.js';
@@ -144,7 +144,7 @@ function refusalOf(step) {
   const { model, printer } = step;
   if (canPrint(step)) return null;
   const change = changesOf(step);
-  if (change) return cannotPrintNow(change.what, change.todo);
+  if (change) return cannotPrintNow(change.what, change.todo ?? CHANGE_THEN_SLICE(printer?.name));
   if (!printer) return cannotPrintNow(NOT_FOR_A_PRINTER, CHOOSE_A_PRINTER);
   const verdict = forPlateOf(printer)?.refusal;
   if (model.view.kind === 'nozzle' && verdict) return verdict;

@@ -27,6 +27,7 @@ export const cannotPrintNow = (what, todo) => report(CANNOT_PRINT_NOW, what, tod
 export const CANNOT_TAKE_A_PRINT = (printer) => `${printer} cannot take a print now.`;
 export const NO_PRINTERS_YET = 'No printer is added to PenguinSlicer yet.';
 export const NOT_FOR_A_PRINTER = 'These parts are sliced for a printer type, not for one of your printers.';
+export const CHANGE_THEN_SLICE = (printer) => `Set the parts up for ${printer ?? 'the printer'} and slice them again, then start the print.`;
 export const CHOOSE_A_PRINTER = 'Choose the printer to print on.';
 export const STOP_ASKED = (printer) => `PenguinSlicer asked ${printer} to stop this print. The printer has not said yet that it stopped.`;
 export const SEND_CANCELLED = 'The print is cancelled. It had not started.';

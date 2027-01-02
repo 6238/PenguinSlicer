@@ -13,19 +13,24 @@ const ANSWER_MAX = 28_000;
 const text = { type: 'string' };
 const sizeOf = (value) => JSON.stringify(value).length;
 
-// The answer held to ANSWER_MAX: first the profiles' changed settings go, then the profiles of the last
-// filaments, each time with a line of `more`.
+// The answer held to ANSWER_MAX, with `more` naming what gives the rest: first the profiles' changed
+// settings go, then the profiles of the last filaments, then the last filaments of the longest list.
 function held(structured) {
-  const all = structured.printers.flatMap((p) => p.filaments);
-  const profiles = all.flatMap((f) => f.profiles ?? []);
-  const more = (tool, args) => { structured.more = { tool, arguments: args }; };
-  if (sizeOf(structured) > ANSWER_MAX && profiles.length) {
-    for (const p of profiles) delete p.changed_settings;
-    more('see_filaments', { configuration: structured.printers[0].configuration });
-  }
-  for (const f of all.filter((x) => x.profiles).reverse()) {
-    if (sizeOf(structured) <= ANSWER_MAX) break;
+  const lists = structured.printers.map((p) => p.filaments);
+  const withProfiles = lists.flat().filter((f) => f.profiles);
+  let over = sizeOf(structured) - ANSWER_MAX;
+  if (over <= 0) return structured;
+  structured.more = { tool: 'see_filaments', arguments: { configuration: structured.printers[0].configuration } };
+  for (const f of withProfiles) for (const p of f.profiles) delete p.changed_settings;
+  over = sizeOf(structured) - ANSWER_MAX;
+  for (const f of withProfiles.reverse()) {
+    if (over <= 0) break;
+    over -= sizeOf(f.profiles);
     delete f.profiles;
+  }
+  while (over > 0 && lists.some((l) => l.length)) {
+    const longest = lists.reduce((a, b) => (b.length > a.length ? b : a));
+    over -= sizeOf(longest.pop());
   }
   return structured;
 }
