@@ -88,7 +88,7 @@ The one answer to a call. Nothing more is said of the call after it.
 | `structured` | The result, which fits the tool's `outputSchema`; `null` with `error` |
 | `pictures` | One object for each picture, whose bytes are in the bodies: `{mime_type}`, or `{format}` for a printer's own camera picture (`h264` or `jpeg`, [A camera picture](wizard-front-server.md#a-camera-picture)), which the front server makes into an ordinary picture |
 | `plate` | `{document, new_parts}`, only when the call changed the plate. `new_parts` is `[{sha256, units}]`, the parts whose bytes the front server does not have yet |
-| `wait` | `{for, id, seen}`: the state may move on by itself. `for` is `slice` or `print`, `id` the slice's or the print's id, `seen` its state as this answer has it. The front server may run the same tool again once that state has changed |
+| `wait` | `{for, id, seen}`: the state may move on by itself. `for` is `slice` or `print`, `id` the slice's or the print's id, `seen` its state as this answer has it. The front server waits until the slice has ended or the print has news, then asks for the answer: of a slice with `see_slice`, also where `slice_plate` began it, so that one that failed meanwhile is told and not submitted again; of a print with the same tool |
 | `error` | `{code, message, remedy, retryable, fix?, found?}`: the tool refused, and the plate is as it was. An [error report](error-report.md) without its `detail`. `fix` is `{tool, arguments}`, the call that puts it right; `found` is what there is to choose from |
 
 A fault of the engine's own is the `error` `{code: "claude.unexpected", detail}`. The front server

@@ -8,7 +8,6 @@
 import { buildPlateOf } from '../../src/build-plate.js';
 import { configurationComing } from '../../src/configurations.js';
 import { faultLine, hintLine } from '../../src/last-ending.js';
-import { whyNotLeave } from '../../src/panel/panel.js';
 import { WARNING_ANSWER, warningParts } from '../../src/pause-warning.js';
 import { chosenOf } from '../../src/printer.js';
 import { sliceKey } from '../../src/printer-choice.js';
@@ -25,9 +24,10 @@ import {
 } from '../../src/sentences/print-tool-sentences.js';
 import { EXTERNAL_SPOOL } from '../../src/printer-sentences.js';
 import { BUILD_PLATE_NAMES } from '../../src/sentences/profile-words-sentences.js';
-import { badInput, chooseSource, noSuchName } from '../../src/sentences/tool-sentences.js';
+import { badInput, chooseSource, noSuchName, personAnswersWarning } from '../../src/sentences/tool-sentences.js';
 import { createStore } from '../../src/state.js';
-import { ENDING_PROPERTIES, SOURCE_PROPERTIES, caseLines, endingFacts, endingLines, heardAt, printIdOf, sourceFacts } from '../printer-facts.js';
+import { whyNotLeave } from '../../src/why-not-leave.js';
+import { ENDING_PROPERTIES, SOURCE_PROPERTIES, caseLines, endingFacts, endingLines, heardAt, printIdOf, sourceFacts, tellPersonLines } from '../printer-facts.js';
 import { inputOf, isoOf, named, orNull, outputOf, readPrinters, refuse } from '../profile-facts.js';
 import { findNamed } from '../words.js';
 
@@ -298,6 +298,8 @@ async function findPrint(call, id) {
   return refuse(refused);
 }
 
+// The one answer to a warning that Claude gives. Going on in spite of one is a person's to choose.
+const CLAUDES_ANSWER = 'try_again';
 const WARNING_STATE = { busy: null, limited: false, refusal: null };
 
 function warningFacts(current) {
@@ -307,7 +309,7 @@ function warningFacts(current) {
   return {
     warning: {
       id: w.id, printer_words: faultLine(current.printer_fault), risk: w.risk ?? null, what_to_do: parts.todo, same_again: w.again === true,
-      answers: parts.buttons.map(({ answer, question }) => ({ answer, question })),
+      answers: parts.buttons.map(({ answer, question }) => ({ answer, question, by: answer === CLAUDES_ANSWER ? 'claude' : 'person' })),
     },
     lines: [...parts.lines.map(note), ...(parts.note ? [caution(joined(parts.note.what, parts.note.todo))] : [])],
   };
@@ -327,7 +329,7 @@ function going(call, { printer, report, answeredAt }) {
     stage: report?.printer_stage_label ?? report?.stage_label ?? stateIcon(printer, { now: call.now, answeredAt, offsetMin: call.offsetMin }).text,
     layer: c.layer ?? null, total_layers: c.total_layers ?? null, percent: c.percent ?? null, remaining_min: c.remaining_min ?? null,
     expected_finish: left === null ? null : isoOf(left, call.offsetAt(left)), heard_at: heard === null ? null : isoOf(heard, call.offsetAt(heard)),
-    needs_person, warning, ending: null, lines: [...fault.map(problem), ...lines, ...caseLines(call, printer, answeredAt)],
+    needs_person, warning, ending: null, lines: [...tellPersonLines(printer), ...fault.map(problem), ...lines, ...caseLines(call, printer, answeredAt)],
   };
 }
 
@@ -399,8 +401,14 @@ async function printOn(call) {
 
 async function answerWarning(call) {
   const { input, wizard } = call;
+  if (input.answer === 'ignore') refuse(personAnswersWarning());
+  if (input.answer !== CLAUDES_ANSWER) refuse(badInput('answer', `must be ${CLAUDES_ANSWER}`));
   const { printer, ended } = await printOn(call);
   if (ended) refuse(printNotThere(printer.name), { fix: { tool: 'see_print', arguments: { printer: printer.id } } });
+  // (for a warning without it, as of a print that looks as if it is failing, the relay would send the
+  // printer's own command to go on)
+  const warning = printer.current.pause_warning;
+  if (warning?.id === input.warning && !list(warning.answers).includes(CLAUDES_ANSWER)) refuse(personAnswersWarning());
   const got = await wizard.api.post(WARNING_ANSWER, {
     json: { print: printer.current.print, warning: input.warning, answer: input.answer }, group: printer.configuration,
   });
@@ -467,7 +475,7 @@ const printerOut = { type: ['object', 'null'], properties: { id: text, name: tex
 const buildPlateOut = { type: ['object', 'null'], properties: { id: text, name: text }, description: 'The build plate the parts are sliced for. null when the printer has no such choice.' };
 const report = { type: ['object', 'null'], properties: { code: text, message: text, remedy: text } };
 const PRINT_STATES = 'sending, starting, preparing, printing, waiting_for_person, or how it ended. A printer that cannot be reached has its own state, and heard_at says since when.';
-const WARNING_ANSWERS = { type: 'string', enum: ['try_again', 'ignore'] };
+const WARNING_ANSWERS = { type: 'string', maxLength: 40, description: 'try_again is the only answer this tool gives.' };
 
 export const tools = [{
   name: 'see_print_choices', title: 'See print choices',
@@ -524,8 +532,8 @@ export const tools = [{
   run: seePrint,
 }, {
   name: 'answer_printer_warning', title: 'Answer a printer\'s warning',
-  description: 'Answers the warning that a paused print waits on. try_again lets the printer check again, and ignore goes on without the check. The printer may start to move at once. '
-    + 'see_print gives the warning, what can go wrong, the answers it takes and the question for a person before each.',
+  description: 'Lets the printer check again after the warning that a paused print waits on. try_again is the only answer: a person alone can choose Ignore and continue, in PenguinSlicer or on the printer\'s screen. The printer may start to move at once. '
+    + 'see_print gives the warning, what can go wrong, its answers, who can give each, and the question for a person before each. A warning that offers no try_again is refused.',
   readOnly: false, destructive: true, idempotent: false, needsPlate: false,
   inputSchema: inputOf({ printer, print, warning: { ...id, description: 'The id of the warning.' }, answer: WARNING_ANSWERS }, ['printer', 'print', 'warning', 'answer']),
   outputSchema: outputOf({ outcome: { type: 'string', enum: ['asked'] } }, ['outcome']),

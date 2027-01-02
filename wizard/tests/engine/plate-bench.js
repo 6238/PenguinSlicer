@@ -1,8 +1,5 @@
 // What the tests of the plate tools share: a bench whose front server gives the table of settings with
-// `for_one_part`, as the slice service will, and a stand-in for the settings of one part on the page's
-// settings (`partValue`, `setPartQuick`, `setPartChange`, `resetPart`, `partChanges`), held here beside
-// the plate, for as long as the page's own settings.js has none.
-import { QUICK } from '../../src/settings.js';
+// `for_one_part`, as the slice service does.
 import { steps, settingsTable2 } from '../fakes/front_server.js';
 import { ALEX, createBench } from './bench.js';
 import { tableOfSettings } from './design-files.js';
@@ -17,24 +14,6 @@ function table() {
 export const SHOP_H2S = 'p2179899153f1b1a3';
 export const boxOf = (name, size) => ({ name: `${name}.stl`, bytes: new Uint8Array(boxFile(name, size)) });
 
-function standIn(wizard, kept) {
-  const { settings, parts } = wizard;
-  if (!settings || settings.setPartChange) return;
-  const of = (part) => kept.get(part) ?? kept.set(part, new Map()).get(part);
-  const clearing = (name) => {
-    const own = settings[name];
-    settings[name] = (...given) => { kept.clear(); return own(...given); };
-  };
-  ['chooseFilament', 'chooseProfile'].forEach(clearing);
-  Object.assign(settings, {
-    partChanges: (part) => (parts.rows().some((r) => r.key === part) ? [...of(part)].map(([name, value]) => ({ name, value })) : []),
-    partValue: (part, name) => of(part).get(name) ?? settings.value(name),
-    setPartChange: (part, name, value) => { of(part).set(name, value); return { ok: true, value }; },
-    setPartQuick: (part, id, value) => { of(part).set(QUICK.find((q) => q.id === id).name, value); },
-    resetPart: (part, names) => { if (names === 'all') kept.delete(part); else for (const name of names) of(part).delete(name); },
-  });
-}
-
 // A picture takes half a second of a processor to draw, and pictures.test.js holds them: here one is
 // its place in the answer alone, but on a bench with `drawn`.
 const blank = async () => ({ data: new Uint8Array(1), mimeType: 'image/png' });
@@ -42,10 +21,8 @@ const NOT_DRAWN = { plate: blank, faces: blank, layer: blank };
 
 // plateBench(tools): `ask(name, input, {files})` gives a tool's answer on the plate `bench.plateId`, with
 // `pictures` beside it; make() begins the plate.
-export function plateBench(tools, { partSettings = true, drawn = false } = {}) {
-  const kept = new Map();
+export function plateBench(tools, { drawn = false } = {}) {
   const bench = createBench(tools.map((t) => ({ ...t, run: (call) => {
-    if (partSettings) standIn(call.wizard, kept);
     return t.run(drawn ? call : { ...call, pictures: NOT_DRAWN });
   } })));
   const front = bench.front(ALEX);

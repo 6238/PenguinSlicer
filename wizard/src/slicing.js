@@ -531,13 +531,13 @@ export function createSlicing({
     }
   }
 
-  // The page decides to slice: a new submission value, the card from its start.
-  async function slice({ restarted = false } = {}) {
+  // The page decides to slice: a new submission value, the card from its start. `submissionId` is given
+  // only by the plate engine, for a slice the slice service lost: the same submission once more.
+  async function slice({ restarted = false, submissionId = newId() } = {}) {
     run += 1;
     const mine = run;
     stopFollowing();
     endWaits();
-    const submissionId = newId();
     // (nor is it sent with the filament and profile of the configuration before, should that of
     // another printer chosen not have come)
     const built = configurationComing(store.get()) ? { configuration: null, problem: 'the configuration of the printer chosen has not come' } : make(submissionId);
@@ -908,7 +908,7 @@ export function createSlicing({
       });
     },
     enter,
-    sliceAgain: () => slice(),
+    sliceAgain: ({ submissionId } = {}) => slice({ submissionId }),
     // The sliced file's details answered later (Download asks them first): the moment of expiry
     // counted afresh from their arrival.
     takeDetails,

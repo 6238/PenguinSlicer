@@ -102,13 +102,13 @@ Notes:
 - **`answer_printer_warning` never passes a warning over.** `try_again` is its only answer. `ignore` is
   refused by the tool before any request is made, with the code `claude.person_answers_warning`: "Only a
   person can choose Ignore and continue, in PenguinSlicer or on the printer's screen. Tell the person about
-  the warning and ask them to look at the printer." A warning that
+  the warning and ask them to check the printer." A warning that
   offers no `try_again` (a print that looks as if it is failing) is refused the same way; the relay sends
   the printer's own command to go on for that one, so `try_again` must not reach it from Claude. The front
   server refuses `ignore` from a request made for Claude as well (unit 8), so that no fault of a tool can send
   it. In `see_print`, each of `answers` says who can give it: `by` is `claude` or `person`, and while a
   warning waits `see_print` and `see_printers` carry the line `tell_person`: "The printer has stopped and waits
-  on a warning. Tell the person now: give the printer's words and the risk, and ask them to go and look at
+  on a warning. Tell the person now: give the printer's words and the risk, and ask them to go and check
   the printer. Only a person can choose Ignore and continue, in PenguinSlicer or on the printer's screen." A
   pause that is no warning of the lists, where `needs_person` is true, carries the same line without its last
   sentence. Tests:

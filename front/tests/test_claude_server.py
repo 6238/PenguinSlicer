@@ -16,8 +16,8 @@ from test_stopping import running_server
 
 def test_a_call_is_answered_and_a_stop_answers_what_waits_and_ends_the_engine(tmp_path, monkeypatch):
     monkeypatch.setattr(app_module, "ENGINE_MAIN", Path(__file__).with_name("engine_standin.py"))
-    # The slice waited for has not moved on, whatever the clock does.
-    monkeypatch.setattr(claude_calls.Calls, "_slice_moved", lambda *_args: False)
+    # The slice waited for has not ended, whatever the clock does.
+    monkeypatch.setattr(claude_calls.Calls, "_slice_ended", lambda *_args: False)
     # and a call is held for it without end, so that what ends the hold is what the test does
     monkeypatch.setattr(claude_calls, "HOLD_S", 1e9)
     clock = FakeClock()

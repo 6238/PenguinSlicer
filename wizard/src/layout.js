@@ -1126,6 +1126,9 @@ export function createLayout({ geometry, storage, store, parts, panel }) {
       return i ? patchesOf(i.part).catch((err) => { if (err.superseded) return []; throw err; }) : Promise.resolve([]);
     },
     plateAngle: (id) => { const i = byId(id); return i ? plateAngle(i) : 0; },
+    // The last check's answer, with its amounts: {problems, bounds}, in the order of the model's
+    // instances, as geometry/placement.js gives them (the plate engine's, which says them as figures).
+    checked: () => ({ problems: checked.problems, bounds: checked.bounds }),
     // Resolves once nothing is being joined, checked, laid or arranged: for the tests, an event.
     async idle() { while (work.size) await Promise.allSettled([...work]); },
   };

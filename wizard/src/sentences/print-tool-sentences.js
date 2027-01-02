@@ -32,6 +32,9 @@ export const CHOOSE_A_PRINTER = 'Choose the printer to print on.';
 export const STOP_ASKED = (printer) => `PenguinSlicer asked ${printer} to stop this print. The printer has not said yet that it stopped.`;
 export const SEND_CANCELLED = 'The print is cancelled. It had not started.';
 export const SEND_CANCEL_ASKED = 'The print is being cancelled. It has not started.';
+// What Claude is to do while a printer waits for a person: on a warning, and on any other pause.
+export const TELL_PERSON_PAUSE = 'The printer has stopped and waits for a person. Tell the person now: give the printer\'s words and the risk, and ask them to go and check the printer.';
+export const TELL_PERSON_WARNING = 'The printer has stopped and waits on a warning. Tell the person now: give the printer\'s words and the risk, and ask them to go and check the printer. Only a person can choose Ignore and continue, in PenguinSlicer or on the printer\'s screen.';
 export const PRINT_ENDED_ALREADY = 'This print had ended already.';
 export const PRINTING_ALREADY = (printer) => `${printer} has this print already, so it is not sent again.`;
 export const FILES_CHANGED_NOTHING = 'Nothing is added yet. To add some of these, give their keys in take.';

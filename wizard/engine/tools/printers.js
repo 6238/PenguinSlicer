@@ -3,7 +3,7 @@
 // a name.
 import { MAX_INSTANCES, MAX_PARTS } from '../../src/geometry/constants.js';
 import { filamentFacts, FILAMENT_SCHEMA, configurationOf, inputOf, isoOf, materialOf, named, outputOf, readFilaments, readPrinters, settingsTableOf, typeAndNozzleOf } from '../profile-facts.js';
-import { PRINTER_PROPERTIES, caseLines, printerFacts } from '../printer-facts.js';
+import { PRINTER_PROPERTIES, caseLines, printerFacts, tellPersonLines } from '../printer-facts.js';
 import { NO_PRINTERS_YET } from '../../src/sentences/print-tool-sentences.js';
 import { findPrinter } from '../words.js';
 
@@ -63,7 +63,8 @@ async function seePrinters(call) {
     const filaments = at.resolved.filaments.map((f) => (plain ? { id: f.id, name: f.name, material: materialOf(f, at.entries) } : filamentFacts(f, at)));
     return { ...printerFacts(call, p, { table, answeredAt: list.answeredAt }), filaments };
   }));
-  const lines = printers.flatMap((p) => caseLines(call, p, list.answeredAt));
+  const tell = new Map(printers.flatMap(tellPersonLines).map((line) => [line.text, line]));
+  const lines = [...tell.values(), ...printers.flatMap((p) => caseLines(call, p, list.answeredAt))];
   return {
     structured: held({
       configurations: user.configurations.map(({ id, name }) => ({ id, name })), read_at: isoOf(list.answeredAt, call.offsetAt(list.answeredAt)), printers: facts, limits: LIMITS,

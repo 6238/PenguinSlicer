@@ -12,6 +12,7 @@ import { tools as printersTools } from '../../engine/tools/printers.js';
 import { catalogPrinter } from '../../src/configuration.js';
 import { checkPlate, plateOf } from '../../src/geometry/placement.js';
 import { builtInDefaultAnswer, choosingExample, example, printersExample, settingsTable2, steps } from '../fakes/front_server.js';
+import { TELL_PERSON_PAUSE, TELL_PERSON_WARNING } from '../../src/sentences/print-tool-sentences.js';
 import { ALEX, addBox, createBench, tool } from './bench.js';
 
 const [ONLY_ME, POPCORN] = ALEX.configurations;
@@ -81,6 +82,14 @@ const waiting = () => structuredClone(example('wizard-front/printer-warning-bed.
 const ending = (file) => structuredClone(example(`wizard-front/${file}`).printer.last_ending);
 
 // ---- see_printers
+
+test('a print sent through Claude says so, where the relay writes it', async () => {
+  const { ask, printers } = setUp();
+  const { state, current } = structuredClone(example('wizard-front/printer-printing-claude.json').printer);
+  Object.assign(printers[SHOP], { state, current });
+  const [p] = (await ask('see_printers', { printer: SHOP })).printers;
+  assert.deepEqual([p.current.sent_by, p.current.via], [current.sender.name, 'claude']);
+});
 
 test('a printer is given with what it can print, its state and its filaments, and what nothing tells is null', async () => {
   const { ask } = setUp();
@@ -301,7 +310,9 @@ test('a warning is given with its risk, its answers and the question before each
   assert.deepEqual([p.needs_person, p.expected_finish], [true, null]);
   assert.deepEqual([p.warning.id, p.warning.risk, p.warning.what_to_do, p.warning.same_again], [current.pause_warning.id, current.pause_warning.risk, current.pause_warning.todo, false]);
   assert.match(p.warning.printer_words, /No print plate detected/);
-  assert.deepEqual(p.warning.answers.map((a) => a.answer), ['try_again', 'ignore']);
+  assert.deepEqual(p.warning.answers.map((a) => [a.answer, a.by]), [['try_again', 'claude'], ['ignore', 'person']]);
+  // Claude is told to tell the person, first of all, here and where it looks at the printers
+  for (const lines of [p.lines, (await ask('see_printers', { printer: SHOP })).lines]) assert.equal(lines[0].text, TELL_PERSON_WARNING);
   assert.ok(p.warning.answers.every((a) => a.question.startsWith('Is the build plate in place and clear?')));
 });
 
@@ -362,17 +373,39 @@ test('a warning is answered once for the print and the pause named, and a pause 
   const { state, current } = waiting();
   Object.assign(printers[SHOP], { state, current });
   front.setPrinter({ printer: printers[SHOP] });
-  const input = { printer: SHOP, print: current.print, warning: current.pause_warning.id, answer: 'ignore' };
+  const input = { printer: SHOP, print: current.print, warning: current.pause_warning.id, answer: 'try_again' };
   const answered = await ask('answer_printer_warning', input);
   assert.equal(answered.outcome, 'asked');
-  assert.match(texts(answered)[0], /Ignore and continue/);
+  assert.match(texts(answered)[0], /Try again/);
   const [sent] = front.made('POST', '/api/printer/warning-answer');
-  assert.deepEqual(JSON.parse(String(sent.body)), { print: current.print, warning: current.pause_warning.id, answer: 'ignore' });
+  assert.deepEqual(JSON.parse(String(sent.body)), { print: current.print, warning: current.pause_warning.id, answer: 'try_again' });
   assert.equal(sent.headers['x-penguinslicer-group'], POPCORN.id);
 
   assert.equal((await ask('answer_printer_warning', { ...input, warning: 'q0000000000000000' })).code, 'delivery.warning_gone');
   assert.equal((await ask('answer_printer_warning', { ...input, print: GOING })).code, 'claude.print_not_there');
   assert.equal(front.made('POST', '/api/printer/warning-answer').length, 2);
+});
+
+test('no answer of Claude passes over a warning: it is refused before anything is asked', async () => {
+  const { ask, printers, front } = setUp();
+  const { state, current } = waiting();
+  Object.assign(printers[SHOP], { state, current });
+  const input = { printer: SHOP, print: current.print, warning: current.pause_warning.id, answer: 'ignore' };
+  const refused = await ask('answer_printer_warning', input);
+  assert.deepEqual([refused.code, refused.message], ['claude.person_answers_warning', "Only a person can choose Ignore and continue, in PenguinSlicer or on the printer's screen."]);
+  // a print that looks as if it is failing offers no check again
+  current.pause_warning.answers = ['ignore'];
+  assert.equal((await ask('answer_printer_warning', { ...input, answer: 'try_again' })).code, 'claude.person_answers_warning');
+  assert.equal((await ask('answer_printer_warning', { ...input, answer: 'go_on' })).code, 'claude.bad_input');
+  assert.equal(front.made('POST', '/api/printer/warning-answer').length, 0);
+});
+
+test('a pause that is no warning sends the person to the printer all the same', async () => {
+  const { ask, printers } = setUp();
+  const { state, current } = waiting();
+  Object.assign(printers[SHOP], { state, current: { ...current, pause_warning: null } });
+  const p = await ask('see_print', { printer: SHOP });
+  assert.deepEqual([p.needs_person, p.warning, p.lines[0].text], [true, null, TELL_PERSON_PAUSE]);
 });
 
 test('following is given up only for a print that PenguinSlicer sent and no longer hears from', async () => {

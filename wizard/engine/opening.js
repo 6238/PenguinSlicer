@@ -192,7 +192,7 @@ export async function openCall({ user, document = null, plate = false, transport
   let printing = null;
   const slicing = createSlicing({
     api, clock, storage, store, settings, layout, panel, newId: () => randomUUID(), report, random,
-    ready: settled, back: () => begun,
+    ready: settled, back: () => begun, offsetMin,
     printer: { find: (slice) => printing.find(slice), resume: (found, how) => printing.resume(found, how) },
   });
   for (const source of [layout, settings, parts, store]) source.subscribe(() => slicing.plateChanged());
@@ -215,6 +215,7 @@ export async function openCall({ user, document = null, plate = false, transport
   const sending = createSending({
     api, clock, store, slicing, printerStatus, printing, offsetMin,
     changes: () => Object.fromEntries(settings.changes().map((c) => [c.name, c.value])),
+    withPartChanges: () => settings.withPartChanges(),
     fitCheck: (type) => {
       const entry = catalogPrinter(store.get().settingsTable, type.printer, type.nozzle_flow);
       return entry ? layout.fitOn(entry) : Promise.resolve(null);

@@ -10,6 +10,7 @@ import { inputOf, isoOf, orNull, outputOf, refuse } from '../profile-facts.js';
 import { PLATE } from './plate.js';
 import { heldBy, lineOf, sliceOf, withinSize } from './plate-view.js';
 
+const UNKNOWN = 'front.slice_unknown';
 const WAITED_FOR = new Set(['queued', 'running']);
 const pathOf = (id, more = '') => `/api/slices/${encodeURIComponent(id)}${more}`;
 const messageOf = (w) => (typeof w === 'string' ? w : w.message);
@@ -34,11 +35,13 @@ async function refuseHeld(call) {
   refuse(notHeld(held.text), held.step === 'settings' ? { fix: fixOf('settings', at) } : {});
 }
 
-// Submits the plate as it stands, as Slice again does; refused with the page's own failure.
-async function submit(call) {
+// Submits the plate as it stands, as Slice again does; refused with the page's own failure. With a
+// `submissionId` it is the submission of before once more, which a slice service that knows it answers
+// with its slice.
+async function submit(call, submissionId) {
   const { slicing } = call.wizard;
   await refuseHeld(call);
-  await slicing.sliceAgain();
+  await slicing.sliceAgain({ submissionId });
   const { kind, report } = slicing.model();
   if (kind === 'busy') refuse(report, { fix: fixOf('again', { plate: plateOf(call) }) });
   if (kind === 'failed') refuse(report, { fix: fixOfFailure(call, report) });
@@ -102,13 +105,16 @@ async function slicePlate(call) {
 }
 
 // A slice that the slice service no longer knows, less than two hours after it was submitted, was lost
-// in a restart: the plate is submitted again, as the page does when it is opened again.
+// in a restart: the plate is submitted again, as the page does when it is opened again, and under the
+// same id, so that two calls at once make one slice. (One the service cancelled as it stopped it may
+// still know under that id, as cancelled: it gets a new one, as on the page.)
 async function seeSlice(call) {
   const { input: { wait, layer }, wizard, now } = call;
   await wizard.settled();
   const slice = await sliceOf(call);
   if (slice?.state === 'lost' && slice.current && now - slice.submittedMs < SLICED_FILE_KEEP_S * 1000) {
-    return sized(await answerOf(call, await submit(call), { wait, lines: [{ kind: 'note', text: SLICED_AGAIN_LOST }] }));
+    const same = slice.report?.code === UNKNOWN ? slice.submissionId : undefined;
+    return sized(await answerOf(call, await submit(call, same), { wait, lines: [{ kind: 'note', text: SLICED_AGAIN_LOST }] }));
   }
   return sized(await answerOf(call, slice, { wait, layer }));
 }
