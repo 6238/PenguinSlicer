@@ -122,7 +122,8 @@ server is started on. Paths under `/api/` answer JSON; the others answer pages o
 | `GET` | `/connector/current` | Which connector version is served, and each file's size and SHA-256 ([the printer connector as one executable](#the-printer-connector-as-one-executable)); no sign-in | connector version |
 | `GET` | `/connector/mac` | The connector version's program for a Mac; no sign-in | connector version |
 | `GET` | `/connector/mac.zip` | The same program in a zip, for a browser's download; no sign-in | connector version |
-| `GET` | `/connector/windows` | Its program for Windows; no sign-in | connector version |
+| `GET` | `/connector/windows.exe` | Its program for Windows; no sign-in | connector version |
+| `GET` | `/connector/windows` | The same, under [its former name](#the-former-name-of-windowsexe); no sign-in | connector version |
 | `GET` | `/connector/linux` | Its program for Linux; no sign-in | connector version |
 | `GET` | `/connector/names.json` | The function and type names of its source; no sign-in | connector version |
 | `GET` | `/connector/waiting` | The statement of the connector version that waits for a signature ([the signature of a connector version](#the-signature-of-a-connector-version)); no sign-in | connector version |
@@ -2308,14 +2309,15 @@ answered as `GET` without the body.
 |---|---|
 | `code` | The code id of the connector version served, twelve lowercase hexadecimal digits |
 | `built` | Its build time, RFC 3339 UTC to the second |
-| `files` | For each of the five addresses below, by the last part of its path: `size` in bytes and `sha256` in lowercase hexadecimal. A system named in `earlier` has no address here |
+| `files` | For each of the five files below, by its name: `size` in bytes and `sha256` in lowercase hexadecimal. `windows.exe` is there a second time under [its former name](#the-former-name-of-windowsexe). The files of a system named in `earlier` are not here |
 | `abilities` | What the programs of `code` can do, the [abilities](connector-relay.md#every-request) they list, in alphabetical order. Left out when `version.json` names none. The connector does not read it |
 | `signed` | `statement`, the `version.json` of the connector version as a text, byte for byte, and `signature`, the owner's signature of it as minisign writes it. Left out while there is no signature. The printer connector reads this field and no other, and takes only what the signed statement names |
-| `earlier` | Only while the program of a system is of an earlier code than `code` (GitHub had no Mac free to build it): by system, `mac`, `windows` or `linux`, its `code` and `built`, and `files` as above for that system's addresses |
+| `earlier` | Only while the program of a system is of an earlier code than `code` (GitHub had no Mac free to build it): by system, `mac`, `windows` or `linux`, its `code` and `built`, and `files` as above for that system's files |
 
 ```json
 {"code": "3f9a1c2b7e04", "built": "2026-12-29T06:02:58Z", "abilities": ["camera_picture", "…"],
- "files": {"windows": {"size": 1929216, "sha256": "50e7…"}, "linux": {"size": 2097152, "sha256": "acac…"},
+ "files": {"windows.exe": {"size": 1929216, "sha256": "50e7…"}, "windows": {"size": 1929216, "sha256": "50e7…"},
+           "linux": {"size": 2097152, "sha256": "acac…"},
            "names.json": {"size": 6120, "sha256": "1b16…"}},
  "earlier": {"mac": {"code": "2bfa1dff386e", "built": "2026-12-29T03:35:19Z",
                      "files": {"mac": {"size": 3604480, "sha256": "62c6…"},
@@ -2344,9 +2346,25 @@ of an earlier code, behaved as above, both when it was of that earlier code and 
 |---|---|---|
 | `/connector/mac` | `penguinslicer-connector` | `application/octet-stream` |
 | `/connector/mac.zip` | `penguinslicer-connector-mac.zip` | `application/zip` |
-| `/connector/windows` | `penguinslicer-connector.exe` | `application/octet-stream` |
+| `/connector/windows.exe` | `penguinslicer-connector.exe` | `application/octet-stream` |
 | `/connector/linux` | `penguinslicer-connector` | `application/octet-stream` |
 | `/connector/names.json` | (not named) | `application/json` |
+
+### The former name of `windows.exe`
+
+The front server also answers the Windows program under the name `windows`, in `files` of `/connector/current` and
+at `/connector/windows`, with the same bytes. Printer connectors already on people's Windows computers know no
+other name there, and update by themselves only while it is answered:
+
+| The code id of the printer connector | Reads its file's size and SHA-256 | Downloads |
+|---|---|---|
+| `19128e7db129`, and every one before it | In `files`, under `windows` | `/connector/windows` |
+| `b2da336e6e71` | In the signed statement, under `windows.exe` | `/connector/windows` |
+
+Nothing new uses the former name; links people already have go on working. It is in one place of the front
+server, `connector_versions.FORMER_NAMES`. **What ends it:** the front server's report `connectors` names no
+Windows computer whose printer connector has one of these code ids or an earlier one. One that was off
+meanwhile could then no longer update by itself, and whoever runs it downloads the program again.
 
 ### The signature of a connector version
 
@@ -2368,7 +2386,8 @@ newer one that waits for its signature, which nothing else tells of.
 Every executable ever downloaded asks `/connector/current` at each start and then downloads its own
 system's file (one of since Fri 2027-01-01 also
 [while it runs](connector-relay.md#the-update-of-a-connector-that-runs)), so these addresses, the fields `code`, `built`, `files` and `signed` and their meaning are never removed or
-changed; a new field may be added. None of these answers is ever a redirect, which the
+changed, but for [the former name of `windows.exe`](#the-former-name-of-windowsexe) once its end has come; a new
+field may be added. None of these answers is ever a redirect, which the
 executable does not follow.
 
 ## The front server's error reports

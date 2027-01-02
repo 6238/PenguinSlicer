@@ -5792,8 +5792,9 @@ B3 and B4). With a
 relay, the front server serves the printer connector as one executable, with no sign-in and no
 limit (`penguin_front.connector_versions`,
 [the contract](../contracts/wizard-front-server.md#the-printer-connector-as-one-executable)):
-`GET /connector/current` and the files at `/connector/mac`, `mac.zip`, `windows`, `linux` and
-`names.json`, each with `X-Content-Type-Options: nosniff` and, but for `names.json`, the name a
+`GET /connector/current` and the files at `/connector/mac`, `mac.zip`, `windows.exe`, `linux` and
+`names.json` (and `windows`, [the former name](../contracts/wizard-front-server.md#the-former-name-of-windowsexe)
+of `windows.exe`, kept in `connector_versions.FORMER_NAMES` alone), each with `X-Content-Type-Options: nosniff` and, but for `names.json`, the name a
 browser saves it under.
 
 **The folder.** `PENGUIN_CONNECTOR_VERSION_DIR` holds one **connector version**

@@ -614,6 +614,8 @@ class FakeHosted:
 
     def __init__(self, files=None):
         self.files, self.down, self.requests = files, False, []
+        #: Whether it is a front server of before, which answers the former name of `windows.exe` alone.
+        self.of_before = False
         #: The files of the connector version that waits for a signature, if any does.
         self.waiting = None
         #: On every answer, "not found" among them (SEEN at the hosted address, Wed 2026-12-23).
@@ -630,8 +632,9 @@ class FakeHosted:
         if self.files is None:
             return 404, self.headers, b"{}"
         report = json.loads(self.files["version.json"])
-        names = {"mac": "mac", "mac.zip": "mac.zip", "windows": "windows.exe", "linux": "linux",
-                 "names.json": "names.json"}
+        names = {name: name for name in report["files"]} | {"windows": "windows.exe"}
+        if self.of_before:
+            del names["windows.exe"]
         if path == "current":
             files = {at: report["files"][name] for at, name in names.items()}
             # A Mac program of an earlier code is named apart, with its own code.
@@ -644,6 +647,8 @@ class FakeHosted:
             return 200, self.headers, json.dumps({
                 "code": report["code"], "built": report["built"], "files": files, **earlier, **signed,
                 **{key: report[key] for key in ("abilities",) if key in report}}).encode()
+        if path not in names:
+            return 404, self.headers, b"{}"
         return 200, self.headers, self.files[names[path]]
 
 

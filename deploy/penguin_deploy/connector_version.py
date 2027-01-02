@@ -49,9 +49,11 @@ COMMAND_S = 600
 CODE = re.compile(r"[0-9a-f]{12}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 ABILITY = re.compile(r"[a-z][a-z0-9_]{0,63}")
-#: Each download address and the file of the connector version it serves.
-ADDRESSES = {"mac": "mac", "mac.zip": "mac.zip", "windows": "windows.exe", "linux": "linux",
-             "names.json": "names.json"}
+#: The former name of a file, which a front server of before Sat 2027-01-02 answers alone, as the one a
+#: release replaces or an earlier release put back; one of now answers both (the front server's
+#: `connector_versions.FORMER_NAMES`, which says what ends it there). Nothing here asks for it
+#: where the file's own name is answered.
+FORMER_NAMES = {"windows": "windows.exe"}
 FOLDER = "front/connector-version"
 #: In that folder, the connector version that waits for a signature, and the one that did until this
 #: deploy; in each, the signature.
@@ -421,9 +423,9 @@ class ConnectorVersions:
         return found
 
     def _current(self):
-        """What `/connector/current` says: its object, with every address in `files`, those of a Mac
-        program of an earlier code too; `{"code": None}` when the front server serves none, None
-        when it cannot be read."""
+        """What `/connector/current` says: its object, with every file in `files`, each once by the
+        name to download it by, those of a Mac program of an earlier code too; `{"code": None}` when the
+        front server serves none, None when it cannot be read."""
         return self._get("current", 1 << 16, self._read_current)
 
     @staticmethod
@@ -434,13 +436,14 @@ class ConnectorVersions:
         try:
             current = json.loads(data) if status == 200 else None
             earlier = current.get("earlier", {})
-            files = current["files"] = {**current["files"],
-                                        **(earlier["mac"]["files"] if earlier else {})}
+            said = {**current["files"], **(earlier["mac"]["files"] if earlier else {})}
+            files = current["files"] = {name: file for name, file in said.items()
+                                        if FORMER_NAMES.get(name) not in said}
             right = set(earlier) <= {"mac"} \
                 and all(CODE.fullmatch(each["code"])
                         and github_module.BUILT.fullmatch(each["built"])
                         for each in (current, *earlier.values())) \
-                and set(files) == set(ADDRESSES) \
+                and {FORMER_NAMES.get(name, name) for name in files} == set(github_module.FILES) \
                 and all(type(file["size"]) is int and 0 < file["size"] <= github_module.MAX_FILE
                         and SHA256.fullmatch(file["sha256"]) for file in files.values())
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -491,14 +494,14 @@ class ConnectorVersions:
 
     def _downloaded(self, current):
         files = {}
-        for address, name in ADDRESSES.items():
-            named = {k: current["files"][address][k] for k in ("size", "sha256")}
+        for address, file in current["files"].items():
+            named = {k: file[k] for k in ("size", "sha256")}
             data = self._get(address, github_module.MAX_FILE, lambda status, _, data:
                              data if status == 200 and sized(data) == named else None)
             if data is None:
                 raise NotHad(f"{self._address}/connector/{address} does not answer with the file "
                              "it names")
-            files[name] = data
+            files[FORMER_NAMES.get(address, address)] = data
         return files
 
     @_stops_no_deploy
