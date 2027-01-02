@@ -4,9 +4,9 @@
 The table of settings is made from Orca's source (scripts/make_settings_table.py), so taking
 an Orca version needs its source as well as its release. This downloads GitHub's archive of
 the version's tag, verifies it against `SHA_SOURCE`, pinned beside `ORCA_VERSION` in
-scripts/install-orca.sh, and keeps only the three files the generator reads (about 1.2 MB of
+scripts/install-orca.sh, and keeps only the files the generator reads (about 1.3 MB of
 a 131 MB archive), with a VERSION stamp. Idempotent: nothing is downloaded when the stamp
-already records this version and checksum. A failure keeps nothing new and leaves an earlier
+already records this version and checksum and every one of the files is there. A failure keeps nothing new and leaves an earlier
 source as it was. `PENGUIN_SLICE_ORCA_CACHE` keeps each verified archive and reuses it.
 
 GitHub publishes no checksum of a tag's archive, so `make upgrade-orca` fetches a new
@@ -71,7 +71,7 @@ def _sha_of(path):
 
 
 def _extract(archive, version, into):
-    """The three source files from the archive, written into `into` by their own paths."""
+    """The source files the generator reads, from the archive, written into `into` by their own paths."""
     wanted = {f"OrcaSlicer-{version}/{rel}": rel for rel in SOURCE_FILES.values()}
     try:
         with tarfile.open(archive, mode="r:gz") as tar:
@@ -93,7 +93,8 @@ def fetch(version, sha, dest=SOURCE_DIR, *, opener=None, cache=None):
     """Fetch v`version`'s source into `dest`, verified against `sha` (None: trust the
     download); return the archive's SHA-256."""
     dest, opener = Path(dest), opener or urllib.request.urlopen
-    if sha and (dest / "VERSION").is_file() and (dest / "VERSION").read_text() == _stamp(version, sha):
+    if (sha and (dest / "VERSION").is_file() and (dest / "VERSION").read_text() == _stamp(version, sha)
+            and all((dest / rel).is_file() for rel in SOURCE_FILES.values())):
         return sha
     url = ARCHIVE_URL.format(version=version)
     dest.parent.mkdir(parents=True, exist_ok=True)
