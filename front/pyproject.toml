@@ -16,6 +16,12 @@ dependencies = [
     # (contracts/relay-caller.md): a path dependency on its own project.
     "penguin-delivery-relay",
     "py-minisign>=0.21",
+    # The protocol Claude speaks (claude_mcp.py), with its low-level server run in this process
+    # through the bridge from ASGI to WSGI; each at the version the trials used.
+    "mcp==2.4.1",
+    "a2wsgi==1.10.11",
+    # Reads the H2S's camera frame, one H.264 key frame (camera_still.py).
+    "av==19.2.0",
 ]
 
 [tool.uv.sources]
