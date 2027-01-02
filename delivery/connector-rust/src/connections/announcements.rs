@@ -27,7 +27,7 @@ pub struct Announced {
 pub fn read(data: &[u8], host: &str) -> Option<Announced> {
     let said = String::from_utf8_lossy(data);
     let value = |name: &str| {
-        // The last one of a name, as the Python connector reads them.
+        // The last one of a name.
         let lines = said.lines().rev().filter_map(|line| line.split_once(':'));
         let found =
             lines.filter(|(own, _)| own.trim().eq_ignore_ascii_case(name)).map(|(_, value)| value.trim());

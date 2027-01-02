@@ -127,11 +127,9 @@ def faults(text):
 #: A path in a Rust file that climbs out of its folder.
 CLIMBS = re.compile(r'"(/?(?:\.\./)+[\w./-]+)"')
 #: What the Python tests here and `harness.sh` take from outside the folder.
-TAKEN = {"delivery/connector/tests/fixtures/printer-values.json", "delivery/tests/harness/wire.py",
-         "delivery/simulator/printer.py", "delivery/simulator/prusalink.py",
+TAKEN = {"delivery/tests/harness/wire.py", "delivery/simulator/printer.py", "delivery/simulator/prusalink.py",
          "delivery/relay/tests/fixtures/telemetry/events.json",
-         "delivery/together/stand_in.py", "delivery/pyproject.toml", "delivery/uv.lock",
-         "delivery/tests/ported_from_python.toml"}
+         "delivery/together/stand_in.py", "delivery/pyproject.toml", "delivery/uv.lock"}
 
 
 def read_outside():
@@ -198,11 +196,11 @@ class Workflow(unittest.TestCase):
         on, files = read(self.text)["on"], read_outside()
         # The climbing paths are found, the included and the read ones.
         self.assertIn("contracts/examples/connector-relay/picture-taken.json", files)
-        self.assertIn("delivery/connector/penguin_delivery_connector/abilities.py", files)
+        self.assertIn("delivery/relay/penguin_delivery_relay/abilities.py", files)
         for event in ("push", "pull_request"):
             self.assertEqual(not_started_by(on[event]["paths"], files), set(), event)
-        without = [path for path in on["push"]["paths"] if path != "delivery/connector/**"]
-        self.assertIn("delivery/connector/tests/fixtures/printer-values.json",
+        without = [path for path in on["push"]["paths"] if path != "delivery/relay/**"]
+        self.assertIn("delivery/relay/penguin_delivery_relay/abilities.py",
                       not_started_by(without, files))
 
     def test_the_libraries_are_the_lock_files(self):

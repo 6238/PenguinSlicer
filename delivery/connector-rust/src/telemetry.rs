@@ -1,4 +1,4 @@
-//! The connector's reports to PenguinSlicer, from `telemetry.py`: noted as things happen, kept in the
+//! The connector's reports to PenguinSlicer: noted as things happen, kept in the
 //! memory, and sent in a request of their own, at most one in ten seconds and one at a time. A problem
 //! on a computer nobody else can see is understood from them.
 //!

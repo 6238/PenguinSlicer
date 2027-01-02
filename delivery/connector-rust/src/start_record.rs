@@ -1,9 +1,9 @@
-//! The note of a start command, in the connector's home, from `start_record.py`: a connector that
+//! The note of a start command, in the connector's home: a connector that
 //! starts and finds one holds its printer until the evidence settles what became of the command,
 //! whatever PenguinSlicer remembers.
 //!
 //! It is written before the command goes, marked `sent` once it has gone, and removed when the evidence
-//! settles it. The Python connector reads and writes the same form. The time in it is for a person: the
+//! settles it. The time in it is for a person: the
 //! computer's clock may be wrong or jump, so no wait is measured from it.
 
 use std::fs::File;
@@ -92,7 +92,7 @@ pub fn save(path: &Path, note: &Note, wall: f64) -> io::Result<()> {
         "remote_name": note.name,
         "printer": note.printer,
         "phase": note.phase.word(),
-        // To the second, as the Python connector writes it.
+        // To the second.
         "written_at": format!("{}Z", &dates::utc(wall)[..19]),
     }));
     paths::write_whole(path, text.as_bytes())
@@ -111,7 +111,7 @@ mod tests {
     }
 
     #[test]
-    fn a_note_is_written_in_the_form_of_the_python_connector_and_read_back() {
+    fn a_note_is_written_in_its_form_and_read_back() {
         let folder = Folder::new();
         let path = folder.path().join("start.json");
         assert_eq!(load(&path), Found::Nothing);

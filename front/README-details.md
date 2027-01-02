@@ -47,9 +47,8 @@ and item 12, of printer delivery after the first prints: the connector's abiliti
 through, a printer message kept in the log and not printed, the setting that turns printer
 messages off, and
 [the log folder's ninety days and size](#the-log-folders-ninety-days-and-size); and item 13,
-[the printer connector's file and its code](#the-printer-connectors-file-and-its-code),
-handed out with no sign-in, packed from the checkout at start, and run joined with this
-machine's `uv`; and items 14 to 17: the printer object's new fields, the print stop, what the
+[the printer connector's download addresses](#the-connector-version-and-its-download-addresses),
+with no sign-in; and items 14 to 17: the printer object's new fields, the print stop, what the
 plate needs passed to the relay with each send and each status asked with `slice`, and the
 send's `print_from` (the "As built" of [Running the relay](#running-the-relay-from-phase-5));
 and item 19, [a printer that cannot be connected to](#a-printer-that-cannot-be-connected-to-the-front-servers-half);
@@ -645,9 +644,7 @@ phase 5, the connector's own
 requests to the relay, which carry the relay's token instead, the offer of a pairing
 code by a connector not yet paired, which carries neither
 ([printer delivery's details](../delivery/README-details.md#pairing)), and the printer
-connector's file and its code, `/connector.py` and `/connector/<wheel>`, which anyone may
-download ([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
-with the addresses of the printer connector as one executable
+connector's download addresses under `/connector/`, which anyone may ask
 ([The connector version and its download addresses](#the-connector-version-and-its-download-addresses)).
 
 ### Tests
@@ -1796,15 +1793,6 @@ slow-request and summary lines count them as `slice:other`.
 - No request of the whole fast suite reaches the stand-in's cancel.
 - The stand-in not answering gives `503` `front.slice_unreachable` on each request that
   calls it.
-
-## The printer connector's debug mode (temporary)
-
-For [the camera's calibration](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode), and
-taken out with it. `connector_debug.arm` gives the relay the public half of an Ed25519 key
-derived (HKDF-SHA256, a purpose of its own) from the cookie key the settings give; without that
-setting the relay's two debug routes answer `404`. `python -m penguin_front.connector_debug`,
-run by [the hosting commands](../deploy/README.md#the-printer-connectors-debug-mode) with the
-cookie key on its standard input, is the only code that signs (`tests/test_connector_debug.py`).
 
 ## Parts
 
@@ -3703,8 +3691,7 @@ file fails, `log_bucket_unwritable` gives in `lines_kept` the lines kept for the
 minute, not counting the `log_lines_dropped` line, which is made again for the next file. `start()` runs the minute's loop on the front server's clock;
 `stop()` ends it and writes what is gathered. The running front server writes `start`
 (with `version`, `host`, `port`, `threads`, `dev_identity`, and with a relay
-`connector_code_of` and `connector_build_time`, the code id and build time of the printer
-connector's code it serves) and, when stopped, `stop`.
+`connector_version`, the code id of the connector version it serves) and, when stopped, `stop`.
 
 **Reading** (phase 3, built: `penguin_front.log_reading`, `python -m penguin_front log`,
 `make -C front log ARGS="..."`). The owner's coding agents read the log bucket with R2 keys
@@ -3777,10 +3764,9 @@ time>; statuses <status count, ...>; N users; page versions ..." from the
 `kept_route_request` lines, or "<route>: no request", so a route with none is named
 outright; then any other route a line names, by its name; read over 7 days for
 the retirement rule, `make -C front log ARGS="--report kept-routes --since 7d"`), `connectors`
-(who runs the Rust connector and who the Python one, `log_reading.report_connectors`: for each
-printer connector that sent telemetry with its token, by the `runtime` of its newest line,
-"<connector>: Rust, last heard <Pacific time>; <runtime>, code <code id>, on <system>; Onshape
-group <group>", then "2 printer connectors: 1 Rust, 1 Python";
+(which code each printer connector runs, `log_reading.report_connectors`: for each that sent
+telemetry with its token, by its newest line, "<connector>: last heard <Pacific time>;
+<runtime>, code <code id>, on <system>; Onshape group <group>", then "2 printer connectors";
 `make -C front log ARGS="--report connectors --since 7d"`, `tests/test_log_reading_connectors.py`),
 and `panel` ([Reading a page's story](#reading-a-pages-story)). A G-Flex PETG plate's filament profile in
 `sends` reads "Generic PETG", its `filament_id` PMPE20, since the built-in default's G-Flex
@@ -3834,7 +3820,7 @@ long work, the slow-request and summary lines, the early warnings and the failur
 signed-in user could act on. The front server sends for itself, the relay, the page and the
 printer connector; the page and the connector load no Sentry library and talk to no outside
 service (`tests/test_sentry_imports.py` reads `wizard/src/`, `onshape/src/` and
-`delivery/connector/` for an import, a script source or an address naming Sentry). The lines
+`delivery/connector-rust/` for an import, a script source or an address naming Sentry). The lines
 the front server gathers from the slice service are never routed: the slice service sends its
 own (`tests/test_sentry_gathering.py`).
 
@@ -3875,7 +3861,7 @@ with no row, saying "give the event a row in `sentry.ROUTES`". The rows:
 | `slice_job_lost` | The slice job's finish line (`run`, `outcome` `lost`, `waited_s`, `duration_s`), and an error `Slice job lost with its slice service process (front server)`, fingerprint `[front, slice_job_lost]`, with `jobs` |
 | `sliced_file_lost` | Error `Sliced file lost before it was stored (front server)`, no finish line (the slice service sent the slice job's) |
 | `log_bucket_unwritable`, `log_lines_dropped`, `log_files_failed`, `slice_log_unavailable` (the slice service not answering) | Error `<Log not written, Log lines dropped, Log files or Slice service not answering> failed: <event> (front server)` |
-| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `connector_py_refused`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten`, `last_printer_unread`, `last_printer_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
+| `slice_log_cursor_unwritten`, `slice_log_cursor_unreadable`, `slice_log_lines_dropped`, `slice_log_lines_unreadable`, `relay_start_failed`, `relay_stop_failed`, `loop_failed`, `following_failed`, `slice_use_failed`, `slice_record_unwritten`, `sliced_file_expire_failed`, `abandoned_writes_failed`, `newest_record_unwritten`, `newest_record_unread`, `newest_record_unrefreshed`, `record_unreadable`, `plate_needs_unreadable`, `plate_needs_unread`, `slices_entry_unreadable`, `previous_key_connectors_unlisted`, `configuration_invalid`, `configuration_history_failed`, `configuration_converted_left_out`, `sliced_sha256_unwritten`, `last_printer_unread`, `last_printer_unwritten` | Error `Background work failed: <event> (front server)`, fingerprint `[front, <event>, <subject>]` |
 | `unexpected_exit`, `thread_failed` (the excepthooks, below) | An unexpected failure, as `front.unexpected`'s |
 | `loop_guard_tripped` | Error `Loop guard tripped: <where> (front server)`, fingerprint `[front, loop_guard_tripped, <where>]` |
 | `onshape_call` whose `rate_limit_remaining` is under `ONSHAPE_LEFT_ALERT` (250) | One error a Pacific year, `Onshape's allowance nearly spent: <n> calls left (front server)`, fingerprint `[front, onshape_allowance, <year>]`, kept `once` |
@@ -4058,16 +4044,12 @@ offers it to the gate; then the record is written at once, the library flushed f
 `SENTRY_FLUSH_S`, and Python's own hook called.
 
 **The printer connector's frames** (`Sender.connector_frames`, `connector_class`): the
-connector's telemetry carries its `trace` as text, `module:function:line` joined by ` > `. A
-frame is kept only when its `module:function` is one the connector's own code defines, read
-with `ast` from its package when the front server packs the connector
-(`sentry.connector_names`, `ConnectorFiles.known_functions`), and its line is a whole number
-under 100,000; any other is dropped and counted in `frames_dropped`. The Rust connector knows the
-place of a panic and not its function, so it sends one frame `module:line`: that is kept when
-`module` is one of its own (from the connector version's `names.json`), with `function`
-`unknown`, and the title and the fingerprint then name the line (`run_loop line 1330`,
-`run_loop:1330`). A `kind` that is neither
-a built-in exception nor a class of the connector's own becomes `other`. The title is built
+connector's telemetry carries its `trace` as text, one frame `module:line`, since it knows the
+place of a panic and not its function. The frame is kept when `module` is one of the
+connector's own (from `names.json` of the connector version served) and the line is a whole
+number under 100,000, with `function` `unknown`; any other is dropped and counted in
+`frames_dropped`. The title and the fingerprint name the line (`run_loop line 1330`,
+`run_loop:1330`). A `kind` that `names.json` does not name becomes `other`. The title is built
 only from what is kept, so nothing the connector sends as text reaches a title.
 
 **The counts on the sweep's line** (`Sender.counts`, given as `ctx["sentry_counts"]` to the
@@ -5802,75 +5784,10 @@ Built Tue 2026-12-29. Guide: [Prusa printers](README.md#prusa-printers). Contrac
 
 *Tests:* `tests/test_prusa_printers.py`, `tests/test_connector_versions.py`.
 
-### The printer connector's file and its code
-
-Built (PR-4 of [printer delivery after the first prints](../docs/plans/2026-12-04-printer-after-first-prints-plan.md)),
-with printer delivery's real packing
-([the relay and its caller](../contracts/relay-caller.md#making-the-relay)). With a relay, the
-front server serves `GET /connector.py` and `GET /connector/<wheel>`
-([the contract](../contracts/wizard-front-server.md#the-printer-connectors-file-and-its-code)),
-without a sign-in and without a limit (`penguin_front.connector_files`). At start,
-`create_app` packs the folder `PENGUIN_CONNECTOR_DIR` (default `delivery/connector/` of the
-checkout) once with the relay package's `pack_connector`, so a change of the folder while
-the front server runs changes nothing it serves; a restart serves the new code. A folder that
-cannot be packed (`ConnectorUnusable`, or a template without `__PENGUINSLICER_ADDRESS__`) is
-`ConnectorFolderUnusable`, a `SettingError` of `PENGUIN_CONNECTOR_DIR`, which stops the start
-with `start_refused` as an unusable page folder does. The packing gives the code id and the
-build time of the code served (`Served.code_of`, `Served.build_time`,
-[the connector's code, as served](../contracts/connector-relay.md#the-connectors-code-as-served)):
-the build time comes from the git history of `PENGUIN_CONNECTOR_DIR`, so a deploy that packs
-a folder with no history, or one with changes not committed, serves none. The `start` line
-names both, `connector_code_of` and `connector_build_time` (`null` when not known), so that a
-connector's `connector_started` line can be held against the code this start serves
-(`tests/test_server.py`).
-
-The template is packed once and filled in per request (`Served.template`,
-`connector_files.address_to_write`), in one of two ways:
-
-- **Hosted** (`PENGUIN_BASE_URL` begins `https://`, the notion of hosted `identity.py` and
-  `pages.py` already use): the address written is `PENGUIN_BASE_URL` itself, never anything
-  of the request, whatever its `Host` says; no `http` address is ever written. A hosted
-  front server serves everything over HTTPS (the owner, Sat 2026-12-05).
-- **Not hosted** (any other `PENGUIN_BASE_URL`, set or not): the address written is the one
-  the request came to, `request.scheme` and the raw `Host` header, with no setting needed.
-  Anything that reaches a front server run on one machine is on a trusted network, and a
-  home network's addresses change too often to fix one (the owner, Sat 2026-12-05). A
-  `Host` that is missing or not of the strict form is answered `400` with the plain sentence
-  `connector_files.HOST_NOT_USABLE` and the line `connector_py_refused` (`reason`
-  `host_not_usable`; the header is never written).
-
-Either address is held to the strict form (`http` or `https`, a host of letters, digits,
-dots and hyphens or a bracketed IPv6 literal that `ipaddress` takes, an optional port of at
-most 65535, nothing else; `PENGUIN_BASE_URL` not of that form is a `SettingError` at start)
-and written as the inside of a JSON string, since the template's placeholder stands inside
-string literals. This check is the only thing between a request header and code a person
-runs, so the fast suite tries it with hostile headers (quotes, backslashes, newlines, `@`,
-paths, spaces, non-ASCII, an over-long port, empty and missing). Both answers carry
-`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
-
-Tests: `tests/test_connector_files.py`. The fast suite gives every application a stand-in
-connector folder (`front_helpers.make_connector`), which the stand-in relay's packing and the
-real one both pack; one test packs the checkout's real `delivery/connector/` with the real
-relay and holds the served file and wheel to it
-(`test_the_real_relay_packs_the_checkouts_connector_and_both_files_agree`). Joined, the real
-front server hands out the file that this machine's `uv` runs, in the joined suite's
-`tests/test_connector_file.py`
-([the joined suite](#the-printer-on-one-machine-phase-5-against-the-simulated-printer)).
-
-**Over a plain address.** Over an address that begins `http://`, the printer connector's code
-is fetched unencrypted, so whoever can see the connection can change the code the printer
-connector runs at its next start. A plain address is for a network trusted end to end, such
-as a tailnet. The connector follows no redirect, so a plain address that a proxy would turn
-into a secure one is refused rather than followed; the address written into the file is the
-one the connector will use.
-
-**Hosted.** The front server's image holds `delivery/connector/` beside the front server's
-code, so a deploy serves the connector's code of the same commit; phase 3 builds the image.
-
 ### The connector version and its download addresses
 
 Built Wed 2026-12-23 against made-up files ([the plan](../docs/plans/2026-12-23-rust-connector-plan.md),
-B3 and B4); no page links to these addresses, and no real connector version has been served yet. With a
+B3 and B4). With a
 relay, the front server serves the printer connector as one executable, with no sign-in and no
 limit (`penguin_front.connector_versions`,
 [the contract](../contracts/wizard-front-server.md#the-printer-connector-as-one-executable)):
@@ -5887,9 +5804,9 @@ ever reaches the disk. A folder holding only its `README.md` holds none: each ad
 one whose sizes, SHA-256 or `names.json` are not what `version.json` says, stops the start with a
 `SettingError` naming the file. The `start` line names the code id served, `connector_version`
 (`null` for none), and in `connector_earlier` the code of each system whose program is of an earlier
-one. The functions and classes in `names.json` join those kept in a connector's frames for Sentry.
+one. The modules and classes in `names.json` are those kept in a connector's frames for Sentry.
 
-**Which code each system is served, inside the process.** `context()["connector_files"].version` is the
+**Which code each system is served, inside the process.** `context()["connector_version"]` is the
 `connector_versions.Version` served, or None. Its `programs` gives the `Program` (`code`, `built`) for each
 of `mac`, `windows` and `linux`; the Mac's may be of an earlier code than the others
 ([the contract](../contracts/wizard-front-server.md#the-printer-connector-as-one-executable)).
@@ -5897,9 +5814,7 @@ of `mac`, `windows` and `linux`; the Mac's may be of an earlier code than the ot
 computer: given the `platform.os` of the connector's telemetry (`macOS`, `Windows`, `Linux`) and the code
 id of its `User-Agent`, it answers the `Program` a restart would bring, or None when a restart changes
 nothing. It answers None for every Mac while the Mac's program is of an earlier code, also for one that
-runs a code older still, because no released connector takes a program then. It is about the
-executable alone: `connector.py` takes the wheel at each start, whose code id is
-`connector_files.code_of`.
+runs a code older still, because no released connector takes a program then.
 
 **The connector bucket.** `python -m penguin_front connector-bucket list`, `get <code id> <folder>`,
 `put <code id> <folder>` and `delete <code id>` (`penguin_front.connector_bucket`) are the deploy
@@ -6243,22 +6158,12 @@ Railway builds it when given the root and `RAILWAY_DOCKERFILE_PATH=front/Dockerf
 - the second, `python:3.12-slim-bookworm`, installs `uv` 0.8.14 from the package index and
   the front server with `uv sync --frozen --no-dev --project front` from `front/uv.lock`, in
   the checkout's own layout (`/app/front`, `front/connector-version/` in it, `/app/delivery/relay`,
-  `/app/delivery/connector`, `/app/wizard/dist`), so the lock's path to the relay and the settings' defaults
-  (`PENGUIN_WIZARD_DIST`, `PENGUIN_CONNECTOR_DIR`) hold unchanged; nothing of `contracts/` is
+  `/app/wizard/dist`), so the lock's path to the relay and the settings' defaults
+  (`PENGUIN_WIZARD_DIST`, `PENGUIN_CONNECTOR_VERSION_DIR`) hold unchanged; nothing of `contracts/` is
   read at run time, so none is held. The build's context is the repository's root under the
   root `.dockerignore` (lane slice's; it excludes `.git`, `.worktrees`, every `.venv` and the
   slice service's tests, tools and trials, and keeps `front/`, `delivery/`, `wizard/` and
-  `contracts/` whole), which leaves this image everything it copies. **The printer
-  connector's build time in the hosted image is "not known"** (`connector_build_time`
-  `null` on the `start` line, and the connector's own `BUILD_TIME` `None`): printer
-  delivery's `pack_connector` reads it from git, and the image holds no history. Ruled
-  (Sat 2026-12-05): left so. The connector's code id (a hash of the code served) already
-  says which code runs, and the front server's version (its build moment and commit) says
-  which release served it; Railway gives a build its commit's SHA but not the time of the
-  connector's last change, so a build argument could give only the build's moment, which is
-  not the connector's build time and would make a connector whose code did not change look
-  new at every deploy. To record it, printer delivery's packing would take the commit's
-  time from a build argument filled from a fetch of the history at build time: not built;
+  `contracts/` whole), which leaves this image everything it copies.
 - the version: `ARG PENGUIN_RELEASE_COMMIT`, the full commit the deploy command sets as a
   variable of the service at Railway (Railway passes a service variable to a build that
   declares it as an argument: *believed*, docs.railway.com/builds/dockerfiles), read first;
@@ -6337,8 +6242,7 @@ It is given both services' commits, `--expect` for the front service and `--expe
 for the slice service, each a commit (seven to forty hexadecimal digits) or a whole version,
 both required, since a release that changes one service leaves the other on the commit it
 ran. `health` (`200` with the version expected, and that version in the header), `page`
-(`GET /app` `302` to `/signin`), `landing` (`GET /` `200` with its link to the app), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`,
-and `GET /connector.py` `200` naming the address checked), `onshape` (from phase 4:
+(`GET /app` `302` to `/signin`), `landing` (`GET /` `200` with its link to the app), `file` (`GET /assets/panel.js` `401` `front.not_signed_in`), `onshape` (from phase 4:
 `GET /?in=onshape` `200`, the Connect page with its button, the version and a policy whose
 `frame-ancestors` names Onshape; `GET /open/connect.js` and `/open/window-end.js` `200`;
 a hosted front server whose built folder `open/` lacks either does not start,
@@ -6467,7 +6371,6 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_FRONT_STOP_S` | unset: no bound of its own | 30, with Railway's draining time 45 |
 | `PENGUIN_RELAY_SECRET_KEY` (phase 5) | unset with the development identity on: a key made at start and kept in memory | required, 64 hexadecimal digits |
 | `PENGUIN_RELAY_SECRET_KEY_PREVIOUS` (phase 5) | unset | set during a replacement only, 64 hexadecimal digits |
-| `PENGUIN_CONNECTOR_DIR` (phase 5) | `delivery/connector/` of the checkout, an absolute path when set | the image's `delivery/connector/` |
 | `PENGUIN_CONNECTOR_VERSION_DIR` | `front/connector-version/` of the checkout, an absolute path when set | the image's `front/connector-version/`, filled by the deploy command |
 | `PENGUIN_LOG_GATHER_S` | unset: 5 s | unset |
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
@@ -6589,19 +6492,20 @@ printer delivery's real relay (`penguin_delivery_relay`, a path dependency of th
 server's project), so the three components above serve the printer's requests as they
 are. Beside them, printer delivery's two processes, each from the repository's root after
 `make -C delivery install` once: the simulated printer, an H2S played on 127.0.0.1, and the
-printer connector, run from the checkout,
+printer connector, built from the checkout,
 paired with the code it shows, and the simulated printer added to it from the page. Give the front server a relay key, so that a restart keeps the connector's
 token (without one, a restart makes every connector pair again):
 
 ```
 make -C delivery install                   # once: printer delivery's environment
+make -C delivery/connector-rust install build   # the printer connector for this machine, its program in out/here
 
 uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) uv run --project front python -m penguin_front serve
 uv run --directory delivery python -m simulator --scenario nozzle_new_form
-uv run --directory delivery python -m penguin_delivery_connector pair --backend http://127.0.0.1:8600 --home /var/tmp/penguin-connector
-uv run --directory delivery python -m penguin_delivery_connector run --home /var/tmp/penguin-connector
+delivery/connector-rust/out/here pair --backend http://127.0.0.1:8600 --home /var/tmp/penguin-connector
+delivery/connector-rust/out/here run --home /var/tmp/penguin-connector
 ```
 
 The scenario `nozzle_new_form` is a whole print whose printer reports its 0.6 mm High Flow
@@ -6618,8 +6522,8 @@ IP address with its two ports, a form the printer connector takes only from a Pe
 that is not hosted (a second simulated printer takes `--serial`, other ports and a serial of
 its own). The printer connector checks them at the printer, and `GET /api/printers` then
 lists the printer `free`. Its settings are in the folder `--home` names,
-its log file in `logs/connector.log` there. A change under `delivery/connector/` reaches it at its
-next start. A plate
+its log file in `logs/connector.log` there. A change under `delivery/connector-rust/` needs
+`make -C delivery/connector-rust build` again. A plate
 sliced in the wizard is sent from its Send step, and the simulated printer prints each file it
 receives (`--keep-files DIR` also writes each into `DIR`), one status document every three
 seconds (`--step-seconds`). Ctrl-C stops each program; the connector started again with the same
@@ -6654,8 +6558,8 @@ uv run --project slice python -m penguin_slice serve --work $HERE/slice --port $
 make -C wizard build
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_SLICE_URL=http://127.0.0.1:$SLICE_PORT PENGUIN_BASE_URL=$BASE PENGUIN_STATE_DIR=$HERE/state PENGUIN_LOG_DIR=$HERE/log uv run --project front python -m penguin_front serve --host $HOST --port $PORT
 uv run --directory delivery python -m simulator --scenario nozzle_new_form --mqtt-port $MQTT --ftps-port $FTPS
-uv run --directory delivery python -m penguin_delivery_connector pair --backend $BASE --home $HERE/connector
-uv run --directory delivery python -m penguin_delivery_connector run --home $HERE/connector
+delivery/connector-rust/out/here pair --backend $BASE --home $HERE/connector
+delivery/connector-rust/out/here run --home $HERE/connector
 ```
 
 The connector talks to `$BASE`, which must reach the front server from where the
@@ -6692,8 +6596,8 @@ no version had been released. Old and new together are tested again with abiliti
 ([the design of Thu 2026-12-03](../docs/specs/2026-12-03-printer-after-first-prints-design.md),
 "Old and new together"): a connector that lists no abilities stands for an older one, in
 printer delivery's suite (`delivery/tests/test_abilities_together.py` and its deploys and
-keys tests), the printer connector as released against the relay of several printers is
-`delivery/tests/test_previous_connector.py`, and the header's passage through the front
+keys tests), the printer connectors as released against the relay of now are in
+`delivery/tests/test_released_rust_connector.py`, and the header's passage through the front
 server is held by `tests/test_connector_routes.py`. What the
 joining found is in [the seam of the front server and the relay](../docs/orchestration/printer/seam-front-relay.md).
 The connector offers its pairing code every 50 ms in the suite (`run --pairing-offer-seconds`,
@@ -6701,22 +6605,6 @@ The connector offers its pairing code every 50 ms in the suite (`run --pairing-o
 ([the suite's README](../together/README.md#no-real-waits)). The connector's screen holds only
 what a person needs, so a joined test waits on the screen (`Connector.wait_for`) only for a
 line the screen has, such as the pairing's.
-
-**The printer connector's file, joined** (`together/tests/test_connector_file.py`,
-`joined/printer.py`'s `FetchedConnector`): one test. The joined suite's ordinary front server,
-on a port the system picks and told no address, hands out `connector.py` with no sign-in,
-naming the address it was downloaded at; the file is run with this
-machine's `uv`, which fetches the connector's code from that front server and takes the
-connector's pinned dependencies from the folder of wheels `make -C together install` wrote
-(`UV_NO_INDEX`, `UV_FIND_LINKS`), never from the package index; `pair` asks nothing and shows a
-code, and `run` pairs through `POST /api/printer/connectors` and reports `connector_started`
-with `fetched` true; no printer is added. It shows what no
-fast test can: that the wheel packed from the checkout holds everything the connector needs
-to run, and that the real `uv` takes the real front server's file and wheel route. The
-refusals, the packing and the headers are held by `tests/test_connector_files.py`, and the
-file's own behaviour with `uv` (changed code, the copy on the computer) by printer delivery's
-`make -C delivery test-uv`
-([The printer connector's file and its code](#the-printer-connectors-file-and-its-code)).
 
 **The printer in the browser** (`together/tests/test_browser_printer.py`,
 `joined/wizard_printer.py`): the real wizard in Chromium over the same five processes, the
@@ -7487,10 +7375,9 @@ is built:
     ninety days and 5 GB by the sweep
     ([The log folder's ninety days and size](#the-log-folders-ninety-days-and-size)).
     Joined across the real processes in `together/tests/test_printer.py` (T3.14).
-13. **Built: `GET /connector.py` and `GET /connector/<wheel>`**, the connector's code served
-    with no sign-in, packed by printer delivery's real `pack_connector` at start
-    (PR-4, T4.5; [The printer connector's file and its code](#the-printer-connectors-file-and-its-code)),
-    joined in `together/tests/test_connector_file.py` (T4.10).
+13. **Built: the printer connector's download addresses**, with no sign-in
+    ([The connector version and its download addresses](#the-connector-version-and-its-download-addresses)),
+    joined in `together/tests/test_connector_executable.py`.
 14. **Built: the printer object's new fields and the stand-in that follows them**: the
     stages seen, this print's figures, the printer's fault, and a delivery job of the group,
     `front.delivery_unknown`'s `detail` naming the group (PR-9, T9.5; PR-10, T10.3); the
@@ -7658,7 +7545,7 @@ service's own output shows none of the printer connector's lines that may name a
 address or serial number, which are in the log bucket's files only; and `previous-key-connectors`
 names each printer connector by its name. **Believed until production shows it:** every model
 but the H2S; a printer connector as released meeting this relay across the deploy (shown only
-against a copy of its code, `delivery/tests/test_previous_connector.py`).
+against a build of its code, `delivery/tests/test_released_rust_connector.py`).
 
 ### Before other Onshape groups, stage 3
 

@@ -1,5 +1,4 @@
-//! Lines on the connector's screen: the local date and time, then the sentence, as the Python
-//! connector writes them.
+//! Lines on the connector's screen: the local date and time, then the sentence.
 
 use std::io::Write;
 use std::sync::{Arc, OnceLock};

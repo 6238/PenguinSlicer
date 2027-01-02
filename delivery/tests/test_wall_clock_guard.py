@@ -1,9 +1,8 @@
 """The check that no test of printer delivery waits on the wall clock.
 
-`conftest.py` puts `wall_clock.GUARD` in front of every test of every suite (the fast
-suite, the suite against the simulated printer, the together run): a call of `time.sleep`
-or of one of time's clocks reached from printer delivery's own code or its tests, and a run
-loop left to sleep on a real event, fail the test that made it. These tests make each kind
+`conftest.py` puts `wall_clock.GUARD` in front of every test: a call of `time.sleep`
+or of one of time's clocks reached from printer delivery's own code or its tests fails the
+test that made it. These tests make each kind
 of call on purpose and take the record back, so that the test itself passes. Reads of the
 time of day are found in the source, and the fast suite fails on any that is not a stamp
 for people."""
@@ -21,26 +20,10 @@ from time import sleep as top_sleep
 
 import pytest
 
-from penguin_delivery_connector import printer as pr
-from penguin_delivery_connector import run_loop as rl
-from penguin_delivery_connector import start_record
-from penguin_delivery_connector.config import ConnectorConfig
 from penguin_delivery_relay import relay as relay_module
 
-import connector_fakes
 import wall_clock
 from wall_clock import GUARD
-
-
-def make_loop(tmp_path, **overrides):
-    kwargs = dict(clock=connector_fakes.FakeClock(), sleep=lambda s: None, log=lambda *a: None,
-                  executor=rl.InlineExecutor(), download_dir=str(tmp_path),
-                  save_token=lambda *a: None, instance='guard-test')
-    kwargs.update(overrides)
-    config = ConnectorConfig(backend_url='https://example.test', pairing_code='7K3MQ9XW',
-                          token='signed', path=str(tmp_path / 'c.toml'))
-    return rl.RunLoop(config, connector_fakes.FakeRelay(token='signed'),
-                      connector_fakes.FakePrinter(), **kwargs)
 
 
 def test_a_real_sleep_in_a_test_is_caught_and_does_not_sleep():
@@ -141,16 +124,6 @@ def test_each_listed_stamp_for_people_still_exists(reads):
     assert set(wall_clock.TIME_OF_DAY_STAMPS) <= found
 
 
-def test_a_real_clock_taken_as_a_default_by_printer_delivery_is_caught(tmp_path):
-    """RunLoop's `clock=time.monotonic` was bound when the module was imported: the guard
-    swaps such defaults too, so a test that leaves the clock out is caught."""
-    loop = make_loop(tmp_path, clock=rl.RunLoop.__init__.__kwdefaults__['clock'])
-    loop.clock()
-    taken = GUARD.take()
-    assert [v.what for v in taken] == ['time.monotonic']
-    assert 'test_wall_clock_guard.py' in taken[0].where
-
-
 def test_a_real_clock_as_a_positional_default_is_caught():
     """PrinterRelay's `clock=time.time` is a positional default (`__defaults__`): a relay
     made without a clock reads the guard's stand-in."""
@@ -192,25 +165,6 @@ def test_a_module_that_bound_the_real_clocks_before_the_guard_is_swapped_and_put
     assert waits(1) == (GUARD.stand_ins['time.monotonic'], GUARD.stand_ins['time.sleep'])
 
 
-def test_a_real_clock_default_deep_in_the_connector_is_caught_and_names_the_test():
-    link = pr.PrinterLink('10.0.0.42', '01P00A', 'not-a-real-code',
-                          printer_factory=connector_fakes.FakeBambuPrinter)
-    link.connect()
-    link.snapshot()
-    taken = GUARD.take()
-    assert taken and {v.what for v in taken} == {'time.monotonic'}
-    assert taken[0].where.split(':')[0].endswith('real_time.py')    # it reads the link's clock
-    assert taken[0].via.startswith('tests/test_wall_clock_guard.py:')
-
-
-def test_a_stamp_for_people_is_no_wait(tmp_path):
-    """The read of the wall clock that only labels something for a person to read: the
-    start note's `written_at`."""
-    start_record.save(str(tmp_path / 'note.json'), job_id='j1', remote_name='p.gcode.3mf',
-                      printer='S', phase='sent')
-    assert GUARD.take() == []
-
-
 def test_a_call_from_on_another_thread_is_caught_too():
     def sleeps():
         time.sleep(30)
@@ -223,8 +177,7 @@ def test_a_call_from_on_another_thread_is_caught_too():
 
 
 def test_a_library_reading_the_clock_is_left_alone():
-    """Code outside printer delivery (the standard library, the printer library, paho,
-    werkzeug) keeps the real clocks: their reads are not waits of a test."""
+    """Code outside printer delivery (the standard library, werkzeug) keeps the real clocks: their reads are not waits of a test."""
     code = compile('import time\nvalue = time.time() + time.monotonic()\ntime.sleep(0)\n',
                    '/usr/lib/python3/somewhere_else.py', 'exec')
     exec(code, {})
@@ -232,32 +185,13 @@ def test_a_library_reading_the_clock_is_left_alone():
 
 
 def test_a_library_driven_into_a_sleep_is_caught_and_still_sleeps():
-    """paho's own reconnect delay is a `time.sleep` in paho: a test that waits it out waits
-    on the wall clock. The library still sleeps, so it runs as written."""
-    code = compile('import time\ntime.sleep(0.001)\n', '/usr/lib/python3/paho_like.py', 'exec')
+    """A test that waits out a library's own `time.sleep` waits on the wall clock. The library
+    still sleeps, so it runs as written."""
+    code = compile('import time\ntime.sleep(0.001)\n', '/usr/lib/python3/a_library.py', 'exec')
     exec(code, {})
     taken = GUARD.take()
     assert [(v.what, v.where) for v in taken] == [('time.sleep',
-                                                   '/usr/lib/python3/paho_like.py:2')]
-
-
-def test_a_run_loop_left_to_sleep_on_a_real_event_is_caught(tmp_path):
-    """The run loop's own default sleep, a wait on a real threading.Event, waits on the
-    wall clock; a test gives it the fake clock's event instead."""
-    loop = make_loop(tmp_path, sleep=None)
-    assert GUARD.take() == []                    # made, not yet sleeping: no wait yet
-    loop.stop()
-    assert loop.sleep(30) is True                # set: it returns at once, but it is a
-    taken = GUARD.take()                         # timed wait on the wall clock
-    assert [v.what for v in taken] == ['the run loop sleeping on a real threading.Event']
-
-
-def test_the_fake_clocks_event_is_no_real_wait(tmp_path):
-    clock = connector_fakes.ThreadClock()
-    loop = make_loop(tmp_path, sleep=None, clock=clock, stopping=clock.event())
-    loop.stop()
-    assert loop.sleep(30) is True
-    assert GUARD.take() == []
+                                                   '/usr/lib/python3/a_library.py:2')]
 
 
 def test_the_failure_names_each_call_and_where_it_was_made():
@@ -372,7 +306,7 @@ def test_an_asyncio_sleep_of_nothing_is_a_yield_not_a_wait():
 
 def test_the_guard_puts_back_what_it_replaced():
     assert time.sleep is not wall_clock.REAL['time.sleep']
-    assert rl.RunLoop.__init__.__kwdefaults__['clock'] is not wall_clock.REAL['time.monotonic']
+    assert relay_module.PrinterRelay.__init__.__defaults__[0] is not wall_clock.REAL['time.time']
     import asyncio
     assert asyncio.sleep is not wall_clock.REAL_ASYNCIO_SLEEP
     GUARD.uninstall()
@@ -381,6 +315,6 @@ def test_the_guard_puts_back_what_it_replaced():
         assert time.monotonic is wall_clock.REAL['time.monotonic']
         assert asyncio.sleep is wall_clock.REAL_ASYNCIO_SLEEP
         assert asyncio.tasks.sleep is wall_clock.REAL_ASYNCIO_SLEEP
-        assert rl.RunLoop.__init__.__kwdefaults__['clock'] is wall_clock.REAL['time.monotonic']
+        assert relay_module.PrinterRelay.__init__.__defaults__[0] is wall_clock.REAL['time.time']
     finally:
         GUARD.install()

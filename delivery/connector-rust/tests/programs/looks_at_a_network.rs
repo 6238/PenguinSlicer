@@ -1,4 +1,4 @@
-//! The connector's look at the network for tests/test_network_alike.py and tests/test_network.py: a step a
+//! The connector's look at the network for tests/test_outages.py and tests/test_network.py: a step a
 //! line, `[<what>, <with>…]`, and after each what it told, wrote, reached and would say in a sync. With
 //! `loopback` it meets the simulated printers there in place of a network of the test's. Never released.
 

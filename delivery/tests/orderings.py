@@ -16,12 +16,11 @@ of each test.
 import json
 from collections import Counter
 
-from penguin_delivery_connector import config as cfg
-from penguin_delivery_connector import pairing
 from penguin_delivery_relay import RelaySettings
 from penguin_delivery_relay import printer_records as prc
 
-import connector_fakes
+import fake_clocks
+import settings_folder
 from harness import Connector, Messages
 from link_faults import BASE, CountingPrinter, FaultyLink
 from service_fakes import ALEX, CODE, CONNECTOR, GROUP, KEY, Bench, Clock, MemoryStore, \
@@ -75,7 +74,7 @@ class World:
     def __init__(self, tmp_path, *, check=None):
         self.tmp_path = tmp_path
         self.clock = Clock()
-        self.mono = connector_fakes.FakeClock()
+        self.mono = fake_clocks.FakeClock()
         self.store = MemoryStore()
         self.files = SlicedFiles(self.clock)
         self.keys = SecretKeys(current=KEY)
@@ -92,8 +91,8 @@ class World:
         self.checks_held = False
         self.config_path = str(tmp_path / 'config.toml')
         self.code_path = str(tmp_path / 'pairing-code.json')
-        cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
-                        path=self.config_path)
+        settings_folder.save(settings_folder.Settings(backend_url=BASE, connector_id=CONNECTOR),
+                             self.config_path)
         self.codes = [CODE] + [f'NEWC0DE{n}' for n in range(1, 10)]
         self.tab = Tab(self)
         self.logged = []
@@ -180,10 +179,10 @@ class World:
         not running: the token goes, the printers stay, and the connector started next offers
         the code. (The code is given, where the command draws one.)"""
         self.connector.end()
-        config = cfg.load_config(self.config_path)
+        config = settings_folder.load(self.config_path)
         config.token = ''
-        cfg.save_config(config, path=self.config_path)
-        pairing.save_code(self.code_path, code)
+        settings_folder.save(config, self.config_path)
+        settings_folder.save_code(self.code_path, code)
         self.start_connector()
 
     def sleep(self, seconds):
@@ -239,12 +238,12 @@ class World:
     @property
     def token(self):
         """The connector's token, None without one."""
-        return cfg.load_config(self.config_path).token or None
+        return settings_folder.load(self.config_path).token or None
 
     @property
     def code(self):
         """The pairing code the connector shows and offers."""
-        return pairing.load_code(self.code_path)
+        return settings_folder.load_code(self.code_path)
 
     def collected(self, printer):
         """Has the connector collected the addition of `printer`? A sync answer that reached
@@ -268,7 +267,7 @@ class World:
 
     def held(self):
         """The printers the settings file holds: id -> entry."""
-        return {entry.printer: entry for entry in cfg.load_config(self.config_path).printers}
+        return {entry.printer: entry for entry in settings_folder.load(self.config_path).printers}
 
     def settled(self):
         """The table's stated end: the printer in both the records and the settings file or in
@@ -290,7 +289,7 @@ class World:
         return held
 
     def access_codes_written(self):
-        return [entry.access_code for entry in cfg.load_config(self.config_path).printers]
+        return [entry.access_code for entry in settings_folder.load(self.config_path).printers]
 
     def lines(self, event):
         return [fields for bench in self.relays() for fields in bench.log.events(event)]

@@ -1,4 +1,4 @@
-//! The connector's screen, log file and reports as one `ports::Tell`, from `telling.py`.
+//! The connector's screen, log file and reports as one `ports::Tell`.
 //!
 //! The screen says only what the person who started the connector needs. Everything else is a note: a
 //! line of the log file, and a report, so that what the log file holds can be read from the server. A

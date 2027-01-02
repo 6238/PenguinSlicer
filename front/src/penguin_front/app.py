@@ -26,7 +26,7 @@ import traceback
 from flask import Flask, Response, g, request
 from werkzeug.exceptions import HTTPException, MethodNotAllowed, NotFound
 
-from . import (asking, catalog_routes, configuration, connector_debug, connector_files,
+from . import (asking, catalog_routes, configuration, connector_versions,
                connector_routes, docs, failure_check, from_wizard, groups_again, guides, history_routes, hosting,
                identity, joints, landing, pages, panel, panel_lines, parts, picks, printer, reports,
                requests_timing, sentry, settings_table, signing_in, slices, streams)
@@ -66,9 +66,9 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     the client for the slice service, or else one for the settings' address;
     `relay_package` printer delivery's relay package (from phase 5), of which one relay is
     made here (`relaying.make_relay`), or else none, and then no path under `/printer/` is
-    served, nor the printer connector's file and code (`connector_files`), whose folder is
-    packed here with a relay; a folder that cannot be packed, or an address that cannot be
-    written into the file, raises a `SettingError`, which stops the start.
+    served, nor the printer connector's download addresses (`connector_versions`), whose
+    folder is read here with a relay; a folder holding half a connector version raises a
+    `SettingError`, which stops the start.
 
     The wizard's page files are read here, once; a folder that cannot be served raises
     `pages.PagesUnusable`, which stops the start. With no cookie key given (allowed only with
@@ -121,18 +121,16 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
         # Each request to the slice service says whether its group's record is kept in full.
         ctx["slice"].in_full = log.record.in_full
         ctx["slice"].in_full_here = log.record.in_full_here
-    # The printer connector's file and code, packed once, here, before the relay is made: a
-    # folder that cannot be packed stops the start (a `SettingError`). The documentation site's
+    # The connector version served, or None, read once, here, before the relay is made: a
+    # folder holding half of one stops the start (a `SettingError`). The documentation site's
     # folder is read once per process, by `docs.register` (`docs.load`).
-    ctx["connector_files"] = None if relay_package is None else \
-        connector_files.pack(relay_package, settings)
+    ctx["connector_version"] = None if relay_package is None else \
+        connector_versions.load(settings.connector_version_dir)
     # The relay, made here and started by the running server before it serves.
     ctx["relay"], ctx["relay_key_made"] = (None, False) if relay_package is None else \
         make_relay(relay_package, settings=settings, bucket=ctx["state_bucket"], clock=clock,
-                   log=log, version=ctx["connector_files"].version)
+                   log=log, version=ctx["connector_version"])
     ctx["relay_package"] = relay_package
-    # TEMPORARY: the printer connector's debug mode, for the camera's calibration.
-    connector_debug.arm(ctx["relay"], settings.cookie_key)
     # The reduced form is never silent: once nothing more can refuse the start, one warning
     # line for each thing this front server runs without (settings.reductions), printed and
     # in the log, at every start.
@@ -163,7 +161,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
     # values in hand, and the printer connector's own names.
     ctx["sentry_counts"] = sender.counts
     sender.newest, sender.relay, sender.connector = newest, ctx["relay"], \
-        ctx["connector_files"]
+        ctx["connector_version"]
     # Started by the running server (`server.serve`), not here: an application built for a
     # test sweeps only when the test asks.
     ctx["sweeper"] = Sweeper(clock=clock, bucket=ctx["state_bucket"],
@@ -197,7 +195,7 @@ def create_app(settings, *, clock, log, version=None, state_bucket=None, slice_c
                  failure_check):
         part.register(app)
     if relay_package is not None:
-        connector_files.register(app)
+        connector_versions.register(app)
     if isinstance(log, Log):
         log.record.know_paths(app.url_map.iter_rules())
     # The connector's requests, every path under /printer/, go to the relay before any rule of

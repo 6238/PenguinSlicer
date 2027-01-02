@@ -67,7 +67,6 @@ from penguin_delivery_relay import (
     Relay, RelaySettings, SecretKeys, Asker, SlicedFile, PlateNeeds, Answer, Subscription,
     SliceUse,
     UnknownDelivery, StoreUnavailable, NotFound, ConditionFailed, SlicedFileGone,
-    pack_connector, ConnectorFiles, ConnectorUnusable,
     FILAMENT_PROFILE_NAMES, PRUSA_MODELS,
 )
 
@@ -114,18 +113,6 @@ relay.stop()                      # when the front server is asked to stop
   bytes) and never writes them anywhere. With the development identity on and no key given,
   the front server makes a current key at start, as it does its cookie key; a restart then
   makes every connector's token fail, which on one machine is accepted.
-- `pack_connector(folder: Path) -> ConnectorFiles` packs the connector's code from its folder
-  (`delivery/connector/`) for the front server to hand out
-  ([the connector's code, as served](connector-relay.md#the-connectors-code-as-served)):
-  `ConnectorFiles(script_template: str, wheel_name: str, wheel: bytes, code_of: str,
-  build_time: str | None)`, the text of `connector.py` before the front server writes its
-  address in, the wheel's file name, the wheel's bytes, the code id (the twelve hexadecimal
-  digits the wheel's `CODE_OF` holds) and the build time (`2026-12-05T22:03:11Z`, the wheel's
-  `BUILD_TIME`, or `None` when not known), which the front server's `start` line names. Two
-  packings of one folder at one commit give the same bytes. It raises `ConnectorUnusable`, whose message
-  names what is wrong, when the folder cannot be packed; the front server then does not
-  start, as with a page folder it cannot use. The front server packs once, at its start,
-  and only when it runs the relay.
 - `FILAMENT_PROFILE_NAMES` is the relay's copy of
   [the table of filament profile names](sliced-file.md#filament-profile-names), a `dict` from
   a filament profile id (`GFG99`) to its short name (`Generic PETG`). The front server's log

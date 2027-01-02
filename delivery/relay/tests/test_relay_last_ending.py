@@ -25,8 +25,8 @@ STANDING = [{'attr': 83886592, 'code': 196618}]
 #: 0x0300400C as `fail_reason` gives it, in decimal: "The task was canceled."
 CANCEL_DECIMAL = '50348044'
 #: The connector's state for each main state of the printer.
-STATES = {'RUNNING': 'running', 'PAUSE': 'paused', 'FINISH': 'finished', 'FAILED': 'error',
-          'IDLE': 'idle'}
+STATES = {'PREPARE': 'running', 'RUNNING': 'running', 'PAUSE': 'paused',
+          'FINISH': 'finished', 'FAILED': 'error', 'IDLE': 'idle'}
 SCENARIOS = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', '..', 'simulator',
                                           'scenarios'))
 #: The contract's line for the printer's word alone (relay-caller.md's example

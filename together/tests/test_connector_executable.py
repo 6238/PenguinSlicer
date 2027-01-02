@@ -1,8 +1,6 @@
 """The printer connector as one executable, joined (delivery/connector-rust/README.md): the real
 front server hands out a connector version made by the build workflow's own script, and the file,
-downloaded with no sign-in, brings itself up to date, pairs and prints. It is the twin of
-test_connector_file.py, and runs when the run is given an executable
-(`make -C together test CONNECTOR=<path>`).
+downloaded with no sign-in, brings itself up to date, pairs and prints.
 
 What no faster test shows: that the version `pack.py` writes, the real front server's loading and
 its answers, and the executable's own download, check and change of place agree with each other,
@@ -12,11 +10,10 @@ others."""
 import pytest
 
 from joined.page import Page
-from joined.printer import PROGRAM, DownloadedProgram, connector_version, stamped
+from joined.printer import DownloadedProgram, connector_version, stamped
 from joined.servers import FrontServer
 from tests.test_printer import paired, sliced, told
 
-pytestmark = pytest.mark.skipif(not PROGRAM, reason="the run was given no executable (CONNECTOR)")
 SERVED, BEFORE = "0123456789ab", "ba9876543210"
 
 

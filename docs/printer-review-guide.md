@@ -111,7 +111,7 @@ connector and the simulated printer, so a printer can be paired and a plate prin
 
 **To start the same copy by hand** (from the record of batch printer-closing-leftovers,
 [For the owner to look at](orchestration/printer/records/printer-closing-leftovers.md#for-the-owner-to-look-at)):
-five processes, each in its own terminal or as a background process, started in this order
+four processes, each in its own terminal or as a background process, started in this order
 from the repository's root. They give the front server host 0.0.0.0, port 6238 and the base
 address `http://localhost:6238`, the slice service its default port, 8640, the front server's
 default folders (`/var/tmp/penguin-front/state` and `/var/tmp/penguin-front/log`), and the
@@ -127,8 +127,7 @@ make -C wizard build
 uv run --project slice python -m penguin_slice serve --work /var/tmp/penguin-slice 2>&1 | tee /var/tmp/penguin-running/slice.log
 PENGUIN_DEV_IDENTITY=1 PENGUIN_RELAY_SECRET_KEY=$(openssl rand -hex 32) PENGUIN_BASE_URL=http://localhost:6238 uv run --project front python -m penguin_front serve --host 0.0.0.0 --port 6238 2>&1 | tee /var/tmp/penguin-running/front.log
 uv run --directory delivery python -m simulator --scenario whole_print --mqtt-port 18883 --ftps-port 18990 2>&1 | tee /var/tmp/penguin-running/printer.log
-uv run --directory delivery python -m penguin_delivery_connector pair --home /var/tmp/penguin-connector --backend http://127.0.0.1:6238 --dev --printer-ports 18883,18990
-uv run --directory delivery python -m penguin_delivery_connector run --home /var/tmp/penguin-connector 2>&1 | tee /var/tmp/penguin-running/connector.log
+cargo run --manifest-path delivery/connector-rust/Cargo.toml -- run --home /var/tmp/penguin-connector --backend http://127.0.0.1:6238 2>&1 | tee /var/tmp/penguin-running/connector.log
 ```
 
 The front server starts with a warning on its screen and a `dev_identity_reachable` line in
@@ -137,11 +136,9 @@ signed in. In the container only the Mac reaches it ([Part 3](#the-front-server-
 
 **To pair the simulated printer in the running copy.**
 
-1. `pair` asks for the printer's address, serial and access code: answer `127.0.0.1`,
-   `SIM00H2S0001` and `12345678` (the simulated printer prints them when it starts). It
-   prints a pairing code such as `BA99-6HGK`. Start the connector's `run` (the last command)
-   before typing the code: the relay learns a code only when `run` offers it, so a code
-   typed earlier is refused as unknown.
+1. The connector (the last command) prints a pairing code such as `BA99-6HGK`. The printer is added on the
+   page once the connector is paired, with the address, serial number and access code that the simulated
+   printer prints when it starts.
 2. In Chrome at `http://localhost:6238`, the icon at the top right says **No printer**. Click
    it: the printer details open with the field **Pairing code**. Type the code and press
    **Pair**. The details say the pairing is not finished yet, and the icon shows a grey dot
@@ -161,9 +158,7 @@ PenguinSlicer` and the printer's status read `free`.
 **Three things to know about the running copy.**
 
 - The relay's secret key is made at each start and kept by nobody, so a restart of the front
-  server unpairs the printer. To pair again: wait for the running connector to say it has been
-  unpaired, then run `pair` with no `--backend` (it takes the address from the connector's
-  settings) and type the new code. A key of 64 hexadecimal digits kept in the Mac's Keychain
+  server unpairs the printer. To pair again: wait for the running connector to show a new pairing code, and type it. A key of 64 hexadecimal digits kept in the Mac's Keychain
   and given as `PENGUIN_RELAY_SECRET_KEY` would keep the pairing across restarts.
 - The simulated printer as started above plays each status document for 3 s and takes an
   upload at once, so the print of a small plate is over in about twenty seconds and the share
@@ -174,12 +169,12 @@ PenguinSlicer` and the printer's status read `free`.
 - To stop each, by its process id: `pgrep -f 'penguin_front serve --host 0.0.0.0 --port 6238'`,
   `pgrep -f 'penguin_slice serve --work /var/tmp/penguin-slice'`,
   `pgrep -f 'simulator --scenario whole_print --mqtt-port 18883'` and
-  `pgrep -f 'penguin_delivery_connector run --home /var/tmp/penguin-connector'` each name the
-  Python process and its `uv` parent; `kill -TERM` the front server's and the slice service's
+  `pgrep -f 'run --home /var/tmp/penguin-connector'` each name the process, and its `uv` parent if it is
+  a Python one; `kill -TERM` the front server's and the slice service's
   Python, `kill -INT` the simulated printer's and the connector's (as Ctrl-C does). The front
   server writes `stop` in its log when it has stopped.
 
-**On any other machine,** the same five commands, with the default host 127.0.0.1 and a port
+**On any other machine,** the same four commands, with the default host 127.0.0.1 and a port
 and folders of one's own, are
 [The printer on one machine](../front/README-details.md#the-printer-on-one-machine-phase-5-against-the-simulated-printer)
 in the front server's details.
@@ -246,7 +241,7 @@ seen over the real processes but by hand:
 - **A restart of the front server during a print**, with the same relay key given to both
   starts (otherwise the printer is unpaired, 1.1): the card keeps its last figures and goes on.
 - **The connector's own screen and its status command**:
-  `uv run --directory delivery python -m penguin_delivery_connector status --home /var/tmp/penguin-connector`
+  `cargo run --manifest-path delivery/connector-rust/Cargo.toml -- status --home /var/tmp/penguin-connector`
   says what the connector sees and shows its connector id, on the line "the printer connector's id". Not
   joined: printer delivery's own suite holds the status command.
 

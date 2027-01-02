@@ -1,6 +1,6 @@
 //! JSON as Python's `json` writes and reads it: a space after each comma and colon, and nothing but
-//! ASCII. A printer is sent the same bytes by either connector, since those are the ones an H2S
-//! was seen to take, and a request to PenguinSlicer has the same size from either. An object's
+//! ASCII. A printer is sent these bytes, since they are the ones an H2S was seen to take, and the
+//! relay, which is in Python, measures a request by the same size. An object's
 //! keys keep their order (serde_json's `preserve_order`), and a float is read exactly (its
 //! `float_roundtrip`).
 

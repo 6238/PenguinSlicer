@@ -126,16 +126,10 @@ own accord: it can only answer when the connector asks. Everything in
 from that.
 
 **How the code is divided.** The two halves are separate projects with separate
-dependencies. The connector must install alone on a stranger's computer, through `uv`, with
-a handful of libraries (three of its own choosing and two the printer library needs) and
-nothing of the server's; the relay needs a web framework and nothing of the connector's.
-Tests keep the wall up: one fails if the connector imports anything beyond itself, the
-standard library and the three libraries it chose. All of the connector's dealings with the
-printer go through one open-source library for Bambu printers, and every call into that
-library is in one module of the connector, so that a new version of the library can only
-break one place; a separate suite, the upstream check, pins every behaviour of the
-library the connector relies on and names the broken assumption when a new version breaks
-one. No patch to the library is kept. A third piece, **the simulated printer**, answers
+dependencies. The connector must install alone on a
+stranger's computer, so it is one program with nothing to install beside it
+([its own page](connector-rust/README.md)) and nothing of the server's; the relay
+needs a web framework and nothing of the connector's. A third piece, **the simulated printer**, answers
 the connector as a printer would and exists only for tests
 ([The simulated printer](#the-simulated-printer)).
 
@@ -359,8 +353,7 @@ states ([the design](../docs/specs/2026-12-29-prusa-printers-design.md), and
   page. The printer connector signs in and learns the printer's serial number there. The model
   chosen stands; the page says so when the printer names another. The password is kept only by the printer connector, as an access code is, and
   PrusaLink is sent only a proof of it.
-- **Which printer connector can.** Only one that says so among the things it can do: the single
-  executable, not the Python program. Another one's Bambu Lab printers go on as before; a user who
+- **Which printer connector can.** Only one that says so among the things it can do. Another one's Bambu Lab printers go on as before; a user who
   picks a Prusa for it reads what would help, a restart, a wait or another download. The connector
   released on the morning of Tue 2026-12-29 can serve an MK3S+ and none of the others.
 - **What is sent** is the plain G-code taken out of the stored sliced file, which stays one file for
@@ -604,26 +597,22 @@ changed (it keeps the slot's last material until the next whole report) waits fo
 out at the H2S, the checklist's case "a slot run out"; and every fact of the families but
 the H2S's.
 
-## A printer connector of before, after the release
+## A printer connector that cannot serve several printers
 
-The release that brings several printers changes what passes between the printer connector
-and PenguinSlicer, all at once, so a printer connector that keeps running the code it had
-before the release cannot serve the new shapes. Tested against a copy of the printer
-connector as released, from a home paired before the update, with a print going at the
-printer and another sent and not yet collected:
+What passes between the printer connector and PenguinSlicer for several printers is one ability.
+A printer connector that runs code without it cannot serve those shapes:
 
 - **It keeps its token and its printer.** Nothing is forgotten on either side: PenguinSlicer
-  turns the old record into a printer connector named after the person who paired it, with
+  has it as a printer connector named after the person who paired it, with
   its one printer, and the printer connector's settings are untouched.
 - **It is given nothing to do, and it does nothing to the printer.** No start, no file, no
   stop. A print not yet started ends with "The print did not start, because the printer
   connector needs a restart to take PenguinSlicer's update.", and the printer reads, on the
-  page, that the printer connector needs a restart, with a link to how to restart it. Its own
-  screen says nothing of it: the code it runs has no words for this.
+  page, that the printer connector needs a restart, with a link to how to restart it.
 - **A print going at the printer goes on printing**, and its delivery job stays open.
-- **It must be restarted.** Stopping it and starting it again fetches the new code; it then
-  keeps its token, is given its printer's new id at its first sync, and sends work again; a
-  print that ended meanwhile shows how it ended. **No pairing again** is needed on this path.
+- **It must be restarted.** A start takes the newer program; it then
+  keeps its token, is given its printer's new id at its first sync, and sends work again.
+  **No pairing again** is needed on this path.
 
 ## A connector that was switched off
 
@@ -669,7 +658,7 @@ for the printer connector:
 | For each printer, where it was last connected and when | So that a printer that moved to another IP address on the network can be followed | Until the printer is removed |
 | The sliced file being delivered | It is fetched from the relay, then uploaded to the printer | The length of one delivery; anything left by a connector that stopped is removed when it next starts |
 | Log files: every line the running connector shows on its screen and every line it notes beside it, each with its date and time, the pairing code it offers among them; readable only by the connector's own user. Never a printer message | So that what the connector said can be read after its window was closed, on a computer nobody was watching | Five files of two megabytes each, the oldest removed as a new one begins |
-| The printer connector's code and the programs it needs, fetched by `uv` at each start, kept in `uv`'s own place on that computer | So that a start whose fetch fails runs the copy already there | Until `uv`'s own cleaning removes it |
+
 | A one-word marker of the last run: running, or stopped on purpose. Never a secret | So that the next start reports whether the previous run was cut off ([Connector telemetry](#connector-telemetry)) | Rewritten at each start and stop |
 
 The settings file is readable only by the connector's own user. It is not protected further:
@@ -823,7 +812,7 @@ connector's reports about itself, sent every ten seconds while they are taken, a
 eleven: inside every limit the relay sets on one connector, of which the lowest is twelve
 requests a minute for those reports.
 
-The connection to the printer is the printer library's own and reconnects by itself, from a
+The connection to the printer reconnects by itself, from a
 wait of one second doubling to two minutes, without end.
 
 ## The life of a delivery job
@@ -1057,7 +1046,7 @@ connector tells the printer only when it is watching the very print the stop was
 for, so a stop never reaches a print begun after it. One window remains: a print begun at
 the printer's screen between the connector's last look and the printer reading the stop
 would be stopped, since the printer's stop names no print. The form of the message matters:
-on 5 December 2026 the H2S refused the printer library's short form of it, while every
+on 5 December 2026 the H2S refused a short form of it, while every
 command it took carried a number naming the command. The connector now sends the form
 Orca Slicer sends, with such a number. That the H2S stops on it is believed until a stop
 from the page is seen to work; it is one message in one place of the connector.
@@ -1078,9 +1067,9 @@ server alone, with no connector to change.
 
 The connector also passes on, at each word to the relay, everything the printer has reported
 since the connector last connected to it, merged from its messages as the printer sent
-them, so that the relay can read in it what the connector does not. The connector keeps
-that merge itself, because the printer library's own loses the list of material units
-when a message carries only part of it. A report larger than 48 kilobytes, which no
+them, so that the relay can read in it what the connector does not. The merge goes
+to every depth, so that a message carrying only part of the list of material units loses none
+of it. A report larger than 48 kilobytes, which no
 printer is yet known to send, is cut to a fixed list of the fields that matter, and the
 cut is reported to the server.
 
@@ -2091,8 +2080,7 @@ the person at that computer needs
 the log file that no report of its own names is sent to the server as a short report of
 its kind and its few facts, never its text, so the server's log tells a connector's story
 without its log file. A log file that cannot be
-written never stops the connector. The printer library's own alarming lines are
-taken over and turned into one calm line each.
+written never stops the connector.
 
 The relay does not keep a log of its own. It hands its lines to the
 front server, which writes them with every other component's lines (its own, the slice
@@ -2160,18 +2148,10 @@ one more fact from it, which waits until someone needs the difference
 ([the plan's backlog](../docs/plans/penguin-slicer-plan.md#known-future-work)).
 
 **Connector telemetry** is the other half, built on both halves. It is tested against
-stand-ins for the printer library and the front server, and in the joined suite the real
+stand-ins for the printer and the front server, and in the joined suite the real
 connector, on one machine with the simulated printer, sends its reports through the real
 front server into the log folder; no connector on another machine, and none beside a real
 printer, has sent one yet.
-
-### The debug mode, for the camera's calibration
-
-For a short time the printer connector can be started in a debug mode, in which PenguinSlicer's
-developers can send it test scripts for the printer's camera. It is off for everyone who does
-not ask for it when starting the printer connector, it ends by itself after a day, and it is
-taken out when the calibration ends. What it allows and what guards it are in
-[the camera's design](../docs/specs/2026-12-22-printer-camera-design.md#the-debug-mode).
 
 ### Connector telemetry
 
@@ -2372,15 +2352,13 @@ folder ([the front server's guide](../front/README.md)). A message the relay too
 written twice when the front server restarted before its answer reached the connector; the
 two lines carry the same run and the same count.
 
-**Carrying it to another language.** The connector is to be rewritten later as a single
-program in Rust or Go. Telemetry is built so that the rewrite can keep it unchanged: it is
+**What any connector must keep.** Telemetry is
 one request of plain JSON over HTTPS, its reports are named facts of plain numbers, words
-and true-or-false, with nothing particular to Python, and the relay checks each report
-against its fixed list of events and fields, not against the program that sent it. What the
-rewrite must keep is the request and its answer, the list of events with their fields and
+and true-or-false, with nothing particular to the language the connector is written in, and the relay checks each report
+against its fixed list of events and fields, not against the program that sent it. A connector keeps the request and its answer, the list of events with their fields and
 their limits, the waiting when the relay says to wait, and the bounded memory of unsent
 reports. Printer delivery's tests include example requests that any connector must be able to
-send, and the relay's answers to them, so that a connector in another language is checked
+send, and the relay's answers to them, so that every connector is checked
 against the same files.
 
 ## How it is tested
@@ -2426,7 +2404,7 @@ in place; a printer that shows the print 90 seconds late; the previous print's e
 the new file's name; a print started from a finished one whose first report still carries
 that print's figures. The fault codes they carry are believed, taken from Orca's table for
 the H2S, and each scenario says what was seen and what is believed; what a code means is
-read by the relay, never written into a scenario. It takes a stop, in the printer library's
+read by the relay, never written into a scenario. It takes a stop, in a plain
 form or in Orca's, and either ends the print or, as a printer that ignores it, plays on; and
 a print can be started at its screen, as someone at the printer would. A
 scenario also says whether each status document goes out whole or, as the H2S is believed
@@ -2464,10 +2442,9 @@ before passing it on (in the 9,621 messages the H2S sent on its first day of rea
 found the code in none). The command says when a message carries the connector's mark, so
 that the reader can look at where the printer put it.
 
-**What it can prove.** That the real connector, with the real printer library, works over
-real connections, which fakes inside the process cannot show. Only this suite can show a
-deadlock in the connector's handling of the library's log, or an upload that loses its end
-under the newer version of TLS; both are covered.
+**What it can prove.** That the real connector works over
+real connections, which fakes inside the process cannot show. An upload that loses its
+end under the newer version of TLS is one thing only such a test can show, and it is covered.
 
 **What it cannot prove.** Anything about the real printer. Every sequence it plays so far is
 invented; none has yet been cut from the H2S's messages. It shows that the connector does the right thing if the H2S behaves as imagined,
@@ -2482,48 +2459,28 @@ fail on a loaded machine for no fault of the code.
 Code that runs on its own threads is tested on a fake clock made for threads. A thread
 that waits on it waits until the test moves the clock past its deadline, or until the
 event it waits on happens, so "the connector is waiting for the printer, then it is told to
-stop" is an order the test writes down, and the test checks that no time passed. The
-**together run** is printer delivery's own run of the whole of it in one program: the
-relay behind the stand-in caller, whose small web server listens on the machine's own
-address only (below, the loopback server), the connector and a stand-in printer. It keeps
-its real threads, and its clock moves only when every one of them is waiting on it,
-jumping to the next moment one of them is due; a thread busy talking over the network
-holds time still.
-
-Between the connector and the simulated printer, every status document is sent when the test
-says, and the test waits for it to arrive. After the connection drops, the printer
-library reconnects only when the test lets it, so "the connection drops, five minutes
-pass, the library reconnects, the printer says nothing" is a sequence, not a race with
-the library's own timer. A library told to stop while it waits to reconnect stops waiting
-at once, woken by the stop itself; one that is not woken fails the test at the limit.
+stop" is an order the test writes down, and the test checks that no time passed.
 
 A check runs after every test of every suite and fails any test that slept or read any of
 the real clocks that tell the passing of time (the clocks that count the computer's own
 work are not among them), whether in the test or in printer delivery's code it ran, on
 any thread, and however the test's file named the clock,
-or that drove a library, such as the printer library, into sleeping. A thread a test left
+or that drove a library into sleeping. A thread a test left
 running that does so after the test has ended fails the next test, which names the test
 that left it; after the last test, the end of the run fails instead. A test file that
 does so while the tests are being gathered, before any has run, fails the first test,
-which says so. One reading of the real clock is allowed, because it only labels
-something for a person to read and decides nothing: the time written on the connector's note
-of a start command.
+which says so.
 
 Reading the time of day as a date and an hour cannot be caught as it happens, so the
 fast suite reads printer delivery's code and tests instead and fails on any place that
-does it. Two are allowed, again because they only label something for a person: the
+does it. Two are allowed, because they only label something for a person: the
 time printed on each line of the simulated printer and of the relay run by hand. (The
 date and time on each line of the connector's log file come from the clock the connector
 is given, which a test replaces.)
 
 What the check cannot see is a wait for an event, or for a network connection, with a
-limit on how long it may take, and what a thread does after the run's last check. Each
-such limit in the suites is far above the time the event takes. The limits of the fakes
-and of the together run fail the test when they are reached, rather than letting it carry
-on as if the event had come: the fake printer library's held reconnect, the loopback
-server's and the connector's stop at the end of the together run, and the simulated
-printer's stop each have a test that reaches the limit on purpose. A test's own limits
-are each followed by a check of what the event should have done, kept so by review. But a
+limit on how long it may take, and what a thread does after the run's last check. Such a wait has
+no limit of its own in the suites, and a test that is stuck is ended from outside. But a
 test that waited with one on an event that nothing ever sends would be waiting a number
 of seconds, and the check would not catch it: that rule is kept by review, not by the
 check.
@@ -2605,8 +2562,7 @@ progress reports through the delivery and the whole print; cancelling up to the 
 gate; the start gate, the hold, the start note and the rule that an end counts only if it
 is the end of this print; stop following; restarts of the connector and of the front server;
 every error report; the simulated printer and its scenarios, with a whole delivery against
-it from the pairing to a finished print; the upstream check and the command that takes a
-new version of the printer library; every test on fake clocks and fakes that put the
+it from the pairing to a finished print; every test on fake clocks and fakes that put the
 network's events in order, the faults on the link between the halves and their random
 sequences among them, and the check that no test waits on the wall clock
 ([No test waits on the wall clock](#no-test-waits-on-the-wall-clock)).
@@ -2667,7 +2623,7 @@ standing and the refusals at Send ([Which printers are supported](#which-printer
 one reading of the printer's report for every model on the connector's side
 ([One reading for every model](#one-reading-for-every-model)); and what a printer connector
 of before does when it meets this release
-([A printer connector of before, after the release](#a-printer-connector-of-before-after-the-release)).
+([A connector that was switched off](#a-connector-that-was-switched-off)).
 Never run with two real printers, nor at any model but the H2S.
 
 **Built: Prusa printers (Tue 2026-12-29).** A Prusa MK3S+ beside the Bambu Lab printers of a
@@ -2678,8 +2634,8 @@ seven models with their own PrusaLink came the same day, on the same terms.
 **Built: setting up, the screen, and from the log to a test.** The first part of
 [the design of printer delivery after the first prints](../docs/specs/2026-12-03-printer-after-first-prints-design.md)
 after the printer's own messages: the printer connector downloaded as one file from
-PenguinSlicer with no sign-in, run with `uv`, fetching its code from PenguinSlicer at each
-start and running its copy when it cannot; any address, plain or secure, with no redirect
+PenguinSlicer with no sign-in, asking it for a newer program at each start and running as it is
+when it cannot; any address, plain or secure, with no redirect
 followed; a pairing collected within six seconds, and the page asking every second for the
 first report; the connection check with its six steps and its one sentence, its steps
 reported to the server; the screen holding only what the person needs, dated, with
@@ -2898,10 +2854,8 @@ connector relies on. To be decided: how an installed connector is brought to a n
 whether the relay can tell which version a connector runs, and what the relay does about a
 connector too old to be safe. It matters because a fault found in the connector stays on
 every computer it was installed on. Known: the connector names itself and its code with
-every request; installing a new version is the
-administrator installing again from a terminal
-([What the administrator does, once](#what-the-administrator-does-once)); the connector is
-to be rewritten later as a single executable, which changes how it is installed.
+every request; the connector brings itself up to date
+([its own page](connector-rust/README.md)).
 
 - **Nothing more.** Every fix to the connector reaches a printer only when its
   administrator happens to install again, and the owner cannot see who has not.
@@ -2916,8 +2870,8 @@ to be rewritten later as a single executable, which changes how it is installed.
 - **The connector updates itself.** No person involved; it means a program on a stranger's
   computer that fetches and runs new code, which is a security design of its own.
 
-**The single executable is built** since Wed 2026-12-23: the same printer connector rewritten in Rust,
-for Mac, Windows and Linux, with nothing to install beside it. It brings itself up to date at each start,
+**The printer connector is a single executable** for Mac, Windows and Linux, with nothing to
+install beside it. It brings itself up to date at each start,
 and while it runs once it has nothing to do.
 [Its own page](connector-rust/README.md) says how. It printed at the H2S on Mon 2026-12-28.
 
@@ -2943,19 +2897,16 @@ each side says it can do: with every request the connector names the newer thing
 do, with every answer the relay names its own, and each uses a new thing only when the
 other has named it. A connector that names fewer than the relay is called out of date in
 the printer details, with how to bring it up to date, and keeps working with what it can
-do, with one exception: a connector that cannot serve several printers is given no print
-and must be restarted
-([A printer connector of before, after the release](#a-printer-connector-of-before-after-the-release));
+do, with one exception: a connector that cannot serve several printers is given no print and must be restarted
+([A printer connector that cannot serve several printers](#a-printer-connector-that-cannot-serve-several-printers));
 a connector the relay has not heard from since it started is not called out of date. A connector is
-brought up to date without installing again, as built: the downloaded file fetches the
-connector's code from the PenguinSlicer it came from at every start, so stopping it and
-starting it again is all there is to it, and the code id on its first line says whether
-the start picked up the new code. A connector of before code ids keeps working against a
+brought up to date without installing again, as built: it takes the newer
+program from the PenguinSlicer it is paired with at every start, and while it runs once it has
+nothing to do, and the code id on its first line says which code runs. A connector of before code ids keeps working against a
 relay of now, which shows its code id and build time as not known; a connector of now
 against a relay of before shows there as an unknown version.
-The fetch is the self-updating the list above weighs, decided by the owner: the code
-comes only from the address the administrator downloaded the file from, never from a
-redirect, and over a plain address it is fetched unencrypted
+The fetch is the self-updating the list above weighs, decided by the owner: the program
+comes only from the connector's own PenguinSlicer address, never from a redirect, and over a plain address it is fetched unencrypted
 ([Security](#security)).
 
 #### The rate limits
@@ -3144,7 +3095,7 @@ that depends on it: whether the connector's requests need an exception at Cloudf
 
 To be learned at the session at the H2S: whether the connector installs, pairs, runs and
 finds the printer on Windows, where nothing of it has run. Why it matters: Windows is
-the likely system of the connector's computer. The known risks are `uv` and the
+the likely system of the connector's computer. The known risks are the
 downloaded file under Windows, the folder the connector keeps its files in, file names
 that the printer or Windows will not accept, what Windows does to a program reaching the
 local network (the connection check's second step has no evidence for Windows yet, and the

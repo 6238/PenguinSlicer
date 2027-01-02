@@ -24,10 +24,10 @@ CONNECTOR = tuple(("github-actions", name) for name in (
 MAC_JOBS = frozenset(name for _, name in CONNECTOR if "macos" in name)
 PACK = "pack"
 CONNECTOR_PATHS = (
-    "delivery/connector-rust/**", ".github/workflows/connector.yml", "delivery/connector/**",
+    "delivery/connector-rust/**", ".github/workflows/connector.yml",
     "delivery/relay/**", "delivery/simulator/**", "delivery/tests/**", "delivery/together/**",
-    "delivery/pyproject.toml", "delivery/uv.lock", "contracts/examples/connector-relay/**",
-    "test_support/**")
+    "delivery/pyproject.toml", "delivery/uv.lock", "contracts/connector-relay.md",
+    "contracts/examples/connector-relay/**", "test_support/**")
 #: The one place for jobs that are skipped by design, as (application, name): none today. `pack`
 #: is skipped only when a job it needs did not succeed, which is no pass.
 SKIPPED_BY_DESIGN = frozenset()

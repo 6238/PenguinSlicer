@@ -10,7 +10,7 @@ no waiting.
 - a connector that was off for a week reconnecting with no pairing again.
 
 The connector starts from its files on disk each time, as `run` does: its settings file,
-written by `cfg.save_config` and rewritten through its one writer, and the pairing code's own
+written by `settings_folder.save` and rewritten through its one writer, and the pairing code's own
 file."""
 
 import os
@@ -18,12 +18,11 @@ import re
 
 import pytest
 
-from penguin_delivery_connector import config as cfg
-from penguin_delivery_connector import pairing
 from penguin_delivery_relay import records as rec
 
-import connector_fakes
+import fake_clocks
 import joined_steps
+import settings_folder
 from harness import CONNECTOR_REMOVED, PAIRED_AS, Connector, Messages
 from link_faults import CountingPrinter
 from service_fakes import ALEX, GROUP, SAM, Bench, sliced_file
@@ -46,16 +45,16 @@ class Shop:
         self.relay_bench = Bench()
         self.relay = self.relay_bench.relay
         self.wall = self.relay_bench.clock
-        self.mono = connector_fakes.FakeClock()
+        self.mono = fake_clocks.FakeClock()
         self.session = InProcessSession(self.relay.connector_app)
         #: Its prints go on until the test ends them.
         self.printer = CountingPrinter(self, print_seconds=float('inf'))
         self.logged = []
         self.config_path = str(tmp_path / 'config.toml')
         self.code_path = str(tmp_path / 'pairing-code.json')
-        cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
-                        path=self.config_path)
-        pairing.save_code(self.code_path, 'B6MQDN77')    # what `pair` wrote
+        settings_folder.save(settings_folder.Settings(backend_url=BASE, connector_id=CONNECTOR),
+                        self.config_path)
+        settings_folder.save_code(self.code_path, 'B6MQDN77')    # what `pair` wrote
         self.printer_id = None
         self.loop = self.start_connector()
 
@@ -76,7 +75,7 @@ class Shop:
     @property
     def token(self):
         """The connector's token, None without one."""
-        return cfg.load_config(self.config_path).token or None
+        return settings_folder.load(self.config_path).token or None
 
     def tick(self, seconds=1):
         self.advance(seconds)
@@ -156,7 +155,7 @@ def test_a_code_typed_once_pairs_the_onshape_group_with_the_connector_then_its_p
     printer = shop.printer_object()
     assert (printer['state'], printer['pairing'], printer['name']) == (
         'free', 'complete', joined_steps.PRINTER_NAME)
-    held, = cfg.load_config(shop.config_path).printers
+    held, = settings_folder.load(shop.config_path).printers
     assert (held.printer, held.printer_serial) == (
         shop.printer_id, joined_steps.STAND_IN_VALUES['serial'])
 
@@ -165,7 +164,7 @@ def test_a_code_nobody_typed_in_fifteen_minutes_is_replaced_and_only_the_new_one
     for _ in range(31):                           # 15 min 30 s of offers, 30 s apart
         shop.tick(30)
     assert shop.lines('ran out')
-    assert pairing.load_code(shop.code_path) == 'NEWC0DE1'
+    assert settings_folder.load_code(shop.code_path) == 'NEWC0DE1'
     assert shop.relay.pair_connector(ALEX, 'B6MQDN77', 'Shop').status == 404
     assert shop.relay.pair_connector(ALEX, 'NEWC-0DE1', 'Shop').status == 201
     shop.tick(30)
@@ -211,7 +210,7 @@ def test_after_its_removal_the_connector_is_refused_forgets_its_printers_and_off
     shop.tick(5)                                  # the next sync is refused
     assert shop.relay_bench.log.events('connector_request')[-1]['status'] == 403
     assert len(shop.lines(CONNECTOR_REMOVED)) == 1
-    settings = cfg.load_config(shop.config_path)
+    settings = settings_folder.load(shop.config_path)
     assert settings.token == '' and settings.printers == []
     # It forgot its token, so its only requests from now on are offers of a new code.
     for _ in range(120):                          # an hour
@@ -236,7 +235,7 @@ def test_pairing_again_after_a_removal_pairs_the_same_connector_id_and_starts_em
     record = shop.relay_bench.connector_record()
     assert (record['connector'], record['state']) == (CONNECTOR, 'paired')
     assert record['paired_by']['name'] == 'Sam Rivera'
-    assert cfg.load_config(shop.config_path).printers == []
+    assert settings_folder.load(shop.config_path).printers == []
     shop.printer_added(SAM, addition=joined_steps.addition_id(2))
     assert shop.send(SAM).status == 202
 
@@ -290,7 +289,6 @@ def test_a_connector_off_through_a_restart_of_the_front_server_reconnects_too(sh
                                            'within 15 minutes.']
 
 
-def test_the_connectors_files_are_readable_by_their_owner_only(shop):
-    assert os.stat(shop.code_path).st_mode & 0o777 == 0o600
+def test_the_connectors_settings_are_readable_by_their_owner_only(shop):
     shop.paired()                                 # the token and the printer, written
     assert os.stat(shop.config_path).st_mode & 0o777 == 0o600

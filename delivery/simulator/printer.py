@@ -1,6 +1,6 @@
 """A simulated Bambu H2S for the connector to talk to over real loopback sockets.
 
-It speaks as much of the printer's two protocols as the pinned printer library uses:
+It speaks as much of the printer's two protocols as the printer connector uses:
 
 - **MQTT 3.1.1 over TLS** (the printer's port 8883): CONNECT with user `bblp` and the
   access code (a wrong code is refused with return code 5), SUBSCRIBE to
@@ -34,7 +34,7 @@ start, `start_address` is the form of `url` it takes (either names a file at the
 and `model_answer` answers the model question.
 
 The sequences are INVENTED from the one real status document the first hardware test
-recorded (connector/tests/fixtures/h2s_status.json, `running_as_reported_by_h2s`) and from
+recorded (tests/fixtures/h2s_status.json,`running_as_reported_by_h2s`) and from
 what the hardware test notes say the H2S reports. Real ones are the printer messages in the
 front server's log folder; scenarios/README.md says how they replace a scenario's steps.
 """
@@ -114,9 +114,9 @@ FAILURES = {
 
 SOURCES = ('invented', 'from the log')
 
-#: How the printer answers a stop (`{"print": {"command": "stop", ...}}`, in the printer
-#: library's plain form or Orca's with `param` and `sequence_id`), by the scenario's key
-#: `stop`; the first is the default.
+#: How the printer answers a stop (`{"print": {"command": "stop", ...}}`, in the plain form
+#: with nothing else or Orca's with `param` and `sequence_id`), by the scenario's key `stop`;
+#: the first is the default.
 #: - `obey`: as the H2S was seen to on Sat 2026-12-05, the plain form (no `sequence_id`) is
 #:   refused with STOP_REFUSED and nothing changes; a stop with a `sequence_id` is taken
 #:   with the SUCCESS echo (STOP_TAKEN) and, with a print going or waiting, ends it with the
@@ -135,7 +135,7 @@ STOP_REFUSED = {'command': 'stop', 'is_from_mqtt': True, 'reason': 'ERROR COMMAN
 def stop_taken(sequence_id):
     """The SUCCESS echo of a stop the printer takes: seen of a stop at the screen on Sat
     2026-12-05 (`err_code` 0, `reason` and `result` SUCCESS, the stop's `sequence_id`);
-    `is_from_mqtt` as the H2S's answer to the library's start carried it, BELIEVED for a stop
+    `is_from_mqtt` as the H2S's answer to a start over MQTT carried it, BELIEVED for a stop
     over MQTT."""
     return {'command': 'stop', 'err_code': 0, 'is_from_mqtt': True, 'reason': 'SUCCESS',
             'result': 'SUCCESS', 'sequence_id': sequence_id}
@@ -455,7 +455,7 @@ class SimulatedPrinter:
         self._started_names = None         # the names filled in after a start
         self._last_file = ''               # the last file received, named before a start
         self.silent = False
-        self.pushalls = 0                  # how many times the library asked for it all
+        self.pushalls = 0                  # how many times the whole status was asked for
         self._io_locks = {}                # id(MQTT connection) -> its I/O lock
         # False: a pushall is heard and not answered, as a printer whose stream is quiet.
         self.answer_pushall = self.scenario.get('pushall', 'answer') == 'answer'
@@ -494,8 +494,8 @@ class SimulatedPrinter:
         elif self.scenario.get('tls') == '1.3':
             # TLS 1.3 sends session tickets after the handshake; a client that closes the
             # upload's data connection without reading them turns the close into a reset,
-            # and the end of the file can be lost. PrinterLink sets the library's `unwrap`
-            # option, which closes with a TLS shutdown first; the tls13 scenario proves it.
+            # and the end of the file can be lost. The printer connector closes with a TLS
+            # shutdown first; the tls13 scenario proves it.
             self._tls.minimum_version = ssl.TLSVersion.TLSv1_3
         else:
             self._tls.maximum_version = ssl.TLSVersion.TLSv1_2
@@ -745,7 +745,8 @@ class SimulatedPrinter:
 
     def drop_mqtt(self):
         """Cut every MQTT connection, as a printer that drops off the network does. The
-        library reconnects on its own; what it hears then is the scenario's `pushall`."""
+        printer connector connects again on its own; what it hears then is the scenario's
+        `pushall`."""
         with self._lock:
             subscribers, self._subscribers = list(self._subscribers), []
         for conn in subscribers:
@@ -1201,7 +1202,7 @@ class SimulatedPrinter:
                     socket.socket.recv(data, 1)
                     break
                 if not chunk:
-                    # The client's TLS close (the library's `unwrap`): answer it, as a
+                    # The client's TLS close: answer it, as a
                     # well-behaved server does, so the client's close completes.
                     try:
                         data.unwrap()

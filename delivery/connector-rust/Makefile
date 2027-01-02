@@ -1,4 +1,4 @@
-.PHONY: install test lint build for-joined port-report
+.PHONY: install test lint build for-joined
 
 CARGO ?= cargo
 FEATURES = --locked --offline --features test-build
@@ -14,10 +14,6 @@ test:
 
 lint:
 	cd $(CURDIR) && $(CARGO) fmt --check && $(CARGO) clippy $(FEATURES) --all-targets -- -D warnings
-
-# What there is to follow of the Python connector, here or AT=<commit>. It fails nothing.
-port-report:
-	@python3 $(CURDIR)/scripts/port_report.py $(if $(AT),--at "$(AT)")
 
 # The program for the joined suite, out/for-joined: compiled as the released ones are, with the feature
 # `test-build`, so that the suite can take its limits of real time out (src/limits.rs).

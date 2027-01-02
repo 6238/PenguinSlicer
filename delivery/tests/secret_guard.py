@@ -5,18 +5,16 @@ the contract's `Relay` hands to the caller's `log` (component `relay` and `conne
 every secret that passes through printer delivery: the relay's secret keys (as given, and in
 hexadecimal), every token the relay issues, every pairing code the relay is offered or a
 user types (as normalised, in its display form and in lower case), every unguessable part
-of a download address, and every printer access code, pairing code and token a connector's
-settings take, at their creation or set afterwards, and every access code of a connection
-change, as the page's call hands it to the relay and as a sync answer hands it to a
-connector. It notes too every line a connector's run
-loop writes to its screen, which may hold no secret but the pairing code (shown there on
+of a download address, every printer access code, pairing code and token in a connector's
+settings folder as a test writes or reads it, and every access code of an addition or a
+connection change, as the page's call hands it to the relay. It notes too every line a
+connector writes to its screen, which may hold no secret but the pairing code (shown there on
 purpose, for the administrator to type). At the test's end it fails the test when any line
 holds any of them whole.
 
-It notes as well every report a connector's telemetry keeps to send (connector telemetry,
-README-details.md), which may hold none of those secrets, no pairing code, none of the
-connector's folders (its home, the user's home, its downloads) and no file's contents (each
-sliced file a test's fake relay hands a connector or a test's fake sliced files hold).
+It notes as well every report a connector sends (connector telemetry, README-details.md),
+which may hold none of those secrets, no pairing code, not the connector's home and no file's
+contents (each sliced file a test's fake sliced files hold).
 
 A secret shorter than eight characters is not looked for: it would be found by chance. Nor
 is a part of one: no part has a length that is both safe to show and sure not to be found
@@ -70,8 +68,6 @@ CONNECTOR_PRINTER_MESSAGE = 'connector printer message'
 class SecretGuard:
     def __init__(self):
         self._lock = threading.Lock()
-        self._here = threading.local()
-        self.unreported_notes = []
         self.lines = []
         self.secrets = set()
         self.codes = set()          # pairing codes: secret everywhere but the connector's screen
@@ -107,7 +103,7 @@ class SecretGuard:
             self.lines.append((component, event, fields))
 
     def note_report(self, report, folders):
-        """A report a connector's telemetry keeps to send, and the connector's folders."""
+        """A report a connector sends, and the connector's folders."""
         for folder in folders:
             self.note_secret(folder, into=self.private)
         with self._lock:
@@ -138,22 +134,6 @@ class SecretGuard:
         pairing code among them) and every note: every other secret is looked for."""
         with self._lock:
             self.lines.append((CONNECTOR_LOG_FILE, None, text))
-
-    def kept_here(self):
-        """How many reports connector telemetry has kept on this thread."""
-        return getattr(self._here, 'kept', 0)
-
-    def note_kept(self):
-        self._here.kept = self.kept_here() + 1
-
-    def note_unreported(self, kind, text):
-        """A note made while connector telemetry was there that kept no report."""
-        with self._lock:
-            self.unreported_notes.append((kind, text))
-
-    def unreported(self):
-        with self._lock:
-            return list(self.unreported_notes)
 
     def screen_faults(self):
         """Every line the connector wrote to its screen that does not begin with a date and
@@ -209,7 +189,6 @@ class SecretGuard:
     def reset(self):
         with self._lock:
             self.lines.clear()
-            self.unreported_notes.clear()
             self.secrets.clear()
             self.codes.clear()
             self.private.clear()
@@ -220,7 +199,6 @@ GUARD = SecretGuard()
 
 def install(monkeypatch):
     """Wrap the places every secret and every line pass through, for one test."""
-    from penguin_delivery_connector import config as connector_config
     from penguin_delivery_relay import service
 
     GUARD.reset()
@@ -270,38 +248,10 @@ def install(monkeypatch):
 
     monkeypatch.setattr(service, 'normalize_code', normalize_code)
 
-    # Every value a connector's settings take, at their creation and each time one is set
-    # afterwards (a token saved after a pairing or a renewal, an access code typed later):
-    # the dataclass's own __init__ sets each field through __setattr__ too.
-    config_setattr = connector_config.ConnectorConfig.__setattr__
-
-    def connector_config_setattr(self, name, value):
-        config_setattr(self, name, value)
-        if name in ('access_code', 'token'):
-            GUARD.note_secret(value or None)
-        elif name == 'pairing_code':
-            GUARD.note_code(value or None)
-
-    monkeypatch.setattr(connector_config.ConnectorConfig, '__setattr__', connector_config_setattr)
-
-    # Each printer's access code in the settings file, a printer of the list
-    # (config.PrinterSettings), at its creation and each time it is set: the first printer's
-    # shorthand on ConnectorConfig sets it there.
-    settings_setattr = connector_config.PrinterSettings.__setattr__
-
-    def printer_settings_setattr(self, name, value):
-        settings_setattr(self, name, value)
-        if name == 'access_code':
-            GUARD.note_secret(value or None)
-
-    monkeypatch.setattr(connector_config.PrinterSettings, '__setattr__',
-                        printer_settings_setattr)
-
-    # Every access code of an addition: as the page's call hands it to the relay, and as a
-    # sync answer hands it to a connector (the several printers design, rule 1 and rule 3),
-    # before either side does anything with it.
-    from penguin_delivery_connector import additions as connector_additions
-
+    # Every access code of an addition and of a connection change, as the page's call hands it
+    # to the relay. A connector's settings are noted as a test writes or reads them
+    # (settings_folder.py), and what a connector says and sends as it crosses the wire
+    # (harness/connector.py).
     add_call = service.Relay.add_printer
 
     def add_printer(self, asker, connector, name, values, *args, **kwargs):
@@ -310,22 +260,6 @@ def install(monkeypatch):
         return add_call(self, asker, connector, name, values, *args, **kwargs)
 
     monkeypatch.setattr(service.Relay, 'add_printer', add_printer)
-    addition_given = connector_additions.Additions.given
-
-    def given_addition(self, change):
-        values = change.get('values') if isinstance(change, dict) else None
-        if isinstance(values, dict):
-            GUARD.note_secret(values.get('access_code'))
-        return addition_given(self, change)
-
-    monkeypatch.setattr(connector_additions.Additions, 'given', given_addition)
-
-    # Every access code of a connection change: as the page's call hands it to the relay, and
-    # as a sync answer hands it to a connector (contracts/relay-caller.md, "The call for a
-    # connection change"; contracts/connector-relay.md, "A printer that cannot be connected
-    # to"), before either side does anything with it.
-    from penguin_delivery_connector import connection_change as connector_change
-
     change_call = service.Relay.connection_change
 
     def connection_change(self, asker, printer, values, *args, **kwargs):
@@ -334,81 +268,8 @@ def install(monkeypatch):
         return change_call(self, asker, printer, values, *args, **kwargs)
 
     monkeypatch.setattr(service.Relay, 'connection_change', connection_change)
-    given = connector_change.Changes.given
-
-    def given_change(self, change):
-        values = change.get('values') if isinstance(change, dict) else None
-        if isinstance(values, dict):
-            GUARD.note_secret(values.get('access_code'))
-        return given(self, change)
-
-    monkeypatch.setattr(connector_change.Changes, 'given', given_change)
-
-    # Every line the connector writes, through the one object that says everything
-    # (telling.py): each line on its screen, each line of its log file, and each note, which
-    # must keep a telemetry report whenever connector telemetry is there.
-    from penguin_delivery_connector import telemetry as connector_telemetry
-    from penguin_delivery_connector import telling as connector_telling
-
-    show = connector_telling.Telling._show
-    write = connector_telling.Telling._write
-    note = connector_telling.Telling.note
-
-    def guarded_show(self, line):
-        GUARD.note_screen(line)
-        return show(self, line)
-
-    def guarded_write(self, text):
-        GUARD.note_log_file(text)
-        return write(self, text)
-
-    def guarded_note(self, kind, text, /, **fields):
-        watched = isinstance(self.telemetry, connector_telemetry.Telemetry)
-        before = GUARD.kept_here()
-        result = note(self, kind, text, **fields)
-        if watched and GUARD.kept_here() == before:
-            GUARD.note_unreported(kind, text)
-        return result
-
-    monkeypatch.setattr(connector_telling.Telling, '_show', guarded_show)
-    monkeypatch.setattr(connector_telling.Telling, '_write', guarded_write)
-    monkeypatch.setattr(connector_telling.Telling, 'note', guarded_note)
-
-    # Every report a connector's telemetry keeps to send, with the connector's folders.
-    keep = connector_telemetry.Telemetry._keep
-
-    def keep_report(self, report):
-        GUARD.note_report(json.loads(json.dumps(report)), self.homes + self.folders)
-        GUARD.note_kept()
-        return keep(self, report)
-
-    monkeypatch.setattr(connector_telemetry.Telemetry, '_keep', keep_report)
-
-    # Every printer message a connector offers to send, its raw bytes decoded, for the
-    # access code and every other secret.
-    from penguin_delivery_connector import printer_messages as connector_printer_messages
-
-    waiting = connector_printer_messages.PrinterMessages.waiting
-
-    def offered(self, room_bytes):
-        entries = waiting(self, room_bytes)
-        for entry in entries:
-            GUARD.note_printer_message(entry)
-        return entries
-
-    monkeypatch.setattr(connector_printer_messages.PrinterMessages, 'waiting', offered)
-
-    # Every sliced file a test's fake relay hands a connector, and a test's fake sliced files.
-    import connector_fakes
     import service_fakes
 
-    download = connector_fakes.FakeRelay.download
-
-    def fake_download(self, *args, **kwargs):
-        GUARD.note_contents(self.content)
-        return download(self, *args, **kwargs)
-
-    monkeypatch.setattr(connector_fakes.FakeRelay, 'download', fake_download)
     add = service_fakes.SlicedFiles.add
 
     def add_file(self, sliced, data=b'sliced file bytes'):

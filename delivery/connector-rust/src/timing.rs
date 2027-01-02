@@ -44,7 +44,7 @@ enum Setting {
 }
 
 timing! {
-    /// Between two looks at settings that cannot be read. The Python connector's has no option.
+    /// Between two looks at settings that cannot be read.
     settings_look_seconds = 5.0, Option;
     // Talking to PenguinSlicer.
     /// Between two offers of the pairing code.
@@ -206,7 +206,7 @@ mod tests {
     }
 
     #[test]
-    fn run_takes_the_same_options_as_the_python_connector() {
+    fn run_takes_each_interval_as_an_option() {
         let mut timing = Timing::default();
         for option in [
             "--pairing-offer-seconds",
@@ -227,10 +227,10 @@ mod tests {
             "--address-try-seconds",
             "--serial-check-seconds",
             "--first-status-seconds",
-            // A Prusa's, which the Python connector does not serve.
+            // A Prusa's.
             "--prusa-look-seconds",
             "--prusa-printing-look-seconds",
-            // The update of one that runs, which the Python connector does not have.
+            // The update of one that runs.
             "--update-spread-seconds",
             "--update-retry-seconds",
             "--first-word-seconds",

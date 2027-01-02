@@ -283,8 +283,7 @@ send the printer any command, since it is given the access code. A printer conne
 script can leave the light changed.
 
 **It is taken out when the calibration ends,** and is not carried into the Rust printer connector. Its
-code is in files of its own; [the list](../../delivery/README-details.md#the-debug-mode-temporary)
-says what to delete.
+code is in files of its own.
 
 ## The calibration run
 

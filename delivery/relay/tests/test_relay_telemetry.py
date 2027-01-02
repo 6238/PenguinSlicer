@@ -13,7 +13,7 @@ from service_fakes import (AGENT, ALEX, BUILD_TIME, CODE_OF, CONNECTOR, GROUP, O
 
 FIXTURES = os.path.join(os.path.dirname(__file__), 'fixtures', 'telemetry')
 PLATFORM = {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
-            'runtime': 'CPython 3.12.7'}
+            'runtime': 'Rust 1.100.1'}
 HEAD = ['connector', 'group', 'verified', 'code_of', 'build_time', 'os', 'os_version',
         'machine', 'runtime', 'boot', 'n', 'connector_time', 'level']
 
@@ -223,7 +223,7 @@ def test_a_report_over_2048_bytes_as_the_log_writes_it_is_fitted_newest_frames_k
     trace's outermost frames going first, then the detail, then the message, then the
     longest other text, each cut marked by `…`; the whole line is then about 2.5 KB."""
     wide = '\U0001F600'
-    frames = ' > '.join(f'penguin_delivery_connector.m{i}:f:{i}' for i in range(200))
+    frames = ' > '.join(f'm{i}:f:{i}' for i in range(200))
     fields = {'doing': 'uploading', 'kind': wide * 300, 'message': wide * 300,
               'where': wide * 300, 'trace': wide * 1000 + frames[-1000:],
               'delivery': 'j8f3a2c10'}
@@ -237,7 +237,7 @@ def test_a_report_over_2048_bytes_as_the_log_writes_it_is_fitted_newest_frames_k
     assert len(json.dumps(line).encode()) <= 2_600
     # The trace was cut first, from its oldest end, down to its newest frames.
     assert own['trace'].startswith('…') and own['trace'].endswith(
-        ' > penguin_delivery_connector.m199:f:199')
+        ' > m199:f:199')
     assert own['doing'] == 'uploading' and own['delivery'] == 'j8f3a2c10'
 
 
@@ -245,9 +245,9 @@ def test_an_ascii_error_over_2048_bytes_loses_trace_frames_and_keeps_its_texts_w
     """An ordinary error: a 300-character message and a trace of frames that, together,
     are over 2,048 bytes. The trace's outermost frames go first, so the message, the kind
     and the where come through whole."""
-    frames = ' > '.join(f'penguin_delivery_connector.m{i}:f:{i}' for i in range(200))[-2000:]
+    frames = ' > '.join(f'm{i}:f:{i}' for i in range(200))[-2000:]
     fields = {'doing': 'uploading', 'kind': 'OSError', 'message': 'm' * 300,
-              'where': 'penguin_delivery_connector.printer:upload:412',
+              'where': 'printer_link:412',
               'trace': frames, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
     [(_, line)] = lines(bench)
@@ -256,7 +256,7 @@ def test_an_ascii_error_over_2048_bytes_loses_trace_frames_and_keeps_its_texts_w
     assert {name: own[name] for name in ('doing', 'kind', 'message', 'where', 'delivery')} \
         == {name: fields[name] for name in ('doing', 'kind', 'message', 'where', 'delivery')}
     assert own['trace'].startswith('… > ')
-    assert own['trace'].endswith(' > penguin_delivery_connector.m199:f:199')
+    assert own['trace'].endswith(' > m199:f:199')
     assert len(own['trace']) < len(fields['trace'])
 
 
@@ -264,7 +264,7 @@ def test_after_the_message_the_longest_other_text_is_cut_first(bench):
     """A trace of one frame cannot lose frames; once the message is the cut mark alone,
     the longer of the where and the kind is cut and the shorter kept whole."""
     fields = {'doing': 'uploading', 'kind': ('OSError ' * 13)[:100], 'message': 'm' * 300,
-              'where': ('penguin_delivery_connector.printer:upload:412 ' * 6)[:250],
+              'where': ('printer_link:412 ' * 15)[:250],
               'trace': 't' * 1700, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
     [(_, line)] = lines(bench)
@@ -280,7 +280,7 @@ def test_texts_of_equal_length_are_cut_with_the_kind_last(bench):
     """The where and the kind at the same length: the where is cut first, so the
     exception's class is the last text to go before the trace."""
     fields = {'doing': 'uploading', 'kind': ('OSError ' * 38)[:300], 'message': 'm' * 300,
-              'where': ('penguin_delivery_connector.printer:upload:412 ' * 7)[:300],
+              'where': ('printer_link:412 ' * 18)[:300],
               'trace': 't' * 1500, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', dict(fields))]), token=bench.token)
     [(_, line)] = lines(bench)
@@ -292,7 +292,7 @@ def test_texts_of_equal_length_are_cut_with_the_kind_last(bench):
 
 def test_a_report_within_2048_bytes_is_written_whole(bench):
     fields = {'doing': 'uploading', 'kind': 'OSError', 'message': 'm' * 300,
-              'where': 'penguin_delivery_connector.printer:upload:412',
+              'where': 'printer_link:412',
               'trace': 't' * 1500, 'delivery': 'j8f3a2c10'}
     post(bench, body([report(1, 'error', fields)]), token=bench.token)
     [(_, line)] = lines(bench)

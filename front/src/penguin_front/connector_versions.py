@@ -6,7 +6,7 @@ The files are one connector version, put into a folder (`PENGUIN_CONNECTOR_VERSI
 deploy command. They are read once, at start, held to the folder's own `version.json` and kept in
 memory, so nothing outside those five files is ever served and a change of the folder changes
 nothing until the next start. A folder with no connector version is right: each address then
-answers "not found", and a Rust connector goes on with the code it has. A folder with half of
+answers "not found", and a printer connector goes on with the code it has. A folder with half of
 one, or one whose bytes differ from its `version.json`, stops the start.
 
 The program of one system may be of an earlier code than the others (`version.json`'s `earlier`):
@@ -200,7 +200,7 @@ def _names(data):
 
 
 def register(app):
-    """Offer the addresses; called only with a relay (`connector_files.register`)."""
+    """Offer the addresses; called only with a relay."""
     app.add_url_rule("/connector/current", "connector_current", current, methods=["GET"])
     for download in DOWNLOADS:
         app.add_url_rule(f"/connector/{download.address}", "connector_" + download.address.replace(".", "_"),
@@ -208,7 +208,7 @@ def register(app):
 
 
 def _served():
-    version = context()["connector_files"].version
+    version = context()["connector_version"]
     if version is None:
         raise FrontError("front.no_such_request",
                          f"{request.method} {target_path()}: no connector version is served")

@@ -1,26 +1,16 @@
-"""The simulated printer's parts of PR-12 to PR-14 (`make test-sim`): a file removed over the
-file port, which a scenario's `remove` may refuse while a print goes (T12.3); the nozzle and
-the filament sources in each believed form, each scenario saying what in it is believed
-(T13.6); and a start drawing from the source it names (T14.5).
-
-Most tests drive the printer in-process, with no socket: what is tested is the printer's own
-record and the messages it sends. The few over loopback sockets show what only the real
-printer library and the real file port show: the delete's answer as the connector reads it,
-and the start's fields arriving as the printer's command."""
+"""The simulated printer's files and filament sources: a file removed, which a scenario's
+`remove` may refuse while a print goes; the nozzle and the filament sources in each believed
+form, each scenario saying what in it is believed; and a start drawing from the source it
+names. Every test drives the printer in-process, with no socket: what is tested is the
+printer's own record and the messages it sends."""
 import io
 import json
 import threading
 
 import pytest
 
-from penguin_delivery_connector import printer as pr
-
 from simulator import printer as sp
 from simulator.printer import SimulatedPrinter, load_scenario, scenario_names
-
-from test_simulated_printer import CONTENT, SimTestCase, SUFFIXED
-
-pytestmark = pytest.mark.simulator
 
 NOZZLE_AND_SOURCE_SCENARIOS = ('nozzle_plain_fields', 'nozzle_new_form', 'nozzle_standard_0_6',
                                'nozzle_not_reported', 'ams_whole', 'ams_in_parts',
@@ -33,7 +23,7 @@ NOZZLE_AND_SOURCE_KEYS = ('nozzle_diameter', 'nozzle_type', 'flag3', 'device', '
 
 
 def start_command(name, *, use_ams, ams_mapping):
-    """The start command in the printer library's form (`start_print_3mf`)."""
+    """A start command that names its file by `file` alone, with no `url`."""
     return json.dumps({'print': {'command': 'project_file', 'param': 'Metadata/plate_1.gcode',
                                  'file': name, 'use_ams': use_ams,
                                  'ams_mapping': ams_mapping}}).encode()
@@ -83,25 +73,6 @@ def test_refuse_while_printing_refuses_a_removal_while_a_print_goes_and_takes_it
 def test_a_scenario_with_another_way_to_remove_is_refused():
     with pytest.raises(ValueError, match="'remove'.*'sometimes'"):
         SimulatedPrinter({'idle': {}, 'print': [], 'remove': 'sometimes'})
-
-
-class TestARemovalRefusedOverTheFilePort(SimTestCase):
-    """What only the real file port and the real library show: the connector reads the
-    refusal as unconfirmed (tried again) and never as a file not on the printer."""
-    scenario = 'remove_refused_while_printing'
-
-    def test_the_connector_reads_a_refusal_as_unconfirmed_and_the_later_removal_as_done(self):
-        (ok, _reason), _code = self.run_job()
-        self.assertTrue(ok)
-        self.assertEqual(self.sim.files[SUFFIXED], CONTENT)
-        outcome, answer = self.link.delete(SUFFIXED)
-        self.assertEqual(outcome, pr.UNCONFIRMED)
-        self.assertTrue(answer.startswith('450 '), answer)
-        self.assertIn(SUFFIXED, self.sim.files)
-        while self.step():
-            pass
-        self.assertEqual(self.link.delete(SUFFIXED), (pr.REMOVED, '250 Deleted.'))
-        self.assertEqual(self.sim.removals, [(SUFFIXED, 'refused'), (SUFFIXED, 'removed')])
 
 
 def test_the_simulator_prints_each_removal():
@@ -228,19 +199,6 @@ def test_a_scenarios_idle_is_never_changed_by_what_the_printer_plays():
     assert json.dumps(scenario['idle'], sort_keys=True) == before
 
 
-class TestTheNewFormReachesTheConnector(SimTestCase):
-    """What only the real library shows: the nested forms reach the connector's hook as the
-    printer sent them, in the answer to the request at the connection."""
-    scenario = 'nozzle_new_form'
-
-    def test_the_answer_at_the_connection_carries_the_nozzle_and_the_sources_whole(self):
-        self.wait_to_hear(1, 'the answer to the request at the connection')
-        sent = json.loads(self.heard[0][0])['print']
-        idle = self.sim.scenario['idle']
-        for key in ('device', 'ams', 'vir_slot'):
-            self.assertEqual(sent[key], idle[key], key)
-
-
 # --- T14.5: a start draws from the source it names ----------------------------------------
 
 @pytest.mark.parametrize('use_ams, ams_mapping, tray_now', [
@@ -336,27 +294,6 @@ def test_the_slot_emptied_between_the_upload_and_the_start_is_empty_in_the_repor
     sim._command(b'{"pushing": {"command": "pushall"}}')
     assert sim.published[-1]['print']['ams']['ams'][0]['tray'][1] == {'id': '1'}
     assert sim.files[name] == b'3mf'
-
-
-class TestAStartFromASlotOverTheSocket(SimTestCase):
-    """What only the real library shows: its start command's `use_ams` and `ams_mapping`
-    arrive as the printer's command, and the loaded source it then reports reaches the
-    connector."""
-    scenario = 'ams_whole'
-
-    def test_the_librarys_start_naming_unit_1_slot_3_loads_it(self):
-        path = f'{self.tmp}/{SUFFIXED}'
-        with open(path, 'wb') as fh:
-            fh.write(CONTENT)
-        self.link.upload(path, SUFFIXED)
-        self.assertTrue(self.link._printer.start_print(SUFFIXED, 1, use_ams=True,
-                                                       ams_mapping=[7]))
-        self.assertTrue(self.sim.wait_for(lambda: self.sim.started))
-        command = self.sim.commands[-1]
-        self.assertEqual((command['use_ams'], command['ams_mapping']), (True, [7]))
-        self.wait_until(lambda: self.link.raw_report().get('gcode_state') == 'PREPARE',
-                        'the answer to the start')
-        self.assertEqual(self.sim.status['ams']['tray_now'], '7')
 
 
 def test_whoever_waits_on_the_printer_sees_a_command_only_once_it_is_answered(monkeypatch):

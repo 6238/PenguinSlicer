@@ -39,7 +39,7 @@ def test_every_title_is_under_a_hundred_characters_with_the_longest_names(
     log.write_as("wizard", "failure_report", what="page_failed", step="advanced",
                  user_key="u-1")
     log.write_as("connector", "error", verified=True, connector="c1", kind=LONG,
-                 trace=f"penguin_delivery_connector.sync:{LONG}:3", level="error")
+                 trace=f"{LONG}:3", level="error")
     log.write("front_server_restarted", refreshed_at="Fri 11-20 00:00",
               seen_at="Fri 11-27 14:14")          # the longest forms newest.py writes
     log.write("onshape_call", rate_limit_remaining=1)

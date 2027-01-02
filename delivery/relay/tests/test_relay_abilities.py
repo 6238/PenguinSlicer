@@ -38,7 +38,7 @@ def telemetry_body():
     """A telemetry request of one telemetry report, as the connector sends it."""
     return {'connector': CONNECTOR, 'boot': 'b71c0e2a',
             'platform': {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
-                         'runtime': 'CPython 3.12.7'},
+                         'runtime': 'Rust 1.100.1'},
             'reports': [{'n': 1, 'at': '2026-11-28T18:02:09.880Z', 'event': 'computer_slept',
                          'level': 'info', 'fields': {'slept_s': 1}}]}
 

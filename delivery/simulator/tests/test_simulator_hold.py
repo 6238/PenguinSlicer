@@ -83,7 +83,7 @@ def played(monkeypatch, hold=None, step=lambda: True, rounds=20):
 
 
 def test_a_print_whose_end_waits_goes_on_reporting_until_it_may_end(tmp_path, monkeypatch):
-    """A printer silent past the connector's FRESH_REPORT_SECONDS is one lost sight of: so was a
+    """A printer silent past the printer connector's 15 s is one lost sight of: so was a
     print held through a slow restart of the front server."""
     hold = tmp_path / 'hold'
     hold.write_text('')

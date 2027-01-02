@@ -1,4 +1,4 @@
-//! The commands a person types, from `commands.py`: with this program's own name, in the form this
+//! The commands a person types: with this program's own name, in the form this
 //! system takes, for the sentences that name one.
 
 use std::path::Path;

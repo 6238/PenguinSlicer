@@ -1,5 +1,4 @@
 .PHONY: install test coverage release setup deploy check check-credentials r2-calibration walk \
-	connector-debug camera-calibration \
 	sentry-setup sentry-usage sentry-recent sentry-logs sentry-repeating runs requests \
 	failures sentry-resolve sentry-test sentry-hosted-test sentry-workfolder-check \
 	sentry-key-disable sentry-key-enable sentry-revoke-key sentry-calibration
@@ -118,12 +117,3 @@ sentry-revoke-key:
 # did not record them reads every file before it is committed.
 sentry-calibration:
 	cd $(CURDIR) && python3 -m penguin_deploy sentry-calibration
-
-# TEMPORARY, for the camera's calibration (deploy/README.md): with no ARGS the printer connectors
-# in debug mode; with ARGS="--script <file> --out <folder>" a test script sent to one; and the
-# camera's series, its pictures in OUT, a folder outside the checkout.
-connector-debug:
-	cd $(CURDIR) && python3 -m penguin_deploy connector-debug $(ARGS)
-
-camera-calibration:
-	cd $(CURDIR) && python3 -m penguin_deploy camera-calibration --out $(OUT) $(ARGS)

@@ -3,13 +3,10 @@
 This Rust project builds PenguinSlicer's printer connector as one file a person downloads and
 starts, with nothing to install. [Its design](../../docs/specs/2026-12-22-rust-connector-design.md)
 says why and what it is to be, and [its plan](../../docs/plans/2026-12-23-rust-connector-plan.md)
-in which steps. It is the printer connector the documentation has everyone install, since
-Mon 2026-12-28. The Python one before it, `connector.py` from [`../connector/`](../connector/), is still
-served, as the way back.
+in which steps.
 
-It does all that `connector.py` does but for its temporary debug mode:
-it brings itself up to date, pairs, prints, stops, answers a warning, takes a picture, says what is in the way of
-a printer that does not answer, and says how it stands (`status`). It alone serves a Prusa printer, by
+It brings itself up to date, pairs, prints, stops, answers a warning, takes a picture, says what is in the way of
+a printer that does not answer, and says how it stands (`status`). It serves Bambu Lab's printers, and Prusa's by
 [PrusaLink](#a-prusa-printer).
 [Set up a printer](../../docs/user/pages/set-up-a-printer.md#run-the-printer-connector-the-first-time)
 tells a person how to install it.
@@ -20,9 +17,9 @@ tells a person how to install it.
 |---|---|
 | `make install` | Fetches the libraries of `Cargo.lock` once. It is the only one of these that reaches the network, but for `make build` |
 | `make test` | The fast suite, in random order, in about ten seconds once built. `SEED=<n>` runs one order again |
-| `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the Rust test build, and the tests here that need the Python connector's packages (`tests/with_packages/`). Needs `uv` and its packages |
-| `make for-joined`, then `make -C ../../together test CONNECTOR=$PWD/out/for-joined` | The joined suite with this connector in the place of the Python one, without its limits of real time |
-| `make port-report` | What this connector has still to follow of the Python one. `AT=<commit>` asks it of the Python one at that commit |
+| `scripts/harness.sh` | Printer delivery's tests of the relay and the connector together, run with the test build. Needs `uv` and its packages |
+| `make for-joined`, then `make -C ../../together test CONNECTOR=$PWD/out/for-joined` | The joined suite with this connector, without its limits of real time |
+| `WRITE_RECORDED=1 make test` | Writes the [records](#the-records) again from what the connector now says |
 | `make lint` | The formatter's and the linter's check, a warning being a fault |
 | `make build` | This computer's file in `out/here`, built as the released files are |
 
@@ -38,8 +35,8 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/joined.rs` | `run`: every part made and joined, the held sync and the looking each with a runner of its own, and the order of the end: the run loop, the pictures, the links, the last reports |
 | `src/pair.rs`, `src/status.rs` | The other two commands |
 | `src/version.rs` | The code id and the build time, in one stamp that the build puts into the file |
-| `src/settings.rs` | Reading `config.toml` in every form the Python connector reads |
-| `src/settings_writer.rs`, `src/paths.rs`, `src/pairing.rs`, `src/last_connection.rs` | Writing the settings folder's files, in the bytes the Python connector writes. The settings file has one writer |
+| `src/settings.rs` | Reading `config.toml` in every form a connector version wrote it |
+| `src/settings_writer.rs`, `src/paths.rs`, `src/pairing.rs`, `src/last_connection.rs` | Writing the settings folder's files, in the same bytes as every connector version. The settings file has one writer |
 | `src/relay_client.rs`, `src/relay_client/over_https.rs` | Everything asked of and sent to PenguinSlicer, over an interface, and that interface over HTTPS |
 | `src/printer_link.rs`, `src/printer_report.rs`, `src/print_names.rs` | The picture of one printer, merged from its messages, and the commands sent to it |
 | `src/starting.rs` | What a run makes for each printer, its link and its looking, and what it reports of its own start and stop. The test build makes them with the same code |
@@ -49,13 +46,13 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/secrets.rs` | Every secret seen, and lines, reports and messages cleaned of them |
 | `src/retrying.rs` | The waits between tries |
 | `src/abilities.rs` | What this connector says it can do |
-| `src/run_lock.rs` | The lock on `run.lock`, the same one the Python connector takes |
+| `src/run_lock.rs` | The lock on `run.lock`, which allows one run in a settings folder |
 | `src/update.rs`, `src/swap.rs` | The update: asking, downloading, checking and trying the new file, then putting it in the place of the one that runs |
 | `src/trial.rs` | What a new program does and says before it is put in place, and how the old one reads it |
 | `src/update_when_idle.rs` | The update of a connector that runs: hearing of a newer program, when to take it, and what a failure does. `RunLoop::busy` says what a restart would cut |
 | `src/interrupt.rs` | Ctrl-C and the system's word to end, before the connector runs and while it does |
 | `src/ports.rs`, `src/fakes.rs` | What the run loop needs from outside itself, as interfaces, and a fake of each for the tests. [The plan for the port](../../docs/plans/2026-12-23-rust-connector-port-plan.md#the-interfaces-fixed-first) says who implements which |
-| `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `../connector/tests/fixtures/printer-values.json` holds both connectors to the same values |
+| `src/printer_values.rs` | What is known or believed of a printer: every message whole, limits, waits and names, each marked seen, believed or a choice. `tests/fixtures/printer-values.json` holds the same values, and the tests hold the two together |
 | `src/limits.rs` | The limits on real waits, for the network, a printer and another program, and how the tests take them away |
 | `src/timing.rs` | The connector's own intervals, with the options of `run` the help does not show |
 | `src/faults.rs` | A panic on a thread of its own, told or handed to the thread that waits |
@@ -69,17 +66,17 @@ outside the home folder and the checkout, and `CARGO_BUILD_JOBS` to a small numb
 | `src/outage.rs` | An outage, and which of the eight cases it is |
 | `src/observe.rs`, `src/system_check.rs` | What the computer sees of its network, by each system's own tools. No shell takes part. On Windows no tool is in the connector's window, where one that just ended would take a Ctrl-C with it (`swap::spawn_apart`). What a tool did not say, or said in words that are not known, is said to be not read. `observe/this_computer.rs` is the one place that reaches the network, and its test reads this system's own tools |
 | `src/connection_change.rs` | A changed address or access code, tried before it is kept |
-| `src/python_json.rs` | JSON, byte for byte as the Python connector writes it |
+| `src/python_json.rs` | JSON as Python's `json` writes it: a space after each comma and colon, and ASCII only. A printer is sent the bytes an H2S was seen to take |
 | `src/wire.rs`, `src/bin/connector-test-build.rs` | The test build, which speaks the plan's [wire](../../docs/plans/2026-12-23-rust-connector-plan.md#the-wire) with the harness. It is behind the feature `test-build`, and no released file holds it |
 | `scripts/build.sh`, `scripts/pack.py`, `scripts/identity.py` | One system's file, the joining of the three into a connector version, and which code a checkout is |
 | `scripts/shipped.py` | Holds every built file to having nothing of the feature `test-build`, the variable `PENGUIN_CONNECTOR_LIMITS` included |
-| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, and `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs`. `test_prusalink.py` drives a Prusa's connection against printer delivery's simulated PrusaLink |
+| `tests/` | The programs run whole against a server on loopback, on Python's standard library, and the test build started by the harness of printer delivery's tests. `test_connections.py` drives the connections, through `programs/connections.rs`, against printer delivery's simulated printer and camera, whose certificates `openssl` makes, `test_network.py` a printer that goes away and is found again, through `programs/looks_at_a_network.rs`. `test_prusalink.py` drives a Prusa's connection against printer delivery's simulated PrusaLink. `test_pictures.py`, `test_outages.py` and `test_reports.py` hold what the connector says to [the records](#the-records) |
 
 ## A Prusa printer
 
 - **It has a settings file of its own,** `prusa-printers.toml`, one `[[printers]]` for each with `printer`, `pairing`,
-  `name`, `address`, `username`, `password`, `serial` and `model`. A printer connector of before, and `connector.py`,
-  read `config.toml`, write it whole and know of no other file, so they leave the Prusas where they are. An entry of
+  `name`, `address`, `username`, `password`, `serial` and `model`. An earlier printer connector
+  reads `config.toml`, writes it whole and knows of no other file, so it leaves the Prusas where they are. An entry of
   another pairing than `config.toml`'s is not served, and is dropped at the first sync PenguinSlicer answers.
 - **Which PrusaLink it is** is told from its answer to `GET /api/version`, never from the model: with `original` the
   Raspberry Pi's of an MK3S+, without it a printer's own. The storage's name (`local` or `usb`), and how BUSY, FINISHED
@@ -158,16 +155,10 @@ The log has `update_noticed`, `update_put_off`, `update_taken` and `update_faile
   time under `earlier`, with the code of its own that it is of, and the update takes it from there.
 - **A file is never written over.** The old program is renamed aside, and removed at the start
   after.
-- **The settings are read alike by both connectors.** `tests/fixtures/settings/` holds each form
-  with the reading expected of it, and one test on each side holds its connector to them.
-- **A settings folder goes from either connector to the other and back with nothing lost.**
-  `tests/fixtures/settings-written/` and `tests/fixtures/handed-on/` hold the bytes both write;
-  `tests/with_packages/test_files_alike.py` says how to write them again.
-- **Both connectors make the same picture of a printer.** `tests/test_pictures_alike.py` plays every
-  scenario of the simulated printer to both.
-- **Both connectors explain a printer that does not answer in the same words.** `tests/test_network_alike.py`
-  plays the same outages to both, on a network of each system. `../tests/ported_from_python.toml` names the
-  few places where the Rust one says "not read" and the Python one guesses.
+- **Every form of the settings a connector version wrote stays readable.** `tests/fixtures/settings/` holds each
+  form with the reading expected of it, and `tests/fixtures/settings-written/` what is written back.
+- **A settings folder that another connector changed has lost nothing.** `tests/fixtures/handed-on/` holds one as it
+  was written, as another program then changed it, and as it is written after that.
 - **No lock is held while an interface of `src/ports.rs` is called,** but for the few it names. The
   harness runs a whole pass of the main loop inside one such call.
 - **What a command to a printer rests on is aged by `Clock::since`,** never by `now` alone, which stands
@@ -175,9 +166,6 @@ The log has `update_noticed`, `update_put_off`, `update_taken` and `update_faile
   ([How a start is decided](../README-details.md#how-a-start-is-decided)).
 - **The run loop runs on real threads in `src/run_loop/tests/threads.rs`,** put in order by signals. A
   lock held too long, or not at all, shows only there.
-- **A change to the Python connector never waits for this one.** The port report, `make port-report`, names each
-  file of the Python connector that has changed since it was ported, and fails nothing. `make test` ends with it. Whoever
-  follows a change says so in the port list, `../tests/ported_from_python.toml`; `scripts/port_report.py` says how.
 - **A fault nobody foresaw ends no more than what it was in.** A panic is caught where the work was given, told as the
   report `error` with its module and line, and the connector goes on. A thread that no runner started tells its own
   (`src/faults.rs`): one of a printer's connection ends that connection, which is then made anew. The screen says
@@ -192,7 +180,7 @@ The log has `update_noticed`, `update_put_off`, `update_taken` and `update_faile
   | A sliced file | No end, 20 s for each piece | A large file on a slow line takes long. A cancel and a stop end it at the next piece, and it ends at the size the job names |
 - **A window that Windows opened for this program alone stays open** when the program ends with a
   fault, until Enter is pressed. After Ctrl-C it closes.
-- **An interval is an option the help does not show,** as in the Python connector.
+- **An interval is an option the help does not show.**
 - **No test passes or fails by how long it took,** however slow the computer. Every limit on a real wait goes through
   `src/limits.rs`, and in the tests one of a second or more is none: always in the modules' own tests, and in a
   program of the feature `test-build` with `PENGUIN_CONNECTOR_LIMITS=off` in its environment, as `tests/programs.py`
@@ -203,6 +191,21 @@ The log has `update_noticed`, `update_put_off`, `update_taken` and `update_faile
   Linux ends one in which nothing could run for a minute; it ends what that test started too. On Mac and
   Windows it ends none, and the log says where a test stood once it had run for a minute. Each run begins with its
   order's number.
+
+## The records
+
+`tests/fixtures/recorded/` holds what the connector said in three groups of tests, and each test holds it to that:
+
+| Folder | What is played |
+|---|---|
+| `pictures/` | Every scenario of the simulated printer, and messages no printer sends: the picture made of each message |
+| `outages/` | A night of outages on a network of each system, and outages drawn by chance: what is found, told, written and said in a sync |
+| `reports/` | Each event once, events drawn by chance, and a long silence: the reports, the screen and the log file |
+
+A record's first line names the steps it is of, and each line after it gives a step's number and only what that
+step changed. A long text or list is cut to its beginning, its length and a digest. `tests/recorded.py` writes and reads
+them. A change meant to change what the connector says writes them again with `WRITE_RECORDED=1 make test`, and the
+difference git then shows is part of what is reviewed.
 
 ## Which code a file is of
 
@@ -231,7 +234,7 @@ Windows, which has none, and one of Ctrl-C in a program that waits runs on Windo
 
 | System | What was seen |
 |---|---|
-| Each | The update: the new program takes the old one's place and runs with what was typed; every failed update leaves the old one. The lock and the Python connector's keep each other out |
+| Each | The update: the new program takes the old one's place and runs with what was typed; every failed update leaves the old one. A program that holds the lock keeps the connector out, and the reverse |
 | Windows | A running program can be renamed. It cannot be deleted, so the one set aside goes at the next start. A server that is not there takes two seconds to be refused, so that start waits four |
 | Mac | A program with its stamp changed runs again once signed with nobody's name. A file that begins as a Mac program and is none was handed to `/bin/sh` by Rust's usual way of starting a program, and ended with the shell's status 126. The connector now has the system start it, which refuses it (`swap::never_by_a_shell`) |
 
@@ -242,8 +245,8 @@ process, and the file set aside, until the connector is next stopped and started
 A Mac program, one for both kinds of processor, is 3.4 MB (1.9 MB in its zip), the Windows one 2.0 MB
 and the Linux one 2.2 MB.
 
-**Seen** at the H2S on Mon 2026-12-28, with the Windows program on Windows 11, moved over from the Python
-connector with its settings: it connected without a new pairing; the status port took TLS 1.3
+**Seen** at the H2S on Mon 2026-12-28, with the Windows program on Windows 11, on a settings folder another
+connector had written: it connected without a new pairing; the status port took TLS 1.3
 (`TLS_AES_256_GCM_SHA384`) and the file port TLS 1.2 (`ECDHE-RSA-AES256-GCM-SHA384`); three camera pictures
 arrived, none needing the light; a print was sent, paused twice on a warning, was resumed twice, and finished.
 

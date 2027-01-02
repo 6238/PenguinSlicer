@@ -2,8 +2,8 @@
 
     python unhurried.py <module> <argument>…      as python -m <module> <argument>…
 
-A component gives up on another after so many seconds: a printer whose last report is 15 s old, a
-relay that has heard nothing for 40 s, a request with no answer in 20 s. Beside a joined test those
+A component gives up on another after so many seconds: a printer connector
+silent for 40 s, a request with no answer in 20 s. Beside a joined test those
 limits measure the machine: on a slow one a report is late, and the component does what it does for
 a printer that is gone. The rule and the figure of each are tested in its component, on a clock the
 test moves; a joined test shows the parts working together, in whatever time they take. So each
@@ -25,20 +25,8 @@ from pathlib import Path
 #: Longer than any run: eleven days, which every wait of Python's and every date can hold.
 NEVER_S = 1_000_000.0
 
-CONNECTOR = "penguin_delivery_connector"
 RELAY = "penguin_delivery_relay"
 LIMITS = {
-    f"{CONNECTOR}.run_loop": ("START_SLOW_SECONDS", "GATE_YES_SECONDS", "FRESH_REPORT_SECONDS",
-                              "WARNING_REPORT_SECONDS", "WARNING_REPORT_WAIT_SECONDS", "HELD_WORD_SECONDS",
-                              "PRINTER_WAIT_SECONDS", "GATE_WAIT_SECONDS"),
-    f"{CONNECTOR}.print_sighting": ("SIGHT_SECONDS", "WATCH_GAP_SECONDS"),
-    f"{CONNECTOR}.additions": ("FIRST_STATUS_SECONDS",),
-    f"{CONNECTOR}.observe": ("PORT_LIMIT_S", "TOOL_LIMIT_S"),
-    f"{CONNECTOR}.connection_check": ("PORT_LIMIT_S", "LOGIN_LIMIT_S", "FIRST_MESSAGE_WAIT_S"),
-    f"{CONNECTOR}.camera_reader": ("PICTURE_WAIT_S",),
-    f"{CONNECTOR}.camera_pictures": ("STOP_WAIT_S",),
-    f"{CONNECTOR}.chamber_light": ("LIGHT_ON_S", "LIGHT_OFF_S", "OWED_S"),
-    f"{CONNECTOR}.printer": ("STOP_PUBLISH_LIMIT_S", "BEFORE_START_WAIT_SECONDS"),
     f"{RELAY}.deliveries": ("STALE_AFTER_SECONDS", "PRINTER_QUIET_SECONDS", "PRINT_VANISH_SECONDS",
                             "RESTORED_VANISH_SECONDS"),
     f"{RELAY}.contract": ("online_s", "offer_fresh_s", "code_life_s", "token_collection_s",
@@ -102,7 +90,7 @@ def main(module, *arguments):
     sys.meta_path.insert(0, _Finder())
     sys.path[0] = str(Path(__file__).resolve().parents[2] / "test_support")
     import no_real_limits
-    no_real_limits.install()                # the sockets', the HTTP client's and the MQTT client's
+    no_real_limits.install()                # the sockets' and the HTTP client's
     sys.path[0] = ""                        # as `python -m` has it
     sys.argv = [module, *arguments]
     runpy.run_module(module, run_name="__main__", alter_sys=True)

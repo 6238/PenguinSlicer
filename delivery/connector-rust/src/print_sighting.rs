@@ -1,4 +1,4 @@
-//! A print seen to start and to end, from `print_sighting.py`: what the main loop makes of the pictures
+//! A print seen to start and to end: what the main loop makes of the pictures
 //! it takes of a printer.
 //!
 //! A watch begins when a whole, fresh picture shows a print going or waiting for a person. It ends when

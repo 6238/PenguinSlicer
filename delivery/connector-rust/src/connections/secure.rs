@@ -101,7 +101,7 @@ impl Default for Tls {
         // have.
         #[allow(deprecated)]
         let mut provider = ring::default_provider();
-        // The order in which the Python connector offers them to a printer.
+        // The order in which they are offered to a printer.
         provider.kx_groups = vec![kx_group::X25519, kx_group::SECP256R1, kx_group::SECP384R1];
         let provider = Arc::new(provider);
         let config = ClientConfig::builder_with_provider(provider.clone())
@@ -179,7 +179,7 @@ fn tls_failure(error: Error) -> Failure {
     Failure::Tls(one_line(error))
 }
 
-/// OpenSSL's name for a cipher, which the Python connector reports: the one to compare by.
+/// OpenSSL's name for a cipher, which the reports give.
 fn usual_name(name: &str) -> String {
     match name.strip_prefix("TLS13_") {
         Some(rest) => format!("TLS_{rest}"),
@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cipher_has_the_name_the_python_connector_gives_it() {
+    fn a_cipher_has_its_usual_name() {
         let names: Vec<_> =
             ring::ALL_CIPHER_SUITES.iter().map(|suite| usual_name(&format!("{:?}", suite.suite()))).collect();
         assert_eq!(

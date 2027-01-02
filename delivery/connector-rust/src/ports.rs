@@ -503,7 +503,7 @@ pub enum Removal {
 }
 
 impl Removal {
-    /// The word of the Python connector. The wire's `outcome` says `failed` for `Unconfirmed`.
+    /// The word PenguinSlicer is told. The wire's `outcome` says `failed` for `Unconfirmed`.
     pub fn word(self) -> &'static str {
         match self {
             Self::Removed => "removed",
@@ -730,8 +730,8 @@ pub trait Points: Send + Sync {
 // -- chance -----------------------------------------------------------------------------------
 
 pub trait Chance: Send + Sync {
-    /// From 0 to 1, for the spread of a wait. In the test build the harness's `rand`, so it is
-    /// drawn exactly where the Python run loop draws `rand`, and nowhere else.
+    /// From 0 to 1, for the spread of a wait. In the test build the harness's `rand`, which
+    /// counts each draw.
     fn number(&self) -> f64;
     /// A whole number below `end`, apart from `number`.
     fn below(&self, end: u64) -> u64;

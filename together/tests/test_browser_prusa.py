@@ -5,7 +5,7 @@ goes from the H2S to it, and it is sent, followed and stopped.
 What only this shows: that the real printer connector takes the G-code out of the sliced file the real
 slice service stored, that the relay and the connector agree on `prusa_link` and `prusa_models` from an addition to a stop,
 and that the page's printer types, the slice service's catalog and the relay's models name each model
-alike: once for an MK3S+, whose PrusaLink runs beside it, and once for a printer with its own. Only the Rust connector can (`make -C together test CONNECTOR=<path>`)."""
+alike: once for an MK3S+, whose PrusaLink runs beside it, and once for a printer with its own."""
 
 import io
 import json
@@ -15,12 +15,11 @@ import pytest
 
 from joined.page import Page
 from joined.plates import CLAMP_PLATE
-from joined.printer import PROGRAM, SimulatedPrusa
+from joined.printer import SimulatedPrusa
 from joined.wizard_printer import (add_in_the_printers_section, close_printers, last_print_note, open_printers,
                                    pair_and_add, press_send, wait_card, wait_icon)
 
-pytestmark = [pytest.mark.skipif(not PROGRAM, reason="the run was given no executable (CONNECTOR)"),
-              pytest.mark.scenario("nozzle_new_form")]
+pytestmark = pytest.mark.scenario("nozzle_new_form")
 #: The steps its print has left while it prints at 12 % (simulator/prusalink_scenarios/whole_print.json).
 AT_12_PERCENT = 2
 

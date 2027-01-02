@@ -56,7 +56,6 @@ from .camera_pictures import Pictures
 from . import records as rec
 from .contract import (MIN_KEY_BYTES, Answer, ConditionFailed, NotFound, PlateNeeds,
                        RelaySettings, SliceUse, StoreUnavailable, UnknownDelivery)
-from .debug_mode import DebugMode
 from .limits import Limit, RateLimiter
 from .moving import Moving
 from .pause_warnings import at_the_printer
@@ -541,9 +540,6 @@ class Relay:
         #: The `printer_report_unread` lines, at most once an hour for each printer and path.
         self._unread = pr.Unread(lambda **fields: self.log('printer_report_unread', **fields),
                                  clock.now)
-        #: TEMPORARY: the printer connector's debug mode (debug_mode.py), off until the front
-        #: server gives it its key.
-        self.debug = DebugMode(clock, self.log)
         #: The camera pictures asked for and held, in memory (camera_pictures.py).
         self.pictures = Pictures(self)
         self.moving = Moving(self)
@@ -3257,7 +3253,6 @@ class Relay:
             synced = heard is not None and heard.last_sync is not None
         return kinds.adds_word(
             listed, needed, heard=synced, system=system,
-            runtime=self.telemetry.runtime_of(group_id, connector),
             program_abilities=self.settings.program_abilities), system, \
             [name for name in needed if name not in listed]
 

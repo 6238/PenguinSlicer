@@ -2,7 +2,7 @@
 
 The suite that runs the real front server and the real slice service together on one
 machine, beside printer delivery's connector and simulated printer, and drives the real wizard
-over them in a browser. It is a smoke run of twenty-three tests: each shows what no fast suite can, that
+over them in a browser. It is a smoke run: each shows what no fast suite can, that
 the real parts agree with each other, start, and survive a stop or a restart. Every other
 behaviour is tested once, in the fast suite of the component that owns it. What the suite is
 for is in the front server's details file,
@@ -10,13 +10,12 @@ for is in the front server's details file,
 architecture's [Keeping it true](../docs/architecture.md#keeping-it-true).
 
 ```
-make -C together install     # once: this suite's environment, the servers', the wizard's tools and Chromium
-make -C together test        # the joined suite, with the slice service's stand-in Orca (runs test-guard and builds the wizard first)
+make -C together install     # once: this suite's environment, the servers', the printer connector's libraries, the wizard's tools and Chromium (needs cargo)
+make -C together test        # the joined suite, with the slice service's stand-in Orca (runs test-guard and builds the wizard and the printer connector first)
 make -C together test-guard  # the Makefile's guard on TESTS, with no server
 make -C together test-orca   # the three walks and the deploy command's walk with the real Orca, under the real-Orca lock
 make -C together test TESTS=tests/test_browser_printer.py   # part of the suite, with the same limits and Chromium
-make -C together test CONNECTOR=<the Rust connector's executable>   # every printer test with the Rust connector, the Prusa's and the executable's too
-make -C together connector-dependencies   # the wheels of the connector's pinned dependencies again, after a pin changed (install runs it)
+make -C together test CONNECTOR=<path>   # the same with this executable of the printer connector, and none built
 ```
 
 The eighteen tests took 85.6 s on an aarch64 Linux machine shared with other work (load about
@@ -64,9 +63,8 @@ before them (a second's printer step, a fifth of a second's holds and polls) the
 | `test_browser_printer.py`, a printer connector moved to Only me | paired and given its printer in the Onshape group's configuration, then moved on its own screen: the real page, front server, relay and printer connector agree on the move, the printer connector goes on by itself with the token for Only me, and a send made there reaches the simulated printer |
 | `test_browser_printer_unreachable.py`, a printer whose access code changed | the real printer connector, logging in with the real printer library, meets the simulated printer started again with another access code (its `--access-code`), and its case reaches the real page through the real relay; the access code typed into the field of the printer's screen in the Printers section reaches the real printer connector through the front server and a held sync, is tried at the printer and taken, and the icon turns Free; no line of the front server's log folder, none of the connector's screen and none of its log file holds it. Its first run found the front server's log withholding every result of a change, the relay's lines naming each value by its name (`access_code`): the log now writes a result word there as it is. Its one real wait is the printer library's own first reconnection after the printer's restart, a second at most |
 | `test_browser_camera.py`, the printer's camera | the browser decodes and draws the bytes the real printer connector took out of the simulated camera's video and sent through the real relay; the light goes on at the printer for the picture and off again; the front server's log folder holds no picture and no access code. No fast test runs both the camera's reader and a browser's decoder. Its one real wait is the second the printer connector gives the camera once the light is on. Then a warning about the build plate: a picture taken from the print card, **Ignore and continue** with its question, and the simulated printer goes on. No fast test has the real relay hold the page's answer to a picture the real printer connector took and to the pause it read itself |
-| `test_browser_prusa.py`, a Prusa | a simulated PrusaLink beside the simulated H2S: the page adds the Prusa, a plate of PETG goes from the H2S to it, and it is sent, followed and stopped. Only here does the real connector take the G-code out of the file the real slice service stored, and do the page, the catalog and the relay name each model alike: once for an MK3S+ and once for an MK4S, which has PrusaLink in its firmware. It runs only with `CONNECTOR`, since the Python connector has no Prusa |
-| `test_connector_file.py`, `connector.py` downloaded and run | the wheel the real front server packs from the checkout holds everything the connector needs to run, and the real `uv` takes the real front server's file and wheel route: `pair` asks nothing and shows a code, and `run` pairs through the page's request, from the fetched code; no printer is added (the fast tests run the connector from its source folder, and `uv` over a toy package) |
-| `test_connector_executable.py`, the Rust connector's executable downloaded and run | the connector version that `pack.py` writes, the front server's loading and answers, and the executable's own download, check and change of place agree with each other, and the program so installed prints. Each is tested in its own suite against a stand-in for the others. It runs only when the run is given an executable (`CONNECTOR=`), and is skipped otherwise |
+| `test_browser_prusa.py`, a Prusa | a simulated PrusaLink beside the simulated H2S: the page adds the Prusa, a plate of PETG goes from the H2S to it, and it is sent, followed and stopped. Only here does the real connector take the G-code out of the file the real slice service stored, and do the page, the catalog and the relay name each model alike: once for an MK3S+ and once for an MK4S, which has PrusaLink in its firmware. |
+| `test_connector_executable.py`, the printer connector's executable downloaded and run | the connector version that `pack.py` writes, the front server's loading and answers, and the executable's own download, check and change of place agree with each other, and the program so installed prints. Each is tested in its own suite against a stand-in for the others. |
 
 **An open finding.** The second printer's test failed once, run first in its session (seed
 2657675428, Thu 2026-12-17): after the slice, its Send button read "Send to Bench H2S" and
@@ -136,12 +134,11 @@ otherwise keep an interval long, so the run raises them instead, with the front 
 **No limit of real time.** A component gives up on another after so many seconds: the printer
 connector on a printer whose last report is 15 s old, the relay on a connector silent for 40 s, the
 page on a request with no answer in 15 s. Beside a joined test those limits would measure the
-machine. So each component runs through `joined/unhurried.py`, which takes its limits out of its
+machine. So each Python component runs through `joined/unhurried.py`, which takes its limits out of its
 source as Python loads it, and the front server serves a copy of the wizard's build whose page has
 none. The list of limits is there; `tests_guard/test_unhurried.py` holds that each is still where
 the list says. Each limit's rule and figure is tested in its component, on a clock the test moves.
-The downloaded `connector.py` (`tests/test_connector_file.py`) runs as a user's does but for the limit
-on `uv`'s fetch of its code; the test only pairs it, which no other limit changes.
+The printer connector's executable takes its own out when told to (`PENGUIN_CONNECTOR_LIMITS=off`).
 
 A stop sent to the front server the moment its start line is written, a failure the joined suite
 once found, is held by the front server's fast suite with the real signal and no second process
@@ -196,9 +193,8 @@ wizard's built page, never by importing their code.
 - **The wizard** (`joined/browser.py`) is the real one, in Chromium through Playwright for
   Python, headless, drawing in software. A test acts as a user does and reads the wizard's
   state only to know when a step has settled.
-- **The simulated printer and the connector** (`joined/printer.py`) run from printer
-  delivery's environment (`make -C delivery install`, which `install` runs): the simulated
-  printer on two ports the system chooses, found by the line naming them, keeping each file
+- **The simulated printer** (`joined/printer.py`) runs from printer
+  delivery's environment (`make -C delivery install`, which `install` runs), on two ports the system chooses, found by the line naming them, keeping each file
   it receives for the test to compare with the sliced file. Its `address`, typed as the IP
   address when it is added, is `127.0.0.1:<mqtt>,<ftps>`, the address with its two ports,
   which the printer connector takes only from a PenguinSlicer that is not hosted; its serial
@@ -224,27 +220,13 @@ wizard's built page, never by importing their code.
   screen holds only what a person needs, with everything else in its log file; a joined test
   waits on the screen (`Connector.wait_for`) for a line the screen has, such as the pairing's,
   and reads no log file.
-- **The printer connector's file** (`tests/test_connector_file.py`, `joined/printer.py`'s
-  `FetchedConnector`). A front server that is not hosted writes into `connector.py` the
-  address the file was downloaded at, so the test uses the suite's ordinary front server, on
-  a port the system picks and told no address. The file is downloaded with no cookie and run with
-  this machine's `uv` (0.8.14 or later), which fetches the connector's code from the front
-  server. `uv` reaches nothing but loopback: `make -C together install` writes the wheels of
-  the connector's five pinned dependencies and of theirs into `together/.connector-wheels/`
-  (the target `connector-dependencies`, the one step that reaches the package index), and
-  the test gives `uv` that folder in place of the index (`UV_NO_INDEX`, `UV_FIND_LINKS`), a
-  cache of the test's own and the suite's interpreter. Run `make -C together
-  connector-dependencies` again when a pin of the connector's changes.
-- **The Rust connector** (`make -C together test CONNECTOR=<path>`, `joined/printer.py`'s
-  `ProgramConnector`). `CONNECTOR` names the Rust connector's executable, built for this
-  machine and this suite (`make -C delivery/connector-rust for-joined` writes `out/for-joined`):
-  the released code with the feature `test-build`, which lets the suite take its limits of real time
-  out (`PENGUIN_CONNECTOR_LIMITS=off`), as `joined/unhurried.py` does for the Python connector.
-  The file that users get cannot be told so, and is refused. Every test that uses a
-  printer connector then uses that one, from a copy, since the executable can replace its own
-  file; `test_connector_file.py` always uses `connector.py`. Without `CONNECTOR` they use the
-  Python connector. `tests/test_connector_executable.py` gives a front server a connector
-  version made of that file by the build workflow's `pack.py`, and downloads it from there.
+- **The printer connector** (`joined/printer.py`'s `Connector`) is its executable, built for this
+  machine and this suite (`make -C delivery/connector-rust for-joined`, which `test` runs, writes
+  `out/for-joined`): the released code with the feature `test-build`, which lets the suite take its
+  limits of real time out. The file that users get cannot be told so, and is refused. Each test runs
+  a copy, since the executable can replace its own file. `CONNECTOR` names another executable built
+  so. `tests/test_connector_executable.py` gives a front server a connector version made of that
+  file by the build workflow's `pack.py`, and downloads it from there.
 - **No connector of the previous version.** The joined test of a connector of the previous
   version against the real front server was retired with the connector's rename, since the
   names on the wire changed with no old form kept and no version had been released. Old and

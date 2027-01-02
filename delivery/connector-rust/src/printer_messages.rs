@@ -1,4 +1,4 @@
-//! The printer's messages on their way to PenguinSlicer, from `printer_messages.py`.
+//! The printer's messages on their way to PenguinSlicer.
 //!
 //! Every message a printer sends is kept here until PenguinSlicer says that it has it. That is where
 //! the messages are while PenguinSlicer cannot be reached. The access code, which only the connector knows, is taken

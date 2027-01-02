@@ -1,5 +1,5 @@
-//! Reading the settings file, `config.toml` in the settings folder, in every form the Python
-//! connector reads (its `config.py`). `settings_writer.rs` writes it.
+//! Reading the settings file, `config.toml` in the settings folder, in every form a
+//! connector version wrote it. `settings_writer.rs` writes it.
 
 use std::fmt;
 use std::path::Path;
@@ -190,7 +190,7 @@ fn parse(text: &str) -> Result<Settings, NotRead> {
 }
 
 fn table(text: &str) -> Result<Table, NotRead> {
-    // An editor's mark before the text, which the Python connector does not read past either.
+    // An editor's mark before the text.
     if text.starts_with('\u{feff}') {
         return Err(NotRead::NotUtf8);
     }
@@ -271,7 +271,7 @@ fn printer_of_before(file: &Table) -> Option<Printer> {
         })
 }
 
-/// What Python takes as true.
+/// Neither nothing, false, zero nor empty.
 fn is_something(value: &Value) -> bool {
     match value {
         Value::String(text) => !text.is_empty(),
@@ -367,9 +367,8 @@ mod tests {
         })
     }
 
-    /// tests/test_settings_alike.py holds the Python connector's own reading to the same files.
     #[test]
-    fn every_form_of_the_file_is_read_as_the_python_connector_reads_it() {
+    fn every_form_of_the_file_is_read_as_expected() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/settings");
         let expected: Json =
             serde_json::from_slice(&std::fs::read(folder.join("expected.json")).unwrap()).unwrap();

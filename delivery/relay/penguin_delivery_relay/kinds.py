@@ -25,10 +25,7 @@ MODELS = tuple(pr.full_name(name) for name in pr.PRUSA_MODELS)
 VALUES = {BAMBU: ('serial', 'address', 'access_code'), PRUSA: ('address', 'username', 'password')}
 
 #: The words of `adds`, in the order they are decided in.
-YES, NOT_KNOWN, NOT_OUT, OTHER_PROGRAM, RESTART = (
-    'yes', 'not_known', 'not_out', 'other_program', 'restart')
-#: How the telemetry of `connector.py` begins its `platform.runtime`.
-OTHER_PROGRAMS_RUNTIME = 'CPython'
+YES, NOT_KNOWN, NOT_OUT, RESTART = 'yes', 'not_known', 'not_out', 'restart'
 #: A computer as a sentence names it, by the system a printer connector reports.
 COMPUTERS = {'macOS': 'a Mac', 'Windows': 'a Windows computer', 'Linux': 'a Linux computer'}
 
@@ -58,10 +55,10 @@ def failure_variant(record, detail):
     return 'prusa_no_room' if 'answered 507' in (detail or '') else 'prusa_built_in'
 
 
-def adds_word(listed, needed=(ABILITY,), *, heard, system, runtime, program_abilities):
+def adds_word(listed, needed=(ABILITY,), *, heard, system, program_abilities):
     """The word of `adds` for a Prusa that needs the abilities `needed`: `listed` the abilities the printer connector listed
-    last, `heard` whether it was heard since the relay started, `system` and `runtime` its
-    computer's system and its program's runtime as it reports them, or None."""
+    last, `heard` whether it was heard since the relay started, `system` its
+    computer's system as it reports it, or None."""
     if all(name in listed for name in needed):
         return YES
     program = program_abilities(system) if heard and system else None
@@ -69,8 +66,6 @@ def adds_word(listed, needed=(ABILITY,), *, heard, system, runtime, program_abil
         return NOT_KNOWN
     if not all(name in program for name in needed):
         return NOT_OUT
-    if isinstance(runtime, str) and runtime.startswith(OTHER_PROGRAMS_RUNTIME):
-        return OTHER_PROGRAM
     return RESTART
 
 

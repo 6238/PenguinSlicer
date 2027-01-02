@@ -10,14 +10,13 @@ A connector that lists none, which stands for a connector started before a deplo
 given no printer and no job, is called out of date in the list of printer connectors, and is
 asked for nothing new; its code decides nothing."""
 
+import pathlib
 import re
 
-from penguin_delivery_connector import user_agent
-from penguin_delivery_connector import abilities as connector_abilities
-from penguin_delivery_connector import config as cfg
 from penguin_delivery_relay import abilities
 
 import joined_steps
+import settings_folder
 from no_abilities_connector import NoAbilitiesSession
 from service_fakes import ALEX
 from test_pairing_together import CONNECTOR, Shop
@@ -27,6 +26,20 @@ from together.transport import InProcessSession
 #: The User-Agent of a connector whose code was not packed, or was packed at that time.
 AGENT_FORM = re.compile(r'penguinslicer-connector/(unpacked|[0-9a-f]{12}( \(built \S+Z\))?)')
 UNPACKED = {'code_of': None, 'build_time': None}
+
+
+def user_agent(code_of, build_time=None):
+    """The User-Agent of a connector of that code, built at that time."""
+    return ('penguinslicer-connector/unpacked' if code_of is None else
+            f'penguinslicer-connector/{code_of} (built {build_time})')
+
+
+def the_connectors_own():
+    """The abilities in the connector's source, as its packing reads them (scripts/pack.py)."""
+    rust = pathlib.Path(__file__).resolve().parents[1] / 'connector-rust'
+    listed = re.search(r'pub const OURS: \[&str; \d+\] = \[(.*?)\];',
+                       (rust / 'src' / 'abilities.rs').read_text(encoding='utf-8'), re.DOTALL)
+    return re.findall(r'"([a-z_]+)"', listed.group(1))
 
 
 class HeardSession(InProcessSession):
@@ -80,10 +93,8 @@ def test_a_connector_of_this_code_and_the_relay_each_hear_the_others_abilities_a
     assert shop.heard.sent, 'the connector made no request'
     for path, headers in shop.heard.sent:
         # The connector's own list, which each side grows in the pull request that builds
-        # what a name names, and so is not always the relay's; `prusa_link` and
-        # `prusa_models` are the Rust one's alone.
-        assert headers[abilities.HEADER].replace('prusa_link,prusa_models,', '') == connector_abilities.write(
-            connector_abilities.OURS), path
+        # what a name names, and so is not always the relay's.
+        assert headers[abilities.HEADER] == ','.join(the_connectors_own()), path
     for path, listed in shop.heard.answered:
         assert listed == abilities.write(abilities.RELAYS), path
     # It passes the printer's messages on, which it does only to a relay that lists them.
@@ -101,8 +112,7 @@ def test_a_connector_that_lists_no_abilities_pairs_is_called_out_of_date_and_giv
     """A connector that lists no abilities lacks `several_printers`, the ability that stands
     for the whole release (the several printers design, "The moment this ships"): it pairs,
     and its syncs are answered with no job and no addition, so no printer is added to it;
-    the page calls it out of date. (It printed before that release; what a connector of
-    before does against this relay is test_previous_connector.py's.)"""
+    the page calls it out of date."""
     shop = AbilitiesShop(tmp_path, lists=False).connector_paired()
     answer = shop.relay.add_printer(ALEX, CONNECTOR, 'Shop H2S',
                                     dict(joined_steps.STAND_IN_VALUES), joined_steps.ADDITION)
@@ -110,7 +120,7 @@ def test_a_connector_that_lists_no_abilities_pairs_is_called_out_of_date_and_giv
     for _ in range(30):
         shop.tick()
     assert shop.loop.synced['printers'] == []
-    assert cfg.load_config(shop.config_path).printers == []
+    assert settings_folder.load(shop.config_path).printers == []
     assert shop.printer_object()['state'] == 'no_printer'
     # No request carried the header, though every answer listed the relay's abilities.
     assert len(shop.heard.sent) > 5
@@ -147,7 +157,7 @@ def test_a_connector_of_now_with_a_relay_that_lists_none_of_the_three(tmp_path, 
     shop.ticks()
     assert shop.syncs() and all(body['connection_changes'] == [] for body in shop.syncs())
     assert shop.printer_object()['connection_change'] is None
-    assert cfg.load_config(shop.config_path).access_code == 'OLDCODE1'
+    assert settings_folder.load(shop.config_path).printers[0].access_code == 'OLDCODE1'
 
 
 def test_a_connector_restarted_with_its_abilities_is_no_longer_out_of_date(tmp_path):

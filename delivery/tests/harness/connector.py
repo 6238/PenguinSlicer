@@ -9,18 +9,15 @@ import os
 
 import requests
 
-from penguin_delivery_connector.config import load_config
-from penguin_delivery_connector.printer import UploadFailed
-
 import joined_steps
+import settings_folder
 from harness import wire
-from link_faults import BASE, ShopLibrary
+from link_faults import BASE, PrinterAway, ShopLibrary
 from secret_guard import GUARD
 from service_fakes import CODE
 
 
-#: Sentences of the connector's screen and log file that the tests look for, the same in every
-#: connector. test_harness.py holds the Python connector to them.
+#: Sentences of the connector's screen and log file that the tests look for.
 CONNECTOR_REMOVED = ('Someone removed this printer connector in PenguinSlicer. It no longer '
                      'keeps the access codes of the printers it served there.')
 NOT_RECOGNISED = ("PenguinSlicer did not recognise this printer connector's pairing. It keeps "
@@ -64,7 +61,7 @@ class SettingsFile:
         about = os.stat(self.path)
         seen = (about.st_ino, about.st_mtime_ns, about.st_size)
         if seen != self._seen:
-            self._seen, self._read = seen, load_config(self.path)
+            self._seen, self._read = seen, settings_folder.load(self.path)
         return getattr(self._read, name)
 
 
@@ -235,7 +232,7 @@ class Connector(wire.Process):
         assert os.path.getsize(file) == size
         try:
             self.printers[printer].inner.upload(file, name)
-        except UploadFailed as error:
+        except PrinterAway as error:
             return {'failed': str(error)}
         return {'ok': True}
 

@@ -121,15 +121,11 @@ SENTENCE_FILES = [
     "slice/src/penguin_slice/errors.py",
     RELAY_ERRORS,
     "delivery/relay/penguin_delivery_relay/pause_warnings.py",
-    "delivery/connector/penguin_delivery_connector/telling.py",
-    "delivery/connector/penguin_delivery_connector/connection_check.py",
-    "delivery/connector/penguin_delivery_connector/__main__.py",
-    "delivery/connector/penguin_delivery_connector/run_loop.py",
-    "delivery/connector/connector.py",
     ERROR_REPORT,
     "contracts/wizard-front-server.md",
 ]
 SENTENCE_GLOBS = [
+    ("delivery/connector-rust/src", "*.rs"),
     ("wizard/src", "*-sentences.js"),
     ("wizard/src", "errors.js"),
     ("wizard/src", "*-errors.js"),
@@ -526,6 +522,8 @@ def _texts_of(rel, text):
         return list(_js_literals(text))
     if rel.endswith(".py"):
         return list(_py_literals(text))
+    if rel.endswith(".rs"):
+        return list(_WORDS._literals(".rs", text))
     if rel.endswith(".json"):
         try:
             return [(1, s) for s in _json_sentences(json.loads(text))]
@@ -1332,15 +1330,13 @@ PLANTINGS = [
                                                         + A1)], None),
     ("a sentence of the page's markup", [(AS, A1, '"Add parts from Onshape to begin." ' + A1)], None),
     ("a line the printer connector prints from its command line",
-     [(AS, A1, '"The printer connector is paired. Leave this window open." ' + A1)], None),
-    ("a line of the printer connector's run loop",
-     [(AS, A1, '"PenguinSlicer stopped answering." ' + A1)], None),
-    ("a line of the downloaded connector.py",
-     [(AS, A1, '"Fetching the printer connector\'s code from PenguinSlicer." ' + A1)], None),
+     [(AS, A1, '"The printer connector is paired with PenguinSlicer." ' + A1)], None),
+    ("a line the printer connector fills in",
+     [(AS, A1, '"The printer connector is paired with PenguinSlicer as Shop." ' + A1)], None),
     ("double quotes inside a code span are not read",
-     [(AS, A1, 'Type `uv run connector.py --name "My shop"` there. ' + A1)], None),
+     [(AS, A1, 'Type `penguinslicer-connector --name "My shop"` there. ' + A1)], None),
     ("double quotes inside a code block are not read",
-     [(AS, A1, '```\nuv run connector.py --name "My shop"\n```\n\n' + A1)], None),
+     [(AS, A1, '```\npenguinslicer-connector --name "My shop"\n```\n\n' + A1)], None),
     ("a sentence of a sentence file that is gone", [("wizard/src/service-words.js", None, None)],
      ("sources", "wizard/src/service-words.js")),
     # 3. bold

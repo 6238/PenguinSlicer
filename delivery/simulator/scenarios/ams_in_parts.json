@@ -1,7 +1,7 @@
 {
   "source": "invented",
   "base": "whole_print",
-  "description": "The whole print by a printer that reports its AMS in parts: the idle status holds the units and the presence bits but not the loaded slot; before any start, one message carries only ams.tray_now (unit 0 slot 1) and another only the external spool under vt_tray. The printer's own status, which a request for it is answered with, holds every part; the nozzle in the plain fields, 0.6 mm high flow. BELIEVED, from Orca's source and the printer library's merge: that a message may carry part of ams, and every field name here; no printer message of the H2S was in the log (T13.0).",
+  "description": "The whole print by a printer that reports its AMS in parts: the idle status holds the units and the presence bits but not the loaded slot; before any start, one message carries only ams.tray_now (unit 0 slot 1) and another only the external spool under vt_tray. The printer's own status, which a request for it is answered with, holds every part; the nozzle in the plain fields, 0.6 mm high flow. BELIEVED, from Orca's source: that a message may carry part of ams, and every field name here; no printer message of the H2S was in the log (T13.0).",
   "believed": [
     "a message may carry part of ams (only tray_now), the list of units sent in another",
     "the AMS under ams.ams with tray_now, tray_exist_bits and ams_exist_bits",

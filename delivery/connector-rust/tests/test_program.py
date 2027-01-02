@@ -1,14 +1,36 @@
-"""The program run whole: what it says it is, its commands, the settings' address, the lock it
-shares with the Python connector, and the test build's end of the wire."""
+"""The program run whole: what it says it is, its commands, the settings' address, the lock of
+a settings folder, and the test build's end of the wire."""
 
 import json
 import os
 import subprocess
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
-import connector_python
 from programs import EXE, NOT_UPDATED, OWN, RUN_TWICE, RUNS, ProgramCase
+
+try:
+    import fcntl
+except ImportError:
+    import msvcrt
+
+
+@contextmanager
+def another_holds(path):
+    """The lock as another program has it, by the system's own call; OSError when it is held."""
+    with open(path, "a+b") as file:
+        if os.name == "nt":
+            file.seek(0)
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 class Program(ProgramCase):
@@ -87,13 +109,9 @@ class Program(ProgramCase):
             self.assertIn(words, said)
         self.assertNotIn("made-up", said)
 
-    def test_it_does_not_run_beside_the_python_connector(self):
-        lock = connector_python.run_lock()(str(self.home / "run.lock"))
-        self.assertTrue(lock.take())
-        try:
+    def test_it_does_not_run_while_another_program_holds_the_lock(self):
+        with another_holds(self.home / "run.lock"):
             status, said = self.run_it()
-        finally:
-            lock.release()
         self.assertEqual(status, 1)
         self.assertIn(RUN_TWICE, said)
         self.assertEqual(self.server.asked, [])
@@ -161,10 +179,9 @@ class Wire(ProgramCase):
                 self.assertEqual(said[0], self.HELLO)
                 self.assertTrue(errors.startswith("the wire: "))
 
-    def test_open_takes_the_lock_that_the_python_connector_then_misses(self):
-        """The reverse of the lock's other test: held by Rust, refused to Python."""
+    def test_open_takes_the_lock_that_another_program_then_misses(self):
+        """The reverse of the lock's other test."""
         test_build = Path(os.environ["PENGUIN_TEST_PROGRAMS"]) / ("connector-test-build" + EXE)
-        lock = connector_python.run_lock()(str(self.home / "run.lock"))
         with subprocess.Popen([str(test_build)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, encoding="utf-8") as process:
             try:
@@ -172,15 +189,16 @@ class Wire(ProgramCase):
                 process.stdin.flush()
                 self.assertEqual(json.loads(process.stdout.readline()), self.HELLO)
                 self.assertEqual(json.loads(process.stdout.readline()), {"done": 1})
-                self.assertFalse(lock.take())
+                with self.assertRaises(OSError), another_holds(self.home / "run.lock"):
+                    pass
                 status, said, _ = self.exchange(self.open())
                 self.assertEqual(status, 1)
                 self.assertIn(RUN_TWICE, said[1]["text"])
             finally:
                 process.kill()
         # The system let it go with the process.
-        self.assertTrue(lock.take())
-        lock.release()
+        with another_holds(self.home / "run.lock"):
+            pass
 
 
 if __name__ == "__main__":

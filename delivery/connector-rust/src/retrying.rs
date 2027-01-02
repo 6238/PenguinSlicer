@@ -1,4 +1,4 @@
-//! The waits between tries, from `retrying.py`: the one retry policy. After each failure the wait is
+//! The waits between tries: the one retry policy. After each failure the wait is
 //! the one before it times the square root of two, from one second up to sixty, each spread by a tenth
 //! either way at random. A failing request so makes at most twelve tries a minute.
 

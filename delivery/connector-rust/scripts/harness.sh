@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Run printer delivery's tests of the relay and the connector together (delivery/tests/) with the
-# Rust test build: the connector is a process, and the test moves the one clock. With them go the
-# tests of this folder that need the Python connector's packages (tests/with_packages/). All need the
-# Python packages of delivery/uv.lock, so the build workflow gives them a job of their own, which
-# makes no released file. On Mac and Linux: the harness waits for a process in a way Windows has
+# test build: the connector is a process, and the test moves the one clock. They need the Python
+# packages of delivery/uv.lock, so the build workflow gives them a job of their own, which makes no
+# released file. On Mac and Linux: the harness waits for a process in a way Windows has
 # not (`select.poll`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,10 +27,9 @@ target=$(cargo metadata --locked --offline --no-deps --format-version 1 |
 cd ..
 uv sync --quiet --frozen
 export PENGUIN_TEST_CONNECTOR="$target/debug/connector-test-build"
-# Without it every one of these would pass on the Python connector.
-said=$("$PENGUIN_TEST_CONNECTOR" </dev/null 2>/dev/null || true)
-[[ "$said" == *'"connector":"rust"'* ]]
 # On a Mac nothing ends a stuck test (test_support/slow_and_stuck.py): the log then says where it stood after a
 # minute, which ends nothing.
+# The connectors as released (tests/test_released_rust_connector.py) are built from git, each once in
+# a checkout, for `make -C delivery test`.
 uv run --quiet --frozen pytest -q -n "${WORKERS:-3}" -o faulthandler_timeout=60 \
-    -m "not threads and not simulator and not properties and not uv" tests connector-rust/tests/with_packages
+    -m "not properties" --ignore tests/test_released_rust_connector.py tests

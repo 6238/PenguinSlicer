@@ -1,7 +1,7 @@
 """The simulated printer's `--serial`: the serial number it has, so that the joined suite can run
 two simulated printers on one printer connector, each added from the page with its own serial
-number (together/tests/test_browser_printer.py). Its login under that serial is tested with
-sockets under `make test-sim`; here, the command's reading of the value only."""
+number (together/tests/test_browser_printer.py). Here, the command's reading of the value
+only; who hears a printer's messages is test_simulated_printer.py's."""
 
 import pytest
 

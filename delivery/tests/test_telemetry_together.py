@@ -17,13 +17,12 @@ import os
 
 import pytest
 
-from penguin_delivery_connector import config as cfg
-from penguin_delivery_connector import pairing
-from penguin_delivery_connector import telemetry as tm
 from penguin_delivery_relay import RelaySettings
+from penguin_delivery_relay import telemetry as tm
 
-import connector_fakes
+import fake_clocks
 import joined_steps
+import settings_folder
 from harness import Connector, Messages
 from harness.connector import model_answer
 from link_faults import CountingPrinter
@@ -60,12 +59,12 @@ class Story:
         self.bench = Bench(settings=settings)
         self.relay = self.bench.relay
         self.wall = self.bench.clock
-        self.mono = connector_fakes.FakeClock()
+        self.mono = fake_clocks.FakeClock()
         self.home = tmp_path / 'home'
         self.home.mkdir()
-        cfg.save_config(cfg.ConnectorConfig(backend_url=BASE, connector_id=CONNECTOR),
-                        path=str(self.home / 'config.toml'))
-        pairing.save_code(str(self.home / 'pairing-code.json'), 'B6MQDN77')    # what `pair` wrote
+        settings_folder.save(settings_folder.Settings(backend_url=BASE, connector_id=CONNECTOR),
+                        str(self.home / 'config.toml'))
+        settings_folder.save_code(str(self.home / 'pairing-code.json'), 'B6MQDN77')    # what `pair` wrote
         (self.home / 'running').write_text('running')     # the earlier run was cut off
         self.told = []
         self.heard = Messages(self, CountingPrinter(self), serial=VALUES['serial'])
@@ -153,7 +152,7 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     # the printer library.
     sliced = sliced_file('5e2b8c19', user=ALEX, data=DATA)
     story.bench.files.add(sliced, DATA)
-    story.printer({'message': {'print': connector_fakes.H2S['idle']}})     # whole and fresh
+    story.printer({'message': {'print': joined_steps.H2S['idle']}})     # whole and fresh
     story.tick()
     answer = story.relay.send(ALEX, sliced)
     assert answer.status == 202
@@ -209,8 +208,6 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
                                                                   delivery)
     assert error['message'] == "'NoneType' object is not subscriptable"
     assert error['where']
-    if story.loop.connector == 'python':
-        assert error['where'].startswith('penguin_delivery_connector.printer:upload:')
     [ended] = by_event[('connector', 'job_ended')]
     assert (ended['ok'], ended['code'], ended['stage']) == (False, 'delivery.job_failed',
                                                             'uploading')
@@ -228,7 +225,7 @@ def test_one_connectors_story_end_to_end_read_from_the_log_alone(tmp_path):
     with open(FIXTURE, encoding='utf-8') as handle:
         expected = json.load(handle)['reports']
     sent = [{'event': event, 'fields': {k: v for k, v in fields.items()
-                                        if k in tm.EVENTS[event][2] and k not in IGNORED}}
+                                        if k in tm.EVENTS[event]['fields'] and k not in IGNORED}}
             for component, event, fields in story.bench.log
             if component == 'connector' and event not in NOT_THE_STORY]
     # The file's run knew its printer's model at its start; a connector whose printer comes

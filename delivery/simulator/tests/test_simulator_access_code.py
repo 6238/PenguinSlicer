@@ -1,7 +1,7 @@
 """The simulated printer's `--access-code`: the access code it takes, so that the joined suite
 can start it again with another, as a printer whose access code was changed at its screen
-(together/tests/test_browser_printer_unreachable.py). Its login is tested with sockets under
-`make test-sim`; here, the command's reading of the value only."""
+(together/tests/test_browser_printer_unreachable.py). Here, the command's reading of
+the value only; the login is test_simulated_printer.py's."""
 
 import pytest
 

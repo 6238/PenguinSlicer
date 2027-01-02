@@ -1,4 +1,4 @@
-//! The requests to PenguinSlicer, above a `ports::Http`, from `relay_client.py`
+//! The requests to PenguinSlicer, above a `ports::Http`
 //! (contracts/connector-relay.md).
 //!
 //! Every answer is checked for its form before it is used: a web page in place of JSON, JSON cut
@@ -84,7 +84,7 @@ impl fmt::Debug for SentToken {
 }
 
 impl RelayError {
-    /// The name the Python connector's reports give this error.
+    /// The name the reports give this error.
     pub fn kind(&self) -> &'static str {
         match self {
             Self::Unreachable(_) => "RelayUnreachable",

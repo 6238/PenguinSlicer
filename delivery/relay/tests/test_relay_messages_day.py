@@ -21,7 +21,7 @@ from penguin_delivery_relay import telemetry as tm
 from service_fakes import AGENT, CONNECTOR, GROUP, OTHER_CONNECTOR, OTHER_GROUP, START, Bench
 
 HEAD = {'os': 'Windows', 'os_version': '10.0.19045', 'machine': 'AMD64',
-        'runtime': 'CPython 3.12.7'}
+        'runtime': 'Rust 1.100.1'}
 P1, P2 = 'p2179899153f1b1a3', 'p8e04c6a1d93b257f'
 UNLISTED = 'p0000000000000003'
 EXAMPLE = os.path.join(os.path.dirname(__file__), '..', '..', '..', 'contracts', 'examples',

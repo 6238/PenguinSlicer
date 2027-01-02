@@ -15,14 +15,9 @@ import re
 
 import pytest
 
-from penguin_delivery_connector import telemetry as tm
-from penguin_delivery_connector.config import ConnectorConfig
-from penguin_delivery_connector.relay_client import RelayClient
 
-import connector_fakes
 from harness import ProcessShop
 from service_fakes import AGENT, ALEX, CONNECTOR, Bench, same_shape
-from together.transport import InProcessSession
 
 CONTRACTS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                                           '..', 'contracts'))
@@ -237,72 +232,27 @@ def test_the_reports_a_connector_sends_have_the_examples_shapes(tmp_path):
     assert seen == {'printer_connect_failed', 'printer_probe', 'connection_change'}
 
 
-@pytest.mark.parametrize('name', ['telemetry-request.json', 'telemetry-outage-reports.json'])
-def test_the_telemetry_request_has_the_examples_shape(tmp_path, name):
-    """The connector's own events, and the five of a printer that cannot be connected to
-    (`telemetry-outage-reports.json`)."""
-    expected = example(name)
-    bench = Bench()
-    session = InProcessSession(bench.relay.connector_app)
-    sent = []
-    post = session.post
-
-    def recording(url, **kwargs):
-        sent.append(kwargs['json'])
-        return post(url, **kwargs)
-
-    session.post = recording
-    client = RelayClient('https://relay.test', session=session)
-    config = ConnectorConfig(backend_url='https://relay.test', connector_id=expected['connector'],
-                             path=str(tmp_path / 'config.toml'))
-    clock = connector_fakes.FakeClock()
-    telemetry = tm.Telemetry(client, config, clock=clock,
-                             wall=bench.clock.now, rand=lambda: 0.0)
-    for report in expected['reports']:
-        telemetry.note(report['event'], **report['fields'])
-    telemetry.flush()
-    assert len(sent) == 1
-    same_shape(sent[0], expected, 'telemetry request')
-    for report, shown in zip(sent[0]['reports'], expected['reports']):
-        assert set(report['fields']) == set(shown['fields'])
-    assert telemetry.last_answer is not None
-    # The relay takes the example as it stands: a connector with no token, its reports
-    # accepted through the last `n`.
-    answer = bench.client.post('/printer/connector/telemetry', json=expected,
-                               headers={'User-Agent': 'penguinslicer-connector/fd9f31483dc2 '
+@pytest.mark.parametrize('name', ['telemetry-request.json', 'telemetry-outage-reports.json',
+                                  'telemetry-connection-checked.json'])
+def test_the_relay_takes_the_examples_reports_whole(name):
+    """Each report of the example is in the log with every field it has: the relay leaves out a
+    field it does not know."""
+    shown = example(name)
+    request = shown if 'reports' in shown else dict(example('telemetry-request.json'),
+                                                    reports=[dict(shown, n=1)])
+    bench = Bench().paired()
+    bench.log.clear()
+    answer = bench.client.post('/printer/connector/telemetry', json=request,
+                               headers={'Authorization': f'Bearer {bench.token}',
+                                        'User-Agent': 'penguinslicer-connector/fd9f31483dc2 '
                                                       '(built 2026-12-05T22:03:11Z)'})
     assert answer.status_code == 200
-    assert answer.get_json() == {'accepted_through': expected['reports'][-1]['n']}
-
-
-def test_the_connection_checks_report_has_the_examples_shape_and_is_taken_without_a_token(
-        tmp_path):
-    """The connector notes a step of the connection check as the example shows it, and the
-    relay takes that report from a connector with no token (that it is kept in the log is
-    `test_a_connection_checked_report_without_a_token_is_kept`, in the relay's suite)."""
-    shown = example('telemetry-connection-checked.json')
-    bench = Bench()
-    session = InProcessSession(bench.relay.connector_app)
-    sent = []
-    post = session.post
-
-    def recording(url, **kwargs):
-        sent.append(kwargs['json'])
-        return post(url, **kwargs)
-
-    session.post = recording
-    client = RelayClient('https://relay.test', session=session)
-    config = ConnectorConfig(backend_url='https://relay.test', connector_id='d3f8a61c09b27e450',
-                             path=str(tmp_path / 'config.toml'))
-    telemetry = tm.Telemetry(client, config,
-                             clock=connector_fakes.FakeClock(), wall=bench.clock.now,
-                             rand=lambda: 0.0)
-    telemetry.note(shown['event'], **shown['fields'])
-    telemetry.flush()
-    [report] = [r for r in sent[0]['reports'] if r['event'] == shown['event']]
-    same_shape(report, shown, 'connection check report')
-    assert report['level'] == shown['level'] and report['fields'] == shown['fields']
-    assert telemetry.last_answer == ('accepted', report['n'])
+    assert answer.get_json() == {'accepted_through': request['reports'][-1]['n']}
+    logged = [(event, fields) for component, event, fields in bench.log
+              if component == 'connector']
+    assert [event for event, _fields in logged] == [r['event'] for r in request['reports']]
+    for (_event, fields), report in zip(logged, request['reports']):
+        assert {name: fields.get(name) for name in report['fields']} == report['fields']
 
 
 def test_a_large_telemetry_body_is_refused_as_the_contract_says():

@@ -1,5 +1,5 @@
-//! A changed address or access code of a printer, typed on the page, from `connection_change.py`
-//! (README-details.md, "A connection change").
+//! A changed address or access code of a printer, typed on the page (README-details.md, "A
+//! connection change").
 //!
 //! Each value is tried at once, the address first, and kept only when the printer took it, so a wrong
 //! one never replaces one that works. An access code that got no answer is kept in memory and tried

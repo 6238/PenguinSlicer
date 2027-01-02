@@ -106,7 +106,7 @@ pub fn code_words() -> String {
     }
 }
 
-/// The User-Agent every request carries, in the Python connector's form.
+/// The User-Agent every request carries, in the form PenguinSlicer reads.
 pub fn user_agent() -> String {
     match (code_id(), build_time()) {
         (Some(code), Some(time)) => format!("penguinslicer-connector/{code} (built {time})"),

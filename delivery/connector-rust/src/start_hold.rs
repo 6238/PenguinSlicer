@@ -1,4 +1,4 @@
-//! What holds a printer after a start command, from `run_loop.py`'s `StartHold`: what is known of one
+//! What holds a printer after a start command: what is known of one
 //! command from the moment it is sent until the evidence settles what became of it
 //! (delivery/README-details.md, "How a start is decided"). While it is unsettled no other start command
 //! goes to the printer.

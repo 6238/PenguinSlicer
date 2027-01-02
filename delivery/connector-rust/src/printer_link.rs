@@ -1,6 +1,5 @@
-//! One printer as the connector sees it, above a `ports::PrinterPort`, from the half of `printer.py`
-//! that reads: the picture made of its messages, the filament slots, the gap between two requests for
-//! a whole report, the wait before a start, and the printer's replies to what was sent.
+//! One printer as the connector sees it, above a `ports::PrinterPort`: the picture made of
+//! its messages, the filament slots, the gap between two requests for a whole report, the wait before a start, and the printer's replies to what was sent.
 //!
 //! Of the printer's report only the main state is read. What a stage, a figure or a fault means, and
 //! every word about the printer, is the relay's.
@@ -479,7 +478,7 @@ struct Inside {
     /// The report as merged since this connection began: what is passed on.
     merged: Merged,
     /// The `print` of every status since `connect`, merged one level deep and kept across a loss: what
-    /// the picture's own figures are read from, as the Python connector's library keeps them.
+    /// the picture's own figures are read from.
     figures: Report,
     whole: bool,
     /// When the last status came, and when the first picture was taken.
@@ -516,8 +515,8 @@ impl Inside {
         self.family.as_ref().map(|family| family.folder.clone()).unwrap_or_default()
     }
 
-    /// Whether a request for a whole report goes now. While there is no connection it is held, unlike in
-    /// the Python connector: it would reach nobody and use up the gap.
+    /// Whether a request for a whole report goes now. While there is no connection it is held: it
+    /// would reach nobody and use up the gap.
     fn ask(&mut self, now: f64) -> bool {
         self.gate.hold();
         self.tick(now)
@@ -578,8 +577,8 @@ impl Inside {
         Some(self.note("believed_model_answer", text, json!({ "answer": answer })))
     }
 
-    /// Merge a status into the figures. False when the message is no object of objects: then the
-    /// Python connector's library stops at it, and it is no status.
+    /// Merge a status into the figures. False when the message is no object of objects: then it
+    /// is no status.
     fn take_figures(&mut self, document: &Value) -> bool {
         let Value::Object(parts) = document else { return false };
         for (name, part) in parts {
@@ -1472,7 +1471,7 @@ mod tests {
         assert_eq!(kit.asks(), 2);
     }
 
-    /// The Python connector sends it to nobody, and it uses up the gap. The port list names this.
+    /// Sent then, it would reach nobody and use up the gap.
     #[test]
     fn a_whole_report_asked_for_with_no_connection_is_held_until_there_is_one() {
         let kit = connected(None);

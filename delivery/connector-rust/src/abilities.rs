@@ -6,8 +6,7 @@ use std::collections::BTreeSet;
 
 pub const HEADER: &str = "X-PenguinSlicer-Abilities";
 
-/// The connector's own, in the order of the alphabet. They are the Python connector's, and `prusa_link` and
-/// `prusa_models`, which only this one has. scripts/pack.py reads them here for `version.json`.
+/// The connector's own, in the order of the alphabet. scripts/pack.py reads them here for `version.json`.
 pub const OURS: [&str; 15] = [
     "build_plate",
     "camera_picture",
@@ -57,15 +56,15 @@ mod tests {
         }
     }
 
-    /// The names are those of the Python connector, read from its own file, all but those for a Prusa.
+    /// A name PenguinSlicer does not know is one it ignores.
     #[test]
-    fn the_connectors_own_list_is_the_python_connectors_all_but_the_prusas() {
-        const PYTHON: &str =
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../connector/penguin_delivery_connector/abilities.py");
-        let text = std::fs::read_to_string(PYTHON).unwrap();
-        let list = text.split("OURS: tuple[str, ...] = (").nth(1).unwrap().split(')').next().unwrap();
+    fn each_of_the_connectors_own_is_one_penguinslicer_knows() {
+        const RELAY: &str =
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../relay/penguin_delivery_relay/abilities.py");
+        let text = std::fs::read_to_string(RELAY).unwrap();
+        let list = text.split("RELAYS: tuple[str, ...] = (").nth(1).unwrap().split(')').next().unwrap();
         let names: Vec<_> = list.split('\'').skip(1).step_by(2).collect();
-        assert_eq!(names, OURS.into_iter().filter(|name| !name.starts_with("prusa_")).collect::<Vec<_>>());
+        assert!(OURS.iter().all(|name| names.contains(name)), "{names:?}");
         assert!(OURS.is_sorted());
         assert!(text.contains(&format!("HEADER = '{HEADER}'")));
     }

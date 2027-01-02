@@ -1,4 +1,4 @@
-//! What becomes a report only over time, from the watches of `telemetry.py`: PenguinSlicer out of reach,
+//! What becomes a report only over time: PenguinSlicer out of reach,
 //! a printer's connection, and a wait that took too long. The first two also say one line on the screen
 //! when a silence begins and one when it ends.
 

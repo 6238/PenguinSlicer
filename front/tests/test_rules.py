@@ -183,9 +183,9 @@ def test_the_contracts_table_is_read_whole():
     # 33 with the guide pages; 36 with phase 4's three; 37 with the connection change; 39 with
     # the wizard's mark and the file for crawlers; 47 with stage 1's eight; 55 with stage 2's
     # eight; 59 with the documentation site's four; 60 with the warning answer; 62 with the
-    # landing page and `/app/`; 68 with the connector version's six; 69 with the
+    # landing page and `/app/`; 66 with the connector version's six; 67 with the
     # configurations of the user.
-    assert len(table) == 69 and table[("GET", "/api/me")] == "2"
+    assert len(table) == 67 and table[("GET", "/api/me")] == "2"
     assert len({request for request, phase in table.items() if phase == "stage 2"}) == 8
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
     assert {request for request, phase in table.items()
@@ -193,7 +193,6 @@ def test_the_contracts_table_is_read_whole():
     assert {request for request, phase in table.items() if phase == "stage 1"} == BUILT_STAGE_1
     assert table[("GET", "/health")] == table[("GET", "/health/joints")] == "3"
     assert table[("POST", "/api/printer/print-stop")] == "5"
-    assert table[("GET", "/connector.py")] == table[("GET", "/connector/<wheel>")] == "5"
     assert table[("GET", "/signin")] == "2 (development identity), 3"
 
 
@@ -206,7 +205,7 @@ def test_a_to_be_built_table_among_the_requests_at_a_glance_is_not_read():
                "### To be built: printer delivery after the first prints\n\n"
                "| Method | Path | What | Phase |\n|---|---|---|---|\n"
                "| `POST` | `/api/printer/print-stop` | stop a print | 5 |\n"
-               "| `GET` | `/connector.py` | the connector | 5 |\n\n"
+               "| `GET` | `/api/printer/mine` | the last one | 5 |\n\n"
                "## Rules for every request\n")
     assert contract_requests(planted) == {("GET", "/api/printer"): "5"}
 

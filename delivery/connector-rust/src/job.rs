@@ -1,4 +1,4 @@
-//! One delivery job, from its fetch to the evidence of its start, from `run_loop.py`: the riskiest
+//! One delivery job, from its fetch to the evidence of its start: the riskiest
 //! part of the connector. A mistake here starts a print twice, or on a plate that is not empty.
 //!
 //! The order is the safety. Every wait comes before the start gate, where a cancel still ends the job.
