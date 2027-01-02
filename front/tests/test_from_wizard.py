@@ -26,9 +26,10 @@ def app(tmp_path, clock, log):
 
 
 def changing(app):
-    """Every changing request the application offers, enumerated from it."""
+    """Every changing request the application offers to a page, enumerated from it. The signature of a
+    connector version comes from the owner's script (test_connector_signing.py)."""
     return sorted((method, re.sub(r"<[^>]+>", "x1", rule)) for method, rule in offered(app)
-                  if method not in ("GET", "HEAD"))
+                  if method not in ("GET", "HEAD") and rule != "/connector/waiting")
 
 
 def test_the_changing_requests_are_the_contracts(app):

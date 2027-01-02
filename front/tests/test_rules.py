@@ -184,8 +184,8 @@ def test_the_contracts_table_is_read_whole():
     # the wizard's mark and the file for crawlers; 47 with stage 1's eight; 55 with stage 2's
     # eight; 59 with the documentation site's four; 60 with the warning answer; 62 with the
     # landing page and `/app/`; 66 with the connector version's six; 67 with the
-    # configurations of the user.
-    assert len(table) == 67 and table[("GET", "/api/me")] == "2"
+    # configurations of the user; 69 with the two of a connector version's signature.
+    assert len(table) == 69 and table[("GET", "/api/me")] == "2"
     assert len({request for request, phase in table.items() if phase == "stage 2"}) == 8
     assert {request for request, phase in table.items() if phase == "4"} == BUILT_PHASE_4
     assert {request for request, phase in table.items()

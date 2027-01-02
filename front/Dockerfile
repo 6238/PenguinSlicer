@@ -34,6 +34,7 @@ COPY front/pyproject.toml front/uv.lock front/README.md front/
 COPY front/src front/src
 RUN uv sync --frozen --no-dev --project front && rm -rf /root/.cache
 COPY front/connector-version front/connector-version
+COPY delivery/connector-rust/public-keys.txt delivery/connector-rust/public-keys.txt
 COPY --from=wizard /build/wizard/dist wizard/dist
 
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin penguin

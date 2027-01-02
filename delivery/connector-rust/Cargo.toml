@@ -9,9 +9,10 @@ description = "PenguinSlicer's printer connector, as one executable"
 default-run = "penguinslicer-connector"
 
 [features]
-# The test build's end of the wire and the stand-in program of the update's tests. The
-# released file is built without it (scripts/build.sh).
-test-build = []
+# The test build's end of the wire, the stand-in program of the update's tests, and the signing of a
+# made-up connector version with a key made for the run. The released file is built without it
+# (scripts/build.sh).
+test-build = ["dep:minisign"]
 
 [lib]
 name = "penguinslicer_connector"
@@ -28,6 +29,11 @@ required-features = ["test-build"]
 [[bin]]
 name = "stand-in-program"
 path = "tests/programs/stand_in.rs"
+required-features = ["test-build"]
+
+[[bin]]
+name = "signs-a-version"
+path = "tests/programs/signs_a_version.rs"
 required-features = ["test-build"]
 
 [[bin]]
@@ -60,6 +66,9 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # payload is compressed.
 md-5 = "0.11"
 miniz_oxide = "0.9"
+minisign = { version = "0.11", optional = true }
+# The check of a connector version's signature, by the author of minisign.
+minisign-verify = "0.3"
 regex-lite = "0.1"
 serde = { version = "1", default-features = false, features = ["std"] }
 # An object keeps the order of its keys: a message is sent as an H2S was seen to take it.

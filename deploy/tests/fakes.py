@@ -308,12 +308,12 @@ class FakeGit:
         self.commits = commits or {}                 # full id -> set of paths changed
         self.main = set(main)
         self.exported = []
-        #: full id -> (the code id, the commit that last changed the Rust connector's folder);
+        #: full id -> (the code id, the commit that last changed the printer connector's folder);
         #: a commit not named holds no such folder.
         self.connector = {}
         #: The checkout the commands run from: its commit, and why it cannot be moved forward.
         self.head = self.problem = None
-        #: (code id, full id) -> the files of the Rust connector's code that differ.
+        #: (code id, full id) -> the files of the printer connector's code that differ.
         self.code_changes = {}
 
     def resolve(self, commit):
@@ -370,11 +370,8 @@ class FakeGit:
     def connector_commit(self, full):
         return self.connector[full][1]
 
-    def connector_names(self, full):
-        return b'{"functions": ["main:main"], "classes": ["RunLock"]}'
-
-    def connector_abilities(self, full):
-        return ["print_stop", "prusa_link"]
+    def connector_built(self, full):
+        return built_at(self.connector[full][1])
 
     def export(self, full):
         self.exported.append(full)
@@ -384,20 +381,36 @@ class FakeGit:
         self.exported.remove(next(f for f in self.exported if tree.endswith(f[:7])))
 
 
-# The Rust connector's builds at GitHub, the connector bucket and the hosted download addresses.
+# The printer connector's builds at GitHub, the connector bucket and the hosted download addresses.
 
-def connector_files(code, commit, *, inside=b"", **report):
+def built_at(commit):
+    """The made-up build time of a commit `1111…`, `2222…`: a later digit, a later day."""
+    return f"2026-12-2{int(commit[0], 16) % 10}T16:00:00Z"
+
+
+def version_name(code, commit):
+    return f"{code}-{built_at(commit).replace('-', '').replace(':', '')}"
+
+
+def signature_of(statement):
+    """A stand-in for the owner's signature: the front server's own tests check real ones."""
+    return f"made-up signature of {hashlib.sha256(statement).hexdigest()}"
+
+
+def connector_files(code, commit, *, inside=b"", signed=False, **report):
     """One connector version as the build packs it (delivery/connector-rust/scripts/pack.py)."""
     def program(start):
         return start + inside + (f" penguinslicer-connector code {code} built "
-                                 "2026-12-23T16:00:00Z ").encode()
+                                 f"{built_at(commit)} ").encode()
 
     files = {"mac": program(b"mac"), "windows.exe": program(b"MZ"), "linux": program(b"ELF"),
              "names.json": b'{"functions": ["main:main"], "classes": ["RunLock"]}'}
     files["mac.zip"] = zipped({"penguinslicer-connector": files["mac"]})
     files["version.json"] = json.dumps({
-        "format": 1, "code": code, "built": "2026-12-23T16:00:00Z", "commit": commit,
+        "format": 1, "code": code, "built": built_at(commit), "commit": commit,
         "files": {name: sized(data) for name, data in files.items()}, **report}).encode()
+    if signed:
+        files["version.json.minisig"] = signature_of(files["version.json"]).encode()
     return files
 
 
@@ -447,8 +460,8 @@ class FakeGitHub:
         self.runs, self.artifacts, self.zips = [], {}, {}
         self.requests, self.asked = [], []
         self.down = False
-        #: Called with each commit asked for, to play what GitHub then does.
-        self.on_ask = lambda commit: None
+        #: Called at each build asked for, to play what GitHub then does.
+        self.on_ask = lambda: None
         self.pulls, self.paths, self.check_runs, self.jobs = {}, {}, {}, {}
         self.annotations, self.run_of = {}, {}
         #: The runs asked for again, and what GitHub then does.
@@ -541,7 +554,7 @@ class FakeGitHub:
     def add_run_without_mac(self, commit, files, **fields):
         """A build whose Mac jobs no computer took. SEEN Tue 2026-12-29, on the run of `main` at
         31bd5d2e: the programs for Windows and Linux are kept, each alone in results of its own
-        that GitHub keeps for a day, both with one code id and one build time."""
+        that GitHub keeps for a day."""
         run = self.add_run(commit, conclusion="failure", run_attempt=1, **fields)
         self.no_mac(run)
         self.add_job(run, "build (linux, ubuntu-24.04)", "success")
@@ -581,8 +594,9 @@ class FakeGitHub:
         path = path.removeprefix("actions/")
         if method == "POST":
             assert path == "workflows/connector.yml/dispatches" and body["ref"] == "main"
-            self.asked.append(body["inputs"]["commit"])
-            self.on_ask(body["inputs"]["commit"])
+            assert set(body) == {"ref"}                    # The workflow takes no input.
+            self.asked.append(body["ref"])
+            self.on_ask()
             return 204, {}, b""
         if path == "workflows/connector.yml/runs":
             runs = [run for run in self.runs if run["event"] == query["event"]
@@ -600,6 +614,8 @@ class FakeHosted:
 
     def __init__(self, files=None):
         self.files, self.down, self.requests = files, False, []
+        #: The files of the connector version that waits for a signature, if any does.
+        self.waiting = None
         #: On every answer, "not found" among them (SEEN at the hosted address, Wed 2026-12-23).
         self.headers = {"X-PenguinSlicer-Version": "20261223T081205Z-2daf477"}
 
@@ -608,6 +624,9 @@ class FakeHosted:
         self.requests.append(path)
         if self.down:
             raise WebError(None, f"{method} {url}: timed out")
+        if path == "waiting":
+            return (200, self.headers, self.waiting["version.json"]) if self.waiting else \
+                (204, self.headers, b"")
         if self.files is None:
             return 404, self.headers, b"{}"
         report = json.loads(self.files["version.json"])
@@ -618,8 +637,12 @@ class FakeHosted:
             # A Mac program of an earlier code is named apart, with its own code.
             earlier = {"earlier": {"mac": {**report["earlier"]["mac"], "files": {
                 at: files.pop(at) for at in ("mac", "mac.zip")}}}} if "earlier" in report else {}
+            signed = {"signed": {
+                "statement": self.files["version.json"].decode(),
+                "signature": self.files["version.json.minisig"].decode()}} \
+                if "version.json.minisig" in self.files else {}
             return 200, self.headers, json.dumps({
-                "code": report["code"], "built": report["built"], "files": files, **earlier,
+                "code": report["code"], "built": report["built"], "files": files, **earlier, **signed,
                 **{key: report[key] for key in ("abilities",) if key in report}}).encode()
         return 200, self.headers, self.files[names[path]]
 
@@ -633,12 +656,27 @@ class FakeConnectorBucket:
         self.commands, self.environs = [], []
         self.down = None
 
-    def hold(self, code, files, at=0.0):
-        self.versions[code], self.at[code] = dict(files), at
+    def hold(self, name, files, at=0.0):
+        self.versions[name], self.at[name] = dict(files), at
+
+    @staticmethod
+    def _checked(files):
+        """What the real one says of a folder that is not as it must be, or None."""
+        report = json.loads(files["version.json"])
+        for name, file in report["files"].items():
+            if sized(files[name]) != file:
+                return f"{name} is not the file version.json names"
+        signature = files.get("version.json.minisig")
+        if signature is not None and signature.decode() != signature_of(files["version.json"]):
+            return "the signature is not valid"
+        return None
 
     def __call__(self, argv, *, env, capture_output, text, timeout):
         assert argv[1:4] == ["-m", "penguin_front", "connector-bucket"]
         command, *given = argv[4:]
+        if command == "check":                            # It asks the bucket nothing.
+            why = self._checked({f.name: f.read_bytes() for f in Path(given[1]).iterdir()})
+            return subprocess.CompletedProcess(argv, 1 if why else 0, "", f"{why}\n" if why else "")
         self.commands.append((command, *given[:1]))
         self.environs.append(env)
         done = subprocess.CompletedProcess(argv, 0, "", "")
@@ -647,19 +685,25 @@ class FakeConnectorBucket:
                 raise self.down
             done.returncode, done.stderr = 1, f"a warning\nconnector-bucket: {self.down}\n"
         elif command == "list":
-            done.stdout = "".join(json.dumps({"code": code, "stored_at": self.at[code],
-                                              "whole": "version.json" in files}) + "\n"
-                                  for code, files in self.versions.items())
+            done.stdout = "".join(json.dumps({"version": name, "stored_at": self.at[name],
+                                              "whole": "version.json" in files,
+                                              "signed": "version.json.minisig" in files}) + "\n"
+                                  for name, files in self.versions.items())
         elif command == "get":
-            if "version.json" not in self.versions.get(given[0], {}):
+            held = self.versions.get(given[0], {})
+            if "version.json" not in held:
                 done.returncode = 3
+            elif why := self._checked(held):
+                done.returncode, done.stderr = 1, f"connector-bucket: {why}\n"
             else:
                 for name, data in self.versions[given[0]].items():
                     (Path(given[1]) / name).write_bytes(data)
         elif command == "put":
+            files = {f.name: f.read_bytes() for f in Path(given[1]).iterdir()}
             if "version.json" not in self.versions.get(given[0], {}):
-                self.hold(given[0], {f.name: f.read_bytes() for f in Path(given[1]).iterdir()},
-                          at=1e9)
+                self.hold(given[0], files, at=1e9)
+            elif "version.json.minisig" in files:
+                self.versions[given[0]]["version.json.minisig"] = files["version.json.minisig"]
         else:
             del self.versions[given[0]]
         return done

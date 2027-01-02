@@ -116,7 +116,7 @@ def routing(front_app, ctx):
         relay = ctx["relay"]
         if relay is None or not is_connector_request(environ):
             return front_app(environ, start_response)
-        own = own_headers(ctx["version"], ctx["connector_version"])
+        own = own_headers(ctx["version"], ctx["connector_versions"].offered)
         return _to_relay(relay, environ, start_response, own, ctx["log"], ctx["settings"])
 
     return application

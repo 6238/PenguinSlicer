@@ -96,7 +96,7 @@ MOMENTS = _set("""
 KINDS = {
     **dict.fromkeys(("version", "page_version", "stale_version", "previous_release", "release"),
                     re.compile(r"\d{8}T\d{6}Z-[0-9a-f]{7}|[0-9a-f]{7,40}")),
-    "connector_version": re.compile(r"[0-9a-f]{12}"),
+    **dict.fromkeys(("connector_version", "connector_waiting"), re.compile(r"[0-9a-f]{12}")),
     "tls_version": re.compile(r"TLSv1(?:\.\d)?"),
     "host": re.compile(r"::|0\.0\.0\.0|127\.0\.0\.1"),
     "relay_host": re.compile(r"penguinslicer\.popcornpenguins\.com|127\.0\.0\.1(?::\d+)?"),

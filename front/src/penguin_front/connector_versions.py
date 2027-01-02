@@ -7,7 +7,10 @@ deploy command. They are read once, at start, held to the folder's own `version.
 memory, so nothing outside those five files is ever served and a change of the folder changes
 nothing until the next start. A folder with no connector version is right: each address then
 answers "not found", and a printer connector goes on with the code it has. A folder with half of
-one, or one whose bytes differ from its `version.json`, stops the start.
+one, or one whose bytes differ from its `version.json`, stops the start, and so does a signature
+(`version.json.minisig`) that is not valid. The folder's own `waiting/` holds the connector version that
+waits for a signature, when one does, and its `waited/` the one that did until this deploy
+(connector_signing.py); nothing in those two ever stops the start.
 
 The program of one system may be of an earlier code than the others (`version.json`'s `earlier`):
 GitHub had no Mac free. It is served at its address, but left out of `files` in the answer of
@@ -22,6 +25,7 @@ from dataclasses import dataclass
 
 from flask import Response, request
 
+from . import connector_signing
 from .answers import target_path
 from .context import context
 from .errors import FrontError
@@ -30,6 +34,12 @@ from .settings import SettingError
 SETTING = "PENGUIN_CONNECTOR_VERSION_DIR"
 FORMAT = 1
 VERSION_FILE = "version.json"
+#: The owner's signature of `version.json`, when there is one.
+SIGNATURE_FILE = "version.json.minisig"
+#: The folder of the one that waits for a signature, inside the folder of the one offered.
+WAITING = "waiting"
+#: The folder of the one that waited until this deploy, whose signature may have come during it.
+WAITED = "waited"
 #: The one other file the folder may hold.
 README = "README.md"
 CODE = re.compile(r"[0-9a-f]{12}")
@@ -87,6 +97,15 @@ class Version:
     #: What its programs can do, by the names a printer connector lists (`version.json`'s
     #: `abilities`; empty when it names none, as a version of before does).
     abilities: frozenset = frozenset()
+    #: The bytes of `version.json`, which the signature is of.
+    statement: bytes = b""
+    signature: str | None = None
+
+    @property
+    def name(self):
+        """What the buckets call it. The code id alone names no connector version: the same code merged
+        again is another, with its own build time."""
+        return f"{self.code}-{re.sub('[-:]', '', self.built)}"
 
     @property
     def programs(self):
@@ -121,29 +140,32 @@ class Version:
                    for system, program in self.earlier.items()}
         return {"code": self.code, "built": self.built, "files": files,
                 **({"earlier": earlier} if earlier else {}),
-                **({"abilities": sorted(self.abilities)} if self.abilities else {})}
+                **({"abilities": sorted(self.abilities)} if self.abilities else {}),
+                **({"signed": {"statement": self.statement.decode(), "signature": self.signature}}
+                   if self.signature else {})}
 
 
 def _sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def load(folder):
-    """The connector version in `folder`; None when it holds none; a `SettingError` naming what
-    is wrong otherwise."""
+def load(folder, keys=()):
+    """The connector version in `folder`, its signature held to the public keys `keys` when it has one;
+    None when it holds none; a `SettingError` naming what is wrong otherwise."""
     def unusable(what):
         return SettingError(SETTING, f"the folder {folder} holds no whole connector version: "
                                      f"{what}")
 
     names = {d.file for d in DOWNLOADS}
     try:
-        found = {path.name for path in folder.iterdir()} - {README}
+        found = {path.name for path in folder.iterdir()} - {README, WAITING, WAITED}
     except FileNotFoundError:
         raise SettingError(SETTING, f"there is no folder {folder}") from None
     if not found:
         return None
     try:
-        report = json.loads((folder / VERSION_FILE).read_bytes())
+        statement = (folder / VERSION_FILE).read_bytes()
+        report = json.loads(statement)
     except (OSError, ValueError):
         raise unusable(f"{VERSION_FILE} is missing or cannot be read") from None
     if not isinstance(report, dict) or report.get("format") != FORMAT \
@@ -169,9 +191,41 @@ def load(folder):
     functions, classes = _names(files["names.json"])
     if functions is None:
         raise unusable("names.json is not of its form")
+    signature = None
+    if SIGNATURE_FILE in found:
+        try:
+            signature = connector_signing.checked(statement, (folder / SIGNATURE_FILE).read_bytes(),
+                                                  keys)
+        except connector_signing.NotValid:
+            raise unusable(f"{SIGNATURE_FILE} is not a valid signature of its {VERSION_FILE}") \
+                from None
     return Version(code=report["code"], built=report["built"], files=files,
                    known_functions=functions, known_classes=classes, earlier=earlier,
-                   abilities=frozenset(abilities))
+                   abilities=frozenset(abilities), statement=statement, signature=signature)
+
+
+def read(settings, *, bucket, log):
+    """The `connector_signing.Versions` of the folder, whose signature may be in the state bucket
+    `bucket`."""
+    keys = connector_signing.read_keys(settings.connector_keys_file)
+    folder = settings.connector_version_dir
+    versions = connector_signing.Versions(
+        load(folder, keys), *(_unsigned(folder / name, keys, log) for name in (WAITING, WAITED)),
+        keys=keys, bucket=bucket, log=log)
+    versions.look()
+    return versions
+
+
+def _unsigned(folder, keys, log):
+    """The connector version in `folder` that is not offered yet; None for none, or for one that cannot
+    be used: what is offered already is served whatever lies there."""
+    if not folder.is_dir():
+        return None
+    try:
+        return load(folder, keys)
+    except SettingError as exc:
+        log.write("connector_version_not_read", detail=str(exc))
+        return None
 
 
 def _earlier(given, code):
@@ -205,10 +259,11 @@ def register(app):
     for download in DOWNLOADS:
         app.add_url_rule(f"/connector/{download.address}", "connector_" + download.address.replace(".", "_"),
                          lambda download=download: _file(download), methods=["GET"])
+    connector_signing.register(app)
 
 
 def _served():
-    version = context()["connector_version"]
+    version = context()["connector_versions"].offered
     if version is None:
         raise FrontError("front.no_such_request",
                          f"{request.method} {target_path()}: no connector version is served")

@@ -1,18 +1,17 @@
 """The repository's history, read with git: which commit, whether it is on `main`, which
 files changed between two commits, and a commit's files written to a folder for the upload."""
 
-import json
 import re
 import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config
 
-#: The Rust connector's folder: a connector version's code id is git's own hash of it.
+#: The printer connector's folder: a connector version's code id is git's own hash of it.
 CONNECTOR_FOLDER = "delivery/connector-rust"
 #: What of that folder is not the connector's code: files no program is made of. Everything else
 #: is code, so a file nobody thought of counts as a change. A release waits for new programs only
@@ -22,13 +21,6 @@ NOT_CODE = re.compile(r".*\.md|tests/.*|Makefile|\.gitignore|rustfmt\.toml")
 _MERGE = re.compile(r"Merge pull request #(\d+) from ")
 _SQUASHED = re.compile(r"\(#(\d+)\)$")
 _FULL = re.compile(r"[0-9a-f]{40}")
-_NAMES = ("import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import pack; "
-          "print(json.dumps(pack.names(pathlib.Path(sys.argv[2])), indent=1))")
-#: null of a commit from before pack.py told them.
-_ABILITIES = ("import json, pathlib, sys; sys.path.insert(0, sys.argv[1]); import pack; "
-              "print(json.dumps(pack.abilities(pathlib.Path(sys.argv[2])) "
-              "if hasattr(pack, 'abilities') else None))")
-
 
 class Git:
     def __init__(self, repository=config.REPOSITORY, run=subprocess.run):
@@ -80,7 +72,7 @@ class Git:
         return done.stdout.decode() if done.returncode == 0 else None
 
     def connector_code(self, full):
-        """The code id of the Rust connector at a commit: the first twelve digits of git's hash
+        """The code id of the printer connector at a commit: the first twelve digits of git's hash
         of its folder. None when the commit has no such folder, or is not known."""
         if not _FULL.fullmatch(full or ""):
             return None
@@ -99,31 +91,17 @@ class Git:
         return [path for path in paths if not NOT_CODE.fullmatch(path)]
 
     def connector_commit(self, full):
-        """The commit that last changed the Rust connector's folder, following merges only: on
+        """The commit that last changed the printer connector's folder, following merges only: on
         `main`, the merge GitHub built and never the branch's own commit."""
         return self._git("log", "-1", "--first-parent", "--format=%H", full, "--",
                          CONNECTOR_FOLDER).stdout.decode().strip()
 
-    def connector_names(self, full):
-        """`names.json` of the Rust connector at a commit, made by that commit's own pack.py."""
-        return self._of_pack(full, _NAMES, "names")
-
-    def connector_abilities(self, full):
-        """What the Rust connector of a commit can do, by that commit's own pack.py; None when
-        it does not tell."""
-        return json.loads(self._of_pack(full, _ABILITIES, "abilities"))
-
-    def _of_pack(self, full, script, what):
-        tree = self.export(full)
-        try:
-            folder = Path(tree) / CONNECTOR_FOLDER
-            done = self._run([sys.executable, "-c", script, str(folder / "scripts"),
-                              str(folder / "src")], capture_output=True)
-            if done.returncode != 0:
-                raise config.Refused(f"the {what} of the connector's source could not be read")
-            return done.stdout
-        finally:
-            self.discard(tree)
+    def connector_built(self, full):
+        """The build time of the printer connector at a commit, as its build works it out
+        (delivery/connector-rust/scripts/identity.py)."""
+        at = self._git("log", "-1", "--first-parent", "--format=%ct", full, "--",
+                       CONNECTOR_FOLDER).stdout.decode().strip()
+        return datetime.fromtimestamp(int(at), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # The checkout the commands run from (release.py).
 

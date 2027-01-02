@@ -7,14 +7,14 @@ import json
 import os
 import unittest
 
-from programs import (NAME, NOT_UPDATED, OTHER, OWN, RUNS, SYSTEM, THIRD, WINDOWS, ProgramCase, connector,
+from programs import (BUILT, LATER, NAME, NOT_UPDATED, OTHER, OWN, RUNS, SYSTEM, THIRD, WINDOWS, ProgramCase, connector,
                       stand_in)
 from relay_stand_in import Relay
 from test_whole import INTERVALS, PRINTER, Whole
 
 FILE = "/connector/" + SYSTEM
 UPDATING = "The printer connector is updating itself"
-LATER, LATEST = "2026-12-24T16:00:00Z", "2026-12-25T16:00:00Z"
+LATEST = "2026-12-25T16:00:00Z"
 
 
 class UpdateWhenIdle(ProgramCase):
@@ -119,16 +119,19 @@ class UpdateWhenIdle(ProgramCase):
         self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN], 1))
         self.assertEqual((self.files(), self.program.read_bytes()), ([NAME], self.installed))
 
-    def test_a_program_that_only_the_answer_calls_newer_is_not_taken(self):
+    def test_a_program_that_only_the_header_calls_newer_is_not_taken(self):
         process = self.pair()
-        self.serve(OTHER, connector(OTHER), LATER)  # built as the one that runs
+        self.serve(OTHER, connector(OTHER, BUILT), BUILT)
+        signed = json.dumps(self.server.current()).encode()
+        self.server.answers["/connector/current"] = lambda request: request.answer(signed)
+        self.server.built = LATER
         self.server.let_go.set()
         self.server.say()
         before = self.read_until(process, NOT_UPDATED, UPDATING)
         self.assertIn("is not newer than this one", before)
         self.kept_idle()
         self.assertEqual(self.stop(process)[0], 0)
-        self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN], 1))
+        self.assertEqual((self.started(), self.server.asked.count(FILE)), ([OWN], 0))
         self.assertEqual(self.files(), [NAME])
 
     @unittest.skipIf(WINDOWS or os.geteuid() == 0, "folder modes hold no one here")

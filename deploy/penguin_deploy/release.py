@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from typing import Callable
 
 from . import checks, config, web
-from .connector_version import NotHad
+from .connector_version import NoMac, NotHad
 from .deploy import FRONT, SLICE, changed_services
 from .git import CONNECTOR_FOLDER
 from .railway import FINAL
@@ -253,14 +253,12 @@ class Release:
             raise Stop(stop.why + more, stop.do)
         if dry_run:
             self.step = "plan"
-            names, programs, mac = self._pending(self.main)
+            names, programs = self._pending(self.main)
             if not self.merged:
                 names = [s for s in (SLICE, FRONT) if s in names
                          or any(s in self.settings.service_of(path) for path in self.paths)]
             self.say("plan: would deploy " + (" and ".join(names) or "neither service")
-                     + (", the connector's programs waited for" if programs else "")
-                     + (f"; the Mac program served is of the earlier code {mac}, and GitHub would be "
-                        "asked for the new one" if mac else ""))
+                     + (", the connector's programs waited for" if programs else ""))
 
     def _ships_along(self, number):
         """The other changes on main that this release deploys, by pull request: those neither
@@ -386,13 +384,13 @@ class Release:
             config.DEPLOYED_VARIABLE) for name in config.SERVICES}
 
     def _pending(self, main):
-        """`(services, programs, mac)`: the services still to be deployed for `main`, whether the
-        connector's programs still are, and the earlier code the Mac's is of, if it is."""
+        """`(services, programs)`: the services still to be deployed for `main`, and whether the
+        connector's programs are still to be put up for a signature."""
         running = self._running()
-        _, _, changes, mac = self.versions(False).compared(main, running[FRONT])
+        programs = self.versions(False).due(main, running[FRONT]).due
         due = (*changed_services(self.settings, self.git, running, main),
                *self._new_settings(running, main))
-        return [name for name in (SLICE, FRONT) if name in due], changes != [], mac
+        return [name for name in (SLICE, FRONT) if name in due], programs
 
     def _new_settings(self, running, main):
         """The services whose container was made with other settings than main's file gives it."""
@@ -416,7 +414,7 @@ class Release:
             return "not merged, not deployed"
         try:
             main = self.git.main_tip()
-            names, programs, _ = self._pending(main)
+            names, programs = self._pending(main)
             done = [name for name, commit in self._running().items()
                     if commit == main and name not in names]
         except (Exception, KeyboardInterrupt):  # noqa: BLE001 - the last line is always said
@@ -502,30 +500,25 @@ class Release:
         need not be the commit's own."""
         self.step = "connector programs"
         versions = self.versions(True)
-        wanted, served, changes, mac = versions.compared(main, running[FRONT])
-        if wanted == served and not mac:
-            self.say(f"connector programs: {wanted or 'none'} served already")
-            return self.versions(False), None
-        if wanted != served and changes == []:
-            self.say(f"connector programs: {wanted} differs from {served}, served now, in no "
-                     "file of its code: not waited for")
-            return self.versions(False), "no file of their code changed"
-        what = f"{changes[0]} and {len(changes) - 1} more files" if changes else \
-            "what is served is not known here"
-        self.say((f"connector programs: the Mac's is of the earlier code {mac}, and that of {wanted} "
-                  "is looked for" if wanted == served else
-                  f"connector programs: the code of {wanted} is new ({what})")
-                 + f"; waited for at most until {pacific(self.now() + PROGRAMS_WAIT_S)}")
+        found = versions.due(main, running[FRONT])
+        if not found.due:
+            self.say(f"connector programs: {found.why}: not waited for")
+            return self.versions(False), None if found.waits else found.why
+        self.say(f"connector programs: the code of {found.wanted} is new ({found.why}); waited for "
+                 f"at most until {pacific(self.now() + PROGRAMS_WAIT_S)}")
         try:
-            mac = versions.make_ready(main)
+            versions.make_ready(main)
+        except NoMac as exc:
+            versions.close()
+            self.say(f"connector programs: {exc}: gone on without")
+            return self.versions(False), ("GitHub had no Mac free to build it (run the same command "
+                                          "again later to bring it out)")
         except NotHad as exc:
             versions.close()
-            raise Stop(f"the programs {wanted} cannot be had: {exc}",
+            raise Stop(f"the programs {found.wanted} cannot be had: {exc}",
                        f"read the run of Connector at GitHub, mend it or run it again, then "
                        f"{AGAIN}") from None
-        self.say(f"connector programs: {wanted} is ready"
-                 + (f" for Windows and Linux; the Mac's stays of the earlier code {mac}" if mac
-                    else ""))
+        self.say(f"connector programs: {found.wanted} is ready")
         return versions, None
 
     def _deploy(self, main, every, versions):
@@ -553,13 +546,11 @@ class Release:
             raise Stop("which connector programs are served could not be read")
         # The deploy check fetched each and held it to its size and SHA-256.
         programs = f"connector programs {shipping.code or 'none'}"
-        if shipping.code != wanted:
-            programs += (f" and not {wanted}, gone on without: {went_on}"
-                         + (f"; {shipping.short}" if shipping.short else ""))
-        if shipping.mac:
-            programs += (f" for Windows and Linux only, the Mac's being of the earlier code "
-                         f"{shipping.mac} since GitHub had no Mac free (run the same command again "
-                         "later to bring out the new one)")
+        if shipping.waiting:
+            programs += (f"; the connector version {shipping.waiting} WAITS FOR A SIGNATURE (the owner "
+                         "runs sign-connector.sh)")
+        if wanted not in (shipping.code, shipping.waiting):
+            programs += f" and not {wanted}: {went_on or shipping.short}"
         self.say(f"downloads: {programs}")
         self.step = "printer connectors"
         connectors = self._heard_again(joints) if running[FRONT] == main else \

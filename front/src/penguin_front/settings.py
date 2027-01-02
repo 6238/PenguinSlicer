@@ -106,6 +106,9 @@ class Settings:
     printer_messages: bool = True
     #: The folder of the connector version served, which may hold none (connector_versions.py).
     connector_version_dir: Path = CHECKOUT / "front" / "connector-version"
+    #: The public keys one of which signs a connector version (connector_signing.py), the ones built into
+    #: the printer connector.
+    connector_keys_file: Path = CHECKOUT / "delivery" / "connector-rust" / "public-keys.txt"
     #: Seconds between two gatherings of the slice service's lines (PENGUIN_LOG_GATHER_S,
     #: gathering.LOG_GATHER_S unset).
     log_gather_s: float = 5.0
@@ -261,6 +264,8 @@ class Settings:
             printer_messages=_on_or_off(env, "PENGUIN_PRINTER_MESSAGES"),
             connector_version_dir=_folder(env, "PENGUIN_CONNECTOR_VERSION_DIR",
                                           CHECKOUT / "front" / "connector-version"),
+            connector_keys_file=_folder(env, "PENGUIN_CONNECTOR_KEYS_FILE",
+                                        CHECKOUT / "delivery" / "connector-rust" / "public-keys.txt"),
             log_gather_s=_seconds(env, "PENGUIN_LOG_GATHER_S", 5.0),
             relay_held_wait_s=_seconds(env, "PENGUIN_RELAY_HELD_WAIT_S", None),
             relay_stale_after_s=_seconds(env, "PENGUIN_RELAY_STALE_AFTER_S", None),

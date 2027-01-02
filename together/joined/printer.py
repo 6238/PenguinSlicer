@@ -20,12 +20,13 @@ ports the system chooses, with fresh folders.
   command. Its screen is the process's output (`wait_for`, `screen`); every other line is in
   its log file.
 - `DownloadedProgram`: the executable as a person gets it, downloaded from the running front
-  server, which serves the version `connector_version` made of it.
+  server, which offers the version `connector_version` made of it.
 
 The simulated printers run from printer delivery's environment (`make -C delivery install`).
 Nothing here imports printer delivery's code.
 """
 
+import json
 import os
 import re
 import shutil
@@ -34,7 +35,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .paths import DELIVERY
+from .paths import DELIVERY, ROOT
 from .processes import Running
 from .servers import _clean_environ, _each
 
@@ -227,6 +228,8 @@ class Connector:
     """The printer connector's executable. It runs from a copy, since it may put a newer one in its
     own place."""
 
+    ENVIRON = NO_LIMITS
+
     def __init__(self, folder, front_url, printer):
         self.home = Path(folder)
         self.home.mkdir(parents=True, exist_ok=True)
@@ -255,7 +258,7 @@ class Connector:
         """`pair`, which asks nothing: the finished process, its screen in `pair.log`."""
         argv = self._command("pair", "--backend", self.front_url)
         done = subprocess.run(argv, capture_output=True, text=True, cwd=DELIVERY,
-                              env=_clean_environ(NO_LIMITS), stdin=subprocess.DEVNULL)
+                              env=_clean_environ(self.ENVIRON), stdin=subprocess.DEVNULL)
         (self.home / "pair.log").write_text(done.stdout + done.stderr)
         return done
 
@@ -276,7 +279,7 @@ class Connector:
                                self._command("run", "--pairing-offer-seconds", offer_s,
                                              *CONNECTOR_INTERVALS),
                                cwd=DELIVERY,
-                               env=_clean_environ(NO_LIMITS), log_path=self.home / "connector.log")
+                               env=_clean_environ(self.ENVIRON), log_path=self.home / "connector.log")
         return self
 
     def stop(self):
@@ -314,15 +317,16 @@ class Connector:
 STAMP = b"penguinslicer-connector code "
 
 
-def stamped(data, code):
-    """The program `data` with this code id."""
-    at = data.index(STAMP) + len(STAMP)
-    return data[:at] + code.encode() + data[at + len(code):]
+def stamped(data, code, built):
+    """The program `data` with this code id and build time."""
+    stamp = STAMP + f"{code} built {built}".encode()
+    at = data.index(STAMP)
+    return data[:at] + stamp + data[at + len(stamp):]
 
 
-def connector_version(folder, code):
+def connector_version(folder, code, built):
     """A connector version of this machine's executable, made by the build workflow's own
-    `pack.py`; the folder a front server is given. The three systems' files are the one program:
+    `pack.py`, in `folder`. The three systems' files are the one program:
     only this machine's is ever run."""
     sys.path.insert(0, str(DELIVERY / "connector-rust" / "scripts"))
     try:
@@ -332,10 +336,26 @@ def connector_version(folder, code):
     given = Path(folder) / "built"
     given.mkdir(parents=True)
     for name in pack.SYSTEMS:
-        (given / name).write_bytes(stamped(Path(PROGRAM).read_bytes(), code))
-    pack.pack(given, Path(folder) / "version", code=code, built="2026-12-23T16:00:00Z",
+        (given / name).write_bytes(stamped(Path(PROGRAM).read_bytes(), code, built))
+    pack.pack(given, Path(folder) / "version", code=code, built=built,
               commit="0" * 40, source=DELIVERY / "connector-rust" / "src")
     return Path(folder) / "version"
+
+
+#: Run by the front server's own Python, which holds the library: a made-up key and its signature.
+SIGN = """
+import json, minisign, sys
+pair = minisign.KeyPair.generate()
+print(json.dumps([pair.public_key.to_base64().decode(),
+                  bytes(pair.secret_key.sign(sys.stdin.buffer.read())).decode()]))
+"""
+
+
+def signed(statement):
+    """A made-up public key, and the signature of `statement` with it, as minisign writes them."""
+    python = ROOT / "front" / ".venv" / "bin" / "python"
+    done = subprocess.run([str(python), "-c", SIGN], input=statement, capture_output=True, check=True)
+    return json.loads(done.stdout)
 
 
 class DownloadedProgram(Connector):

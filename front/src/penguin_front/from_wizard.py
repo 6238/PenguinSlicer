@@ -3,7 +3,8 @@ contracts/wizard-front-server.md, "The wizard's mark and the origin").
 
 Hosted (an `https` `PENGUIN_BASE_URL`), every request that changes something (every method
 but `GET` and `HEAD`, the connector's requests under `/printer/` apart, which go to the relay
-before the application sees them) must carry the wizard's mark, `X-PenguinSlicer-Wizard: 1`,
+before the application sees them, and the owner's signature of a connector version, which a script sends and
+only the owner can make, `connector_signing`) must carry the wizard's mark, `X-PenguinSlicer-Wizard: 1`,
 which no other site's page can add, since the front server lets no other site make such a
 request, and must come from the front server's own address: its `Origin`, when present, is
 that address exactly; when absent, `Sec-Fetch-Site` is `same-origin`. A request failing
@@ -18,6 +19,7 @@ honest request. The page sends the mark everywhere from phase 2.
 from flask import request
 
 from .answers import target_path
+from .connector_signing import SIGNING
 from .context import context
 from .errors import FrontError
 
@@ -38,7 +40,7 @@ def check():
     or from another address, is refused. A request no route matches is left to be answered
     `404` as any other."""
     settings = context()["settings"]
-    if request.method in UNCHANGING or request.url_rule is None \
+    if request.method in UNCHANGING or request.url_rule is None or request.endpoint == SIGNING \
             or not settings.base_url.startswith("https://"):
         return
     why = None

@@ -11,6 +11,7 @@ pub mod pair;
 pub mod run_lock;
 pub mod screen;
 pub mod settings;
+pub mod signed;
 pub mod status;
 pub mod swap;
 pub mod trial;

@@ -6,7 +6,10 @@ import hashlib
 import io
 import json
 
+import functools
+
 import httpx
+import minisign
 import pytest
 
 import relay_fake
@@ -39,8 +42,26 @@ def make_version(folder, files=FILES, **report):
     return folder
 
 
-def app_with(tmp_path, clock, folder=None):
-    given = {} if folder is None else {"PENGUIN_CONNECTOR_VERSION_DIR": str(folder)}
+@functools.cache
+def key_pair(name):
+    """A made-up key pair of this run."""
+    return minisign.KeyPair.generate()
+
+
+def write_keys(path, *names):
+    path.write_text("# a remark\n\n" + "".join(
+        key_pair(name).public_key.to_base64().decode() + "\n" for name in names or ("ours",)))
+    return path
+
+
+def signed_by(name, folder):
+    """The signature of the folder's connector version with the key of this name."""
+    return bytes(key_pair(name).secret_key.sign((folder / "version.json").read_bytes())) + b"\n"
+
+
+def app_with(tmp_path, clock, folder=None, **given):
+    if folder is not None:
+        given["PENGUIN_CONNECTOR_VERSION_DIR"] = str(folder)
     return create_app(Settings.from_environ(environ(tmp_path, **given)), clock=clock,
                       log=Lines(), version=VERSION, relay_package=relay_fake)
 
@@ -67,6 +88,7 @@ def test_what_is_served_now_is_said_by_address(tmp_path, clock):
     app = app_with(tmp_path, clock, make_version(tmp_path / "version", abilities=["prusa_link"]))
     answer = app.test_client().get("/connector/current")
     assert answer.status_code == 200 and answer.headers["Cache-Control"] == "no-store"
+    assert "signed" not in answer.json
     assert answer.json == {
         "code": CODE, "built": BUILT, "abilities": ["prusa_link"],
         "files": {"mac": sized(FILES["mac"]), "mac.zip": sized(FILES["mac.zip"]),
@@ -74,10 +96,13 @@ def test_what_is_served_now_is_said_by_address(tmp_path, clock):
                   "names.json": sized(FILES["names.json"])}}
     # The contract's example has the same shape.
     example = json.loads((EXAMPLES / "connector-current.json").read_text())
+    signed = example.pop("signed")
     assert {key: type(value) for key, value in example.items()} == \
         {key: type(value) for key, value in answer.json.items()}
     assert {name: set(file) for name, file in example["files"].items()} == \
         {name: set(file) for name, file in answer.json["files"].items()}
+    assert json.loads(signed["statement"])["code"] == example["code"]
+    assert set(signed) == {"statement", "signature"}
 
 
 # The Mac's program of an earlier code than the others.
@@ -129,14 +154,14 @@ def test_with_an_earlier_mac_program_each_released_connector_goes_on_or_updates_
     assert then == (own if system == "mac" else CODE)
     assert asked == ["current"] + ([system] if then != own else [])
     # The front server knows the same of a restart, in its own process.
-    version = app.extensions["penguin_front"]["connector_version"]
+    version = app.extensions["penguin_front"]["connector_versions"].offered
     brings = version.restart_brings(ON[system][0], own)
     assert (brings and brings.code) == (then if then != own else None)
 
 
 def test_which_code_each_systems_program_is_of_is_known_and_said(tmp_path, clock):
     app = app_with(tmp_path, clock, without_mac(tmp_path / "version"))
-    version = app.extensions["penguin_front"]["connector_version"]
+    version = app.extensions["penguin_front"]["connector_versions"].offered
     assert {system: (each.code, each.built) for system, each in version.programs.items()} == {
         "mac": (EARLIER, EARLIER_BUILT), "windows": (CODE, BUILT), "linux": (CODE, BUILT)}
     assert version.restart_brings("Plan 9", OLDEST) is None
@@ -234,8 +259,10 @@ def test_the_folder_must_be_there_and_the_checkouts_and_the_images_are_the_defau
     assert folder == CHECKOUT / "front" / "connector-version"
     # In a checkout it holds only the page that says what it is, so that the image can copy it.
     assert [path.name for path in folder.iterdir()] == ["README.md"]
-    assert "COPY front/connector-version front/connector-version\n" in \
-        (CHECKOUT / "front" / "Dockerfile").read_text()
+    copied = (CHECKOUT / "front" / "Dockerfile").read_text()
+    for path in (folder, Settings.from_environ(base).connector_keys_file):
+        path = path.relative_to(CHECKOUT).as_posix()
+        assert f"COPY {path} {path}\n" in copied
 
 
 def test_the_contracts_example_of_the_report_is_what_the_folder_takes(tmp_path):
@@ -246,11 +273,11 @@ def test_the_contracts_example_of_the_report_is_what_the_folder_takes(tmp_path):
 
 # The deploy check's step, against the front server's own answers.
 
-def step(app, expected, mac=None):
+def step(app, expected, mac=None, waiting=()):
     out = io.StringIO()
     client = httpx.Client(transport=httpx.WSGITransport(app=app))
     check = deploy_check.Check("http://print.example.org", "1a2b3c4", out, client)
-    check.connector(expected, mac)
+    check.connector(expected, mac, waiting)
     return check.failed == [], out.getvalue()
 
 
@@ -282,6 +309,8 @@ def test_the_deploy_check_reads_the_connector_version_it_is_given(tmp_path, cloc
     good, said = step(app, "ba9876543210")
     assert not good and f"naming '{CODE}', expected ba9876543210" in said
     assert not step(app, "none")[0]
+    # The one that waited may have its signature by now.
+    assert step(app, "ba9876543210", waiting=["c" * 12, CODE])[0]
 
 
 def test_the_deploy_check_names_a_file_that_is_not_the_one_said(clock):
