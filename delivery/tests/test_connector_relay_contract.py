@@ -15,8 +15,8 @@ import re
 
 import pytest
 
-
 from harness import ProcessShop
+from penguin_delivery_relay import relay as relay_module
 from service_fakes import AGENT, ALEX, CONNECTOR, Bench, same_shape
 
 CONTRACTS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
@@ -404,3 +404,12 @@ def test_every_route_the_contract_lists_is_served_and_no_other():
               if rule.endpoint != 'static'
               for method in rule.methods - {'HEAD', 'OPTIONS'}}
     assert listed == served
+
+
+def test_a_pairing_code_has_the_same_letters_on_both_sides():
+    """The connector draws a code of its own letters and the relay refuses any other letter."""
+    source = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'connector-rust', 'src',
+                          'system.rs')
+    with open(source, encoding='utf-8') as handle:
+        letters = re.search(r'const CODE_LETTERS: &\[u8; 32\] = b"(\w+)";', handle.read())[1]
+    assert letters == relay_module.ALPHABET
