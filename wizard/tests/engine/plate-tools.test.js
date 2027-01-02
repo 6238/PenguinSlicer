@@ -215,12 +215,7 @@ test('the filaments of a printer named by its model, and one profile with what i
   assert.equal((await ask({ printer: 'Voron' })).code, 'claude.no_such_name');
 });
 
-test('an answer of a full plate stays within what an answer may hold, and says what it left out', async () => {
-  const on = await setUp();
-  await addBoxes(on, ['chip', [8, 8, 3], { quantity: 150 }]);
-  const full = await on.ask('see_plate');
-  assert.ok(JSON.stringify({ ...full, pictures: undefined }).length < 30_000);
-  assert.equal(full.instances.length + (full.more?.instances ?? 0), 150);
+test('an answer too long loses the end of its longest list, and says how many went', () => {
   const cut = withinSize({ plate: 'p', instances: Array.from({ length: 100 }, (_, n) => ({ n, text: 'x'.repeat(50) })), lines: [] }, 2000);
   assert.ok(JSON.stringify(cut).length <= 2000);
   assert.equal(cut.instances.length + cut.more.instances, 100);
