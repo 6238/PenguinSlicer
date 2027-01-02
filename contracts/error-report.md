@@ -312,6 +312,28 @@ layout's worker, `wizard.preview_failed` for the layer preview's).
 `wizard.geometry`, `wizard.parts` and `wizard.settings` are not codes: they are names the
 running wizard exports for its tests.
 
+### Claude's
+
+What a tool answers Claude with ([Claude and PenguinSlicer](claude.md#a-refusal)), beside the codes
+above, which Claude gets as the page does. The page is never answered with one. Claude passes the
+sentences on to the user, so they hold to the same [rules](#rules). The front server's are in
+`front/src/penguin_front/errors.py`, the plate engine's in `wizard/src/sentences/tool-sentences.js` and
+`print-tool-sentences.js`.
+
+| Code | Kind | Note |
+|---|---|---|
+| `claude.not_found`, `claude.not_let_in`, `claude.open_penguinslicer` | Can act on | |
+| `claude.busy`, `claude.took_too_long` | Can act on | `retryable` true |
+| `claude.engine_stopped` | Can act on | `retryable` true. It is also a fault to fix, so it goes to Sentry. In `start_print` its sentence says to look whether the print started |
+| `claude.plate_changed` | Can act on | `retryable` true. The plate as it is now is beside the error |
+| `claude.no_upload` | Can act on | A sentence for each case: a second file, an address no longer good, a file too large, another file than the one announced |
+| `claude.part_too_heavy` | Can act on | It is also a fault to fix, so it goes to Sentry |
+| `claude.bad_input`, `claude.ambiguous_name`, `claude.no_such_name`, `claude.choose_source` | Can act on | The last three carry `found`, the list to choose from |
+| `claude.design_unreadable`, `claude.design_too_large`, `claude.design_empty`, `claude.units_needed` | Can act on | |
+| `claude.slice_not_current`, `claude.cannot_print_now` | Can act on | What the page's Send step says while Send is off |
+| `claude.print_not_there`, `claude.print_cannot_stop`, `claude.print_not_followed` | Can act on | |
+| `claude.unexpected` | The service's | The refusal carries `incident` |
+
 ## Actions
 
 The names an error report's `action` may carry, and what a user interface does with each. An

@@ -215,7 +215,7 @@ GROUP_ALLOWED = [
      r"^delivery job \{\} of this group has not ended$", _DETAIL),
 ]
 
-CODE_RE = re.compile(r"`((?:slice|front|delivery|wizard|onshape)\.[a-z_]+)`")
+CODE_RE = re.compile(r"`((?:slice|front|delivery|wizard|onshape|claude)\.[a-z_]+)`")
 
 
 def section(text, heading):
@@ -436,7 +436,7 @@ def _wizard_kinds(root, kind_of):
         return faults + [f"{_WIZARD_TABLE}: SERVICE_CODES not found"]
     wizard = set(re.findall(r"""['"]([a-z]+\.[a-z_]+)['"]""", match.group(1)))
     for code in sorted(wizard | {c for c in kind_of if kind_of[c] == "service"}):
-        if code in BOTH_KINDS:
+        if code in BOTH_KINDS or code.startswith("claude."):  # answered to Claude, never to the page
             continue
         kind = _kind(kind_of, code)
         if (code in wizard) != (kind == "service"):

@@ -112,6 +112,11 @@ refusal: `see_slice` answers with the `state` `failed`.
 | `claude.ambiguous_name`, `claude.no_such_name` | Several things have the name, model or material given, or none has |
 | `claude.choose_source` | `start_print` with no filament source named and none preselected |
 | `claude.design_unreadable`, `claude.design_too_large`, `claude.design_empty`, `claude.units_needed` | A design file that gives no part |
+| `claude.slice_not_current` | `start_print` with a slice that is not of the plate as it is now |
+| `claude.cannot_print_now` | The printer cannot take a print: what the page's Send step says while Send is off |
+| `claude.print_not_there` | The print named is not the one on the printer now |
+| `claude.print_cannot_stop` | This print cannot be stopped from PenguinSlicer |
+| `claude.print_not_followed` | The print was not sent from PenguinSlicer |
 | `claude.unexpected` | Anything unexpected |
 
 The sentences are in `front/src/penguin_front/errors.py` and `wizard/src/sentences/tool-sentences.js`.
