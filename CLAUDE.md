@@ -324,7 +324,7 @@ behind its address (never "the wizard's server side"); a **slice service process
 holding its slice jobs in its memory (never called an "instance"); the **HTTP interface**
 is the slice service's web routes;
 a **Claude connection** is the link of one user's Claude account with PenguinSlicer, made with a **connection code**
-(never "pairing code", which is a printer connector's); the **plate engine** is the program that runs the wizard's
+told to Claude in a chat (never "pairing code", which is a printer connector's); the **plate engine** is the program that runs the wizard's
 code on the server for Claude, and a **Claude plate** the plate it works on;
 **PenguinSlicer** is the repository and the product. "Copy" means duplicating bytes or a
 file, nothing else.

@@ -12,6 +12,8 @@
 //                          when the printer itself was last heard from, in milliseconds, or null
 //   caseLines(call, printer, answeredAt)
 //                          why a printer cannot be reached and the wizard's steps, as `lines`
+//   tellPersonLines(printer)
+//                          what Claude is to tell the person while the printer waits for one, as `lines`
 //   endingFacts(call, printer), endingLines(call, printer, answeredAt)
 //                          how its last print ended
 import { catalogPrinter } from '../src/configuration.js';
@@ -21,6 +23,7 @@ import { endingSentence, faultLine, hintLine, lastEndingOf, whenOf } from '../sr
 import { caseView } from '../src/outage-model.js';
 import { filamentSourcesOf, stateIcon, stateOf } from '../src/printer-model.js';
 import { sourceWords } from '../src/send-lines.js';
+import { TELL_PERSON_PAUSE, TELL_PERSON_WARNING } from '../src/sentences/print-tool-sentences.js';
 import { isoOf, orNull, typeAndNozzleOf } from './profile-facts.js';
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -100,10 +103,14 @@ export function caseLines(call, printer, answeredAt) {
   return view ? [view.first && problem(view.first), ...view.steps.map((s) => note(s.text))].filter(Boolean) : [];
 }
 
+// What Claude is to tell the person while a printer waits for one, or nothing.
+export const tellPersonLines = (printer) => (!printer.current || stateOf(printer) !== 'waiting_for_person' ? []
+  : [problem(printer.current.pause_warning ? TELL_PERSON_WARNING : TELL_PERSON_PAUSE)]);
+
 const currentFacts = (printer) => {
   const c = printer.current;
   return c ? {
-    print: printIdOf(printer), what: c.description ?? null, sent_by: c.sender?.name ?? null, yours: c.sender?.you === true, via: c.via ?? null,
+    print: printIdOf(printer), what: c.description ?? null, sent_by: c.sender?.name ?? null, yours: c.sender?.you === true, via: c.sender?.via ?? null,
     layer: numberOrNull(c.layer), total_layers: numberOrNull(c.total_layers), percent: numberOrNull(c.percent), remaining_min: numberOrNull(c.remaining_min),
   } : null;
 };

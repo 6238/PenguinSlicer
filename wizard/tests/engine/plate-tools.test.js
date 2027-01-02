@@ -205,12 +205,18 @@ test('a part has settings of its own beside those of the plate, but for one that
   assert.match(nothing.refused[0].why, /post/);
 });
 
-test('without settings of one part in PenguinSlicer, one asked for is refused and the plate keeps its own', async () => {
-  const on = await setUp({ partSettings: false });
-  await addBoxes(on, ['block', [60, 40, 10]]);
-  const refused = await on.ask('choose_settings', { for_parts: [{ part: 'block', walls: 8 }] });
-  if (refused.refused.length === 0) return;                 // (the page's own settings.js has them now)
-  assert.deepEqual([names(refused.refused), refused.changed_settings], [['wall_loops'], []]);
+test('the supports and the raft of one part count in the amounts of the plate\'s problems', async () => {
+  const on = await setUp();
+  await addBoxes(on, ['block', [20, 20, 10]], ['mast', [20, 20, 339.5]]);
+  await on.ask('choose_settings', { supports: false });
+  const moved = { steps: [{ do: 'as_modelled' }, { do: 'turn', instances: [1], angle: 0 }, { do: 'turn', instances: [2], angle: 0 }, { do: 'move', instances: [1], x: 100, y: 100 }, { do: 'move', instances: [2], x: 126, y: 100 }] };
+  assert.deepEqual((await on.ask('arrange_plate', moved)).problems, [], '6 mm apart is enough with neither');
+  const own = await on.ask('choose_settings', { for_parts: [{ part: 'block', supports: true }, { part: 'mast', adhesion: 'raft' }] });
+  assert.deepEqual(own.refused, []);
+  const [tall, close] = ['too_tall', 'too_close'].map((kind) => own.problems.find((p) => p.kind === kind));
+  assert.deepEqual([close.instances, close.apart_mm, close.needed_mm], [[1, 2], 6, 12]);
+  assert.ok(tall.raft_mm > 0.5 && Math.abs(tall.over_mm - (tall.raft_mm - 0.5)) <= 0.11, JSON.stringify(tall));
+  assert.deepEqual((await on.ask('choose_settings', { reset: 'all', supports: false })).problems, []);
 });
 
 test('settings are found by words, by group and by name, those named so first', async () => {

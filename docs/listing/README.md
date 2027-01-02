@@ -32,8 +32,8 @@ directory. What a reviewer needs is in [the notes for a review](review-notes.md)
 > While it prints, Claude can tell you how far it is, take a camera picture on printers that allow it, and stop
 > the print. If the printer stops with a warning, Claude tells you and asks you to look: only you can choose to go on.
 >
-> Claude can also look after your filaments and profiles: add one, change its settings, bring them in
-> from Bambu Studio or Orca Slicer, or put back an earlier save.
+> Claude reads your filaments and profiles to choose well, and changes none of them: you set those up, and your
+> printers, in PenguinSlicer.
 >
 > You need to sign in to PenguinSlicer and, for sending prints, a printer that PenguinSlicer supports, with the
 > PenguinSlicer printer connector running on a computer on the same network as the printer. You connect Claude once, with a code
@@ -51,8 +51,8 @@ Each works for a person with one printer set up and PETG loaded.
    printer, designs, slices, says the time and the grams, and starts the print.
 2. "How is my print going? Show me a picture from the camera." Claude reads the print's progress and takes one
    picture.
-3. "Make a copy of my strongest PETG profile with 60% infill and call it Gears." Claude reads the
-   profiles, saves a new one and says what it changed.
+3. "Slice this bracket with my strongest PETG profile and 60% infill, and tell me how long it takes." Claude
+   reads the profiles, slices the part with that change and says the time and the grams.
 
 ## The icon
 
@@ -65,7 +65,7 @@ a picture made from that file, square, on no background of its own.
 | Question | Answer |
 |---|---|
 | Company, website | The Popcorn Penguins, FRC Team 6238, `https://www.popcornpenguins.com` |
-| Does it read or write? | Both. Each tool is marked as only looking, as changing only the plate Claude works on, or as having a real effect: on a printer, or on a configuration other people share |
+| Does it read or write? | Both. Each tool is marked as only looking, as changing only the plate Claude works on, or as having a real effect on a printer. None changes a filament, a profile or a printer |
 | How does a person sign in? | OAuth 2.0, with a code that PenguinSlicer shows the person, told to Claude in the chat |
 | Whose interface is underneath? | PenguinSlicer's own. Claude connects to nothing else. PenguinSlicer itself talks to the person's printer through its own printer connector, and reads a person's name and groups from Onshape when they sign in there |
 | What data does it receive? | The design files and the values Claude sends. It asks for nothing else of the chat |

@@ -37,7 +37,7 @@ async function setUp({ parts = true, drawn = false } = {}) {
   };
   await made.make();
   if (parts) await ask('add_parts', { units: 'mm' }, { files: [boxOf('block', [60, 40, 10])] });
-  return { ...made, says: (answer) => { now = answer; }, submitted: () => front.made('POST', '/api/slices').length, later: (s) => { bench.clock.t += s * 1000; } };
+  return { ...made, says: (answer) => { now = answer; }, submitted: () => front.made('POST', '/api/slices').length, submissions: () => front.made('POST', '/api/slices').map((r) => JSON.parse(String(r.body)).submission_id), later: (s) => { bench.clock.t += s * 1000; } };
 }
 
 test('a plate is sliced once, waited for, and its figures come from the slice', async () => {
@@ -75,6 +75,8 @@ test('a slice lost in a restart is submitted again once, and one past its two ho
   on.says('front.slice_unknown');
   const again = await on.ask('see_slice');
   assert.deepEqual([again.state, on.submitted(), again.lines.length], ['running', 2, 1]);
+  const [first, second] = on.submissions();
+  assert.equal(second, first, 'two calls that find it lost at once make one slice');
   assert.deepEqual([(await on.ask('see_slice')).lines, on.submitted()], [[], 2]);
 
   on.says('front.slice_unknown');

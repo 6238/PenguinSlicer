@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="66cb2e8915e79364f8f727d724759f20c6ee699e85843deb5fc79a7995e65bb0">
+<meta name="penguin-docs-inputs" content="92d80d7d2c52666c71195b02b7f6aed2d91610ade8a53eb9cb9f0a6f97533f9c">
 <title>Errors and warnings · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -1812,7 +1812,7 @@ sentences, your CAD program means Onshape.</p>
 </table>
 </div>
 <h2 id="when-claude-prints-for-you">When Claude prints for you</h2>
-<!-- covers: codes claude.not_found claude.not_let_in claude.open_penguinslicer claude.busy claude.took_too_long claude.engine_stopped claude.plate_changed claude.no_upload claude.part_too_heavy claude.bad_input claude.ambiguous_name claude.no_such_name claude.choose_source claude.design_unreadable claude.design_too_large claude.design_empty claude.units_needed claude.slice_not_current claude.cannot_print_now claude.print_not_there claude.print_cannot_stop claude.print_not_followed claude.person_answers_warning -->
+<!-- covers: codes claude.not_found claude.not_let_in claude.open_penguinslicer claude.busy claude.took_too_long claude.engine_stopped claude.plate_changed claude.no_upload claude.part_too_heavy claude.bad_input claude.ambiguous_name claude.no_such_name claude.choose_source claude.design_unreadable claude.design_too_large claude.design_empty claude.units_needed claude.slice_not_current claude.cannot_print_now claude.print_not_there claude.print_cannot_stop claude.print_not_followed claude.person_answers_warning claude.not_connected claude.bad_code claude.too_many_codes claude.connected_to_another -->
 <p>If you have connected <a href="/docs/claude">Claude</a>, PenguinSlicer gives its messages to Claude, and Claude tells you
 in its own words. It gets the same ones you would see in the panel, and these besides. Claude sorts out most of
 them by itself.</p>
@@ -1829,6 +1829,22 @@ them by itself.</p>
 <tr>
 <td class="cell-mid">You are not let in</td>
 <td class="cell-text">Claude can be used only by the people PenguinSlicer has let in, and your account is not among them, or no longer.</td>
+</tr>
+<tr>
+<td class="cell-mid">It is not connected</td>
+<td class="cell-text">Nobody has given this Claude a code, or you pressed <strong>End</strong>. Press <strong>Show a connection code</strong> on the Claude screen and give Claude the code.</td>
+</tr>
+<tr>
+<td class="cell-mid">The code is not good</td>
+<td class="cell-text">It was mistyped, used already, older than 15 minutes, or replaced by a newer one. Show a new one and give it to Claude.</td>
+</tr>
+<tr>
+<td class="cell-mid">Too many codes were tried</td>
+<td class="cell-text">Wait a few minutes, then give Claude a new code.</td>
+</tr>
+<tr>
+<td class="cell-mid">It is connected to somebody else</td>
+<td class="cell-text">That person presses <strong>End</strong> on their own Claude screen. Then give Claude a new code of yours.</td>
 </tr>
 <tr>
 <td class="cell-mid">Open PenguinSlicer</td>
@@ -1856,7 +1872,7 @@ them by itself.</p>
 </tr>
 <tr>
 <td class="cell-mid">No filament to print with was chosen</td>
-<td class="cell-text">No slot of the printer holds the material the parts were sliced for. Say which slot to use, or load the filament.</td>
+<td class="cell-text">The printer reports the material the parts were sliced for in none of its slots. Load the filament and tell Claude, say which slot does hold it, or have Claude slice for a filament that is loaded.</td>
 </tr>
 <tr>
 <td class="cell-mid">The parts changed since they were sliced, or changed while Claude worked on them</td>
@@ -1864,7 +1880,7 @@ them by itself.</p>
 </tr>
 <tr>
 <td class="cell-mid">The printer cannot print now</td>
-<td class="cell-text">The reason is the one the Send step shows. See <a href="/docs/errors#the-send-step-and-a-print">The Send step and a print</a>.</td>
+<td class="cell-text">The reason is the one the Send step shows. If it is the nozzle, change it and tell Claude, or have Claude slice for the nozzle on the printer. See <a href="/docs/errors#the-send-step-and-a-print">The Send step and a print</a>.</td>
 </tr>
 <tr>
 <td class="cell-mid">The print is not on the printer now, cannot be stopped from PenguinSlicer, or is not followed</td>

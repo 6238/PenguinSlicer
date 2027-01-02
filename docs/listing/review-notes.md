@@ -22,8 +22,7 @@ After the review the connection is ended, the simulated printer removed and the 
 | "Design a 30 mm cube with a 10 mm hole and print it, after asking me." | A plate, a file sent, the layout, a slice and a start |
 | "Tell me when it is done." | The following of a print |
 | "Start it again and then stop it." | A stop |
-| "Add PLA from the catalog, with a profile for fast drafts." | A filament and a profile saved |
-| "Undo that." | The history, and an earlier save put back |
+| "Which PLA filaments could I add, and who changed my profiles last?" | The catalog and the History, both only read |
 
 ## What a reviewer may ask about
 

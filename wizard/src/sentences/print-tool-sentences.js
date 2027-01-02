@@ -32,5 +32,8 @@ export const SEND_CANCEL_ASKED = 'The print is being cancelled. It has not start
 export const LOOK_AFTER_FITTING = (words) => `Look again once the ${words} nozzle is on the printer.`;
 export const OR_SLICE_FOR = (words) => `Or slice the parts for the ${words} nozzle, which is on the printer now.`;
 export const LOAD_OR_SLICE_FOR = (material) => `Load ${material} and look again, or choose a filament that is loaded and slice the parts for it.`;
+// What Claude is to do while a printer waits for a person: on a warning, and on any other pause.
+export const TELL_PERSON_PAUSE = 'The printer has stopped and waits for a person. Tell the person now: give the printer\'s words and the risk, and ask them to go and check the printer.';
+export const TELL_PERSON_WARNING = 'The printer has stopped and waits on a warning. Tell the person now: give the printer\'s words and the risk, and ask them to go and check the printer. Only a person can choose Ignore and continue, in PenguinSlicer or on the printer\'s screen.';
 export const PRINT_ENDED_ALREADY = 'This print had ended already.';
 export const PRINTING_ALREADY = (printer) => `${printer} has this print already, so it is not sent again.`;

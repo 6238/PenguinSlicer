@@ -439,7 +439,13 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
         "ul": [
           [
             {
-              "text": "Add PenguinSlicer in Claude by the address shown here."
+              "text": "Press "
+            },
+            {
+              "bold": "Add to Claude"
+            },
+            {
+              "text": ". Claude opens in a new tab with the address filled in."
             }
           ],
           [
@@ -478,7 +484,7 @@ export const SCREEN_HELP_TEXTS = Object.freeze({
       "text": "Read more: Print with Claude",
       "href": "/docs/claude#connect-claude"
     },
-    "source": "ae2ca50a9a81bb2269881edfc0c3576a6c8376e566a22900f386787df593b916"
+    "source": "e6625906d5c9718bd701dba4b352f640a174ee9c146535235cd87e0c83a1bc20"
   },
   "config-connector": {
     "title": "A printer connector",

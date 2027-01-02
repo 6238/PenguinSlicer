@@ -71,6 +71,10 @@ This is only for the people who have been let in to [print with Claude](claude.m
 - in the record of what happened: which of its tools Claude used, when, on which printer and print, and how it
   ended. The codes, the designs and the pictures are never in it.
 
+A Claude that was added to PenguinSlicer and given no code is connected to nobody, and is told nothing about
+anybody. Claude changes no filament, profile or printer: you do that in the
+[configuration area](glossary.md#configuration-area).
+
 Claude is Anthropic's. What PenguinSlicer tells Claude for you becomes part of your chat there: the names of
 your printers, filaments and profiles, what a printer is doing, who changed a configuration, and a camera
 picture you ask for. Anthropic's terms say how long a chat is kept and what it is used for. PenguinSlicer

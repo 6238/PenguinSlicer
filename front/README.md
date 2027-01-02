@@ -1475,8 +1475,14 @@ against a stand-in for Claude, and no real Claude has met it.
 - **One address for Claude,** apart from the page's requests, which speaks the protocol Claude uses for
   outside tools. Claude signs in there with two sealed tokens, one good for an hour and one that fetches the next pair.
   They are good at that address alone, and the page's cookie is not good there.
-- **A connection code ties Claude to a user.** The wizard shows it for 15 minutes, and it works once. Wrong
-  codes are counted, so that guessing leads nowhere.
+- **A connection code ties Claude to a user.** Signing in asks nothing and reaches nobody: Claude can read the
+  list of tools, and each answers that it is not connected. The user has the wizard show a code, good for 15
+  minutes and for one use, and tells it to Claude, which gives it to the one tool the front server answers
+  itself. Wrong codes are counted, so that guessing leads nowhere. A Claude that is connected is not moved to
+  another user by a code until the first one presses End, and no tool ends a connection.
+- **Claude changes no configuration.** It reads filaments, profiles, printers and printer connectors, and
+  writes only for slicing and printing. What a request made for Claude may ask is a list by route and method,
+  and a test fails for a route that is on neither list.
 - **The wizard's own code does the work.** Each tool call runs in the plate engine, a program beside the front
   server that runs the wizard's files with no browser. It has no network. Each request it makes comes back to
   the front server, which answers it as it answers the page's, for the user whose call it is, so every check
@@ -1489,8 +1495,8 @@ against a stand-in for Claude, and no real Claude has met it.
   before a tool takes it.
 - **Claude's counts are apart from the page's,** with the same figures, so that Claude cannot make a user's page
   refuse.
-- **Every tool call is one line of the log,** with the Claude connection it came from, and a print, a stop, an
-  answer to a warning and a saved configuration say that they came through Claude. Codes, tokens, addresses of
+- **Every tool call is one line of the log,** with the Claude connection it came from, and a print, a stop and an
+  answer to a warning say that they came through Claude. Codes, tokens, addresses of
   files, parts and pictures are never written. A report prints one connection's calls in order.
 
 Nobody is let in until a value at the host names them. Without it, or without the program that runs the plate
@@ -3150,8 +3156,8 @@ built against the stand-ins for the relay and for Onshape. The printer connector
 printer delivery's, tested in its own suite. A page loaded before it is answered as before.
 
 **Claude prints.** Built on Sat 2027-01-02 from
-[its design](../docs/specs/2027-01-01-claude-prints-design.md), and not yet shipped: the sign-in by a
-connection code, the address for Claude with its tools, the plate engine's process, the files, the following of
+[its design](../docs/specs/2027-01-01-claude-prints-design.md), and not yet shipped: the sign-in and
+connecting by a code, the address for Claude with its tools, the plate engine's process, the files, the following of
 a print, the clearing up, and requests made for a user without a cookie ([Claude](#claude)). All of it is tested
 against a stand-in for Claude. Believed until the first real conversation shows it: everything Claude itself
 does.

@@ -177,6 +177,7 @@ def test_a_missing_cookie_key_with_the_development_identity_off_stops_the_start(
     ("PENGUIN_RELAY_HELD_WAIT_S", "-1"),
     ("PENGUIN_RELAY_STALE_AFTER_S", "soon"),
     ("PENGUIN_PRINTER_POLL_S", "0.0001"),
+    ("PENGUIN_CLAUDE_ASK_S", "0.0001"),
     ("PENGUIN_PRINTER_POLL_S", "1e3"),
     ("PENGUIN_RETRY_FIRST_WAIT_S", "0"),
     ("PENGUIN_RETRY_FIRST_WAIT_S", "soon"),

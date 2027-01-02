@@ -9,7 +9,7 @@ import { choiceEntries, entryKey } from '../../src/printer-rows.js';
 import { nozzlesOf, printerTypeAndNozzle } from '../../src/printer-type.js';
 import { chooseNozzle, chooseTarget, filamentField, nozzleField, printerField } from '../../src/settings-choice.js';
 import {
-  CHANGES_CLEARED, NOTHING_ASKED, NOT_A_FILAMENT_SETTING, NOT_IN_USE_YET, NOZZLES_ARE, NOZZLE_ONCE_FITTED, NOZZLE_ON_IT_NOW, NOT_A_PRINT_SETTING, NO_ONE_PART, NO_PART_SETTINGS, NO_SUCH_SETTING, PART_SETTINGS_CLEARED,
+  CHANGES_CLEARED, NOTHING_ASKED, NOT_A_FILAMENT_SETTING, NOT_IN_USE_YET, NOZZLES_ARE, NOZZLE_ONCE_FITTED, NOZZLE_ON_IT_NOW, NOT_A_PRINT_SETTING, NO_ONE_PART, NO_SUCH_SETTING, PART_SETTINGS_CLEARED,
 } from '../../src/sentences/plate-tool-sentences.js';
 import { BUILD_PLATE_NAMES } from '../../src/sentences/profile-words-sentences.js';
 import { BUILD_PLATE_NOT_FOR_FILAMENT, BUILD_PLATE_NOT_ON_PRINTER, CANNOT_BE_PRINTED_ON, CAN_NO_LONGER_BE_SLICED } from '../../src/sentences/settings-sentences.js';
@@ -20,7 +20,7 @@ import {
 } from '../profile-facts.js';
 import { findFilament, findNamed, findPrinter } from '../words.js';
 import { partNamed, PLATE } from './plate.js';
-import { PLATE_VIEW, labelOf, partChangesOf, partIdOf, plateAnswer, withinSize } from './plate-view.js';
+import { PLATE_VIEW, labelOf, partIdOf, plateAnswer, withinSize } from './plate-view.js';
 
 const SETTINGS_MAX = 30;
 const ADHESION = { auto: 'auto_brim', brim: 'outer_only', raft: 'raft', off: 'no_brim' };
@@ -119,7 +119,7 @@ async function searchSettings(call) {
   return {
     structured: withinSize({
       settings: shown.map(({ entry, of }) => {
-        const own = settings ? parts.rows().flatMap((r) => partChangesOf(settings, r.key).filter((c) => c.name === entry.name).map((c) => ({ part: partIdOf(wizard, r.key), value: c.value }))) : [];
+        const own = settings ? parts.rows().flatMap((r) => settings.partChanges(r.key).filter((c) => c.name === entry.name).map((c) => ({ part: partIdOf(wizard, r.key), value: c.value }))) : [];
         return {
           name: entry.name, label: entry.full_label ?? entry.label, of, section: entry.section, group: entry.group, explanation: entry.explanation, unit: entry.unit || null,
           limits: entry.kind === 'number' ? { min: entry.min ?? null, max: entry.max ?? null, ...(entry.min_exclusive ? { above_min: true } : {}) } : null,
@@ -155,7 +155,7 @@ function createChoosing(call) {
   // What `change` takes away of the plate's changes and of the parts' own settings is named.
   const held = () => [
     ...settings.changes().map((c) => ({ part: null, ...c })),
-    ...parts.rows().flatMap((r) => partChangesOf(settings, r.key).map((c) => ({ part: r.key, ...c }))),
+    ...parts.rows().flatMap((r) => settings.partChanges(r.key).map((c) => ({ part: r.key, ...c }))),
   ];
   async function keepingTrack(change) {
     const before = held();
@@ -259,7 +259,6 @@ function createChoosing(call) {
     if (!entry) return refusedAs(name, value, NO_SUCH_SETTING(name), more);
     const ofFilament = settings.kindOf(name) === 'filament';
     if (ofFilament !== filamentsToo) return refusedAs(name, value, ofFilament ? NOT_A_PRINT_SETTING(labelOf(wizard, name)) : NOT_A_FILAMENT_SETTING(labelOf(wizard, name)), more);
-    if (part && !settings.setPartChange) return refusedAs(name, value, NO_PART_SETTINGS, more);
     if (part && !mayBeAParts(table(), entry)) return refusedAs(name, value, NO_ONE_PART(labelOf(wizard, name)), more);
     const text = written(entry, value);
     const read = part ? settings.setPartChange(part, name, text) : settings.set(name, text);
@@ -278,9 +277,9 @@ function createChoosing(call) {
       const name = nameOfQuick[id];
       const entry = settings.entry(name);
       if (!entry) { refusedAs(name, given[id], NO_SUCH_SETTING(name), part ? { part } : {}); continue; }
-      if (part && !settings.setPartQuick) { refusedAs(name, given[id], NO_PART_SETTINGS, { part }); continue; }
       if (part && !mayBeAParts(table(), entry)) { refusedAs(name, given[id], NO_ONE_PART(labelOf(wizard, name)), { part }); continue; }
-      if (part) settings.setPartQuick(part, id, value); else settings.setQuick(id, value);
+      if (!part) settings.setQuick(id, value);
+      else if (!settings.setPartQuick(part, id, value).ok) { refusedAs(name, given[id], NO_ONE_PART(labelOf(wizard, name)), { part }); continue; }
       took(name, { ...(part ? { part } : {}), value: id === 'adhesion' ? given.adhesion : value });
     }
   }
@@ -288,7 +287,7 @@ function createChoosing(call) {
   function resetPlate(names) {
     if (names === 'all') {
       settings.resetAll();
-      if (settings.resetPart) for (const { key } of parts.rows()) settings.resetPart(key, 'all');
+      for (const { key } of parts.rows()) settings.resetPart(key);
       return;
     }
     for (const name of names) { if (settings.entry(name)) settings.reset(name); else refusedAs(name, null, NO_SUCH_SETTING(name)); }
@@ -304,7 +303,7 @@ function createChoosing(call) {
     for (const [name, value] of Object.entries(input.filament_settings ?? {})) set(null, name, value, { filamentsToo: true });
     asDesigned();
     for (const { key, one } of (input.for_parts ?? []).map((p) => ({ key: partNamed(wizard, p.part), one: p }))) {
-      if (one.reset !== undefined && settings.resetPart) await keepingTrack(async () => settings.resetPart(key, resetOf(one.reset)));
+      if (one.reset !== undefined) await keepingTrack(async () => settings.resetPart(key, one.reset === 'all' ? null : resetOf(one.reset)));
       quick(key, one);
       for (const [name, value] of Object.entries(one.settings ?? {})) set(key, name, value);
     }

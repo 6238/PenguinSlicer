@@ -1296,8 +1296,11 @@ against stand-ins, and not yet shipped. The last item of the configuration area,
 for a user who has been let in. It is the user's own, whichever configuration the bar names, so its requests
 name none.
 
+- **Add to Claude** opens Claude's own page for adding PenguinSlicer in a new tab, with the name and the address
+  filled in.
 - **The address for Claude** with Copy, and a link to the documentation page that says how to connect.
-- **Show a connection code** shows the code with the time it is good until. While it is good the screen asks every two
+- **Show a connection code** shows the code with the time it is good until, and a Copy that takes the whole
+  sentence the user gives Claude. While it is good the screen asks every two
   seconds whether Claude has connected; then the code goes and a green line says so. When its time is over the screen
   says that instead of leaving a code that no longer works. A code shown before the screen was opened cannot
   be shown again, since only its hash is kept; the screen says until when it is good.
@@ -1306,9 +1309,9 @@ name none.
   why and what to do.
 
 **"with Claude" beside a name.** Wherever the wizard says who sent or stopped a print, answered a printer's
-warning or saved a configuration, a thing done through Claude has "with Claude" after the user's name: in the
-printer details, the printer menus and lists, the questions before a stop or a removal, how a print ended, and
-the History. The question before a stop names it too, since a user may not remember a print they did not press
+warning, a thing done through Claude has "with Claude" after the user's name: in the
+printer details, the printer menus and lists, the questions before a stop or a removal, and how a print
+ended. The question before a stop names it too, since a user may not remember a print they did not press
 Send for.
 
 ### The same code on the server

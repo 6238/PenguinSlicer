@@ -6411,6 +6411,7 @@ the new files, and an open page then reloads itself for the new version.
 | `PENGUIN_LOG_GATHER_S` | unset: 5 s | unset |
 | `PENGUIN_RELAY_HELD_WAIT_S`, `PENGUIN_RELAY_STALE_AFTER_S` (phase 5) | unset: the relay's 55 s and 40 s | unset |
 | `PENGUIN_PRINTER_POLL_S` (phase 5) | unset: the page's 10 s | unset |
+| `PENGUIN_CLAUDE_ASK_S` | 2: the seconds between two looks at a slice or a print that a tool call of Claude's waits for | unset |
 | `PENGUIN_RETRY_FIRST_WAIT_S` | unset: the page's 1 s | unset |
 | `PENGUIN_LOOP_GUARD_TIMES` (a whole number, 1 to 1,000; written into the page as `penguinslicer-loop-guard-times`, which multiplies the page's loop guard's ceilings; only a joined run gives it) | unset: the page's own ceilings | unset |
 | `PENGUIN_RELAY_RATE_LIMITS` (phase 5) | unset: the relay's own counts | unset |
@@ -6753,8 +6754,9 @@ every limit and record is in
 | `claude_mcp.py` | `/mcp`, routed before the rules of a page's request. The official protocol package's low-level server on an event loop of its own, reached through `a2wsgi` |
 | `claude_calls.py` | One tool call: the user's plate and uploads, the engine's requests, the keeping of a changed plate, the waits, the line `claude_tool_call` |
 | `claude_engine.py` | The plate engine's process: its messages, `TookTooLong` after `CALL_S`, its restart by `retrying.py`. The process gets none of the front server's environment |
-| `acting.py` | A request made for a user without a cookie. Only the endpoints of `ALLOWED`; a test holds every `/api/` route to be there or refused |
+| `acting.py` | A request made for a user without a cookie. Only the endpoints and methods of `ALLOWED`: what reads, and what slicing and printing need. A test holds every `/api/` route and method to be there or refused |
 | `claude_signin.py`, `claude_codes.py`, `claude_tokens.py`, `claude_users.py` | The sign-in and its tokens, connection codes, the Claude record with who is let in and which configurations a user reaches, and the page's requests under `/api/claude` |
+| `claude_connecting.py` | The tool `connect_to_penguinslicer`, which the front server answers itself |
 | `claude_files.py` | Uploads, their addresses, the file exchange, and the address of a sliced file |
 | `claude_following.py` | The following of a print, one record each and no thread |
 | `claude_plates.py` | Claude plates, each change written with the marker of the record it was made from |

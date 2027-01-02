@@ -2449,14 +2449,17 @@ Built. `src/config/claude/claude-section.js` draws it, `claude-model.js` holds w
 `claude`, `apart`, only while the store's `claude` is true (`GET /api/me`'s). Its requests name no
 configuration (`group: null`).
 
+- **Add to Claude** is a link to `addAddress(address)` of `claude-model.js`, Claude's page for a connector it
+  does not list, in a new tab.
 - `GET /api/claude` at opening, and every `FOLLOW_MS` (2 s) while a connection code is good. The code goes
-  at a connection whose id was not in the list when the code was asked for, or at its `good_until`. `close()`
+  at a connection whose id and `made_at` were not in the list when the code was asked for (a sign-in connected
+  again after End keeps its id), or at its `good_until`. `close()`
   ends the asking.
 - `POST /api/claude/code` with the browser's time zone. Its `429` is shown at once and not retried
   (`retry.js`, `isQuietRetry`), since the wait is up to an hour.
 - `DELETE /api/claude/connections/<id>`, asked first in the row.
-- Copy selects the address and uses `document.execCommand('copy')`, which needs no permission inside
-  Onshape's page.
+- Each Copy selects a field, the address or the sentence for Claude (`CLAUDE_SAY`, out of sight), and uses `document.execCommand('copy')`, which needs no permission inside
+  Onshape's page. `tests_browser/test_claude_screen.py` reads what it copied.
 
 `src/with-claude.js` puts "with Claude" beside a name whose object has `via` `claude`; each place that names a
 user calls it. Proved by `tests/claude-screen.test.js` and `tests/with-claude.test.js`; pictures by

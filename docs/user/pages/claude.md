@@ -2,7 +2,7 @@
 
 [Claude](https://claude.ai) is Anthropic's AI assistant. Once you connect it to PenguinSlicer, you can
 ask it in a chat to design a part and print it, or to see how a print is going. Claude works with the
-printers, filaments and profiles you have in PenguinSlicer, and can do on them most of what you can.
+printers, filaments and profiles you have in PenguinSlicer, and changes none of them.
 
 Claude can be connected only by the people PenguinSlicer has let in to try it. If the
 [configuration area](glossary.md#configuration-area) has an item named **Claude**, you are one of them.
@@ -21,13 +21,14 @@ your phone too. Claude Code has a connection of its own, described
 
 1. In PenguinSlicer, press the gear at the top of the panel and choose **Claude**, the last item in the
    list.
-2. Press Add to Claude. Claude opens in a new tab, with the name and the address of PenguinSlicer filled
+2. Press **Add to Claude**. Claude opens in a new tab, with the name and the address of PenguinSlicer filled
    in. To fill them in yourself, copy the address under **Address for Claude** and add it in Claude's
    settings, under Connectors, as a custom connector.
 3. In Claude, press Add, then Connect.
 4. Back in PenguinSlicer, press **Show a connection code**. A code of eight letters and figures appears,
    with the time it is good until.
-5. Copy it, and give it to Claude in any chat, for example: `connect to PenguinSlicer, code K7QM-2XRD`.
+5. Press **Copy** beside the code, and paste what it copied into any chat with Claude:
+   `connect to PenguinSlicer, code K7QM-2XRD`, with your code in it.
 
 Claude then says whose PenguinSlicer it is connected to and which printers it can use. In PenguinSlicer,
 the code goes, a green line says "Claude is connected." and the connection is in the list.
@@ -69,10 +70,9 @@ To be asked each time:
 1. In Claude, open Settings, then Connectors, and choose PenguinSlicer.
 2. Find `start_print` in its list of tools and set it to Always ask.
 
-The same setting is there for the other tools that act on a printer or on a
-[configuration](glossary.md#configuration) other users share, such as `stop_print` and `save_profile`. Not
-every Claude account offers Always ask. Without it, tell Claude in the chat to ask you before it prints,
-and remember that this is a request and not a lock.
+The same setting is there for the other tools that act on a printer, such as `stop_print`. Not every Claude
+account offers Always ask. Without it, tell Claude in the chat to ask you before it prints, and remember
+that this is a request and not a lock.
 
 Before you say yes, look at the printer: its build plate is clear, and it is the build plate Claude names.
 
@@ -94,6 +94,14 @@ Then ask Claude to print it. What happens is what you would do in the five steps
 Claude cannot open its work in PenguinSlicer's panel, so tell it in the chat what you want to know or
 change: to turn the hook on its side, say, or to use 60% infill for the gear alone.
 
+### Another nozzle or filament than the one on the printer
+
+Claude may suggest another nozzle or another filament than the printer has now, and say why. It knows the
+nozzles listed for the printer and the filaments you have set up, not what lies on your shelf, so tell it
+what you have. If you agree, change it at the printer and tell Claude, which then sees what the printer
+reports. Claude can slice before you have changed the nozzle, but the print cannot start until the
+printer reports the nozzle it was sliced for.
+
 ### One print, one filament
 
 Parts printed together use one filament. A design in two materials becomes two prints. The colours in a
@@ -106,14 +114,13 @@ leave the rest as they are. This is the one thing Claude can do that the panel c
 grams are always for everything printed together, never for one part.
 
 A design can carry such settings. Claude sees them and decides with you whether to use them: by
-themselves they change nothing. They are not kept in a profile you have Claude save.
+themselves they change nothing.
 
 ## Follow the print
 
 A print Claude started is a print of yours. The [printer-status icon](glossary.md#printer-status-icon) and
 the [printer details](glossary.md#printer-details) show it, and it goes on whatever happens to the chat. Other users see your name
-with the words with Claude after it, as the sender, and wherever Claude stopped a print or changed a configuration
-for you.
+with the words with Claude after it, as the sender, and wherever Claude stopped a print for you.
 
 Ask Claude how it is going whenever you like. In many chats on a paid plan Claude can also wait for the
 print by itself and write when it ends or when the printer needs someone. On a printer whose camera
@@ -158,21 +165,22 @@ Claude can:
 - see your printers, what is loaded in them, and your filaments and profiles
 - lay out, set up and slice what it designs or what you give it as a 3MF or STL file
 - start, follow and stop a print, and take a camera picture
-- add and change filaments and profiles, bring them in from Bambu Studio or Orca Slicer, and put back an
-  earlier save from the History
-- pair a [printer connector](glossary.md#printer-connector), rename and remove printers, and set their nozzles
+- look up the filaments you could add, and who changed a [configuration](glossary.md#configuration) and when
 
-It reaches the configurations you can open yourself and no others. A change it makes in an Onshape
-group's configuration reaches everyone in that Onshape group, and the History names you with Claude.
+It reaches the configurations you can open yourself and no others. It changes no filament, profile, printer
+or [printer connector](glossary.md#printer-connector). The settings it chooses are for the parts it is
+printing, and your profiles stay as they are.
 
 It leaves these to you:
 
 | What | Where you do it |
 |---|---|
+| Adding and changing filaments and profiles, and importing them from Bambu Studio or Orca Slicer | The [configuration area](configuration-area.md), behind the gear |
+| Pairing a printer connector, and renaming or removing printers and setting their nozzles | The Printers section of the configuration area |
 | Adding a printer, and typing its [access code](glossary.md#access-code) or login | The Printers section. What you type in a chat stays in the chat, at Anthropic, so never give Claude an access code. |
 | Picking a part in Onshape | Onshape's right panel, as in [Print parts from Onshape](print-parts.md) |
 | Going on in spite of a printer's warning | PenguinSlicer, or the printer's screen |
-| Downloading the History to a file, and putting back from one | [The History](configuration-area.md#the-history) |
+| Putting back an earlier save, and downloading the History to a file | [The History](configuration-area.md#the-history) |
 
 A slice that has begun runs to its end, for Claude as for you.
 

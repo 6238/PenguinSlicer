@@ -20,7 +20,6 @@ export const NOZZLE_ON_IT_NOW = (name, words) => `The ${words} nozzle is on ${na
 export const NOZZLE_ONCE_FITTED = (words, name) => `Once a ${words} nozzle is on ${name}, it can be chosen too.`;
 export const NOT_A_FILAMENT_SETTING = (label) => `${label} is not a filament setting.`;
 export const NO_ONE_PART = (label) => `${label} is the same for all parts printed together, so one part cannot have its own value.`;
-export const NO_PART_SETTINGS = 'PenguinSlicer cannot give one part settings of its own yet.';
 export const NOTHING_ASKED = (name) => `No design file asked for settings for ${name}.`;
 export const NO_SUCH_SETTING = (name) => `PenguinSlicer has no setting called ${name}.`;
 export const NOT_A_PRINT_SETTING = (label) => `${label} is not a print setting of a part.`;

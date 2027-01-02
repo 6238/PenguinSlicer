@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="penguin-docs-inputs" content="4a19afc71788cc4e340031f38eef4641905e5f7d7786b366dfc6af7b88fe8e99">
+<meta name="penguin-docs-inputs" content="7854736ba4d5ba72eb98d5154ee7a51c96c95b0530b3ae8130b05daea739e5f1">
 <title>Print with Claude · PenguinSlicer documentation</title>
 <link rel="stylesheet" href="/docs/assets/docs.fe42452e60b3.css">
 </head>
@@ -72,7 +72,7 @@
 <h1 id="print-with-claude">Print with Claude</h1>
 <p><a href="https://claude.ai">Claude</a> is Anthropic's AI assistant. Once you connect it to PenguinSlicer, you can
 ask it in a chat to design a part and print it, or to see how a print is going. Claude works with the
-printers, filaments and profiles you have in PenguinSlicer, and can do on them most of what you can.</p>
+printers, filaments and profiles you have in PenguinSlicer, and changes none of them.</p>
 <p>Claude can be connected only by the people PenguinSlicer has let in to try it. If the
 <a href="/docs/glossary#configuration-area">configuration area</a> has an item named <strong>Claude</strong>, you are one of them.
 If it has none, this page is not for you yet.</p>
@@ -86,13 +86,14 @@ your phone too. Claude Code has a connection of its own, described
 <ol>
 <li>In PenguinSlicer, press the gear at the top of the panel and choose <strong>Claude</strong>, the last item in the
 list.</li>
-<li>Press Add to Claude. Claude opens in a new tab, with the name and the address of PenguinSlicer filled
+<li>Press <strong>Add to Claude</strong>. Claude opens in a new tab, with the name and the address of PenguinSlicer filled
 in. To fill them in yourself, copy the address under <strong>Address for Claude</strong> and add it in Claude's
 settings, under Connectors, as a custom connector.</li>
 <li>In Claude, press Add, then Connect.</li>
 <li>Back in PenguinSlicer, press <strong>Show a connection code</strong>. A code of eight letters and figures appears,
 with the time it is good until.</li>
-<li>Copy it, and give it to Claude in any chat, for example: <code>connect to PenguinSlicer, code K7QM-2XRD</code>.</li>
+<li>Press <strong>Copy</strong> beside the code, and paste what it copied into any chat with Claude:
+<code>connect to PenguinSlicer, code K7QM-2XRD</code>, with your code in it.</li>
 </ol>
 <p>Claude then says whose PenguinSlicer it is connected to and which printers it can use. In PenguinSlicer,
 the code goes, a green line says &quot;Claude is connected.&quot; and the connection is in the list.</p>
@@ -127,10 +128,9 @@ something on its build plate can be damaged.</p>
 <li>In Claude, open Settings, then Connectors, and choose PenguinSlicer.</li>
 <li>Find <code>start_print</code> in its list of tools and set it to Always ask.</li>
 </ol>
-<p>The same setting is there for the other tools that act on a printer or on a
-<a href="/docs/glossary#configuration">configuration</a> other users share, such as <code>stop_print</code> and <code>save_profile</code>. Not
-every Claude account offers Always ask. Without it, tell Claude in the chat to ask you before it prints,
-and remember that this is a request and not a lock.</p>
+<p>The same setting is there for the other tools that act on a printer, such as <code>stop_print</code>. Not every Claude
+account offers Always ask. Without it, tell Claude in the chat to ask you before it prints, and remember
+that this is a request and not a lock.</p>
 <p>Before you say yes, look at the printer: its build plate is clear, and it is the build plate Claude names.</p>
 <h2 id="print-a-design">Print a design</h2>
 <p>Ask in your own words, for example for a hook for the workshop wall, to print in PETG on Shop H2S. Name the
@@ -147,6 +147,12 @@ layout.</li>
 </ol>
 <p>Claude cannot open its work in PenguinSlicer's panel, so tell it in the chat what you want to know or
 change: to turn the hook on its side, say, or to use 60% infill for the gear alone.</p>
+<h3 id="another-nozzle-or-filament-than-the-one-on-the-printer">Another nozzle or filament than the one on the printer</h3>
+<p>Claude may suggest another nozzle or another filament than the printer has now, and say why. It knows the
+nozzles listed for the printer and the filaments you have set up, not what lies on your shelf, so tell it
+what you have. If you agree, change it at the printer and tell Claude, which then sees what the printer
+reports. Claude can slice before you have changed the nozzle, but the print cannot start until the
+printer reports the nozzle it was sliced for.</p>
 <h3 id="one-print-one-filament">One print, one filament</h3>
 <p>Parts printed together use one filament. A design in two materials becomes two prints. The colours in a
 design choose no filament.</p>
@@ -155,12 +161,11 @@ design choose no filament.</p>
 leave the rest as they are. This is the one thing Claude can do that the panel cannot. The time and the
 grams are always for everything printed together, never for one part.</p>
 <p>A design can carry such settings. Claude sees them and decides with you whether to use them: by
-themselves they change nothing. They are not kept in a profile you have Claude save.</p>
+themselves they change nothing.</p>
 <h2 id="follow-the-print">Follow the print</h2>
 <p>A print Claude started is a print of yours. The <a href="/docs/glossary#printer-status-icon">printer-status icon</a> and
 the <a href="/docs/glossary#printer-details">printer details</a> show it, and it goes on whatever happens to the chat. Other users see your name
-with the words with Claude after it, as the sender, and wherever Claude stopped a print or changed a configuration
-for you.</p>
+with the words with Claude after it, as the sender, and wherever Claude stopped a print for you.</p>
 <p>Ask Claude how it is going whenever you like. In many chats on a paid plan Claude can also wait for the
 print by itself and write when it ends or when the printer needs someone. On a printer whose camera
 PenguinSlicer can read, it can take a picture. Finished means that the printer said so. Look at the part
@@ -219,37 +224,44 @@ does not end it. End it here.</p>
 <li>see your printers, what is loaded in them, and your filaments and profiles</li>
 <li>lay out, set up and slice what it designs or what you give it as a 3MF or STL file</li>
 <li>start, follow and stop a print, and take a camera picture</li>
-<li>add and change filaments and profiles, bring them in from Bambu Studio or Orca Slicer, and put back an
-earlier save from the History</li>
-<li>pair a <a href="/docs/glossary#printer-connector">printer connector</a>, rename and remove printers, and set their nozzles</li>
+<li>look up the filaments you could add, and who changed a <a href="/docs/glossary#configuration">configuration</a> and when</li>
 </ul>
-<p>It reaches the configurations you can open yourself and no others. A change it makes in an Onshape
-group's configuration reaches everyone in that Onshape group, and the History names you with Claude.</p>
+<p>It reaches the configurations you can open yourself and no others. It changes no filament, profile, printer
+or <a href="/docs/glossary#printer-connector">printer connector</a>. The settings it chooses are for the parts it is
+printing, and your profiles stay as they are.</p>
 <p>It leaves these to you:</p>
 <div class="table-wrap">
 <table>
 <colgroup><col class="w50"><col class="w50"></colgroup>
 <thead>
 <tr>
-<th class="cell-mid">What</th>
+<th class="cell-text">What</th>
 <th class="cell-mid">Where you do it</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="cell-mid">Adding a printer, and typing its <a href="/docs/glossary#access-code">access code</a> or login</td>
+<td class="cell-text">Adding and changing filaments and profiles, and importing them from Bambu Studio or Orca Slicer</td>
+<td class="cell-mid">The <a href="/docs/configuration-area">configuration area</a>, behind the gear</td>
+</tr>
+<tr>
+<td class="cell-text">Pairing a printer connector, and renaming or removing printers and setting their nozzles</td>
+<td class="cell-mid">The Printers section of the configuration area</td>
+</tr>
+<tr>
+<td class="cell-text">Adding a printer, and typing its <a href="/docs/glossary#access-code">access code</a> or login</td>
 <td class="cell-mid">The Printers section. What you type in a chat stays in the chat, at Anthropic, so never give Claude an access code.</td>
 </tr>
 <tr>
-<td class="cell-mid">Picking a part in Onshape</td>
+<td class="cell-text">Picking a part in Onshape</td>
 <td class="cell-mid">Onshape's right panel, as in <a href="/docs/print-parts">Print parts from Onshape</a></td>
 </tr>
 <tr>
-<td class="cell-mid">Going on in spite of a printer's warning</td>
+<td class="cell-text">Going on in spite of a printer's warning</td>
 <td class="cell-mid">PenguinSlicer, or the printer's screen</td>
 </tr>
 <tr>
-<td class="cell-mid">Downloading the History to a file, and putting back from one</td>
+<td class="cell-text">Putting back an earlier save, and downloading the History to a file</td>
 <td class="cell-mid"><a href="/docs/configuration-area#the-history">The History</a></td>
 </tr>
 </tbody>

@@ -395,7 +395,7 @@ documentation to Mon 2026-12-21:
 
 - **[Claude prints with PenguinSlicer](../specs/2027-01-01-claude-prints-design.md) is built (Sat 2027-01-02),
   not yet shipped:** a user who has been let in connects Claude by a code, and Claude takes a design to a finished
-  part and looks after filaments, profiles and printers, by the wizard's own code run on the server. It was built
+  part by the wizard's own code run on the server, changing no filament, profile or printer. It was built
   against stand-ins; no real conversation has met it. Nobody is let in until the setting at the host names them.
 - **[Choosing a printer](../specs/2027-01-01-printer-choice-design.md) is built (Fri 2027-01-01,
   [its build plan](2027-01-01-printer-choice-plan.md)), not yet shipped:** the page shows the

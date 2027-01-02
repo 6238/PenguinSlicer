@@ -6,7 +6,7 @@
 //                          view's own, and the picture 'above', 'angle' or null
 //   plateView(call)        {view, lines, model}
 //   sliceOf(call)          the plate's kept slice as the front server has it, or null:
-//                          {id, submittedMs, current, state, progress, report}, `state` the progress
+//                          {id, submissionId, submittedMs, current, state, progress, report}, `state` the progress
 //                          report's, 'expired', 'lost', or null when the front server did not say
 //   heldBy(call)           {step, text, line} of the first step that keeps the plate from being sliced, or null
 //   partIdOf(wizard, key), partKeyOf(wizard, id)
@@ -18,7 +18,6 @@ import { BUILD_PLATE_NAMES } from '../../src/sentences/profile-words-sentences.j
 import { buildPlateField, buildPlateOf } from '../../src/build-plate.js';
 import { MARGIN_MM } from '../../src/geometry/constants.js';
 import { spacingOf } from '../../src/geometry/placement.js';
-import { instanceTurn } from '../../src/geometry/turn.js';
 import { AUTO_ORIENT } from '../../src/layout-sentences.js';
 import { downOf, printerOf, raftLiftFor, supportsFor } from '../../src/layout.js';
 import { changeName } from '../../src/panel/advanced-rules.js';
@@ -80,18 +79,16 @@ function linesOf(call, model, plate) {
 
 // ---- what holds the plate back
 const changesOf = (settings) => Object.fromEntries(settings.changes().map((c) => [c.name, c.value]));
-export const partChangesOf = (settings, key) => settings.partChanges?.(key) ?? [];
+const changesOfPart = (settings, key) => Object.fromEntries(settings.partChanges(key).map((c) => [c.name, c.value]));
 
 // The Settings step's word that the parts cannot be sliced for the printer, as settings-watch.js
 // keeps it in the page: the front server's check of the profile and the changes. A part's own settings
 // are checked over the plate's. A check that fails holds nothing.
-async function settingsHeld({ wizard: { api, store, settings, parts } }) {
+async function settingsHeld({ wizard: { api, store, settings } }) {
   const state = store.get();
   const none = filamentField(state).noneFits;
   if (none) return none;
-  const changes = changesOf(settings);
-  const own = parts.rows().map((r) => Object.fromEntries(partChangesOf(settings, r.key).map((c) => [c.name, c.value]))).filter((c) => Object.keys(c).length);
-  const bodies = new Map([changes, ...own.map((c) => ({ ...changes, ...c }))].map((c) => checkBody(state, c)).filter(Boolean).map((b) => [JSON.stringify(b), b]));
+  const bodies = new Map([changesOf(settings), ...settings.withPartChanges()].map((c) => checkBody(state, c)).filter(Boolean).map((b) => [JSON.stringify(b), b]));
   const answers = await Promise.all([...bodies.values()].map((json) => api.post('/api/profiles/check', { json })));
   return answers.map((a) => (a.ok ? checkLine(state, a.body) : null)).find(Boolean) ?? null;
 }
@@ -125,31 +122,10 @@ export async function sliceOf(call) {
   let state = progress?.state ?? null;
   if (report?.code === EXPIRED_CODE) state = 'expired';
   else if (report?.code === 'front.slice_unknown' || state === 'cancelled') state = 'lost';
-  return { id: kept.id, submittedMs: kept.submitted_ms, current: stands(call, kept), state, progress, report };
+  return { id: kept.id, submissionId: kept.submission_id, submittedMs: kept.submitted_ms, current: stands(call, kept), state, progress, report };
 }
 
-// ---- problems, with their amounts
-// The placement check is asked once more as the Layout step asks it, since its messages hold the
-// amounts only as words.
-async function checked({ wizard: { geometry, store, settings, parts } }, model) {
-  if (!model.printer || model.checking || !model.instances.length) return { problems: [], bounds: [] };
-  const state = store.get();
-  const changes = changesOf(settings);
-  const keys = [...new Set(model.instances.map((i) => i.part))];
-  const ref = (key) => `p${keys.indexOf(key) + 1}`;
-  const { name: _name, ...printer } = model.printer;
-  const answer = await geometry.check({
-    plateConfiguration: {
-      parts: Object.fromEntries(keys.map((key) => [ref(key), { name: parts.rows().find((r) => r.key === key)?.name ?? 'part', sha256: key.split('.')[0], units: key.split('.')[1] }])),
-      instances: model.instances.map((i) => ({ ref: ref(i.part), ...instanceTurn(i.lay, wholeAngle(i.angle)), x: i.x, y: i.y })),
-      overrides: { enable_support: supportsFor(state, changes) ? '1' : '0' },
-    },
-    geometry: Object.fromEntries(keys.map((key) => [ref(key), key])),
-    printer, supports: supportsFor(state, changes), raft: raftLiftFor(state, changes, state.printer) > 0,
-  });
-  return answer.ok ? answer.result : { problems: [], bounds: [] };
-}
-
+// ---- problems, with their amounts, from the Layout step's own last check
 const cornerOf = (printer) => {
   if (!printer?.keep_clear?.length) return null;
   const xs = printer.keep_clear.map((c) => c[0]);
@@ -160,11 +136,13 @@ const cornerOf = (printer) => {
   };
 };
 
-function problemsOf({ wizard: { numbers } }, model, { problems, bounds }, { between, raft }) {
+function problemsOf({ wizard: { numbers, settings, store } }, model, { problems, bounds }) {
   const p = model.printer;
   const corner = cornerOf(p);
   const said = (ids, tall = false) => [...model.problems, ...model.notes]
     .find((m) => ids.every((id) => m.instances.includes(id)) && (m.action?.label === AUTO_ORIENT) === tall)?.what ?? '';
+  // how far the raft of one part lifts it: its own, or the plate's
+  const liftOf = (key) => raftLiftFor(store.get(), { ...changesOf(settings), ...changesOfPart(settings, key) }, store.get().printer);
   const out = [];
   const add = (kind, ids, more = {}) => out.push({ kind, instances: ids.map((id) => numbers.of(id)), ...more, line: said(ids, kind === 'too_tall') });
   model.instances.forEach((i, n) => {
@@ -176,13 +154,12 @@ function problemsOf({ wizard: { numbers } }, model, { problems, bounds }, { betw
   for (const problem of problems) {
     const on = problem.instances.map((n) => model.instances[n]);
     const ids = on.map((i) => i.id);
-    if (problem.rule === 'too_tall') add('too_tall', ids, { over_mm: up(problem.height - p.height), ...(raft > 0 ? { raft_mm: near(raft) } : {}) });
+    if (problem.rule === 'too_tall') add('too_tall', ids, { over_mm: up(problem.height - problem.limit), ...(problem.raft ? { raft_mm: near(liftOf(on[0].part)) } : {}) });
     else if (on.some((i) => i.beside)) continue;
-    else if (problem.rule === 'too_close') add('too_close', ids, { apart_mm: down(problem.distance), needed_mm: problem.need ?? between });
+    else if (problem.rule === 'too_close') add('too_close', ids, { apart_mm: down(problem.distance), needed_mm: problem.need });
     else {
-      const [x0, y0, x1, y1] = bounds[problem.instances[0]];
-      const reach = { left: p.min[0] + MARGIN_MM - x0, right: x1 - (p.max[0] - MARGIN_MM), front: p.min[1] + MARGIN_MM - y0, back: y1 - (p.max[1] - MARGIN_MM) };
-      const past = Object.entries(reach).filter(([, mm]) => mm > 1e-6);
+      const [x0, y0] = bounds[problem.instances[0]];
+      const past = Object.entries(problem.reach);
       for (const [side, mm] of past) add('off_plate', ids, { over_mm: up(mm), side });
       if (!past.length) add('off_plate', ids, { ...(corner ? { over_mm: up(Math.max(0, Math.min(corner.max[0] - x0, corner.max[1] - y0))) } : {}), side: 'kept_clear_corner' });
     }
@@ -245,8 +222,7 @@ export async function plateView(call) {
   const plate = storage.plate().plate_id;
   const { target, nozzle } = state.plate;
   const word = buildPlateOf(state);
-  const check = await checked(call, model);
-  const problems = problemsOf(call, model, check, { between, raft });
+  const problems = problemsOf(call, model, layout.checked());
   const first = [...new Map(model.instances.map((i) => [i.part, i])).values()];
   const faces = new Map(await Promise.all(first.map(async (i) => [i.part, await facesOf(call, i)])));
   const sliceReady = held === null;
@@ -265,7 +241,7 @@ export async function plateView(call) {
       part: partIdOf(wizard, r.key), name: r.name, quantity: r.quantity, units: r.units,
       size_mm: r.record ? Object.fromEntries(['x', 'y', 'z'].map((axis, n) => [axis, up(r.record.measurements.size_mm[n])])) : null,
       triangles: r.record?.measurements.triangles ?? null, cautions: r.warnings.map((w) => w.message),
-      own_settings: partChangesOf(settings, r.key).map(({ name, value }) => ({ name, label: labelOf(wizard, name), value, plate_value: settings.value(name) ?? null })),
+      own_settings: settings.partChanges(r.key).map(({ name, value }) => ({ name, label: labelOf(wizard, name), value, plate_value: settings.value(name) ?? null })),
     })),
     instances: model.instances.map((i) => ({
       instance: numbers.of(i.id), part: partIdOf(wizard, i.part), x: near(i.x), y: near(i.y), angle: wholeAngle(layout.plateAngle(i.id)),

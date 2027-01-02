@@ -363,8 +363,8 @@ def test_a_refused_call_leaves_the_plate_as_it_was(make):
 
 # Waiting for a slice.
 
-def test_a_slice_waited_for_is_answered_once_it_moves_on(make, monkeypatch):
-    state = ["waiting"]
+def test_a_slice_waited_for_is_answered_once_it_has_ended(make, monkeypatch):
+    state = ["queued"]
     asked, asks = [], threading.Semaphore(0)
     real = claude_calls.acting.ask
 
@@ -380,7 +380,8 @@ def test_a_slice_waited_for_is_answered_once_it_moves_on(make, monkeypatch):
     def see_slice(ask, **_):
         ask("GET", "/api/slices/j1", {"X-PenguinSlicer-Group": "group-1"}, b"")
         return Done({"lines": [], "slice": "j1", "state": state[0]},
-                    wait={"for": "slice", "id": "j1", "seen": "waiting"} if state[0] == "waiting" else None)
+                    wait={"for": "slice", "id": "j1", "seen": state[0]}
+                    if state[0] in ("queued", "running") else None)
 
     case = make(engine=StandInEngine(see_slice=see_slice))
     case.ctx["claude_plates"].save("person-a", "p1", document())
@@ -390,13 +391,17 @@ def test_a_slice_waited_for_is_answered_once_it_moves_on(make, monkeypatch):
         given.append(claude.call("see_slice", {"plate": "p1", "wait": True})["structuredContent"])
 
     for moves in (True, False):
-        state[0] = "waiting"
+        state[0] = "queued"
         asked.clear()
         thread = threading.Thread(target=call)
         thread.start()
         asks.acquire()
         case.clock.wait_for_sleepers(1)
         if moves:
+            state[0] = "running"                     # begun is not ended: the wait goes on
+            case.clock.advance(2)
+            asks.acquire()
+            case.clock.wait_for_sleepers(1)
             state[0] = "done"
             case.clock.advance(2)
         else:                                        # the time is over, in steps of two seconds
@@ -418,7 +423,32 @@ def test_a_slice_waited_for_is_answered_once_it_moves_on(make, monkeypatch):
     case.clock.wait_for_sleepers(1)
     case.ctx["claude_mcp"].halt()
     thread.join()
-    assert given[-1]["state"] == "waiting"
+    assert given[-1]["state"] == "queued"
+
+
+def test_a_slice_that_fails_while_slice_plate_waits_is_told_and_not_submitted_again(make, monkeypatch):
+    state, ran = ["running"], []
+
+    def tool(name):
+        def run(**_):
+            ran.append(name)
+            return Done({"lines": [], "slice": "j1", "state": state[0]}, wait={
+                "for": "slice", "id": "j1", "seen": "running"} if state[0] == "running" else None)
+        return run
+
+    case = make(engine=StandInEngine(slice_plate=tool("slice_plate"), see_slice=tool("see_slice")))
+    case.ctx["claude_plates"].save("person-a", "p1", document())
+    claude, given = case.connected(), []
+    monkeypatch.setattr(claude_calls.acting, "ask", lambda *_, **__: (
+        200, {}, json.dumps({"progress": {"state": state[0]}}).encode()))
+    thread = threading.Thread(target=lambda: given.append(
+        claude.call("slice_plate", {"plate": "p1"})["structuredContent"]))
+    thread.start()
+    case.clock.wait_for_sleepers(1)
+    state[0] = "failed"
+    case.clock.advance(2)
+    thread.join()
+    assert given[0]["state"] == "failed" and ran == ["slice_plate", "see_slice"]
 
 
 # The words.

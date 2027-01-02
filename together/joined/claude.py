@@ -39,7 +39,7 @@ class Claude(standin.Claude):
         super().__init__(send, f"{ADDRESS}/mcp", **switches)
 
     def connected(self, page):
-        """Connected by the person: a code from the Claude screen, typed on the connecting page."""
+        """Connected by the person: a code from the Claude screen, given to Claude in the chat."""
         answer = page.client.post("/api/claude/code", json={"time_zone": "America/Los_Angeles"},
                                   headers={"X-PenguinSlicer-Group": GROUP, "X-PenguinSlicer-Wizard": "1"})
         assert answer.status_code == 201, answer.text

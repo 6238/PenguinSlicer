@@ -346,7 +346,8 @@ Onshape, and PenguinSlicer keeps no accounts and no passwords. Signing in is ope
 anyone with an Onshape account. A sign-in sets one encrypted cookie in the browser,
 which holds the user's identity, groups and Onshape tokens; nothing about a browser's session is
 kept on the front server, so a restart signs nobody out, and the front server accepts a
-current group only if the cookie lists it. A user who connects Claude has a **Claude record** in the
+current group only if the cookie lists it. Claude signs in apart from that, as nobody, and a connection code
+ties its sign-in to a user. A user who connects Claude has a **Claude record** in the
 state bucket ([Claude](#claude)); it holds no Onshape token.
 
 Signing in is not something a user manages.
@@ -405,6 +406,11 @@ flowchart TB
   ends, the front server starts it again, and the calls it held answer that nothing changed.
 - **A Claude plate is in the state bucket,** since there is no browser to hold it. Either of two front
   servers can therefore answer any call, and a file can arrive at one and its tool call at the other.
+- **A sign-in of Claude's reaches nobody until a connection code is used.** The user shows the code on the
+  Claude screen and tells it to Claude, whose tool `connect_to_penguinslicer` the front server answers itself.
+  A Claude that is connected stays its user's until that user ends the connection.
+- **Claude changes no configuration.** What a request made for Claude may ask is a list by route and method:
+  what reads, and what slicing and printing need.
 - **Nothing in the state bucket starts a print.** A start happens only inside a tool call, and the bucket holds
   no token and no code in a form that can be used.
 - **A Claude connection reaches what its user reaches in the wizard.** The Claude record holds the
@@ -930,9 +936,10 @@ geometry, and the page's reports never carry a part's bytes or geometry.
 Users of one group do see each other's names and a one-line description of a plate that
 is printing, on the printer-status icon.
 
-**Claude.** What a Claude connection may do is what its user may do in the wizard, but for three things that
-no request made for Claude can: read a printer's access code, serial number or login, go on in spite of a
-printer's warning, and use the page's own requests about Claude connections. The user is taken from the token
+**Claude.** A Claude connection reads what its user reads in the wizard, and slices and prints for its user.
+No request made for Claude changes a filament, a profile, a printer or a printer connector, reads a printer's
+access code, serial number or login, goes on in spite of a printer's warning, or uses the page's own requests
+about Claude connections. The user is taken from the token
 alone, and every id Claude names is looked up under that user. Whether a start is asked about first is settled
 in Claude's own settings, not by PenguinSlicer, which is the owner's decision of Fri 2027-01-01. The whole list of
 who could do what, and what bounds it, is in [the design](specs/2027-01-01-claude-prints-design.md#security).

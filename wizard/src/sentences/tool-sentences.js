@@ -15,6 +15,7 @@ export const DESIGN_TOO_LARGE = 'claude.design_too_large';
 export const DESIGN_EMPTY = 'claude.design_empty';
 export const UNITS_NEEDED = 'claude.units_needed';
 export const BAD_INPUT = 'claude.bad_input';
+export const PERSON_ANSWERS_WARNING = 'claude.person_answers_warning';
 
 // What a name was given for, as a sentence says it: the inputs `printer`, `printer_connector`,
 // `configuration`, `filament` and `profile`, and the others that take a name.
@@ -111,6 +112,14 @@ export const unitsNeeded = (file) => ({
   code: UNITS_NEEDED,
   message: `${file} is an STL, which does not say whether it is in mm or inches.`,
   remedy: 'Add the same file again with its units, mm or in.',
+  retryable: false,
+});
+
+// Ignore and continue, which Claude never chooses, or an answer to a warning that offers Claude none.
+export const personAnswersWarning = () => ({
+  code: PERSON_ANSWERS_WARNING,
+  message: 'Only a person can choose Ignore and continue, in PenguinSlicer or on the printer\'s screen.',
+  remedy: 'Tell the person about the warning and ask them to check the printer.',
   retryable: false,
 });
 

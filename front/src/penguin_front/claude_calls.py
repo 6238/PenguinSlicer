@@ -35,8 +35,11 @@ from .records import UnreadableRecord
 #: The most tool calls in hand at once (*proposed*; the front server has 100 threads), and the
 #: most of them one person's.
 IN_HAND, IN_HAND_OF_ONE = 30, 6
-#: The longest a call is held for a slice or a print to move on, and how often its state is asked.
-HOLD_S, ASK_EVERY_S = 45, 2
+#: The longest a call is held for a slice or a print to move on (how often its state is asked is the
+#: setting `claude_ask_s`).
+HOLD_S = 45
+#: The states of a slice that is still waited for (contracts/progress-report.md).
+GOING = frozenset({"queued", "running"})
 #: How often a call is made again on a plate that was changed meanwhile.
 AGAIN = 3
 #: The tools whose effect reaches a printer, which are never run twice.
@@ -207,17 +210,17 @@ class Calls:
         if "upload" in takes and "upload" in call.arguments:
             call.files.append(self._ctx["claude_files"].taken(call.user, call.arguments["upload"]))
 
-    def _on_the_plate(self, call, arguments):
-        """Run the tool once on the person's plate as it is, and keep what it changed; again on the
-        newer plate when it was changed meanwhile."""
-        plates, plate = self._ctx["claude_plates"], None
+    def _on_the_plate(self, call, arguments, tool=None):
+        """Run the tool (`tool`, or the call's) once on the person's plate as it is, and keep what
+        it changed; again on the newer plate when it was changed meanwhile."""
+        plates, plate, tool = self._ctx["claude_plates"], None, tool or call.tool
         if call.definition.get("needsPlate") and isinstance(arguments.get("plate"), str):
             plate = arguments["plate"]
         for again in range(AGAIN + 1):
             opened = None if plate is None else plates.open(call.user, plate)
             sliced = []
             done = self._ctx["claude_engine"].call(
-                call.tool, arguments, self._user(call), files=call.files,
+                tool, arguments, self._user(call), files=call.files,
                 plate=None if opened is None else opened.document,
                 ask=lambda *asked: self._ask(call, sliced, *asked),
                 part=lambda sha256, units: self._part(call, plate, sha256, units))
@@ -229,9 +232,9 @@ class Calls:
                 plates.save(call.user, kept, document, new_parts, opened)
                 return done
             except PlateMoved:
-                if call.tool in REAL:
+                if tool in REAL:
                     return done              # its effect is there; only the plate's note of it is not
-                if (sliced and call.tool != "see_slice") or again == AGAIN:
+                if (sliced and tool != "see_slice") or again == AGAIN:
                     break
         raise Refusal(claude_report("claude.plate_changed", f"plate {kept} was changed by another "
                                     f"call, {again + 1} time(s)"), self._newer(call, kept))
@@ -272,29 +275,32 @@ class Calls:
     # Waiting.
 
     def _hold(self, call, done):
-        """Wait until the slice or the print has moved on from what `done` says, and give the
-        tool's answer then; as it is when the time is over, the caller is gone or the front server
-        stops."""
+        """Wait until the slice has ended or the print has moved on from what `done` says, and give
+        the answer then; as it is when the time is over, the caller is gone or the front server
+        stops. What became of a slice `see_slice` says: `slice_plate` asked again would submit a
+        slice that failed meanwhile once more, and its failure would never be told."""
         wait, until = done.wait, call.began + HOLD_S
         seen = claude_following.seen_of(done.structured)
         while (left := until - self._clock.now()) > 0:
-            if self._clock.sleep(min(ASK_EVERY_S, left), self.stopping) or call.gone():
+            if self._clock.sleep(min(self._ctx["settings"].claude_ask_s, left), self.stopping) or call.gone():
                 break
             if wait["for"] == "print":
                 done = self._on_the_plate(call, {**call.arguments, "until": "now"})
                 if done.error is not None or claude_following.is_news(seen, done.structured):
                     return done
-            elif self._slice_moved(call, wait):
+            elif self._slice_ended(call, wait):
                 break
         if wait["for"] == "print" or call.gone():
             return done
+        if call.tool == "slice_plate":
+            return self._on_the_plate(call, {"plate": call.arguments["plate"]}, tool="see_slice")
         return self._on_the_plate(call, call.arguments)
 
-    def _slice_moved(self, call, wait):
+    def _slice_ended(self, call, wait):
         status, _headers, body = acting.ask(
             self._app, call.found.acting, "GET", f"/api/slices/{wait['id']}",
             {GROUP_HEADER: call.group})
-        return status != 200 or json.loads(body)["progress"]["state"] != wait["seen"]
+        return status != 200 or json.loads(body)["progress"]["state"] not in GOING
 
     def _follow(self, call, done):
         seen = claude_following.seen_of(done.structured)

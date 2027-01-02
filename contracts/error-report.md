@@ -323,6 +323,8 @@ sentences on to the user, so they hold to the same [rules](#rules). The front se
 | Code | Kind | Note |
 |---|---|---|
 | `claude.not_found`, `claude.not_let_in`, `claude.open_penguinslicer` | Can act on | |
+| `claude.not_connected`, `claude.bad_code`, `claude.connected_to_another` | Can act on | Of connecting by a code ([Connecting by a code](claude.md#connecting-by-a-code)) |
+| `claude.too_many_codes` | Can act on | `retryable` true |
 | `claude.busy`, `claude.took_too_long` | Can act on | `retryable` true |
 | `claude.engine_stopped` | Can act on | `retryable` true. It is also a fault to fix, so it goes to Sentry. In `start_print` its sentence says to look whether the print started |
 | `claude.plate_changed` | Can act on | `retryable` true. The plate as it is now is beside the error |

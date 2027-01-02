@@ -72,7 +72,8 @@ the engine's own, unique within the call; the `answer` repeats it.
 - `request` is one request of the wizard's, as [The wizard and the front server](wizard-front-server.md)
   gives it: `path` begins with `/api/` and holds the query, `headers` is an object. The front server
   answers it as it answers the page's, for the user of the call and for nobody else. It makes one
-  call's requests one after another.
+  call's requests one after another. A request that is not among those a tool may make (what reads, and what
+  slicing and printing need) is answered as an unknown address is.
 - `part` asks for the bytes of a part of the call's plate, by the SHA-256 of its bytes and its units
   (`mm` or `in`). The answer is `200` with the bytes, or an error report with its status.
 
@@ -88,7 +89,7 @@ The one answer to a call. Nothing more is said of the call after it.
 | `structured` | The result, which fits the tool's `outputSchema`; `null` with `error` |
 | `pictures` | One object for each picture, whose bytes are in the bodies: `{mime_type}`, or `{format}` for a printer's own camera picture (`h264` or `jpeg`, [A camera picture](wizard-front-server.md#a-camera-picture)), which the front server makes into an ordinary picture |
 | `plate` | `{document, new_parts}`, only when the call changed the plate. `new_parts` is `[{sha256, units}]`, the parts whose bytes the front server does not have yet |
-| `wait` | `{for, id, seen}`: the state may move on by itself. `for` is `slice` or `print`, `id` the slice's or the print's id, `seen` its state as this answer has it. The front server may run the same tool again once that state has changed |
+| `wait` | `{for, id, seen}`: the state may move on by itself. `for` is `slice` or `print`, `id` the slice's or the print's id, `seen` its state as this answer has it. The front server waits until the slice has ended or the print has news, then asks for the answer: of a slice with `see_slice`, also where `slice_plate` began it, so that one that failed meanwhile is told and not submitted again; of a print with the same tool |
 | `error` | `{code, message, remedy, retryable, fix?, found?}`: the tool refused, and the plate is as it was. An [error report](error-report.md) without its `detail`. `fix` is `{tool, arguments}`, the call that puts it right; `found` is what there is to choose from |
 
 A fault of the engine's own is the `error` `{code: "claude.unexpected", detail}`. The front server
