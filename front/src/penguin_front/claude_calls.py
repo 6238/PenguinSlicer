@@ -69,6 +69,8 @@ class Call:
     tool: str
     arguments: dict
     began: float
+    #: Whether whoever asked has closed the connection.
+    gone: object = lambda: False
     #: The files that came with the call, and its definition.
     files: list = field(default_factory=list)
     definition: dict = field(default_factory=dict)
@@ -270,11 +272,12 @@ class Calls:
 
     def _hold(self, call, done):
         """Wait until the slice or the print has moved on from what `done` says, and give the
-        tool's answer then; as it is when the time is over or the front server stops."""
+        tool's answer then; as it is when the time is over, the caller is gone or the front server
+        stops."""
         wait, until = done.wait, call.began + HOLD_S
         seen = claude_following.seen_of(done.structured)
         while (left := until - self._clock.now()) > 0:
-            if self._clock.sleep(min(ASK_EVERY_S, left), self.stopping):
+            if self._clock.sleep(min(ASK_EVERY_S, left), self.stopping) or call.gone():
                 break
             if wait["for"] == "print":
                 done = self._on_the_plate(call, {**call.arguments, "until": "now"})
@@ -282,7 +285,7 @@ class Calls:
                     return done
             elif self._slice_moved(call, wait):
                 break
-        if wait["for"] == "print":
+        if wait["for"] == "print" or call.gone():
             return done
         return self._on_the_plate(call, call.arguments)
 
